@@ -33,28 +33,28 @@ public sealed record TestDraftRequest(
 
         if (version.Status != CourseVersionStatus.Draft)
         {
-            return Failure(CourseVersionFailures.From(CourseVersionErrors.NotADraft(version.Id, version.Status)));
+            return CourseVersionFailures.From(CourseVersionErrors.NotADraft(version.Id, version.Status));
         }
 
         var selection = ChapterTexts.Select(version);
-        if (selection.Texts.Count == 0) return Failure(CourseVersionFailures.NoTextChapters());
+        if (selection.Texts.Count == 0) return CourseVersionFailures.NoTextChapters();
 
         // Every question the draft keeps counts: approved ones, copied or hand-written ones even while unreviewed, and AI-drafted
         // ones an editor edited or approved once (#245).
         var kept = version.Questions.Count(question => !question.IsReplacedByAiDraft());
         var requested = version.Blueprint.Questions.Value - kept;
-        if (requested <= 0) return Failure(CourseVersionFailures.NothingToDraft());
+        if (requested <= 0) return CourseVersionFailures.NothingToDraft();
 
         // Every title is fixed, with the text chapters (ADR 0008 D6); a PDF's share pays for its text alone.
         var fixedCharacters = ChapterTexts.FixedCharacters(selection, PdfTitles.CountedWithTheTextChapters);
-        if (fixedCharacters > MaxCharacters) return Failure(CourseVersionFailures.TooMuchContentToDraft());
+        if (fixedCharacters > MaxCharacters) return CourseVersionFailures.TooMuchContentToDraft();
 
         var sent = ChapterTexts.Excerpt(
             version,
             selection,
             MaxCharacters - fixedCharacters,
             PdfTitles.CountedWithTheTextChapters);
-        if (sent.Texts.Count == 0) return Failure(CourseVersionFailures.NoTextChapters());
+        if (sent.Texts.Count == 0) return CourseVersionFailures.NoTextChapters();
 
         var share = requested / sent.Texts.Count;
         var remainder = requested % sent.Texts.Count;
@@ -72,6 +72,6 @@ public sealed record TestDraftRequest(
             QuestionCount.From(requested),
             sent.LeftOutChapters,
             sent.TruncatedChapters);
-        return Success(testDraftRequest);
+        return testDraftRequest;
     }
 }

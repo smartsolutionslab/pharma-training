@@ -21,7 +21,7 @@ public class RemoveQuestionTests
             new RemoveQuestion(version.Id, second),
             TestContext.Current.CancellationToken);
 
-        removed.IsSuccess.ShouldBeTrue();
+        (removed is Unit).ShouldBeTrue();
         version.Questions.Select(question => question.Id).ShouldBe([first, third]);
         store.Commits.ShouldBe(1);
     }

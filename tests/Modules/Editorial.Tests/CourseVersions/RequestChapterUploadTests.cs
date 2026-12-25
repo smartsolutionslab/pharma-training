@@ -38,7 +38,7 @@ public class RequestChapterUploadTests
             new RequestChapterUpload(version.Id.Value, kind),
             TestContext.Current.CancellationToken);
 
-        answered.IsSuccess.ShouldBeTrue(answered.IsFailure ? answered.Error.Code : string.Empty);
+        (answered is EditorialChapterUploadDto).ShouldBeTrue(answered.IsFailure ? answered.Error.Code : string.Empty);
         var upload = answered.Value;
         upload.BlobName.ShouldStartWith($"course-versions/{version.Id.Value:D}/");
         upload.BlobName.ShouldEndWith(extension);
@@ -65,7 +65,7 @@ public class RequestChapterUploadTests
             new RequestChapterUpload(version.Id.Value, EditorialChapterKind.Pdf),
             TestContext.Current.CancellationToken);
 
-        answered.IsSuccess.ShouldBeTrue(answered.IsFailure ? answered.Error.Code : string.Empty);
+        (answered is EditorialChapterUploadDto).ShouldBeTrue(answered.IsFailure ? answered.Error.Code : string.Empty);
         urls.Uploads.ShouldHaveSingleItem().Lifetime.ShouldBe(BlobUrlLifetime.From(BlobUrlLifetime.Maximum));
         answered.Value.ExpiresAt.ShouldBe(Noon.AddMinutes(15));
     }
@@ -83,8 +83,8 @@ public class RequestChapterUploadTests
             new RequestChapterUpload(version.Id.Value, EditorialChapterKind.Pdf),
             TestContext.Current.CancellationToken);
 
-        first.IsSuccess.ShouldBeTrue(first.IsFailure ? first.Error.Code : string.Empty);
-        second.IsSuccess.ShouldBeTrue(second.IsFailure ? second.Error.Code : string.Empty);
+        (first is EditorialChapterUploadDto).ShouldBeTrue(first.IsFailure ? first.Error.Code : string.Empty);
+        (second is EditorialChapterUploadDto).ShouldBeTrue(second.IsFailure ? second.Error.Code : string.Empty);
         second.Value.BlobName.ShouldNotBe(first.Value.BlobName);
     }
 
@@ -95,7 +95,7 @@ public class RequestChapterUploadTests
             new RequestChapterUpload(Guid.CreateVersion7(), EditorialChapterKind.Pdf),
             TestContext.Current.CancellationToken);
 
-        answered.IsFailure.ShouldBeTrue();
+        (answered is ApiError).ShouldBeTrue();
         answered.Error.Code.ShouldBe("editorial.course-version-not-found");
         answered.Error.Status.ShouldBe(HttpStatusCode.NotFound);
         urls.Uploads.ShouldBeEmpty();
@@ -108,7 +108,7 @@ public class RequestChapterUploadTests
             new RequestChapterUpload(Guid.Empty, EditorialChapterKind.Pdf),
             TestContext.Current.CancellationToken);
 
-        answered.IsFailure.ShouldBeTrue();
+        (answered is ApiError).ShouldBeTrue();
         answered.Error.Code.ShouldBe("editorial.course-version-not-found");
         answered.Error.Status.ShouldBe(HttpStatusCode.NotFound);
         urls.Uploads.ShouldBeEmpty();
@@ -127,7 +127,7 @@ public class RequestChapterUploadTests
                 new RequestChapterUpload(version.Id.Value, EditorialChapterKind.Video),
                 TestContext.Current.CancellationToken);
 
-            answered.IsFailure.ShouldBeTrue($"a version {version.Status} gets no upload url");
+            (answered is ApiError).ShouldBeTrue($"a version {version.Status} gets no upload url");
             answered.Error.Code.ShouldBe("editorial.not-a-draft");
             answered.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         }

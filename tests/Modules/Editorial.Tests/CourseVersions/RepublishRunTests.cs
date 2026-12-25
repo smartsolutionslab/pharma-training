@@ -28,7 +28,7 @@ public class RepublishRunTests
 
         var republished = await RepublishAsync(store);
 
-        republished.IsFailure.ShouldBeTrue();
+        (republished is ApiError).ShouldBeTrue();
         republished.Error.Code.ShouldBe("editorial.republish-running");
         republished.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         store.Published.ShouldBeEmpty();
@@ -40,8 +40,8 @@ public class RepublishRunTests
     {
         store.Stored.Add(Published("Hygiene 2027"));
 
-        (await RepublishAsync(store)).IsSuccess.ShouldBeTrue();
-        (await RepublishAsync(store)).IsSuccess.ShouldBeTrue();
+        ((await RepublishAsync(store)) is EditorialRepublishedEventsDto).ShouldBeTrue();
+        ((await RepublishAsync(store)) is EditorialRepublishedEventsDto).ShouldBeTrue();
 
         runLock.Taken.ShouldBe(2);
         runLock.Held.ShouldBeFalse();

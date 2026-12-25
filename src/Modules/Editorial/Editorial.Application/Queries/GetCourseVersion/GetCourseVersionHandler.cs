@@ -22,15 +22,15 @@ public sealed class GetCourseVersionHandler(
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Id == Guid.Empty) return Failure(CourseVersionFailures.NotFound(query.Id));
+        if (query.Id == Guid.Empty) return CourseVersionFailures.NotFound(query.Id);
 
         var version = await versions.FindAsync(CourseVersionId.From(query.Id), cancellationToken);
-        if (!version.HasValue) return Failure(CourseVersionFailures.NotFound(query.Id));
+        if (!version.HasValue) return CourseVersionFailures.NotFound(query.Id);
 
         var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(
             version.Value,
             logger,
             cancellationToken);
-        return Success(version.Value.ToDto(thumbnailUrl.Match<Uri?>(signed => signed.Url, () => null)));
+        return version.Value.ToDto(thumbnailUrl.Match<Uri?>(signed => signed.Url, () => null));
     }
 }

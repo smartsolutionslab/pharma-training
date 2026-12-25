@@ -28,7 +28,7 @@ public class ListCourseVersionReturnsTests
 
         var listed = await ListAsync(version.Id.Value, Page.First, PageSize.Default);
 
-        listed.IsSuccess.ShouldBeTrue();
+        (listed is PagedResult<EditorialCourseVersionReturnDto>).ShouldBeTrue();
         listed.Value.Items.Select(item => item.Id).ShouldBe([later.Id.Value, earlier.Id.Value]);
         listed.Value.Items[0].Reason.ShouldBe(Second.Value);
         listed.Value.Items[0].ReturnedBy.ShouldBe(Approver.Value);
@@ -79,7 +79,7 @@ public class ListCourseVersionReturnsTests
 
         var listed = await ListAsync(version.Id.Value, Page.First, PageSize.Default);
 
-        listed.IsSuccess.ShouldBeTrue();
+        (listed is PagedResult<EditorialCourseVersionReturnDto>).ShouldBeTrue();
         listed.Value.Items.ShouldBeEmpty();
         listed.Value.TotalCount.ShouldBe(0);
     }
@@ -127,7 +127,7 @@ public class ListCourseVersionReturnsTests
         var record = version.ReturnToDraft(editor, NameOf(editor), reason, at).Value;
         store.AddReturn(record);
         await store.CommitAsync(TestContext.Current.CancellationToken);
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
         return record;
     }
 

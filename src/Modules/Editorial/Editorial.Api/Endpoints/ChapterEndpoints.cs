@@ -41,7 +41,7 @@ public sealed class ChapterEndpoints : IEndpoint
                 }
 
                 var parsed = Content(request);
-                if (parsed.IsFailure) return Result<Guid, ApiError>.Failure(parsed.Error).ToCreatedHttpResult(Location);
+                if (parsed is ApiError error) return Result<Guid, ApiError>.Failure(error).ToCreatedHttpResult(Location);
 
                 var content = parsed.Value;
                 var version = id.ToCourseVersionId();
@@ -74,7 +74,7 @@ public sealed class ChapterEndpoints : IEndpoint
                 }
 
                 var parsed = Content(request);
-                if (parsed.IsFailure) return Result<Unit, ApiError>.Failure(parsed.Error).ToHttpResult();
+                if (parsed is ApiError parsedError) return Result<Unit, ApiError>.Failure(parsedError).ToHttpResult();
 
                 var content = parsed.Value;
                 var version = id.ToCourseVersionId();
@@ -143,39 +143,39 @@ public sealed class ChapterEndpoints : IEndpoint
     /// </summary>
     private static Result<ChapterContent, ApiError> Content(EditorialChapterRequest request)
     {
-        if (!request.TryToChapterTitle(out var title)) return Failure(CourseVersionFailures.InvalidChapterTitle());
+        if (!request.TryToChapterTitle(out var title)) return CourseVersionFailures.InvalidChapterTitle();
 
         // A body without a kind binds to Text, the enum's default. The converter also reads numbers, so an undefined one
         // is the caller's mistake, not a bug.
         var kind = request.Kind;
-        if (!Enum.IsDefined(kind)) return Failure(CourseVersionFailures.InvalidChapterKind());
+        if (!Enum.IsDefined(kind)) return CourseVersionFailures.InvalidChapterKind();
 
         var takesText = kind == EditorialChapterRequestKind.Text;
         var takesDuration = kind == EditorialChapterRequestKind.Video;
         if ((request.Text is not null && !takesText) || (request.File is not null && takesText) || (request.DurationSeconds is not null && !takesDuration))
         {
-            return Failure(CourseVersionFailures.ChapterContentDoesNotMatchKind());
+            return CourseVersionFailures.ChapterContentDoesNotMatchKind();
         }
 
         if (takesText)
         {
-            if (!request.TryToMarkdownText(out var text)) return Failure(CourseVersionFailures.InvalidChapterText());
+            if (!request.TryToMarkdownText(out var text)) return CourseVersionFailures.InvalidChapterText();
 
-            return Success(new ChapterContent(title, ChapterKind.Text, text, null, null));
+            return new ChapterContent(title, ChapterKind.Text, text, null, null);
         }
 
         if (!request.TryToBlobReference(out var file) || !IsBlobName(file.Value))
         {
-            return Failure(CourseVersionFailures.InvalidChapterFile());
+            return CourseVersionFailures.InvalidChapterFile();
         }
 
         VideoDuration? duration = null;
         if (takesDuration && !request.TryToVideoDuration(out duration))
         {
-            return Failure(CourseVersionFailures.InvalidVideoDuration());
+            return CourseVersionFailures.InvalidVideoDuration();
         }
 
-        return Success(new ChapterContent(title, kind.ToDomain(), null, file, duration));
+        return new ChapterContent(title, kind.ToDomain(), null, file, duration);
     }
 
     /// <summary>A name in the module's container: no backslash, and no empty, <c>.</c> or <c>..</c> segment (as <c>BlobName</c> requires).</summary>

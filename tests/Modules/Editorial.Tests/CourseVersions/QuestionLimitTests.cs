@@ -16,7 +16,7 @@ public class QuestionLimitTests
 
         var added = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New);
 
-        added.IsFailure.ShouldBeTrue();
+        (added is DomainError).ShouldBeTrue();
         added.Error.Code.ShouldBe("editorial.too-many-questions");
         version.Questions.Count.ShouldBe(QuestionCount.Maximum);
     }
@@ -41,10 +41,10 @@ public class QuestionLimitTests
             QuestionCount.From(QuestionCount.Maximum),
             ScorePercent.From(80),
             RecurrenceInterval.Yearly);
-        version.SetBlueprint(testBlueprint, Author).IsSuccess.ShouldBeTrue();
+        (version.SetBlueprint(testBlueprint, Author) is Unit).ShouldBeTrue();
 
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
 
         version.Status.ShouldBe(CourseVersionStatus.InReview);
     }
@@ -65,7 +65,7 @@ public class QuestionLimitTests
     {
         var version = AtTheMaximum(out _);
         var stray = DraftWithChapter(out var strayChapter);
-        stray.AddQuestion(QuestionId.New(), SingleChoice(strayChapter), AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        (stray.AddQuestion(QuestionId.New(), SingleChoice(strayChapter), AnswerOptionId.New) is QuestionId).ShouldBeTrue();
 
         // Rows written before the cap, or by hand, are loaded by EF Core through the backing list, past AddQuestion's
         // check. The internal LoadQuestions stands in for such a load; Questions itself is read-only.
@@ -85,7 +85,7 @@ public class QuestionLimitTests
         var version = DraftWithChapter(out chapter);
         for (var added = 0; added < QuestionCount.Maximum; added++)
         {
-            version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+            (version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New) is QuestionId).ShouldBeTrue();
         }
 
         return version;

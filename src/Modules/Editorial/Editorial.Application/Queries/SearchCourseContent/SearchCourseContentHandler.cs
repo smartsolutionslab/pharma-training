@@ -18,15 +18,15 @@ public sealed class SearchCourseContentHandler(ICourseContentIndex index)
 
         if (string.IsNullOrWhiteSpace(query.Question) || query.Question.Length > SearchCourseContent.MaximumQuestionLength)
         {
-            return Failure(CourseContentFailures.InvalidSearchQuestion());
+            return CourseContentFailures.InvalidSearchQuestion();
         }
 
         if (query.Count < 1 || query.Count > SearchCourseContent.MaximumCount)
         {
-            return Failure(CourseContentFailures.InvalidSearchCount());
+            return CourseContentFailures.InvalidSearchCount();
         }
 
         var hits = await index.SearchPublishedAsync(query.Question, query.Count, cancellationToken);
-        return Success(hits.ToEditorialCourseContentSearchDto());
+        return hits.ToEditorialCourseContentSearchDto();
     }
 }

@@ -30,7 +30,7 @@ public class GetCourseVersionThumbnailTests
     {
         var version = Draft();
         var thumbnail = CourseVersionThumbnailTests.ThumbnailOf(version, extension);
-        version.SetThumbnail(thumbnail).IsSuccess.ShouldBeTrue();
+        (version.SetThumbnail(thumbnail) is Unit).ShouldBeTrue();
         store.Stored.Add(version);
 
         var handler = new GetCourseVersionHandler(store, urls, NullLogger<GetCourseVersionHandler>.Instance);
@@ -38,7 +38,7 @@ public class GetCourseVersionThumbnailTests
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        read.IsSuccess.ShouldBeTrue(read.IsFailure ? read.Error.Code : string.Empty);
+        (read is SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs.EditorialCourseVersionDto).ShouldBeTrue(read.IsFailure ? read.Error.Code : string.Empty);
         var lifetime = BlobUrlLifetime.From(BlobUrlLifetime.Maximum);
         var name = BlobName.From(thumbnail.Value);
         urls.Reads.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment(contentType))]);
@@ -57,7 +57,7 @@ public class GetCourseVersionThumbnailTests
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        read.IsSuccess.ShouldBeTrue(read.IsFailure ? read.Error.Code : string.Empty);
+        (read is SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs.EditorialCourseVersionDto).ShouldBeTrue(read.IsFailure ? read.Error.Code : string.Empty);
         read.Value.ThumbnailUrl.ShouldBeNull();
         urls.Reads.ShouldBeEmpty();
     }
@@ -70,7 +70,7 @@ public class GetCourseVersionThumbnailTests
             new GetCourseVersion(Guid.CreateVersion7()),
             TestContext.Current.CancellationToken);
 
-        read.IsFailure.ShouldBeTrue();
+        (read is ApiError).ShouldBeTrue();
         urls.Reads.ShouldBeEmpty();
     }
 }

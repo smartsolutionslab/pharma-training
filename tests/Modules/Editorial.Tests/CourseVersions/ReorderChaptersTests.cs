@@ -13,14 +13,14 @@ public class ReorderChaptersTests
         var store = new InMemoryCourseVersionStore();
         var version = DraftWithChapter(out var first);
         var second = ChapterId.New();
-        version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
         store.Stored.Add(version);
 
         var reordered = await Handler(store).HandleAsync(
             new ReorderChapters(version.Id, [second, first]),
             TestContext.Current.CancellationToken);
 
-        reordered.IsSuccess.ShouldBeTrue();
+        (reordered is Unit).ShouldBeTrue();
         version.Chapters.Select(chapter => chapter.Id).ShouldBe([second, first]);
         store.Commits.ShouldBe(1);
     }
@@ -31,7 +31,7 @@ public class ReorderChaptersTests
         var store = new InMemoryCourseVersionStore();
         var version = DraftWithChapter(out var first);
         var second = ChapterId.New();
-        version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
         store.Stored.Add(version);
 
         var reordered = await Handler(store).HandleAsync(

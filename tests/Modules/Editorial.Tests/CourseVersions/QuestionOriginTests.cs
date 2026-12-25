@@ -28,9 +28,9 @@ public class QuestionOriginTests
             [SingleChoice(chapter)],
             QuestionId.New,
             AnswerOptionId.New).Value.ShouldHaveSingleItem();
-        next.SetBlueprint(
+        (next.SetBlueprint(
             new TestBlueprint(QuestionCount.From(4), ScorePercent.From(90), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
         next.Questions.ShouldAllBe(question => question.Review == ReviewState.Unreviewed);
         var keptBefore = Contents(next, copied, handWritten);
 
@@ -97,9 +97,9 @@ public class QuestionOriginTests
             .DraftNext(CourseVersionId.New(), Author, ChapterId.New, QuestionId.New, AnswerOptionId.New).Value;
         var chapter = next.Chapters.ShouldHaveSingleItem().Id;
         List<QuestionId> copied = [.. next.Questions.Select(question => question.Id)];
-        next.SetBlueprint(
+        (next.SetBlueprint(
             new TestBlueprint(QuestionCount.From(3), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
 
         var applied = next.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New);
 
@@ -115,7 +115,7 @@ public class QuestionOriginTests
             [SingleChoice(chapter), SingleChoice(chapter)],
             QuestionId.New,
             AnswerOptionId.New).Value;
-        version.ApproveQuestion(drafted[0], Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        (version.ApproveQuestion(drafted[0], Author, AuthorsName, Now) is Unit).ShouldBeTrue();
 
         var applied = version.ApplyAiTestDraft([MultipleChoice(chapter)], QuestionId.New, AnswerOptionId.New);
 
@@ -135,7 +135,7 @@ public class QuestionOriginTests
             [SingleChoice(chapter)],
             QuestionId.New,
             AnswerOptionId.New).Value.ShouldHaveSingleItem();
-        version.EditQuestion(drafted, MultipleChoice(chapter), Author, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        (version.EditQuestion(drafted, MultipleChoice(chapter), Author, AnswerOptionId.New) is Unit).ShouldBeTrue();
         var edited = version.Questions.ShouldHaveSingleItem();
         edited.Origin.ShouldBe(QuestionOrigin.AiDraft);
         edited.EditHistory.ShouldBe(EditHistory.Edited);
@@ -159,10 +159,10 @@ public class QuestionOriginTests
             [SingleChoice(chapter)],
             QuestionId.New,
             AnswerOptionId.New).Value.ShouldHaveSingleItem();
-        version.ApproveQuestion(drafted, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(
+        (version.ApproveQuestion(drafted, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(3), ScorePercent.From(90), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
         var reset = version.Questions.ShouldHaveSingleItem();
         reset.Review.ShouldBe(ReviewState.Unreviewed);
         reset.ApprovalHistory.ShouldBe(ApprovalHistory.ApprovedOnce);
@@ -184,8 +184,8 @@ public class QuestionOriginTests
             [SingleChoice(chapter)],
             QuestionId.New,
             AnswerOptionId.New).Value.ShouldHaveSingleItem();
-        version.ApproveQuestion(drafted, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.ReplaceChapter(TextChapter(chapter, "Geändert"), Author).IsSuccess.ShouldBeTrue();
+        (version.ApproveQuestion(drafted, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.ReplaceChapter(TextChapter(chapter, "Geändert"), Author) is Unit).ShouldBeTrue();
         version.Questions.ShouldHaveSingleItem().Review.ShouldBe(ReviewState.Unreviewed);
 
         var applied = version.ApplyAiTestDraft([MultipleChoice(chapter)], QuestionId.New, AnswerOptionId.New);
@@ -230,9 +230,9 @@ public class QuestionOriginTests
             [SingleChoice(chapter)],
             QuestionId.New,
             AnswerOptionId.New).Value.ShouldHaveSingleItem();
-        version.ApproveQuestion(drafted, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        (version.ApproveQuestion(drafted, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
 
-        version.EditQuestion(drafted, MultipleChoice(chapter), Author, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        (version.EditQuestion(drafted, MultipleChoice(chapter), Author, AnswerOptionId.New) is Unit).ShouldBeTrue();
 
         var question = version.Questions.ShouldHaveSingleItem();
         question.Review.ShouldBe(ReviewState.Unreviewed);
@@ -245,18 +245,18 @@ public class QuestionOriginTests
     public void Drafting_the_next_version_keeps_each_question_s_edit_and_approval_history()
     {
         var version = DraftWithChapter(out var chapter);
-        version.SetBlueprint(
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(2), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
         List<QuestionId> drafted = [.. version.ApplyAiTestDraft(
             [SingleChoice(chapter), SingleChoice(chapter)],
             QuestionId.New,
             AnswerOptionId.New).Value];
-        version.EditQuestion(drafted[0], SingleChoice(chapter), Author, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        (version.EditQuestion(drafted[0], SingleChoice(chapter), Author, AnswerOptionId.New) is Unit).ShouldBeTrue();
         drafted.ForEach(id => version.ApproveQuestion(id, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue());
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
-        version.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
+        (version.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
 
         var next = version.DraftNext(
             CourseVersionId.New(),
@@ -275,7 +275,7 @@ public class QuestionOriginTests
         var version = DraftWithChapter(out var chapter);
         for (var index = 0; index < QuestionCount.Maximum; index++)
         {
-            version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+            (version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New) is QuestionId).ShouldBeTrue();
         }
 
         var refused = version.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New);
@@ -290,19 +290,19 @@ public class QuestionOriginTests
     private static CourseVersion PublishedWithAHandWrittenAndAnAiDraftedQuestion()
     {
         var version = DraftWithChapter(out var chapter);
-        version.SetBlueprint(
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(2), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
         var handWritten = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        version.ApproveQuestion(handWritten, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        (version.ApproveQuestion(handWritten, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         var drafted = version.ApplyAiTestDraft(
             [MultipleChoice(chapter)],
             QuestionId.New,
             AnswerOptionId.New).Value.ShouldHaveSingleItem();
-        version.ApproveQuestion(drafted, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
-        version.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
+        (version.ApproveQuestion(drafted, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
+        (version.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
         return version;
     }
 

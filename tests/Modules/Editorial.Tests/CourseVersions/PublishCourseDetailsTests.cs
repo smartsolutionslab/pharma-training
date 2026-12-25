@@ -43,7 +43,7 @@ public class PublishCourseDetailsTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
+        (published is Unit).ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
         store.Published.Where(announced => announced is not CourseContentIndexRequestedV1).Select(announced => announced.GetType()).ShouldBe(
         [
             typeof(CourseVersionPublishedV3),
@@ -80,7 +80,7 @@ public class PublishCourseDetailsTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
+        (published is Unit).ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
         urls.ReadsBesideContent.ShouldHaveSingleItem().Headers.ShouldBe(BlobReadHeaders.Attachment(contentType));
         urls.ReadsBesideContent.ShouldHaveSingleItem().Name.ShouldBe(BlobName.From(thumbnail.Value));
         store.Published.OfType<CourseThumbnailReleasedV1>().ShouldHaveSingleItem().Type.ShouldBe(type);
@@ -90,12 +90,12 @@ public class PublishCourseDetailsTests
     public async Task A_version_with_files_and_a_thumbnail_releases_its_files_before_its_thumbnail()
     {
         var version = DraftWithChapter(out var text);
-        version.AddChapter(Chapter.OfPdf(
+        (version.AddChapter(Chapter.OfPdf(
             ChapterId.New(),
             ChapterTitle.From("Merkblatt"),
             BlobReference.From($"course-versions/{version.Id.Value:D}/{Guid.CreateVersion7():D}.pdf"),
             PdfTextExtraction.NoText,
-            null)).IsSuccess.ShouldBeTrue();
+            null)) is ChapterId).ShouldBeTrue();
         ReadyWithDetails(version, text, ".png", out _);
         store.Stored.Add(version);
 
@@ -103,7 +103,7 @@ public class PublishCourseDetailsTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
+        (published is Unit).ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
         store.Published.Where(announced => announced is not CourseContentIndexRequestedV1).Select(announced => announced.GetType()).ShouldBe(
         [
             typeof(CourseVersionPublishedV3),
@@ -124,7 +124,7 @@ public class PublishCourseDetailsTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
+        (published is Unit).ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
         store.Published.Where(announced => announced is not CourseContentIndexRequestedV1).Select(announced => announced.GetType()).ShouldBe(
         [
             typeof(CourseVersionPublishedV3),
@@ -153,7 +153,7 @@ public class PublishCourseDetailsTests
             });
         var unitOfWork = Substitute.For<IEditorialUnitOfWork>();
         unitOfWork.When(work => work.PublishAsync(Arg.Any<IntegrationEvent>())).Do(_ => calls.Add("publish"));
-        unitOfWork.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Success(Unit.Value));
+        unitOfWork.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Unit.Value);
 
         var published = await new PublishCourseVersionHandler(
             store,
@@ -165,7 +165,7 @@ public class PublishCourseDetailsTests
             NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
+        (published is Unit).ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
         calls.ShouldBe(
             ["sign", "sign", "sign", "publish", "publish", "publish", "publish"],
             "the thumbnail's, the content's and the test definition's URLs, then V3, the test as V2, the thumbnail and the index request");
@@ -205,19 +205,19 @@ public class PublishCourseDetailsTests
         string? extension,
         out BlobReference? thumbnail)
     {
-        version.SetBlueprint(
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
         var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.Describe(CourseDescription.From(Text)).IsSuccess.ShouldBeTrue();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.Describe(CourseDescription.From(Text)) is Unit).ShouldBeTrue();
         thumbnail = extension is null ? null : CourseVersionThumbnailTests.ThumbnailOf(version, extension);
         if (thumbnail is not null)
         {
-            version.SetThumbnail(thumbnail).IsSuccess.ShouldBeTrue();
+            (version.SetThumbnail(thumbnail) is Unit).ShouldBeTrue();
         }
 
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
     }
 
     private PublishCourseVersionHandler Handler(ReviewSettings review) => new(

@@ -265,7 +265,7 @@ public class ThumbnailUploadsTests
             Version,
             TestContext.Current.CancellationToken);
 
-        accepted.IsSuccess.ShouldBeTrue(accepted.IsFailure ? $"{type}: {accepted.Error.Code}" : string.Empty);
+        (accepted is ThumbnailType).ShouldBeTrue(accepted.IsFailure ? $"{type}: {accepted.Error.Code}" : string.Empty);
         blobs.StartReads.ShouldBe(
             1,
             "what the uploader declared is not trusted: the module reads the blob's own leading bytes");
@@ -286,7 +286,7 @@ public class ThumbnailUploadsTests
             Version,
             TestContext.Current.CancellationToken);
 
-        accepted.IsSuccess.ShouldBeTrue(accepted.IsFailure ? accepted.Error.Code : string.Empty);
+        (accepted is ThumbnailType).ShouldBeTrue(accepted.IsFailure ? accepted.Error.Code : string.Empty);
     }
 
     [Fact]

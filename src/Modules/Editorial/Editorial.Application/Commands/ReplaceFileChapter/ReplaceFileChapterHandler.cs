@@ -34,13 +34,13 @@ public sealed class ReplaceFileChapterHandler(
         // The version and the chapter are checked before the storage is asked, in the order ReplaceChapter checks them:
         // a version that is no draft, then a chapter it does not hold.
         var accepts = version.AcceptsUploads();
-        if (accepts.IsFailure) return Failure(CourseVersionFailures.From(accepts.Error));
+        if (accepts is DomainError acceptsError) return CourseVersionFailures.From(acceptsError);
 
         if (version.Chapters.SingleOrDefault(chapter => chapter.Id == command.Chapter) is not { } current)
         {
-            return Failure(CourseVersionFailures.From(CourseVersionErrors.ChapterNotFound(
+            return CourseVersionFailures.From(CourseVersionErrors.ChapterNotFound(
                 command.Version,
-                command.Chapter)));
+                command.Chapter));
         }
 
         // A chapter that keeps its file of the same kind needs no new upload: a chapter copied into this version names
@@ -54,7 +54,7 @@ public sealed class ReplaceFileChapterHandler(
         {
             // A file another chapter of the version holds is in use before the storage is asked about it.
             var free = version.AcceptsFile(command.Chapter, command.File);
-            if (free.IsFailure) return Failure(CourseVersionFailures.From(free.Error));
+            if (free is DomainError freeError) return CourseVersionFailures.From(freeError);
 
             var accepted = await ChapterUploads.AcceptAsync(
                 blobs,
@@ -62,13 +62,13 @@ public sealed class ReplaceFileChapterHandler(
                 command.Version,
                 command.Kind,
                 cancellationToken);
-            if (accepted.IsFailure) return Failure(accepted.Error);
+            if (accepted is ApiError acceptedError) return acceptedError;
 
             // A new PDF's text is read now, from the file just accepted, and saved with the chapter (ADR 0008 D11).
             if (command.Kind == ChapterKind.Pdf)
             {
                 var extracted = await PdfChapterTexts.ExtractAsync(blobs, extractor, accepted.Value, cancellationToken);
-                if (extracted.IsFailure) return Failure(extracted.Error);
+                if (extracted is ApiError extractedError) return extractedError;
 
                 text = extracted.Value;
             }

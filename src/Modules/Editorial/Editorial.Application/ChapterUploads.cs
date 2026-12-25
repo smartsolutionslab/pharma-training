@@ -119,7 +119,7 @@ public static class ChapterUploads
     {
         Ensure.That(blobs).IsNotNull();
 
-        if (!IsIssuedFor(file, version, kind)) return Failure(CourseVersionFailures.InvalidChapterFile());
+        if (!IsIssuedFor(file, version, kind)) return CourseVersionFailures.InvalidChapterFile();
 
         var expected = new ExpectedUpload(
             ContentTypeOf(kind),

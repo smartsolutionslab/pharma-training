@@ -351,7 +351,7 @@ public class CommitLostRaceTests
     {
         await using var services = OutboxFailingWith(failure: null);
 
-        (await UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
+        ((await UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken)) is Unit).ShouldBeTrue();
 
         var outbox = services.GetRequiredService<IDbContextOutbox<EditorialDbContext>>();
         await outbox.Received(1).FlushOutgoingMessagesAsync();
@@ -378,7 +378,7 @@ public class CommitLostRaceTests
             scraper);
         var outbox = services.GetRequiredService<IDbContextOutbox<EditorialDbContext>>();
 
-        (await UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
+        ((await UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken)) is Unit).ShouldBeTrue();
 
         saves.ShouldBe(["scraped", "saved"]);
         await scraper.Received(1).ScrapeEvents(outbox.DbContext, (MessageContext)outbox);
@@ -406,7 +406,7 @@ public class CommitLostRaceTests
         string expected,
         Result<Unit, LostRace> saved)
     {
-        saved.IsFailure.ShouldBeTrue("the save answered as committed");
+        (saved is LostRace).ShouldBeTrue("the save answered as committed");
         var lostTo = saved.Error switch
         {
             SaveDeadlocked => Deadlock,

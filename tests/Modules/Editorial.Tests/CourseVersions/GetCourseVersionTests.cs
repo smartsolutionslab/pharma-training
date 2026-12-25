@@ -16,8 +16,8 @@ public class GetCourseVersionTests
         var store = new InMemoryCourseVersionStore();
         var version = DraftWithChapter(out var first);
         var second = ChapterId.New();
-        version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")).IsSuccess.ShouldBeTrue();
-        version.ReorderChapters([second, first]).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
+        (version.ReorderChapters([second, first]) is Unit).ShouldBeTrue();
         store.Stored.Add(version);
 
         var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());

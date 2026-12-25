@@ -46,15 +46,15 @@ public static class CourseVersionChanges
             Ensure.That(change).IsNotNull();
 
             var found = await versions.FindForUpdateAsync(id, cancellationToken);
-            if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(id.Value));
+            if (!found.HasValue) return CourseVersionFailures.NotFound(id.Value);
 
             var changed = await change(found.Value);
-            if (changed.IsFailure) return Failure(changed.Error);
+            if (changed.IsFailure) return changed.Error;
 
             var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-            if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, id.Value));
+            if (saved.IsFailure) return CourseVersionFailures.LostRace(saved.Error, id.Value);
 
-            return Success(changed.Value);
+            return changed.Value;
         }
     }
 }

@@ -28,9 +28,9 @@ public sealed class ApplyAiTestDraftHandler(
             command.Version,
             version => ApplyAsync(version, cancellationToken),
             cancellationToken);
-        if (applied.IsFailure) return Failure(applied.Error);
+        if (applied is ApiError error) return error;
 
-        return Success(applied.Value.ToDto());
+        return applied.Value.ToDto();
     }
 
     private async Task<Result<AppliedTestDraft, ApiError>> ApplyAsync(
@@ -38,15 +38,15 @@ public sealed class ApplyAiTestDraftHandler(
         CancellationToken cancellationToken)
     {
         var draft = await TestDrafter.DraftAsync(model, version, cancellationToken);
-        if (draft.IsFailure) return Failure(draft.Error);
+        if (draft is ApiError error) return error;
 
         var applied = version.ApplyAiTestDraft(draft.Value.Questions, QuestionId.New, AnswerOptionId.New);
-        if (applied.IsFailure) return Failure(CourseVersionFailures.From(applied.Error));
+        if (applied.IsFailure) return CourseVersionFailures.From(applied.Error);
 
         var appliedTestDraft = new AppliedTestDraft(
             applied.Value,
             draft.Value.LeftOutChapters,
             draft.Value.TruncatedChapters);
-        return Success(appliedTestDraft);
+        return appliedTestDraft;
     }
 }

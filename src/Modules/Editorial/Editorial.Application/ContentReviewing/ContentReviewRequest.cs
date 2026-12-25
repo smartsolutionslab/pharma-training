@@ -29,18 +29,18 @@ public sealed record ContentReviewRequest(
         Ensure.That(version).IsNotNull();
 
         var selection = ChapterTexts.Select(version);
-        if (selection.Texts.Count == 0) return Failure(ContentReviewFailures.NoTextChapters());
+        if (selection.Texts.Count == 0) return ContentReviewFailures.NoTextChapters();
 
         // Only the text chapters' titles are fixed; a PDF's share pays for its own title (ADR 0009 D4, unlike 0008 D6).
         var fixedCharacters = ChapterTexts.FixedCharacters(selection, PdfTitles.PaidFromTheirPdfsShare);
-        if (fixedCharacters > MaxCharacters) return Failure(ContentReviewFailures.TooMuchContent());
+        if (fixedCharacters > MaxCharacters) return ContentReviewFailures.TooMuchContent();
 
         var sent = ChapterTexts.Excerpt(
             version,
             selection,
             MaxCharacters - fixedCharacters,
             PdfTitles.PaidFromTheirPdfsShare);
-        if (sent.Texts.Count == 0) return Failure(ContentReviewFailures.NoTextChapters());
+        if (sent.Texts.Count == 0) return ContentReviewFailures.NoTextChapters();
 
         List<ContentReviewChapter> chapters = [];
         foreach (var (id, title, kind, text) in sent.Texts)
@@ -49,6 +49,6 @@ public sealed record ContentReviewRequest(
             chapters.Add(new ContentReviewChapter(chapters.Count + 1, id, title, source, text));
         }
 
-        return Success(new ContentReviewRequest(chapters, sent.LeftOutChapters, sent.TruncatedChapters));
+        return new ContentReviewRequest(chapters, sent.LeftOutChapters, sent.TruncatedChapters);
     }
 }

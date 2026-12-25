@@ -12,6 +12,6 @@ public sealed class CanEditHandler : IQueryHandler<CanEdit, Result<PermissionDto
     {
         Ensure.That(query).IsNotNull();
 
-        return Task.FromResult<Result<PermissionDto, ApiError>>(Success(EditorialPolicyNames.Edit.ToDto()));
+        return Task.FromResult<Result<PermissionDto, ApiError>>(EditorialPolicyNames.Edit.ToDto());
     }
 }

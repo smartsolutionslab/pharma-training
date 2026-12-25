@@ -18,7 +18,7 @@ public class ApprovalReviewerNameTests
     {
         var version = DraftWithQuestion(out _, out var id);
 
-        version.ApproveQuestion(id, Reviewer, ReviewersName, Now).IsSuccess.ShouldBeTrue();
+        (version.ApproveQuestion(id, Reviewer, ReviewersName, Now) is Unit).ShouldBeTrue();
 
         var question = version.Questions.ShouldHaveSingleItem();
         question.Review.ShouldBe(ReviewState.Approved);
@@ -34,7 +34,7 @@ public class ApprovalReviewerNameTests
 
         var approved = version.ApproveQuestion(id, Reviewer, ReviewersName, Later);
 
-        approved.IsFailure.ShouldBeTrue("an approved question was approved again");
+        (approved is DomainError).ShouldBeTrue("an approved question was approved again");
         approved.Error.Code.ShouldBe("editorial.question-already-approved");
         var question = version.Questions.ShouldHaveSingleItem();
         question.ReviewedBy.ShouldBe(Author);
@@ -48,7 +48,7 @@ public class ApprovalReviewerNameTests
         var version = DraftWithApprovedQuestion(out var chapter, out var id);
         version.Questions.ShouldHaveSingleItem().ReviewedByName.ShouldBe(AuthorsName);
 
-        version.EditQuestion(id, MultipleChoice(chapter), Author, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        (version.EditQuestion(id, MultipleChoice(chapter), Author, AnswerOptionId.New) is Unit).ShouldBeTrue();
 
         var question = version.Questions.ShouldHaveSingleItem();
         question.Review.ShouldBe(ReviewState.Unreviewed);
@@ -62,13 +62,13 @@ public class ApprovalReviewerNameTests
     {
         var version = DraftWithApprovedQuestion(out var changed, out var aboutChanged);
         var kept = ChapterId.New();
-        version.AddChapter(TextChapter(kept, "Flächendesinfektion", "Wischen.")).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(TextChapter(kept, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
         var aboutKept = version.AddQuestion(QuestionId.New(), MultipleChoice(kept), AnswerOptionId.New).Value;
-        version.ApproveQuestion(aboutKept, Reviewer, ReviewersName, Later).IsSuccess.ShouldBeTrue();
+        (version.ApproveQuestion(aboutKept, Reviewer, ReviewersName, Later) is Unit).ShouldBeTrue();
 
-        version.ReplaceChapter(
+        (version.ReplaceChapter(
             TextChapter(changed, "Händehygiene, überarbeitet", "Neu."),
-            Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
 
         var sentBack = version.Questions.Single(question => question.Id == aboutChanged);
         sentBack.Review.ShouldBe(ReviewState.Unreviewed);
@@ -84,7 +84,7 @@ public class ApprovalReviewerNameTests
     public void The_next_version_copies_each_questions_reviewer_name_and_time_unchanged()
     {
         var published = InReviewWithASecondApprover(Approver);
-        published.Publish(Reviewer, ReviewPolicy.FourEyes, Later).IsSuccess.ShouldBeTrue();
+        (published.Publish(Reviewer, ReviewPolicy.FourEyes, Later) is Unit).ShouldBeTrue();
 
         var next = published.DraftNext(
             CourseVersionId.New(),
@@ -102,10 +102,10 @@ public class ApprovalReviewerNameTests
     public void Applying_an_ai_test_draft_keeps_the_reviewers_name_of_an_approved_question()
     {
         var version = DraftWithQuestion(out var chapter, out var approved);
-        version.SetBlueprint(
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(3), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
-        version.ApproveQuestion(approved, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
+        (version.ApproveQuestion(approved, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
 
         version.ApplyAiTestDraft(
             [SingleChoice(chapter), SingleChoice(chapter)],

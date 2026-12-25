@@ -65,7 +65,7 @@ public sealed partial class BoundedPdfTextExtractor : IPdfTextExtractor, IDispos
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
-                return Failure(new PdfReadersBusy(time.GetUtcNow() + RetryAfter));
+                return new PdfReadersBusy(time.GetUtcNow() + RetryAfter);
             }
         }
 
@@ -84,7 +84,7 @@ public sealed partial class BoundedPdfTextExtractor : IPdfTextExtractor, IDispos
         if (!pdf.HasValue)
         {
             Release();
-            return Success(NoText);
+            return NoText;
         }
 
         var parse = new Read(this, pdf.Value, cancellationToken);
@@ -93,10 +93,10 @@ public sealed partial class BoundedPdfTextExtractor : IPdfTextExtractor, IDispos
         if (text is null)
         {
             Abandoned(logger, limits.Timeout);
-            return Success(NoText);
+            return NoText;
         }
 
-        return Success(text);
+        return text;
     }
 
     public void Dispose()

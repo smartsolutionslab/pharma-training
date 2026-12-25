@@ -13,21 +13,21 @@ public sealed class ListCourseVersionReturnsHandler(ICourseVersionStore versions
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Version == Guid.Empty) return Failure(CourseVersionFailures.NotFound(query.Version));
+        if (query.Version == Guid.Empty) return CourseVersionFailures.NotFound(query.Version);
 
         var found = await versions.ListReturnsAsync(
             CourseVersionId.From(query.Version),
             query.Page,
             query.PageSize,
             cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(query.Version));
+        if (found is not { } foundValue) return CourseVersionFailures.NotFound(query.Version);
 
-        var page = found.Value;
+        var page = foundValue;
         var pagedResult = new PagedResult<EditorialCourseVersionReturnDto>(
             [.. page.Items.Select(record => record.ToDto())],
             page.TotalCount,
             page.Page,
             page.PageSize);
-        return Success(pagedResult);
+        return pagedResult;
     }
 }

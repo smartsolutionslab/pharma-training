@@ -38,10 +38,10 @@ public static class PdfChapterTexts
                 return Option<ReadOnlyMemory<byte>>.Some(content);
             },
             cancellationToken);
-        if (extracted.IsFailure) return Failure(PdfTextFailures.From(extracted.Error));
+        if (extracted is PdfReadersBusy error) return PdfTextFailures.From(error);
 
-        if (replaced) return Failure(CourseVersionFailures.UploadNotAccepted());
+        if (replaced) return CourseVersionFailures.UploadNotAccepted();
 
-        return Success(extracted.Value);
+        return extracted.Value;
     }
 }

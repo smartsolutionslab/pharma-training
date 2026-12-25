@@ -47,7 +47,7 @@ public class BlueprintApprovalResetTests
 
         var set = version.SetBlueprint(Blueprint(10, 81, 12), Author);
 
-        set.IsSuccess.ShouldBeTrue();
+        (set is Unit).ShouldBeTrue();
         version.Questions.Select(question => question.Id).ShouldBe([human, drafted, unreviewed]);
         Contents(version).ShouldBe(before);
         ShouldAllBeUnreviewed(version);
@@ -62,7 +62,7 @@ public class BlueprintApprovalResetTests
 
         var set = version.SetBlueprint(Blueprint(10, 81, 12), Reviewer);
 
-        set.IsSuccess.ShouldBeTrue();
+        (set is Unit).ShouldBeTrue();
         ShouldAllBeUnreviewed(version);
         version.DomainEvents.Count.ShouldBe(eventsBefore.Count + 1);
         for (var index = 0; index < eventsBefore.Count; index++)
@@ -91,7 +91,7 @@ public class BlueprintApprovalResetTests
 
         var set = next.SetBlueprint(Blueprint(1, 81, 12), Author);
 
-        set.IsSuccess.ShouldBeTrue();
+        (set is Unit).ShouldBeTrue();
         ShouldAllBeUnreviewed(next);
     }
 
@@ -100,17 +100,17 @@ public class BlueprintApprovalResetTests
     {
         var version = ReadyToSubmit();
         var question = version.Questions.ShouldHaveSingleItem().Id;
-        version.SetBlueprint(Blueprint(1, 90, 12), Author).IsSuccess.ShouldBeTrue();
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        (version.SetBlueprint(Blueprint(1, 90, 12), Author) is Unit).ShouldBeTrue();
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
 
         var refused = version.Publish(Reviewer, ReviewPolicy.SingleEditor, Now);
 
-        refused.IsFailure.ShouldBeTrue("a version whose settings changed after its questions were approved was published unreviewed");
+        (refused is CourseVersionWorkflowError).ShouldBeTrue("a version whose settings changed after its questions were approved was published unreviewed");
         refused.Error.Value.ShouldBeOfType<QuestionNotApproved>().Code.ShouldBe("editorial.question-not-approved");
         version.Status.ShouldBe(CourseVersionStatus.InReview);
         Approve(version, question, Reviewer, ReviewersName);
-        version.Publish(Reviewer, ReviewPolicy.SingleEditor, Now).IsSuccess.ShouldBeTrue();
+        (version.Publish(Reviewer, ReviewPolicy.SingleEditor, Now) is Unit).ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Published);
     }
 
@@ -126,7 +126,7 @@ public class BlueprintApprovalResetTests
         same.ShouldNotBeSameAs(version.Blueprint);
         var set = version.SetBlueprint(same, Author);
 
-        set.IsSuccess.ShouldBeTrue();
+        (set is Unit).ShouldBeTrue();
         version.Blueprint.ShouldBe(TestBlueprint.Default);
         Approvals(version).ShouldBe(approvals);
         version.Questions.ShouldAllBe(question => question.Review == ReviewState.Approved);
@@ -150,7 +150,7 @@ public class BlueprintApprovalResetTests
 
         var set = version.SetBlueprint(same, Author);
 
-        set.IsFailure.ShouldBeTrue();
+        (set is DomainError).ShouldBeTrue();
         set.Error.ShouldBeOfType<NotADraft>().Code.ShouldBe("editorial.not-a-draft");
         Approvals(version).ShouldBe(approvals);
         version.Questions.ShouldAllBe(question => question.Review == ReviewState.Approved);
@@ -166,7 +166,7 @@ public class BlueprintApprovalResetTests
 
         var set = version.SetBlueprint(changed, Author);
 
-        set.IsSuccess.ShouldBeTrue();
+        (set is Unit).ShouldBeTrue();
         version.Blueprint.ShouldBe(changed);
         version.Questions.Count.ShouldBe(2);
         ShouldAllBeUnreviewed(version);

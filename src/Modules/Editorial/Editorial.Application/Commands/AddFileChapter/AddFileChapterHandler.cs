@@ -35,7 +35,7 @@ public sealed class AddFileChapterHandler(
         // of it already holds, needs no look at a blob.
         var chapter = ChapterId.New();
         var accepts = version.AcceptsFile(chapter, command.File);
-        if (accepts.IsFailure) return Failure(CourseVersionFailures.From(accepts.Error));
+        if (accepts is DomainError error) return CourseVersionFailures.From(error);
 
         var accepted = await ChapterUploads.AcceptAsync(
             blobs,
@@ -43,14 +43,14 @@ public sealed class AddFileChapterHandler(
             command.Version,
             command.Kind,
             cancellationToken);
-        if (accepted.IsFailure) return Failure(accepted.Error);
+        if (accepted is ApiError acceptedError) return acceptedError;
 
         // A PDF's text is read now, from the file just accepted, and saved with the chapter (ADR 0008 D11).
         PdfChapterText? text = null;
         if (command.Kind == ChapterKind.Pdf)
         {
             var extracted = await PdfChapterTexts.ExtractAsync(blobs, extractor, accepted.Value, cancellationToken);
-            if (extracted.IsFailure) return Failure(extracted.Error);
+            if (extracted is ApiError extractedError) return extractedError;
 
             text = extracted.Value;
         }
@@ -61,8 +61,8 @@ public sealed class AddFileChapterHandler(
             command.File,
             command.Duration,
             text));
-        if (changed.IsFailure) return Failure(CourseVersionFailures.From(changed.Error));
+        if (changed is DomainError changedError) return CourseVersionFailures.From(changedError);
 
-        return Success(changed.Value.Value);
+        return changed.Value.Value;
     }
 }

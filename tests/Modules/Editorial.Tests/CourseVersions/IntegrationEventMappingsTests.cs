@@ -350,21 +350,21 @@ public class IntegrationEventMappingsTests
             CourseId.New(),
             CourseTitle.From("Kühlkette 2027"),
             Author);
-        version.AddChapter(Chapter.OfText(
+        (version.AddChapter(Chapter.OfText(
             ChapterId.New(),
             ChapterTitle.From("Grundlagen"),
-            MarkdownText.From("# Grundlagen"))).IsSuccess.ShouldBeTrue();
+            MarkdownText.From("# Grundlagen"))) is ChapterId).ShouldBeTrue();
         pdfs = [];
         for (var index = 0; index < count; index++)
         {
             var pdf = ChapterId.New();
             pdfs.Add(pdf);
-            version.AddChapter(Chapter.OfPdf(
+            (version.AddChapter(Chapter.OfPdf(
                 pdf,
                 ChapterTitle.From($"Merkblatt {index + 1}"),
                 BlobReference.From($"course-versions/{version.Id.Value:D}/{pdf.Value:D}.pdf"),
                 PdfTextExtraction.NoText,
-                null)).IsSuccess.ShouldBeTrue();
+                null)) is ChapterId).ShouldBeTrue();
         }
 
         return version;
@@ -392,24 +392,24 @@ public class IntegrationEventMappingsTests
         text = ChapterId.New();
         pdf = ChapterId.New();
         video = ChapterId.New();
-        version.AddChapter(Chapter.OfText(
+        (version.AddChapter(Chapter.OfText(
             text,
             ChapterTitle.From("Grundlagen"),
-            MarkdownText.From("# Grundlagen"))).IsSuccess.ShouldBeTrue();
-        version.AddChapter(Chapter.OfPdf(
+            MarkdownText.From("# Grundlagen"))) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Merkblatt"),
             BlobReference.From("courses/kuehlkette/merkblatt.pdf"),
             PdfTextExtraction.NoText,
-            null)).IsSuccess.ShouldBeTrue();
-        version.AddChapter(Chapter.OfVideo(
+            null)) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(Chapter.OfVideo(
             video,
             ChapterTitle.From("Praxis"),
             BlobReference.From("courses/kuehlkette/praxis.mp4"),
-            VideoDuration.From(754))).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(
+            VideoDuration.From(754))) is ChapterId).ShouldBeTrue();
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(2), ScorePercent.From(70), RecurrenceInterval.From(24)),
-            Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
 
         var temperature = version.AddQuestion(
             QuestionId.New(),
@@ -430,11 +430,11 @@ public class IntegrationEventMappingsTests
                 ("Lagerung", true),
                 ("Verkaufsraum", false)),
             AnswerOptionId.New).Value;
-        version.ApproveQuestion(temperature, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.ApproveQuestion(chain, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
-        version.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
+        (version.ApproveQuestion(temperature, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.ApproveQuestion(chain, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
+        (version.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
         return version;
     }
 

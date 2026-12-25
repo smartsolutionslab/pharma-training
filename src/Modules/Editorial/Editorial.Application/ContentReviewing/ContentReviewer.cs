@@ -81,17 +81,17 @@ public static class ContentReviewer
         Ensure.That(version).IsNotNull();
 
         var request = ContentReviewRequest.For(version);
-        if (request.IsFailure) return Failure(request.Error);
+        if (request is ApiError error) return error;
 
         var answer = await AskAsync(model, request.Value, cancellationToken);
-        if (answer.IsFailure) return Failure(answer.Error);
+        if (answer is ApiError answerError) return answerError;
 
         return answer.Value.ToReview(request.Value);
     }
 
     private static Result<ContentReviewAnswer, ApiError> Read(string text)
     {
-        Option<ContentReviewAnswer> answer;
+        ContentReviewAnswer? answer;
         try
         {
             answer = ModelAnswers.Read<ContentReviewAnswer>(text, AnswerJson, IsWhole);
@@ -104,12 +104,12 @@ public static class ContentReviewer
 
         if (!answer.HasValue) return Unreadable();
 
-        return Success(answer.Value);
+        return answer.Value;
     }
 
     /// <summary>No hint of the answer is null.</summary>
     private static bool IsWhole(ContentReviewAnswer answer) => !answer.Hints.Any(hint => hint is null);
 
     private static Result<ContentReviewAnswer, ApiError> Unreadable() =>
-        Failure(ContentReviewFailures.Malformed(ContentReviewDefect.Unreadable));
+        ContentReviewFailures.Malformed(ContentReviewDefect.Unreadable);
 }

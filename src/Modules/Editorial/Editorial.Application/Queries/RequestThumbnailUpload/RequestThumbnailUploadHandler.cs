@@ -19,7 +19,7 @@ public sealed class RequestThumbnailUploadHandler(
     {
         Ensure.That(query).IsNotNull();
 
-        if (!Enum.IsDefined(query.Type)) return Failure(CourseVersionFailures.InvalidThumbnailType());
+        if (!Enum.IsDefined(query.Type)) return CourseVersionFailures.InvalidThumbnailType();
 
         var signed = await IssuedUploads.SignForDraftAsync(
             versions,
@@ -27,12 +27,12 @@ public sealed class RequestThumbnailUploadHandler(
             query.Version,
             version => ThumbnailUploads.NameFor(version, query.Type),
             cancellationToken);
-        if (signed.IsFailure) return Failure(signed.Error);
+        if (signed is ApiError error) return error;
 
-        return Success(new ThumbnailUpload(
+        return new ThumbnailUpload(
             signed.Value.Name,
             signed.Value.Url,
             ThumbnailUploads.ContentTypeOf(query.Type),
-            ThumbnailUploads.MaxBytes).ToDto());
+            ThumbnailUploads.MaxBytes).ToDto();
     }
 }

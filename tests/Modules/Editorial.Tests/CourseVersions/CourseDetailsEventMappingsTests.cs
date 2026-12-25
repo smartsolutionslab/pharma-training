@@ -24,7 +24,7 @@ public class CourseDetailsEventMappingsTests
     {
         var version = Draft();
         var thumbnail = CourseVersionThumbnailTests.ThumbnailOf(version, extension);
-        version.SetThumbnail(thumbnail).IsSuccess.ShouldBeTrue();
+        (version.SetThumbnail(thumbnail) is Unit).ShouldBeTrue();
         var url = new BlobUrl(new Uri($"https://blobs.example/editorial/{thumbnail.Value}?sp=r&sig=fake"), ExpiresAt);
 
         var released = version.ToCourseThumbnailReleasedV1(url);

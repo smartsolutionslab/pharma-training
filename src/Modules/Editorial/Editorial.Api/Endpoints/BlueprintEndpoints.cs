@@ -37,7 +37,7 @@ public sealed class BlueprintEndpoints : IEndpoint
                 }
 
                 var blueprint = Blueprint(request);
-                if (blueprint.IsFailure) return Result<Unit, ApiError>.Failure(blueprint.Error).ToHttpResult();
+                if (blueprint is ApiError error) return Result<Unit, ApiError>.Failure(error).ToHttpResult();
 
                 return (await dispatcher.SendAsync(
                     new SetTestBlueprint(id.ToCourseVersionId(), blueprint.Value, editor.Value),
@@ -48,11 +48,11 @@ public sealed class BlueprintEndpoints : IEndpoint
     /// <summary>The blueprint the caller sent, as values, or the first of its values out of range or missing, or what the blueprint refuses.</summary>
     private static Result<TestBlueprint, ApiError> Blueprint(EditorialBlueprintRequest request)
     {
-        if (!request.TryToQuestionCount(out var count)) return Failure(CourseVersionFailures.InvalidQuestionCount());
+        if (!request.TryToQuestionCount(out var count)) return CourseVersionFailures.InvalidQuestionCount();
 
-        if (!request.TryToScorePercent(out var score)) return Failure(CourseVersionFailures.InvalidPassingScore());
+        if (!request.TryToScorePercent(out var score)) return CourseVersionFailures.InvalidPassingScore();
 
-        if (!request.TryToRecurrenceInterval(out var validity)) return Failure(CourseVersionFailures.InvalidValidity());
+        if (!request.TryToRecurrenceInterval(out var validity)) return CourseVersionFailures.InvalidValidity();
 
         // The domain decides how few questions a test may have.
         return TestBlueprint.TryCreate(count, score, validity).MapError(CourseVersionFailures.From);

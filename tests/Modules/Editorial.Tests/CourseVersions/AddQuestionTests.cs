@@ -19,7 +19,7 @@ public class AddQuestionTests
             new AddQuestion(version.Id, MultipleChoice(chapter)),
             TestContext.Current.CancellationToken);
 
-        added.IsSuccess.ShouldBeTrue();
+        (added is Guid).ShouldBeTrue();
         var question = version.Questions.ShouldHaveSingleItem();
         question.Id.Value.ShouldBe(added.Value);
         question.Text.ShouldBe(QuestionText.From("Welche Flächen werden desinfiziert?"));
@@ -63,7 +63,7 @@ public class AddQuestionTests
             new AddQuestion(version.Id, TwoCorrectSingleChoice(chapter)),
             TestContext.Current.CancellationToken);
 
-        added.IsSuccess.ShouldBeTrue();
+        (added is Guid).ShouldBeTrue();
         version.Questions.ShouldHaveSingleItem().Review.ShouldBe(ReviewState.Unreviewed);
         store.Commits.ShouldBe(1);
     }

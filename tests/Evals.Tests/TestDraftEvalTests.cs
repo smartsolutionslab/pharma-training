@@ -221,7 +221,7 @@ public sealed partial class TestDraftEvalTests : IDisposable
         {
             var request = TestDraftRequest.For(TestDraftExamples.Version(example));
 
-            request.IsSuccess.ShouldBeTrue(request.IsFailure ? $"{example.Input}: {request.Error.Code}" : example.Input);
+            (request is TestDraftRequest).ShouldBeTrue(request.IsFailure ? $"{example.Input}: {request.Error.Code}" : example.Input);
         }
     }
 

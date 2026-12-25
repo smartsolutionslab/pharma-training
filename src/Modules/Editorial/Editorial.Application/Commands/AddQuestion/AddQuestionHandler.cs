@@ -22,8 +22,8 @@ public sealed class AddQuestionHandler(
                 .AddQuestion(QuestionId.New(), command.Draft, AnswerOptionId.New)
                 .MapError(error => CourseVersionFailures.From(error)),
             cancellationToken);
-        if (added.IsFailure) return Failure(added.Error);
+        if (added is ApiError addedError) return addedError;
 
-        return Success(added.Value.Value);
+        return added.Value.Value;
     }
 }

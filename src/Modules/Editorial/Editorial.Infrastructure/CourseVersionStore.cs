@@ -17,7 +17,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
 
     public void AddReturn(CourseVersionReturn record) => context.Add(record);
 
-    public async Task<Option<PagedResult<CourseVersionReturn>>> ListReturnsAsync(
+    public async Task<PagedResult<CourseVersionReturn>?> ListReturnsAsync(
         CourseVersionId version,
         Page page,
         PageSize pageSize,
@@ -28,7 +28,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
 
         if (!await context.Set<CourseVersion>().AnyAsync(stored => stored.Id == version, cancellationToken))
         {
-            return Option<PagedResult<CourseVersionReturn>>.None;
+            return null;
         }
 
         var returns = context.Set<CourseVersionReturn>().AsNoTracking().Where(record => record.Version == version);
@@ -44,7 +44,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
             total,
             page.Value,
             pageSize.Value);
-        return Option<PagedResult<CourseVersionReturn>>.Some(pagedResult);
+        return pagedResult;
     }
 
     /// <summary>
@@ -66,7 +66,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
         CancellationToken cancellationToken) =>
         FindInOneSnapshotAsync(WithContent(), id, cancellationToken);
 
-    public async Task<Option<CourseVersionId>> FindByNumberAsync(
+    public async Task<CourseVersionId?> FindByNumberAsync(
         CourseId course,
         VersionNumber number,
         CancellationToken cancellationToken) =>
@@ -75,8 +75,8 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
             .Where(version => version.Course == course && version.Number == number)
             .Select(version => version.Id)
             .SingleOrDefaultAsync(cancellationToken) is { } stored
-            ? Option<CourseVersionId>.Some(stored)
-            : Option<CourseVersionId>.None;
+            ? stored
+            : null;
 
     public async Task<PagedResult<CourseVersion>> ListAsync(
         CourseVersionStatus? status,

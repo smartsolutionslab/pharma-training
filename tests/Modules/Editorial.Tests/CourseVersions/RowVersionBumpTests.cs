@@ -31,7 +31,7 @@ public sealed class RowVersionBumpTests : IDisposable
     {
         var version = DraftWithChapter(out var chapter);
         context.Attach(version);
-        version.RemoveChapter(chapter).IsSuccess.ShouldBeTrue();
+        (version.RemoveChapter(chapter) is Unit).ShouldBeTrue();
 
         await BumpAsync();
 
@@ -43,7 +43,7 @@ public sealed class RowVersionBumpTests : IDisposable
     {
         var version = DraftWithChapter(out _);
         context.Attach(version);
-        version.AddChapter(TextChapter(ChapterId.New())).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(TextChapter(ChapterId.New())) is ChapterId).ShouldBeTrue();
 
         await BumpAsync();
 
@@ -95,7 +95,7 @@ public sealed class RowVersionBumpTests : IDisposable
     {
         var version = DraftWithChapter(out var chapter);
         context.Attach(version);
-        version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        (version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New) is QuestionId).ShouldBeTrue();
 
         await BumpAsync();
 
@@ -107,7 +107,7 @@ public sealed class RowVersionBumpTests : IDisposable
     {
         var version = DraftWithApprovedQuestion(out var chapter, out var question);
         context.Attach(version);
-        version.EditQuestion(question, MultipleChoice(chapter), Author, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        (version.EditQuestion(question, MultipleChoice(chapter), Author, AnswerOptionId.New) is Unit).ShouldBeTrue();
 
         await BumpAsync();
 
@@ -119,7 +119,7 @@ public sealed class RowVersionBumpTests : IDisposable
     {
         var version = DraftWithQuestion(out _, out var question);
         context.Attach(version);
-        version.ApproveQuestion(question, Reviewer, ReviewersName, Now).IsSuccess.ShouldBeTrue();
+        (version.ApproveQuestion(question, Reviewer, ReviewersName, Now) is Unit).ShouldBeTrue();
 
         await BumpAsync();
 
@@ -131,7 +131,7 @@ public sealed class RowVersionBumpTests : IDisposable
     {
         var version = DraftWithQuestion(out _, out var question);
         context.Attach(version);
-        version.RemoveQuestion(question).IsSuccess.ShouldBeTrue();
+        (version.RemoveQuestion(question) is Unit).ShouldBeTrue();
 
         await BumpAsync();
 

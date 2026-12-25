@@ -15,14 +15,14 @@ public class ReplaceTextChapterTests
         var store = new InMemoryCourseVersionStore();
         var version = DraftWithChapter(out var first);
         var second = ChapterId.New();
-        version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
         store.Stored.Add(version);
 
         var replaced = await Handler(store).HandleAsync(
             Command(version.Id, first),
             TestContext.Current.CancellationToken);
 
-        replaced.IsSuccess.ShouldBeTrue();
+        (replaced is Unit).ShouldBeTrue();
         version.Chapters.Select(chapter => chapter.Id).ShouldBe([first, second]);
         version.Chapters[0].Title.ShouldBe(ChapterTitle.From("Händehygiene, überarbeitet"));
         version.Chapters[0].Text.ShouldBe(MarkdownText.From("Neu: **vor** und nach …"));
@@ -92,7 +92,7 @@ public class ReplaceTextChapterTests
             Reviewer);
         var replaced = await Handler(store).HandleAsync(replaceTextChapter, TestContext.Current.CancellationToken);
 
-        replaced.IsSuccess.ShouldBeTrue();
+        (replaced is Unit).ShouldBeTrue();
         version.DomainEvents.OfType<QuestionApprovalsReset>().ShouldHaveSingleItem()
             .ShouldBe(new QuestionApprovalsReset(version.Id, Reviewer, ApprovalResetReason.ChapterReplaced));
         store.Commits.ShouldBe(1);

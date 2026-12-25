@@ -34,7 +34,7 @@ public class PdfChapterTextsTests
             blobs.Current(file),
             TestContext.Current.CancellationToken);
 
-        extracted.IsSuccess.ShouldBeTrue(extracted.IsFailure ? extracted.Error.Code : string.Empty);
+        (extracted is PdfChapterText).ShouldBeTrue(extracted.IsFailure ? extracted.Error.Code : string.Empty);
         extracted.Value.ShouldBe(outcome);
         blobs.ReadCounts.ShouldBe([content.Length], "one read of exactly the blob's length");
         reads.Read.ShouldHaveSingleItem().ShouldBe(content);
@@ -51,7 +51,7 @@ public class PdfChapterTextsTests
 
         var extracted = await PdfChapterTexts.ExtractAsync(blobs, reads, found, TestContext.Current.CancellationToken);
 
-        extracted.IsFailure.ShouldBeTrue();
+        (extracted is ApiError).ShouldBeTrue();
         extracted.Error.Code.ShouldBe("editorial.upload-not-accepted");
         extracted.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
         reads.Read.ShouldBeEmpty();
@@ -108,7 +108,7 @@ public class PdfChapterTextsTests
             blobs.Current(file),
             TestContext.Current.CancellationToken);
 
-        extracted.IsSuccess.ShouldBeTrue(extracted.IsFailure ? extracted.Error.Code : string.Empty);
+        (extracted is PdfChapterText).ShouldBeTrue(extracted.IsFailure ? extracted.Error.Code : string.Empty);
         extracted.Value.Extraction.ShouldBe(PdfTextExtraction.NoText);
         extracted.Value.Text.ShouldBeNull();
     }
@@ -127,7 +127,7 @@ public class PdfChapterTextsTests
             blobs.Current(file),
             TestContext.Current.CancellationToken);
 
-        extracted.IsFailure.ShouldBeTrue("busy readers refuse the PDF for now");
+        (extracted is ApiError).ShouldBeTrue("busy readers refuse the PDF for now");
         extracted.Error.Code.ShouldBe("editorial.pdf-readers-busy");
         extracted.Error.Status.ShouldBe(HttpStatusCode.TooManyRequests);
         extracted.Error.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(retryAt);

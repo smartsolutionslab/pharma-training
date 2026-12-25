@@ -41,7 +41,7 @@ public class AddFileChapterTests
             Command(version.Id, ChapterKind.Pdf, file),
             TestContext.Current.CancellationToken);
 
-        added.IsSuccess.ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
+        (added is Guid).ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
         version.Chapters.Select(chapter => chapter.Id.Value).ShouldBe([first.Value, added.Value]);
         var chapter = version.Chapters[1];
         chapter.Kind.ShouldBe(ChapterKind.Pdf);
@@ -64,7 +64,7 @@ public class AddFileChapterTests
             Command(version.Id, ChapterKind.Video, file, VideoDuration.From(90)),
             TestContext.Current.CancellationToken);
 
-        added.IsSuccess.ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
+        (added is Guid).ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
         var chapter = version.Chapters.ShouldHaveSingleItem();
         chapter.Id.Value.ShouldBe(added.Value);
         chapter.Kind.ShouldBe(ChapterKind.Video);
@@ -94,7 +94,7 @@ public class AddFileChapterTests
             Command(version.Id, kind, file, Duration(kind)),
             TestContext.Current.CancellationToken);
 
-        added.IsSuccess.ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
+        (added is Guid).ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
         version.Chapters.ShouldHaveSingleItem().File.ShouldBe(BlobReference.From(file));
     }
 
@@ -197,7 +197,7 @@ public class AddFileChapterTests
         var first = await Handler().HandleAsync(
             Command(version.Id, kind, file, Duration(kind)),
             TestContext.Current.CancellationToken);
-        first.IsSuccess.ShouldBeTrue(first.IsFailure ? first.Error.Code : string.Empty);
+        (first is Guid).ShouldBeTrue(first.IsFailure ? first.Error.Code : string.Empty);
 
         var second = await Handler().HandleAsync(
             Command(version.Id, kind, file, Duration(kind)),
@@ -333,7 +333,7 @@ public class AddFileChapterTests
         var version = Draft();
         var holder = ChapterId.New();
         var file = BlobReference.From(IssuedName(version.Id, extension));
-        version.AddChapter(FileChapter(holder, kind, file)).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(FileChapter(holder, kind, file)) is ChapterId).ShouldBeTrue();
         store.Stored.Add(version);
 
         var added = await Handler().HandleAsync(
@@ -370,7 +370,7 @@ public class AddFileChapterTests
             Command(version.Id, ChapterKind.Pdf, file),
             TestContext.Current.CancellationToken);
 
-        added.IsSuccess.ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
+        (added is Guid).ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
         reads.Read.ShouldHaveSingleItem().ShouldBe(
             content,
             "the extractor reads the whole uploaded file, not only its leading bytes");
@@ -394,7 +394,7 @@ public class AddFileChapterTests
             Command(version.Id, ChapterKind.Pdf, file),
             TestContext.Current.CancellationToken);
 
-        added.IsSuccess.ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
+        (added is Guid).ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
         var chapter = version.Chapters.ShouldHaveSingleItem();
         chapter.Id.Value.ShouldBe(added.Value);
         chapter.Extraction.ShouldBe(PdfTextExtraction.NoText);
@@ -438,7 +438,7 @@ public class AddFileChapterTests
             Command(version.Id, ChapterKind.Video, file, VideoDuration.From(90)),
             TestContext.Current.CancellationToken);
 
-        added.IsSuccess.ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
+        (added is Guid).ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
         reads.Read.ShouldBeEmpty();
         blobs.StartReads.ShouldBe(1, "only the video's leading bytes are read");
         var chapter = version.Chapters.ShouldHaveSingleItem();

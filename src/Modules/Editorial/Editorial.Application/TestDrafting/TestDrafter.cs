@@ -63,23 +63,23 @@ public static class TestDrafter
         Ensure.That(version).IsNotNull();
 
         var request = TestDraftRequest.For(version);
-        if (request.IsFailure) return Failure(request.Error);
+        if (request is ApiError error) return error;
 
         var answer = await AskAsync(model, request.Value, cancellationToken);
-        if (answer.IsFailure) return Failure(answer.Error);
+        if (answer is ApiError answerError) return answerError;
 
         var drafted = answer.Value.ToDraftedQuestions(request.Value);
-        if (drafted.IsFailure) return Failure(drafted.Error);
+        if (drafted.IsFailure) return drafted.Error;
 
-        return Success(new TestDraft(drafted.Value, request.Value.LeftOutChapters, request.Value.TruncatedChapters));
+        return new TestDraft(drafted.Value, request.Value.LeftOutChapters, request.Value.TruncatedChapters);
     }
 
     private static Result<TestDraftAnswer, ApiError> Read(string text)
     {
         var answer = ModelAnswers.Read<TestDraftAnswer>(text, AnswerJson, IsWhole);
-        if (!answer.HasValue) return Unreadable();
+        if (answer is not { } answerValue) return Unreadable();
 
-        return Success(answer.Value);
+        return answerValue;
     }
 
     /// <summary>No question and no option of the answer is null.</summary>
@@ -87,5 +87,5 @@ public static class TestDrafter
         !answer.Questions.Any(question => question is null || question.Options.Any(option => option is null));
 
     private static Result<TestDraftAnswer, ApiError> Unreadable() =>
-        Failure(CourseVersionFailures.AiTestDraftMalformed(TestDraftDefect.Unreadable));
+        CourseVersionFailures.AiTestDraftMalformed(TestDraftDefect.Unreadable);
 }

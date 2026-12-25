@@ -30,7 +30,7 @@ public class RetireCourseVersionTests
             new RetireCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        retired.IsSuccess.ShouldBeTrue();
+        (retired is Unit).ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Retired);
         ShouldBeAnnounced(version);
         store.Commits.ShouldBe(1);
@@ -46,7 +46,7 @@ public class RetireCourseVersionTests
             new RetireCourseVersion(version.Id, Approver),
             TestContext.Current.CancellationToken);
 
-        retired.IsSuccess.ShouldBeTrue();
+        (retired is Unit).ShouldBeTrue();
         version.RetiredBy.ShouldBe(Approver);
         version.RetiredAt.ShouldBe(Timestamp.From(Start));
         store.Commits.ShouldBe(1);
@@ -64,7 +64,7 @@ public class RetireCourseVersionTests
             new RetireCourseVersion(version.Id, Author),
             TestContext.Current.CancellationToken);
 
-        retired.IsSuccess.ShouldBeTrue();
+        (retired is Unit).ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Retired);
         version.RetiredBy.ShouldBe(Author);
     }
@@ -80,7 +80,7 @@ public class RetireCourseVersionTests
             new RetireCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        retired.IsSuccess.ShouldBeTrue();
+        (retired is Unit).ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Retired);
         ShouldBeAnnounced(version);
         store.Commits.ShouldBe(1);
@@ -126,7 +126,7 @@ public class RetireCourseVersionTests
         var version = Published();
         store.Stored.Add(version);
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
-        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
+        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(LostRaces.VersionMovedOn());
 
         var retired = await new RetireCourseVersionHandler(store, lostRace, time).HandleAsync(
             new RetireCourseVersion(version.Id, Reviewer),
@@ -151,7 +151,7 @@ public class RetireCourseVersionTests
             new RetireCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        retired.IsSuccess.ShouldBeTrue();
+        (retired is Unit).ShouldBeTrue();
         var commit = store.PublishedPerCommit.ShouldHaveSingleItem();
         commit.OfType<CourseContentIndexRequestedV1>().ShouldHaveSingleItem().CourseId.ShouldBe(version.Course.Value);
         commit.OfType<CourseVersionRetiredV1>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);

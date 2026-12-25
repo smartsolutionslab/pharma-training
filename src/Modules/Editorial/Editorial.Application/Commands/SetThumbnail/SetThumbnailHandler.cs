@@ -33,10 +33,10 @@ public sealed class SetThumbnailHandler(
         CancellationToken cancellationToken)
     {
         var accepts = version.AcceptsUploads();
-        if (accepts.IsFailure) return Failure(CourseVersionFailures.From(accepts.Error));
+        if (accepts is DomainError acceptsError) return CourseVersionFailures.From(acceptsError);
 
         var accepted = await ThumbnailUploads.AcceptAsync(blobs, command.File, command.Version, cancellationToken);
-        if (accepted.IsFailure) return Failure(accepted.Error);
+        if (accepted is ApiError acceptedError) return acceptedError;
 
         return version.SetThumbnail(command.File).MapError(error => CourseVersionFailures.From(error));
     }

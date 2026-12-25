@@ -115,7 +115,7 @@ public static class ThumbnailUploads
         Ensure.That(blobs).IsNotNull();
 
         var issued = IsIssuedFor(file, version);
-        if (!issued.HasValue) return Failure(CourseVersionFailures.InvalidThumbnailFile());
+        if (!issued.HasValue) return CourseVersionFailures.InvalidThumbnailFile();
 
         var type = issued.Value;
         var expected = new ExpectedUpload(
@@ -129,9 +129,9 @@ public static class ThumbnailUploads
             expected,
             CourseVersionFailures.ThumbnailNotAccepted(),
             cancellationToken);
-        if (accepted.IsFailure) return Failure(accepted.Error);
+        if (accepted is ApiError error) return error;
 
-        return Success(type);
+        return type;
     }
 
     private static bool StartsAsTheTypeDoes(

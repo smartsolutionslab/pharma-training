@@ -10,5 +10,5 @@ public interface IRepublishLock
     /// Takes the lock for this run, or answers none, at once and without waiting, when another run holds it. Disposing
     /// the answer releases it; a run that ends any other way (its connection lost, its process gone) releases it too.
     /// </summary>
-    Task<Option<IAsyncDisposable>> TryTakeAsync(CancellationToken cancellationToken);
+    Task<IAsyncDisposable?> TryTakeAsync(CancellationToken cancellationToken);
 }

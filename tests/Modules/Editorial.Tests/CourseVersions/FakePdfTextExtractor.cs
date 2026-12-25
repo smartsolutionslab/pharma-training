@@ -35,7 +35,7 @@ internal sealed class FakePdfTextExtractor : IPdfTextExtractor
     public static PdfChapterText Truncated(string text) => new(PdfTextExtraction.Truncated, PdfText.From(text));
 
     /// <summary>An extractor whose readers are all busy: every PDF is refused, to retry at <paramref name="retryAt"/>.</summary>
-    public static FakePdfTextExtractor Busy(DateTimeOffset retryAt) => new(Failure(new PdfReadersBusy(retryAt)));
+    public static FakePdfTextExtractor Busy(DateTimeOffset retryAt) => new(new PdfReadersBusy(retryAt));
 
     public async Task<Result<PdfChapterText, PdfReadersBusy>> ExtractAsync(
         Func<CancellationToken, Task<Option<ReadOnlyMemory<byte>>>> read,
@@ -44,7 +44,7 @@ internal sealed class FakePdfTextExtractor : IPdfTextExtractor
         if (answer.IsFailure) return answer;
 
         var pdf = await read(cancellationToken);
-        if (!pdf.HasValue) return Success(NoText);
+        if (!pdf.HasValue) return NoText;
 
         Read.Add(pdf.Value.ToArray());
         return answer;

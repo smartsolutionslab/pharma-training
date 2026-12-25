@@ -16,7 +16,7 @@ public class TestBlueprintTests
             ScorePercent.From(80),
             RecurrenceInterval.Yearly);
 
-        created.IsFailure.ShouldBeTrue();
+        (created is DomainError).ShouldBeTrue();
         created.Error.Code.ShouldBe("editorial.invalid-question-count");
     }
 
@@ -34,7 +34,7 @@ public class TestBlueprintTests
             ScorePercent.From(passingScore),
             RecurrenceInterval.From(validityMonths));
 
-        created.IsSuccess.ShouldBeTrue();
+        (created is TestBlueprint).ShouldBeTrue();
         created.Value.Questions.ShouldBe(QuestionCount.From(questions));
         created.Value.PassingScore.ShouldBe(ScorePercent.From(passingScore));
         created.Value.Validity.ShouldBe(RecurrenceInterval.From(validityMonths));

@@ -18,6 +18,6 @@ public sealed class ListCourseVersionsHandler(ICourseVersionStore versions)
             page.TotalCount,
             page.Page,
             page.PageSize);
-        return Success(dtos);
+        return dtos;
     }
 }

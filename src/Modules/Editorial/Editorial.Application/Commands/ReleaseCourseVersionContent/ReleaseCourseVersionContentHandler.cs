@@ -32,7 +32,7 @@ public sealed partial class ReleaseCourseVersionContentHandler(
         if (!found.HasValue || found.Value.PublishedAt is null)
         {
             NotPublished(logger, command.Version.Value);
-            return Success(Unit.Value);
+            return Unit.Value;
         }
 
         var announcement = await CourseVersionAnnouncement.SignContentAsync(
@@ -42,7 +42,7 @@ public sealed partial class ReleaseCourseVersionContentHandler(
             cancellationToken);
         await announcement.PublishAsync(unitOfWork);
         await unitOfWork.CommitAsync(cancellationToken);
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The content of course version {Version} was asked for again, but Editorial never published that version; nothing sent.")]

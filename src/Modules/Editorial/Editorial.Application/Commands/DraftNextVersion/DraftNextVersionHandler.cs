@@ -25,7 +25,7 @@ public sealed class DraftNextVersionHandler(
         Ensure.That(command).IsNotNull();
 
         var found = await versions.FindAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
+        if (!found.HasValue) return CourseVersionFailures.NotFound(command.Version.Value);
 
         var source = found.Value;
         var erasedReviewers = await ErasedReviewersAsync(source, cancellationToken);
@@ -36,11 +36,11 @@ public sealed class DraftNextVersionHandler(
             QuestionId.New,
             AnswerOptionId.New,
             erasedReviewers);
-        if (drafted.IsFailure) return Failure(CourseVersionFailures.From(drafted.Error));
+        if (drafted is DomainError error) return CourseVersionFailures.From(error);
 
         var next = drafted.Value;
         var existing = await versions.FindByNumberAsync(next.Course, next.Number, cancellationToken);
-        if (existing.HasValue) return Failure(CourseVersionFailures.NextVersionExists());
+        if (existing.HasValue) return CourseVersionFailures.NextVersionExists();
 
         versions.Add(next);
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
@@ -51,12 +51,12 @@ public sealed class DraftNextVersionHandler(
             // transaction that holds the copied reviewers (#115), so it is rolled back before the number is read again.
             await unitOfWork.RollbackAsync(cancellationToken);
             var concurrent = await versions.FindByNumberAsync(next.Course, next.Number, cancellationToken);
-            if (concurrent.HasValue) return Failure(CourseVersionFailures.NextVersionExists());
+            if (concurrent.HasValue) return CourseVersionFailures.NextVersionExists();
 
-            return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
+            return CourseVersionFailures.LostRace(saved.Error, command.Version.Value);
         }
 
-        return Success(next.Id.Value);
+        return next.Id.Value;
     }
 
     /// <summary>

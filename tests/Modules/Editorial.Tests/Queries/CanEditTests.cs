@@ -12,7 +12,7 @@ public class CanEditTests
 
         var result = await handler.HandleAsync(new CanEdit(), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is SmartSolutionsLab.PharmaTraining.BuildingBlocks.Modules.PermissionDto).ShouldBeTrue();
         result.Value.Name.ShouldBe(EditorialPolicyNames.Edit);
     }
 }

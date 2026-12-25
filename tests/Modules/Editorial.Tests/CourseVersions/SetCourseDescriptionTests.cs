@@ -29,7 +29,7 @@ public class SetCourseDescriptionTests
             new SetCourseDescription(version.Id, Teaser),
             TestContext.Current.CancellationToken);
 
-        set.IsSuccess.ShouldBeTrue();
+        (set is Unit).ShouldBeTrue();
         version.Description.ShouldBe(Teaser);
         store.Commits.ShouldBe(1);
     }
@@ -73,7 +73,7 @@ public class SetCourseDescriptionTests
         var version = Draft();
         store.Stored.Add(version);
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
-        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
+        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(LostRaces.VersionMovedOn());
 
         var set = await new SetCourseDescriptionHandler(store, lostRace).HandleAsync(
             new SetCourseDescription(version.Id, Teaser),

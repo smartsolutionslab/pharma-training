@@ -20,12 +20,12 @@ public class FourEyesApprovalTests
     {
         var next = NextOf(PublishedApprovedBy(Approver));
         next.Questions.ShouldHaveSingleItem().ReviewedBy.ShouldBe(Approver);
-        next.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        next.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        (next.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (next.SubmitForReview(Author) is Unit).ShouldBeTrue();
 
         var published = next.Publish(Approver, ReviewPolicy.FourEyes, Now);
 
-        published.IsFailure.ShouldBeTrue("the approver of a copied question published the next version under four eyes");
+        (published is CourseVersionWorkflowError).ShouldBeTrue("the approver of a copied question published the next version under four eyes");
         CourseVersionFailures.From(published.Error).Code.ShouldBe(PublisherApprovedQuestions);
         next.Status.ShouldBe(CourseVersionStatus.InReview);
         next.PublishedBy.ShouldBeNull();
@@ -35,12 +35,12 @@ public class FourEyesApprovalTests
     public void With_four_eyes_off_the_approver_of_a_copied_question_publishes_the_next_version()
     {
         var next = NextOf(PublishedApprovedBy(Approver));
-        next.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        next.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        (next.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (next.SubmitForReview(Author) is Unit).ShouldBeTrue();
 
         var published = next.Publish(Approver, ReviewPolicy.SingleEditor, Now);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         next.PublishedBy.ShouldBe(Approver);
     }
 
@@ -48,18 +48,18 @@ public class FourEyesApprovalTests
     public void With_four_eyes_on_an_editor_whose_approval_an_edit_took_away_publishes()
     {
         var version = DraftWithQuestion(out var chapter, out var id);
-        version.SetBlueprint(
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
-        version.ApproveQuestion(id, Approver, ApproversName, Now).IsSuccess.ShouldBeTrue();
-        version.EditQuestion(id, MultipleChoice(chapter), Author, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
-        version.ApproveQuestion(id, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
+        (version.ApproveQuestion(id, Approver, ApproversName, Now) is Unit).ShouldBeTrue();
+        (version.EditQuestion(id, MultipleChoice(chapter), Author, AnswerOptionId.New) is Unit).ShouldBeTrue();
+        (version.ApproveQuestion(id, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
 
         var published = version.Publish(Approver, ReviewPolicy.FourEyes, Now);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Published);
         version.PublishedBy.ShouldBe(Approver);
     }
@@ -69,18 +69,18 @@ public class FourEyesApprovalTests
     {
         var next = NextOf(PublishedApprovedBy(Approver));
         var copied = next.Questions.ShouldHaveSingleItem();
-        next.EditQuestion(
+        (next.EditQuestion(
             copied.Id,
             MultipleChoice(copied.Chapter),
             Author,
-            AnswerOptionId.New).IsSuccess.ShouldBeTrue();
-        next.ApproveQuestion(copied.Id, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        next.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        next.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+            AnswerOptionId.New) is Unit).ShouldBeTrue();
+        (next.ApproveQuestion(copied.Id, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (next.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (next.SubmitForReview(Author) is Unit).ShouldBeTrue();
 
         var published = next.Publish(Approver, ReviewPolicy.FourEyes, Now);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         next.PublishedBy.ShouldBe(Approver);
     }
 
@@ -89,16 +89,16 @@ public class FourEyesApprovalTests
     {
         var next = NextOf(PublishedApprovedBy(Approver));
         var copied = next.Questions.ShouldHaveSingleItem();
-        next.SetBlueprint(
+        (next.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(81), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
-        next.ApproveQuestion(copied.Id, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        next.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        next.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
+        (next.ApproveQuestion(copied.Id, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (next.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (next.SubmitForReview(Author) is Unit).ShouldBeTrue();
 
         var published = next.Publish(Approver, ReviewPolicy.FourEyes, Now);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         next.PublishedBy.ShouldBe(Approver);
     }
 
@@ -106,13 +106,13 @@ public class FourEyesApprovalTests
     private static CourseVersion PublishedApprovedBy(PersonId approver)
     {
         var version = DraftWithQuestion(out _, out var id);
-        version.SetBlueprint(
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
-        version.ApproveQuestion(id, approver, ApproversName, Now).IsSuccess.ShouldBeTrue();
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
-        version.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
+        (version.ApproveQuestion(id, approver, ApproversName, Now) is Unit).ShouldBeTrue();
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
+        (version.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
         return version;
     }
 

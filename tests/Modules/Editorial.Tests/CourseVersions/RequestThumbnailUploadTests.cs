@@ -39,7 +39,7 @@ public class RequestThumbnailUploadTests
             new RequestThumbnailUpload(version.Id.Value, type),
             TestContext.Current.CancellationToken);
 
-        answered.IsSuccess.ShouldBeTrue(answered.IsFailure ? answered.Error.Code : string.Empty);
+        (answered is EditorialThumbnailUploadDto).ShouldBeTrue(answered.IsFailure ? answered.Error.Code : string.Empty);
         var upload = answered.Value;
         upload.BlobName.ShouldStartWith($"course-versions/{version.Id.Value:D}/thumbnails/");
         upload.BlobName.ShouldEndWith(extension);

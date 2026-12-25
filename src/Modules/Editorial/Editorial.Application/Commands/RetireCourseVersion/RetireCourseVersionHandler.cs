@@ -34,11 +34,11 @@ public sealed class RetireCourseVersionHandler(
         RetireCourseVersion command)
     {
         var retired = version.Retire(command.Editor, Timestamp.From(time.GetUtcNow()));
-        if (retired.IsFailure) return Failure(CourseVersionFailures.From(retired.Error));
+        if (retired.IsFailure) return CourseVersionFailures.From(retired.Error);
 
         await unitOfWork.PublishAsync(version.ToCourseVersionRetiredV1());
         await unitOfWork.PublishAsync(new CourseContentIndexRequestedV1(version.Course.Value));
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }

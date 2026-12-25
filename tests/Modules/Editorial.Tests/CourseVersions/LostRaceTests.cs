@@ -24,7 +24,7 @@ public class LostRaceTests
     {
         version = DraftWithChapter(out chapter);
         store.Stored.Add(version);
-        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
+        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(LostRaces.VersionMovedOn());
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public class LostRaceTests
         var added = await new AddFileChapterHandler(store, lostRace, blobs, new FakePdfTextExtractor())
             .HandleAsync(addFileChapter, TestContext.Current.CancellationToken);
 
-        added.IsFailure.ShouldBeTrue();
+        (added is ApiError).ShouldBeTrue();
         ShouldBeChanged(added.Error);
     }
 
@@ -91,7 +91,7 @@ public class LostRaceTests
         var replaced = await new ReplaceFileChapterHandler(store, lostRace, blobs, new FakePdfTextExtractor())
             .HandleAsync(replaceFileChapter, TestContext.Current.CancellationToken);
 
-        replaced.IsFailure.ShouldBeTrue();
+        (replaced is ApiError).ShouldBeTrue();
         ShouldBeChanged(replaced.Error);
     }
 

@@ -17,6 +17,6 @@ public sealed class CreateCourseHandler(
         var version = CourseVersion.DraftFirst(CourseVersionId.New(), CourseId.New(), command.Title, command.Editor);
         versions.Add(version);
         await unitOfWork.CommitAsync(cancellationToken);
-        return Success(version.Id.Value);
+        return version.Id.Value;
     }
 }

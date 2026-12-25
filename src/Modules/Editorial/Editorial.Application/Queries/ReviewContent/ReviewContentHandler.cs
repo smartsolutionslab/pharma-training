@@ -21,14 +21,14 @@ public sealed class ReviewContentHandler(
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Id == Guid.Empty) return Failure(CourseVersionFailures.NotFound(query.Id));
+        if (query.Id == Guid.Empty) return CourseVersionFailures.NotFound(query.Id);
 
         var version = await versions.FindAsync(CourseVersionId.From(query.Id), cancellationToken);
-        if (!version.HasValue) return Failure(CourseVersionFailures.NotFound(query.Id));
+        if (!version.HasValue) return CourseVersionFailures.NotFound(query.Id);
 
         var review = await ContentReviewer.ReviewAsync(model, version.Value, cancellationToken);
-        if (review.IsFailure) return Failure(review.Error);
+        if (review is ApiError error) return error;
 
-        return Success(review.Value.ToDto());
+        return review.Value.ToDto();
     }
 }

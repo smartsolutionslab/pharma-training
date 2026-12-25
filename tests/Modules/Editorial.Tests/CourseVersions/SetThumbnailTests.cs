@@ -30,7 +30,7 @@ public class SetThumbnailTests
             new SetThumbnail(version.Id, file),
             TestContext.Current.CancellationToken);
 
-        set.IsSuccess.ShouldBeTrue(set.IsFailure ? set.Error.Code : string.Empty);
+        (set is Unit).ShouldBeTrue(set.IsFailure ? set.Error.Code : string.Empty);
         version.Thumbnail.ShouldBe(file);
         store.Commits.ShouldBe(1);
     }
@@ -158,7 +158,7 @@ public class SetThumbnailTests
         var file = CourseVersionThumbnailTests.ThumbnailOf(version, ".png");
         blobs.Upload(file.Value, "image/png", 1024, content: PngStart);
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
-        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
+        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(LostRaces.VersionMovedOn());
 
         var set = await new SetThumbnailHandler(store, lostRace, blobs).HandleAsync(
             new SetThumbnail(version.Id, file),

@@ -14,7 +14,7 @@ public class GetCourseVersionDescriptionTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = Draft();
-        version.Describe(CourseDescription.From("  Was die Apotheke täglich für saubere Hände tut.\nZweiter Absatz. ")).IsSuccess.ShouldBeTrue();
+        (version.Describe(CourseDescription.From("  Was die Apotheke täglich für saubere Hände tut.\nZweiter Absatz. ")) is Unit).ShouldBeTrue();
         store.Stored.Add(version);
 
         var read = await Handler(store).HandleAsync(

@@ -50,7 +50,7 @@ public sealed record ContentReviewAnswer(IReadOnlyList<ContentReviewAnswerHint> 
             hints,
             request.LeftOutChapters,
             request.TruncatedChapters);
-        return Success(contentReview);
+        return contentReview;
     }
 
     /// <summary>
@@ -81,5 +81,5 @@ public sealed record ContentReviewAnswer(IReadOnlyList<ContentReviewAnswerHint> 
     };
 
     private static Result<ContentReview, ApiError> Malformed(ContentReviewDefect defect) =>
-        Failure(ContentReviewFailures.Malformed(defect));
+        ContentReviewFailures.Malformed(defect);
 }

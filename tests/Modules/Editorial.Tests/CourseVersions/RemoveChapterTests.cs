@@ -13,14 +13,14 @@ public class RemoveChapterTests
         var store = new InMemoryCourseVersionStore();
         var version = DraftWithChapter(out var first);
         var second = ChapterId.New();
-        version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
         store.Stored.Add(version);
 
         var removed = await Handler(store).HandleAsync(
             new RemoveChapter(version.Id, first),
             TestContext.Current.CancellationToken);
 
-        removed.IsSuccess.ShouldBeTrue();
+        (removed is Unit).ShouldBeTrue();
         version.Chapters.ShouldHaveSingleItem().Id.ShouldBe(second);
         store.Commits.ShouldBe(1);
     }

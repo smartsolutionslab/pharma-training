@@ -39,9 +39,9 @@ public sealed class QuestionEndpoints : IEndpoint
                 }
 
                 var drafted = Drafted(id, request);
-                if (drafted.IsFailure)
+                if (drafted is ApiError error)
                 {
-                    return Result<Guid, ApiError>.Failure(drafted.Error).ToCreatedHttpResult(Location);
+                    return Result<Guid, ApiError>.Failure(error).ToCreatedHttpResult(Location);
                 }
 
                 return (await dispatcher.SendAsync(
@@ -65,7 +65,7 @@ public sealed class QuestionEndpoints : IEndpoint
                 }
 
                 var drafted = Drafted(id, request);
-                if (drafted.IsFailure) return Result<Unit, ApiError>.Failure(drafted.Error).ToHttpResult();
+                if (drafted is ApiError draftedError) return Result<Unit, ApiError>.Failure(draftedError).ToHttpResult();
 
                 var command = new EditQuestion(
                     id.ToCourseVersionId(),
@@ -144,26 +144,26 @@ public sealed class QuestionEndpoints : IEndpoint
     {
         if (request.ChapterId == Guid.Empty)
         {
-            return Failure(CourseVersionFailures.UnknownChapter(id, request.ChapterId));
+            return CourseVersionFailures.UnknownChapter(id, request.ChapterId);
         }
 
-        if (!request.TryToQuestionText(out var text)) return Failure(CourseVersionFailures.InvalidQuestionText());
+        if (!request.TryToQuestionText(out var text)) return CourseVersionFailures.InvalidQuestionText();
 
-        if (!Enum.IsDefined(request.Type)) return Failure(CourseVersionFailures.InvalidQuestionType());
+        if (!Enum.IsDefined(request.Type)) return CourseVersionFailures.InvalidQuestionType();
 
         if (request.Options is not { } options || options.Count > DraftedQuestion.MaxOptions || options.Any(option => option is null))
         {
-            return Failure(CourseVersionFailures.InvalidAnswers());
+            return CourseVersionFailures.InvalidAnswers();
         }
 
         List<(AnswerText Text, Correctness Correctness)> drafted = [];
         foreach (var option in options)
         {
-            if (!option.TryToAnswerText(out var answer)) return Failure(CourseVersionFailures.InvalidAnswerText());
+            if (!option.TryToAnswerText(out var answer)) return CourseVersionFailures.InvalidAnswerText();
 
             drafted.Add((answer, option.Correct ? Correctness.Correct : Correctness.Incorrect));
         }
 
-        return Success(new DraftedQuestion(text, request.Type.ToDomain(), request.ToChapterId(), drafted));
+        return new DraftedQuestion(text, request.Type.ToDomain(), request.ToChapterId(), drafted);
     }
 }

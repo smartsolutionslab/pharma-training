@@ -23,7 +23,7 @@ public class ReturnRecordsTests
 
         var returned = version.ReturnToDraft(Reviewer, ReviewersName, Reason, Later);
 
-        returned.IsSuccess.ShouldBeTrue();
+        (returned is CourseVersionReturn).ShouldBeTrue();
         returned.Value.Version.ShouldBe(version.Id);
         returned.Value.ReturnedBy.ShouldBe(Reviewer);
         returned.Value.ReturnedByName.ShouldBe(ReviewersName);
@@ -56,7 +56,7 @@ public class ReturnRecordsTests
 
         var returned = version.ReturnToDraft(Reviewer, ReviewersName, Reason, Later);
 
-        returned.IsFailure.ShouldBeTrue();
+        (returned is CourseVersionWorkflowError).ShouldBeTrue();
         CourseVersionFailures.From(returned.Error).Code.ShouldBe("editorial.not-in-review");
         version.ReturnedBy.ShouldBeNull();
         version.ReturnedAt.ShouldBeNull();
@@ -69,7 +69,7 @@ public class ReturnRecordsTests
     {
         var version = InReview();
 
-        version.ReturnToDraft(Author, AuthorsName, Reason, Later).IsSuccess.ShouldBeTrue();
+        (version.ReturnToDraft(Author, AuthorsName, Reason, Later) is CourseVersionReturn).ShouldBeTrue();
 
         version.ReturnedBy.ShouldBe(Author);
     }
@@ -80,7 +80,7 @@ public class ReturnRecordsTests
     {
         var version = InReview();
         var first = version.ReturnToDraft(Reviewer, ReviewersName, Reason, Now).Value;
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
 
         var second = version.ReturnToDraft(Approver, ApproversName, OtherReason, Later).Value;
 

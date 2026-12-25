@@ -16,7 +16,7 @@ public interface ICourseVersionStore
     /// <summary>
     /// One page of the version's returns, newest first, then by id, newest first; none when no such version exists.
     /// </summary>
-    Task<Option<PagedResult<CourseVersionReturn>>> ListReturnsAsync(
+    Task<PagedResult<CourseVersionReturn>?> ListReturnsAsync(
         CourseVersionId version,
         Page page,
         PageSize pageSize,
@@ -37,7 +37,7 @@ public interface ICourseVersionStore
         CancellationToken cancellationToken);
 
     /// <summary>The version stored with that number for the course, read afresh; none while there is none.</summary>
-    Task<Option<CourseVersionId>> FindByNumberAsync(
+    Task<CourseVersionId?> FindByNumberAsync(
         CourseId course,
         VersionNumber number,
         CancellationToken cancellationToken);

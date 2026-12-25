@@ -51,7 +51,7 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
     public void AddReturn(CourseVersionReturn record) => pendingReturns.Add(record);
 
     /// <summary>One page of the version's committed returns, newest first (then by id, newest first); none when no stored version has the id.</summary>
-    public Task<Option<PagedResult<CourseVersionReturn>>> ListReturnsAsync(
+    public Task<PagedResult<CourseVersionReturn>?> ListReturnsAsync(
         CourseVersionId version,
         Page page,
         PageSize pageSize,
@@ -59,7 +59,7 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
     {
         if (!Stored.Any(stored => stored.Id == version))
         {
-            return Task.FromResult(Option<PagedResult<CourseVersionReturn>>.None);
+            return Task.FromResult((PagedResult<CourseVersionReturn>?)null);
         }
 
         List<CourseVersionReturn> matching = [.. Returns
@@ -72,7 +72,7 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
             matching.Count,
             page.Value,
             pageSize.Value);
-        return Task.FromResult(Option<PagedResult<CourseVersionReturn>>.Some(pagedResult));
+        return Task.FromResult((PagedResult<CourseVersionReturn>?)pagedResult);
     }
 
     public Task<Option<CourseVersion>> FindAsync(
@@ -92,13 +92,13 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
     }
 
     /// <summary>The committed version with that number for the course; what is added but not committed is not seen.</summary>
-    public Task<Option<CourseVersionId>> FindByNumberAsync(
+    public Task<CourseVersionId?> FindByNumberAsync(
         CourseId course,
         VersionNumber number,
         CancellationToken cancellationToken) =>
         Task.FromResult(Stored.SingleOrDefault(version => version.Course == course && version.Number == number) is { } version
-            ? Option<CourseVersionId>.Some(version.Id)
-            : Option<CourseVersionId>.None);
+            ? (CourseVersionId?)version.Id
+            : (CourseVersionId?)null);
 
     public Task<PagedResult<CourseVersion>> ListAsync(
         CourseVersionStatus? status,
@@ -195,7 +195,7 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
     public async Task<Result<Unit, LostRace>> TryCommitAsync(CancellationToken cancellationToken)
     {
         await CommitAsync(cancellationToken);
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>Nothing to roll back: no transaction is ever open.</summary>

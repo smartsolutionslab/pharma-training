@@ -25,7 +25,7 @@ public class ApproveQuestionTests
             new ApproveQuestion(version.Id, id, Reviewer, ReviewersName),
             TestContext.Current.CancellationToken);
 
-        approved.IsSuccess.ShouldBeTrue();
+        (approved is Unit).ShouldBeTrue();
         var question = version.Questions.ShouldHaveSingleItem();
         question.Review.ShouldBe(ReviewState.Approved);
         question.ReviewedBy.ShouldBe(Reviewer);
@@ -44,7 +44,7 @@ public class ApproveQuestionTests
             new ApproveQuestion(version.Id, id, Reviewer, ReviewersName),
             TestContext.Current.CancellationToken);
 
-        approved.IsSuccess.ShouldBeTrue();
+        (approved is Unit).ShouldBeTrue();
         var question = version.Questions.ShouldHaveSingleItem();
         question.ReviewedBy.ShouldBe(Reviewer);
         question.ReviewedByName.ShouldBe(ReviewersName);
@@ -58,16 +58,16 @@ public class ApproveQuestionTests
     {
         var version = DraftWithQuestion(out _, out var id);
         store.Stored.Add(version);
-        (await Handler().HandleAsync(
+        ((await Handler().HandleAsync(
             new ApproveQuestion(version.Id, id, Author, AuthorsName),
-            TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
+            TestContext.Current.CancellationToken)) is Unit).ShouldBeTrue();
         time.Advance(TimeSpan.FromHours(3));
 
         var approved = await Handler().HandleAsync(
             new ApproveQuestion(version.Id, id, Reviewer, ReviewersName),
             TestContext.Current.CancellationToken);
 
-        approved.IsFailure.ShouldBeTrue("an approved question was approved again");
+        (approved is ApiError).ShouldBeTrue("an approved question was approved again");
         approved.Error.Code.ShouldBe("editorial.question-already-approved");
         approved.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         var question = version.Questions.ShouldHaveSingleItem();
@@ -80,11 +80,11 @@ public class ApproveQuestionTests
     public async Task A_question_of_a_version_in_review_can_be_approved()
     {
         var version = DraftWithQuestion(out _, out _);
-        version.SetBlueprint(
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
         var question = version.Questions.ShouldHaveSingleItem();
         store.Stored.Add(version);
 
@@ -92,7 +92,7 @@ public class ApproveQuestionTests
             new ApproveQuestion(version.Id, question.Id, Reviewer, ReviewersName),
             TestContext.Current.CancellationToken);
 
-        approved.IsSuccess.ShouldBeTrue();
+        (approved is Unit).ShouldBeTrue();
         question.ReviewedBy.ShouldBe(Reviewer);
         question.ReviewedAt.ShouldBe(Timestamp.From(Start));
         store.Commits.ShouldBe(1);

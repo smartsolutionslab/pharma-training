@@ -56,7 +56,7 @@ public sealed class PublishCourseVersionHandler(
         var predecessors = await versions.ListPublishedForUpdateAsync(version.Course, cancellationToken);
 
         var published = version.Publish(command.Editor, review.Policy, Timestamp.From(time.GetUtcNow()));
-        if (published.IsFailure) return Failure(CourseVersionFailures.From(published.Error));
+        if (published.IsFailure) return CourseVersionFailures.From(published.Error);
 
         foreach (var predecessor in predecessors.Where(predecessor => predecessor.Id != version.Id))
         {
@@ -73,6 +73,6 @@ public sealed class PublishCourseVersionHandler(
         await announcement.PublishAsync(unitOfWork);
         await unitOfWork.PublishAsync(new CourseContentIndexRequestedV1(version.Course.Value));
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }

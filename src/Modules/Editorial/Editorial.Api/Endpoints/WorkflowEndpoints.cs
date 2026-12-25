@@ -114,10 +114,10 @@ public sealed class WorkflowEndpoints : IEndpoint
         CancellationToken cancellationToken)
     {
         var name = EditorialCaller.NameOf(user);
-        if (!name.HasValue) return Failure(CourseVersionFailures.ReviewerNameMissing());
+        if (!name.HasValue) return CourseVersionFailures.ReviewerNameMissing();
 
         var request = await ReadAsync(http, options, cancellationToken);
-        if (!request.TryToReturnReason(out var reason)) return Failure(CourseVersionFailures.InvalidReturnReason());
+        if (!request.TryToReturnReason(out var reason)) return CourseVersionFailures.InvalidReturnReason();
 
         return await dispatcher.SendAsync(
             new ReturnToDraft(id.ToCourseVersionId(), editor, name.Value, reason),

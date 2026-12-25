@@ -23,7 +23,7 @@ public class SearchCourseContentTests
             new SearchCourseContent(question, 5),
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("editorial.invalid-search-question");
         result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
         index.Searches.ShouldBeEmpty();
@@ -44,10 +44,10 @@ public class SearchCourseContentTests
             TestContext.Current.CancellationToken);
 
         SearchCourseContent.MaximumQuestionLength.ShouldBe(1000);
-        refused.IsFailure.ShouldBeTrue();
+        (refused is ApiError).ShouldBeTrue();
         refused.Error.Code.ShouldBe("editorial.invalid-search-question");
         refused.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
-        searched.IsSuccess.ShouldBeTrue();
+        (searched is EditorialCourseContentSearchDto).ShouldBeTrue();
         index.Searches.ShouldBe([(longest, 5)]);
     }
 
@@ -64,7 +64,7 @@ public class SearchCourseContentTests
             TestContext.Current.CancellationToken);
 
         SearchCourseContent.MaximumCount.ShouldBe(8);
-        result.IsFailure.ShouldBeTrue();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("editorial.invalid-search-count");
         result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
         index.Searches.ShouldBeEmpty();
@@ -81,7 +81,7 @@ public class SearchCourseContentTests
             new SearchCourseContent("Händehygiene", count),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is EditorialCourseContentSearchDto).ShouldBeTrue();
         result.Value.Passages.ShouldBeEmpty();
         index.Searches.ShouldBe([("Händehygiene", count)]);
     }
@@ -97,7 +97,7 @@ public class SearchCourseContentTests
             new SearchCourseContent("Wann desinfizieren?", 5),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is EditorialCourseContentSearchDto).ShouldBeTrue();
         result.Value.Passages.Count.ShouldBe(2);
         ShouldDescribe(result.Value.Passages[0], nearest);
         ShouldDescribe(result.Value.Passages[1], further);

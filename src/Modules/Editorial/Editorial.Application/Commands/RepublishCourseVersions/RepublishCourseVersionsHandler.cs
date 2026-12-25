@@ -60,13 +60,13 @@ public sealed partial class RepublishCourseVersionsHandler(
         Ensure.That(command).IsNotNull();
 
         var taken = await runLock.TryTakeAsync(cancellationToken);
-        if (!taken.HasValue)
+        if (taken is not { } takenValue)
         {
             Refused(logger, command.Editor.Value);
-            return Failure(CourseVersionFailures.RepublishRunning());
+            return CourseVersionFailures.RepublishRunning();
         }
 
-        await using var held = taken.Value;
+        await using var held = takenValue;
         var courseVersions = 0;
         var testDefinitions = 0;
         var fileReleases = 0;
@@ -152,12 +152,12 @@ public sealed partial class RepublishCourseVersionsHandler(
                 completed);
         }
 
-        return Success(new RepublishedEvents(
+        return new RepublishedEvents(
             courseVersions,
             testDefinitions,
             fileReleases,
             retirements,
-            thumbnailReleases).ToDto());
+            thumbnailReleases).ToDto();
     }
 
     /// <summary>The announced versions the store still finds, in the order listed, each loaded when asked for.</summary>

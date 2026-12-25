@@ -21,8 +21,8 @@ public sealed class AddTextChapterHandler(
                 .AddChapter(Chapter.OfText(ChapterId.New(), command.Title, command.Text))
                 .MapError(error => CourseVersionFailures.From(error)),
             cancellationToken);
-        if (added.IsFailure) return Failure(added.Error);
+        if (added is ApiError addedError) return addedError;
 
-        return Success(added.Value.Value);
+        return added.Value.Value;
     }
 }

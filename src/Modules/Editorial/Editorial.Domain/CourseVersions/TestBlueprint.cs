@@ -34,9 +34,9 @@ public sealed record TestBlueprint
     {
         Ensure.That(questions).IsNotNull();
 
-        if (questions.Value < MinimumQuestions) return Failure(CourseVersionErrors.TooFewQuestions(questions));
+        if (questions.Value < MinimumQuestions) return CourseVersionErrors.TooFewQuestions(questions);
 
-        return Success(new TestBlueprint(questions, passingScore, validity));
+        return new TestBlueprint(questions, passingScore, validity);
     }
 
     public static TestBlueprint Default => new(QuestionCount.Default, ScorePercent.From(80), RecurrenceInterval.Yearly);

@@ -175,7 +175,7 @@ public class ChapterUploadsTests
             ChapterKind.Pdf,
             TestContext.Current.CancellationToken);
 
-        accepted.IsSuccess.ShouldBeTrue(accepted.IsFailure ? accepted.Error.Code : string.Empty);
+        (accepted is SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage.StoredBlob).ShouldBeTrue(accepted.IsFailure ? accepted.Error.Code : string.Empty);
         blobs.StartReads.ShouldBe(
             1,
             "what the uploader declared is not trusted: the module reads the blob's own leading bytes");
@@ -261,7 +261,7 @@ public class ChapterUploadsTests
             kind,
             TestContext.Current.CancellationToken);
 
-        accepted.IsSuccess.ShouldBeTrue(accepted.IsFailure ? accepted.Error.Code : string.Empty);
+        (accepted is SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage.StoredBlob).ShouldBeTrue(accepted.IsFailure ? accepted.Error.Code : string.Empty);
         accepted.Value.ShouldBe(found, "the blob the lookup found, with the ETag a later read carries");
         accepted.Value.ETag.ShouldBe(found.ETag);
         accepted.Value.Length.ShouldBe(1024);
@@ -282,7 +282,7 @@ public class ChapterUploadsTests
             ChapterKind.Video,
             TestContext.Current.CancellationToken);
 
-        accepted.IsSuccess.ShouldBeTrue(accepted.IsFailure ? accepted.Error.Code : string.Empty);
+        (accepted is SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage.StoredBlob).ShouldBeTrue(accepted.IsFailure ? accepted.Error.Code : string.Empty);
         blobs.StartReads.ShouldBe(
             1,
             "what the uploader declared is not trusted: the module reads the blob's own leading bytes");
@@ -349,7 +349,7 @@ public class ChapterUploadsTests
             ChapterKind.Video,
             TestContext.Current.CancellationToken);
 
-        accepted.IsSuccess.ShouldBeTrue(accepted.IsFailure ? $"{brand}: {accepted.Error.Code}" : string.Empty);
+        (accepted is SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage.StoredBlob).ShouldBeTrue(accepted.IsFailure ? $"{brand}: {accepted.Error.Code}" : string.Empty);
     }
 
     /// <summary>An ftyp box of 20 bytes: its size, its type, the major brand at bytes 8 to 11, a minor version, and the brand again as its one compatible brand.</summary>

@@ -23,7 +23,7 @@ public class ReviewContentTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = ContentReviewVersions.WithTextChapters("Händehygiene", "Flächen");
-        version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterId).ShouldBeTrue();
         store.Stored.Add(version);
         var chapters = ContentReviewVersions.TextChapterIds(version);
         using var model = new FakeChatClient(Answer(
@@ -35,7 +35,7 @@ public class ReviewContentTests
             new ReviewContent(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is EditorialContentReviewDto).ShouldBeTrue();
         result.Value.ReviewedChapterIds.ShouldBe([chapters[0].Value, chapters[1].Value]);
         IReadOnlyList<EditorialContentHintDto> expected =
         [
@@ -67,7 +67,7 @@ public class ReviewContentTests
             new ReviewContent(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
+        (result is EditorialContentReviewDto).ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
         result.Value.ReviewedChapterIds.ShouldBe([ids[0].Value, ids[2].Value]);
         IReadOnlyList<EditorialContentHintDto> expected =
         [
@@ -93,7 +93,7 @@ public class ReviewContentTests
             new ReviewContent(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is EditorialContentReviewDto).ShouldBeTrue();
         Snapshot.Of(version).ShouldBe(before);
         version.DomainEvents.Count.ShouldBe(eventsBefore.Count);
         for (var index = 0; index < eventsBefore.Count; index++)
@@ -131,7 +131,7 @@ public class ReviewContentTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = Draft();
-        version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterId).ShouldBeTrue();
         store.Stored.Add(version);
         using var model = new FakeChatClient(Sound(1));
 
@@ -139,7 +139,7 @@ public class ReviewContentTests
             new ReviewContent(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("editorial.no-text-chapters-to-review");
         result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         model.Requests.ShouldBeEmpty();
@@ -157,7 +157,7 @@ public class ReviewContentTests
             new ReviewContent(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("editorial.ai-review-malformed");
         result.Error.Status.ShouldBe(HttpStatusCode.BadGateway);
     }
@@ -176,7 +176,7 @@ public class ReviewContentTests
             new ReviewContent(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("editorial.ai-review-malformed");
         result.Error.Status.ShouldBe(HttpStatusCode.BadGateway);
     }

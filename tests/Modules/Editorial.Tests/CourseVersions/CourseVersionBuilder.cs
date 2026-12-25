@@ -24,7 +24,7 @@ internal static class CourseVersionBuilder
     {
         var version = Draft(title);
         chapter = ChapterId.New();
-        version.AddChapter(TextChapter(chapter, "Händehygiene", "Hände vor und nach …")).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(TextChapter(chapter, "Händehygiene", "Hände vor und nach …")) is ChapterId).ShouldBeTrue();
         return version;
     }
 
@@ -40,11 +40,11 @@ internal static class CourseVersionBuilder
         string title = "Hygiene 2027")
     {
         var version = DraftWithChapter(out chapter, title);
-        version.SetBlueprint(
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
         var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         return version;
     }
 
@@ -56,8 +56,8 @@ internal static class CourseVersionBuilder
         string title = "Hygiene 2027")
     {
         var version = ReadyToSubmit(out chapter, title);
-        version.Describe(DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        (version.Describe(DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
         return version;
     }
 
@@ -72,22 +72,22 @@ internal static class CourseVersionBuilder
         bool approvedWhileInReview = true)
     {
         var version = DraftWithChapter(out var chapter);
-        version.Describe(DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(
+        (version.Describe(DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(2), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
         var first = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
         var second = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        version.ApproveQuestion(first, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        (version.ApproveQuestion(first, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         if (!approvedWhileInReview)
         {
-            version.ApproveQuestion(second, approver, ApproversName, Now).IsSuccess.ShouldBeTrue();
+            (version.ApproveQuestion(second, approver, ApproversName, Now) is Unit).ShouldBeTrue();
         }
 
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
         if (approvedWhileInReview)
         {
-            version.ApproveQuestion(second, approver, ApproversName, Now).IsSuccess.ShouldBeTrue();
+            (version.ApproveQuestion(second, approver, ApproversName, Now) is Unit).ShouldBeTrue();
         }
 
         return version;
@@ -98,7 +98,7 @@ internal static class CourseVersionBuilder
         string title = "Hygiene 2027")
     {
         var version = InReview(out chapter, title);
-        version.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
+        (version.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
         return version;
     }
 
@@ -112,17 +112,17 @@ internal static class CourseVersionBuilder
         var version = CourseVersion.DraftFirst(CourseVersionId.New(), CourseId.New(), CourseTitle.From(title), Author);
         foreach (var chapter in chapters)
         {
-            version.AddChapter(chapter).IsSuccess.ShouldBeTrue();
+            (version.AddChapter(chapter) is ChapterId).ShouldBeTrue();
         }
 
-        version.SetBlueprint(
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
         var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapters[0].Id), AnswerOptionId.New).Value;
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.Describe(DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
-        version.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.Describe(DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
+        (version.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
         return version;
     }
 
@@ -135,7 +135,7 @@ internal static class CourseVersionBuilder
             ChapterId.New,
             QuestionId.New,
             AnswerOptionId.New).Value;
-        next.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        (next.SubmitForReview(Author) is Unit).ShouldBeTrue();
         return next;
     }
 

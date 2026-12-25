@@ -28,7 +28,7 @@ public class ReapprovalTests
             sameEditor ? AuthorsName : ReviewersName,
             Later);
 
-        approved.IsFailure.ShouldBeTrue("an approved question was approved again");
+        (approved is DomainError).ShouldBeTrue("an approved question was approved again");
         approved.Error.Code.ShouldBe(QuestionAlreadyApproved);
         var question = version.Questions.ShouldHaveSingleItem();
         question.Review.ShouldBe(ReviewState.Approved);
@@ -44,7 +44,7 @@ public class ReapprovalTests
 
         var approved = version.ApproveQuestion(question.Id, Reviewer, ReviewersName, Later);
 
-        approved.IsFailure.ShouldBeTrue("an approved question of a version in review was approved again");
+        (approved is DomainError).ShouldBeTrue("an approved question of a version in review was approved again");
         approved.Error.Code.ShouldBe(QuestionAlreadyApproved);
         question.ReviewedBy.ShouldBe(Author);
         question.ReviewedAt.ShouldBe(Now);
@@ -55,11 +55,11 @@ public class ReapprovalTests
     public void An_approved_question_that_an_edit_sent_back_to_review_is_approved_again()
     {
         var version = DraftWithApprovedQuestion(out var chapter, out var id);
-        version.EditQuestion(id, MultipleChoice(chapter), Author, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        (version.EditQuestion(id, MultipleChoice(chapter), Author, AnswerOptionId.New) is Unit).ShouldBeTrue();
 
         var approved = version.ApproveQuestion(id, Reviewer, ReviewersName, Later);
 
-        approved.IsSuccess.ShouldBeTrue();
+        (approved is Unit).ShouldBeTrue();
         var question = version.Questions.ShouldHaveSingleItem();
         question.Review.ShouldBe(ReviewState.Approved);
         question.ReviewedBy.ShouldBe(Reviewer);

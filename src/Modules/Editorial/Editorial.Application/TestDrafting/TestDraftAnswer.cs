@@ -48,9 +48,9 @@ public sealed record TestDraftAnswer(IReadOnlyList<TestDraftAnswerQuestion> Ques
         }
 
         IReadOnlyList<DraftedQuestion> questions = drafted;
-        return Success(questions);
+        return questions;
     }
 
     private static Result<IReadOnlyList<DraftedQuestion>, ApiError> Malformed(TestDraftDefect defect) =>
-        Failure(CourseVersionFailures.AiTestDraftMalformed(defect));
+        CourseVersionFailures.AiTestDraftMalformed(defect);
 }

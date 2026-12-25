@@ -45,12 +45,12 @@ public sealed class ReturnToDraftHandler(
             name,
             command.Reason,
             Timestamp.From(time.GetUtcNow()));
-        if (returned.IsFailure) return Failure(CourseVersionFailures.From(returned.Error));
+        if (returned.IsFailure) return CourseVersionFailures.From(returned.Error);
 
         // The record is saved in the version's own transaction, under its row version: a reaction would run after the
         // commit and is never retried, so the audit trail could lose a return (ADR 0013).
         versions.AddReturn(returned.Value);
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }

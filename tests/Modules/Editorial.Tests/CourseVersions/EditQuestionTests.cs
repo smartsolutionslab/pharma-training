@@ -20,7 +20,7 @@ public class EditQuestionTests
             new EditQuestion(version.Id, id, MultipleChoice(chapter), Author),
             TestContext.Current.CancellationToken);
 
-        edited.IsSuccess.ShouldBeTrue();
+        (edited is Unit).ShouldBeTrue();
         var question = version.Questions.ShouldHaveSingleItem();
         question.Id.ShouldBe(id);
         question.Text.ShouldBe(QuestionText.From("Welche Flächen werden desinfiziert?"));
@@ -51,7 +51,7 @@ public class EditQuestionTests
             new EditQuestion(version.Id, id, MultipleChoice(chapter), Author),
             TestContext.Current.CancellationToken);
 
-        edited.IsSuccess.ShouldBeTrue();
+        (edited is Unit).ShouldBeTrue();
         version.Questions.ShouldHaveSingleItem().Provenance.ShouldBe(Provenance.AiDrafted);
     }
 
@@ -168,7 +168,7 @@ public class EditQuestionTests
             new EditQuestion(version.Id, id, MultipleChoice(chapter), Reviewer),
             TestContext.Current.CancellationToken);
 
-        edited.IsSuccess.ShouldBeTrue();
+        (edited is Unit).ShouldBeTrue();
         version.DomainEvents.OfType<QuestionApprovalsReset>().ShouldHaveSingleItem()
             .ShouldBe(new QuestionApprovalsReset(version.Id, Reviewer, ApprovalResetReason.QuestionEdited));
         store.Commits.ShouldBe(1);

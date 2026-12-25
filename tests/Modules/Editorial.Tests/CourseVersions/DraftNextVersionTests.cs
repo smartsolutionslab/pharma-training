@@ -28,7 +28,7 @@ public class DraftNextVersionTests
             new DraftNextVersion(source.Id, Editor),
             TestContext.Current.CancellationToken);
 
-        drafted.IsSuccess.ShouldBeTrue();
+        (drafted is Guid).ShouldBeTrue();
         store.Stored.Count.ShouldBe(2);
         var next = store.Stored.Single(version => version.Id != source.Id);
         next.Id.Value.ShouldBe(drafted.Value);
@@ -57,7 +57,7 @@ public class DraftNextVersionTests
             new DraftNextVersion(CourseVersionId.New(), Editor),
             TestContext.Current.CancellationToken);
 
-        drafted.IsFailure.ShouldBeTrue();
+        (drafted is ApiError).ShouldBeTrue();
         drafted.Error.Code.ShouldBe("editorial.course-version-not-found");
         drafted.Error.Status.ShouldBe(HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
@@ -78,7 +78,7 @@ public class DraftNextVersionTests
             new DraftNextVersion(source.Id, Editor),
             TestContext.Current.CancellationToken);
 
-        drafted.IsFailure.ShouldBeTrue();
+        (drafted is ApiError).ShouldBeTrue();
         drafted.Error.Code.ShouldBe("editorial.not-published");
         drafted.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         store.Stored.Count.ShouldBe(1);
@@ -103,7 +103,7 @@ public class DraftNextVersionTests
             new DraftNextVersion(source.Id, Editor),
             TestContext.Current.CancellationToken);
 
-        drafted.IsFailure.ShouldBeTrue();
+        (drafted is ApiError).ShouldBeTrue();
         drafted.Error.Code.ShouldBe("editorial.next-version-exists");
         drafted.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         drafted.Error.Message.ShouldBe("The next version of this course already exists; continue that one instead of drafting another.");
@@ -118,13 +118,13 @@ public class DraftNextVersionTests
         var source = Published();
         store.Stored.Add(source);
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
-        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
+        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(LostRaces.VersionMovedOn());
 
         var drafted = await Handler(store, lostRace).HandleAsync(
             new DraftNextVersion(source.Id, Editor),
             TestContext.Current.CancellationToken);
 
-        drafted.IsFailure.ShouldBeTrue();
+        (drafted is ApiError).ShouldBeTrue();
         drafted.Error.Code.ShouldBe("editorial.course-version-changed");
         drafted.Error.Status.ShouldBe(HttpStatusCode.Conflict);
     }
@@ -141,13 +141,13 @@ public class DraftNextVersionTests
         var source = Published();
         store.Stored.Add(source);
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
-        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.Deadlocked("40P01")));
+        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(LostRaces.Deadlocked("40P01"));
 
         var drafted = await Handler(store, lostRace).HandleAsync(
             new DraftNextVersion(source.Id, Editor),
             TestContext.Current.CancellationToken);
 
-        drafted.IsFailure.ShouldBeTrue();
+        (drafted is ApiError).ShouldBeTrue();
         drafted.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         await lostRace.Received(1).RollbackAsync(Arg.Any<CancellationToken>());
     }
@@ -159,13 +159,13 @@ public class DraftNextVersionTests
         var source = Published();
         store.Stored.Add(source);
         var unitOfWork = Substitute.For<IEditorialUnitOfWork>();
-        unitOfWork.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Success(Unit.Value));
+        unitOfWork.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Unit.Value);
 
         var drafted = await Handler(store, unitOfWork).HandleAsync(
             new DraftNextVersion(source.Id, Editor),
             TestContext.Current.CancellationToken);
 
-        drafted.IsSuccess.ShouldBeTrue();
+        (drafted is Guid).ShouldBeTrue();
         await unitOfWork.Received(1).TryCommitAsync(Arg.Any<CancellationToken>());
         await unitOfWork.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
     }
@@ -182,7 +182,7 @@ public class DraftNextVersionTests
             new DraftNextVersion(source.Id, Editor),
             TestContext.Current.CancellationToken);
 
-        drafted.IsSuccess.ShouldBeTrue();
+        (drafted is Guid).ShouldBeTrue();
         var next = store.Stored.Single(version => version.Id.Value == drafted.Value);
         next.Questions.Count.ShouldBe(2);
         next.Questions.ShouldAllBe(question => question.Review == ReviewState.Approved);
@@ -210,14 +210,14 @@ public class DraftNextVersionTests
         lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(_ =>
         {
             store.Stored.Add(concurrent);
-            return Failure(LostRaces.VersionMovedOn());
+            return LostRaces.VersionMovedOn();
         });
 
         var drafted = await Handler(store, lostRace).HandleAsync(
             new DraftNextVersion(source.Id, Editor),
             TestContext.Current.CancellationToken);
 
-        drafted.IsFailure.ShouldBeTrue();
+        (drafted is ApiError).ShouldBeTrue();
         drafted.Error.Code.ShouldBe("editorial.next-version-exists");
         drafted.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         drafted.Error.Message.ShouldBe("The next version of this course already exists; continue that one instead of drafting another.");
@@ -233,16 +233,16 @@ public class DraftNextVersionTests
         Timestamp approvedAt)
     {
         var version = DraftWithChapter(out var chapter);
-        version.SetBlueprint(
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(2), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
         var first = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
         var second = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        version.ApproveQuestion(first, approver, ApproversName, approvedAt).IsSuccess.ShouldBeTrue();
-        version.ApproveQuestion(second, approver, ApproversName, approvedAt).IsSuccess.ShouldBeTrue();
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
-        version.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
+        (version.ApproveQuestion(first, approver, ApproversName, approvedAt) is Unit).ShouldBeTrue();
+        (version.ApproveQuestion(second, approver, ApproversName, approvedAt) is Unit).ShouldBeTrue();
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
+        (version.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
         return version;
     }
 
