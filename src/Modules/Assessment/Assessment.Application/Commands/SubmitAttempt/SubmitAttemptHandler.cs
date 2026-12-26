@@ -13,9 +13,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Comman
 /// person's examination is not found, like an unknown one. The examination's events are committed together with what
 /// they announce, in the order the stream holds them: a pass is published as TestPassedV1, a failure as TestFailedV1, and the failure of the last
 /// allowed attempt also as AttemptsExhaustedV1 with every chapter failed since the last unlock. Every event the submit
-/// stores is committed with its marker (#277, #307), so no sweep announces it again (ReannounceTestPasses,
-/// ReannounceExhaustions, docs/adr/0016). No sweep reads an AttemptSubmitted any more (#709); its marker is for a
-/// replica of an earlier release beside this one, or after a rollback, whose sweep of failures does. A submit that
+/// stores is committed with its marker (#277, #307, docs/adr/0016). No sweep of this release reads one (#732); it is for a
+/// replica of an earlier release beside this one, or after a rollback, whose sweeps would announce the event again
+/// without it: those of passes and locks, and before #709 the one of failures. A submit that
 /// lost the append race answers assessment.examination-changed and stores and publishes nothing; the server does not
 /// retry it (docs/adr/0016).
 /// </summary>
@@ -63,8 +63,8 @@ public sealed class SubmitAttemptHandler(
         var stored = StreamVersionsOf(examination);
         await store.SaveAsync(examination, cancellationToken);
 
-        // Each stored event's marker is committed with the announcements, so no sweep announces any of them again
-        // (docs/adr/0016).
+        // Each stored event's marker is committed with the announcements, so no sweep of an earlier release
+        // announces any of them again (docs/adr/0016).
         if (announcements.Count > 0)
         {
             foreach (var announcement in announcements)
