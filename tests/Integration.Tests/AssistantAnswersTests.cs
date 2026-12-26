@@ -68,9 +68,12 @@ public class AssistantAnswersTests(AspireFixture aspire)
         ToolName(events).ShouldBe("search_course_content");
         var result = ObjectResult(events);
         var passages = result["passages"].ShouldBeOfType<JsonArray>().Select(passage => passage!.AsObject()).ToList();
-        var own = passages.Where(passage => passage["courseId"]!.GetValue<Guid>() == published.CourseId).ToList();
+        // By course and chapter: every published course also holds the shared chapter, which may be among the nearest.
+        var own = passages
+            .Where(passage => passage["courseId"]!.GetValue<Guid>() == published.CourseId)
+            .Where(passage => passage["chapterId"]!.GetValue<Guid>() == published.ChapterId)
+            .ToList();
         var found = own.ShouldHaveSingleItem($"the published passage is among those the tool returns: {result}");
-        found["chapterId"]!.GetValue<Guid>().ShouldBe(published.ChapterId);
         found["text"]!.GetValue<string>().ShouldContain(word, customMessage: "the passage holds the only word asked");
         var text = Text(events);
         text.ShouldStartWith("The tool said: ");
