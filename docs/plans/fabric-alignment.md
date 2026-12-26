@@ -283,6 +283,8 @@ domain. One event (`LearningSessionStartedV1`) is still not covered and can be l
 so events and outgoing envelopes commit together. The sweep machinery becomes unnecessary and is removed module by
 module in the project.
 
+**Done** with #676 (one transaction) and #732 (the sweeps). The markers and their tables go in two later releases.
+
 ### D7. Shared infrastructure fixes
 
 - **One `NpgsqlDataSource` per host**, used by EF Core, Marten, Wolverine, RAG and the purge. Today there are up to five
