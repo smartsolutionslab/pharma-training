@@ -9,6 +9,14 @@ public sealed partial record ErasureModule : IValueObject<string>
 
     public static readonly ErasureModule Organisation = new("organisation");
 
+    public static readonly ErasureModule Certification = new("certification");
+
+    public static readonly ErasureModule Compliance = new("compliance");
+
+    public static readonly ErasureModule Editorial = new("editorial");
+
+    public static readonly ErasureModule Learning = new("learning");
+
     /// <summary>The erased person's Keycloak account, which Organisation deletes.</summary>
     public static readonly ErasureModule Keycloak = new("keycloak");
 

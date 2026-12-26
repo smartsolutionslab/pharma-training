@@ -20,6 +20,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// lost race.
 /// </summary>
 [Collection(InvitationSenders.Name)]
+[Trait("Module", "Organisation")]
 public partial class OrganisationInvitationMailRaceTests(AspireFixture aspire)
 {
     private const string OrganisationService = "organisation";
@@ -75,7 +76,8 @@ public partial class OrganisationInvitationMailRaceTests(AspireFixture aspire)
                 $"{(int)renewed.StatusCode} {body}");
             if (renewed.StatusCode == HttpStatusCode.Conflict)
             {
-                JsonSerializer.Deserialize<Problem>(body, JsonSerializerOptions.Web)?.Code.ShouldBe(
+                var problem = JsonSerializer.Deserialize<Problem>(body, JsonSerializerOptions.Web);
+                problem.ShouldNotBeNull(body).Code.ShouldBe(
                     "organisation.pharmacy-changed",
                     body);
             }

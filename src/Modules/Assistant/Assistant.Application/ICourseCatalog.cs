@@ -6,7 +6,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 public interface ICourseCatalog
 {
     /// <summary>A page of the catalog's courses, as Catalog pages them.</summary>
-    Task<Result<PagedResult<AssistantCourseDto>, ApiError>> ListCoursesAsync(
+    Task<Result<PagedResult<AssistantCourseDto>>> ListCoursesAsync(
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken);

@@ -15,14 +15,16 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// sequential scans switched off: the question is whether an index can answer the query at all, not which the planner
 /// prefers on a nearly empty table.
 /// </summary>
+[Trait("Module", "Assessment")]
+[Trait("Module", "Learning")]
 public class AnnouncementSweepQueryPlanTests(AspireFixture aspire)
 {
     private static readonly string[] IndexScans = ["Index Scan", "Index Only Scan", "Bitmap Index Scan"];
 
     [Theory]
     [InlineData("learning-database", "learning", "content_completed")]
+    [InlineData("learning-database", "learning", "session_started")]
     [InlineData("assessment-database", "assessment", "examination_passed")]
-    [InlineData("assessment-database", "assessment", "attempt_submitted")]
     [InlineData("assessment-database", "assessment", "examination_exhausted")]
     public async Task The_sweeps_query_reads_the_window_of_its_terminal_events_through_an_index_never_the_whole_event_table(
         string database,

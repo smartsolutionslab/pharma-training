@@ -25,14 +25,15 @@ public class LearningCallerTests
             claims.Add(new Claim(type, subject));
         }
 
-        var person = LearningCaller.PersonOf(new ClaimsPrincipal(new ClaimsIdentity(
+        var claimsPrincipal = new ClaimsPrincipal(new ClaimsIdentity(
             claims,
-            authenticationType: "Bearer")));
+            authenticationType: "Bearer"));
+        var person = LearningCaller.PersonOf(claimsPrincipal);
 
-        person.HasValue.ShouldBe(isPerson);
+        (person is not null).ShouldBe(isPerson);
         if (isPerson)
         {
-            person.Value.ShouldBe(PersonId.From(Guid.Parse(Subject)));
+            person.ShouldBe(PersonId.From(Guid.Parse(Subject)));
         }
     }
 }

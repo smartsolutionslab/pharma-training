@@ -6,23 +6,18 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 public sealed class RemoveChapterHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork)
-    : ICommandHandler<RemoveChapter, Result<Unit, ApiError>>
+    : ICommandHandler<RemoveChapter, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         RemoveChapter command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
-
-        var changed = found.Value.RemoveChapter(command.Chapter);
-        if (changed.IsFailure) return Failure(CourseVersionFailures.From(changed.Error));
-
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
-
-        return Success(Unit.Value);
+        return await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => version.RemoveChapter(command.Chapter).WithApiErrors(),
+            cancellationToken);
     }
 }

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Identity;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Api;
@@ -11,34 +12,30 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Api;
 public static class CallerClaims
 {
     /// <summary>The person, from the subject alone; a subject that is no Guid, or the empty one, is no person.</summary>
-    public static Option<PersonId> PersonOf(ClaimsPrincipal user)
+    public static PersonId? PersonOf(ClaimsPrincipal user)
     {
         Ensure.That(user).IsNotNull();
 
-        if (Guid.TryParse(First(user, "sub", ClaimTypes.NameIdentifier), out var subject) && subject != Guid.Empty)
-        {
-            return Option<PersonId>.Some(PersonId.From(subject));
-        }
+        if (user.SubjectId() is { } person) return PersonId.From(person);
 
-        return Option<PersonId>.None;
+        return null;
     }
 
     /// <summary>The person with their name (or, without one that fits, their user name) and a valid e-mail address.</summary>
-    public static Option<Caller> Of(ClaimsPrincipal user)
+    public static Caller? Of(ClaimsPrincipal user)
     {
         Ensure.That(user).IsNotNull();
 
-        var person = PersonOf(user);
-        if (person.HasValue
+        if (PersonOf(user) is { } person
             && (DisplayName.TryFrom(
                 First(user, "name", ClaimTypes.Name),
                 out var name) || DisplayName.TryFrom(First(user, "preferred_username"), out name))
             && EmailAddress.TryFrom(First(user, "email", ClaimTypes.Email), out var email))
         {
-            return Option<Caller>.Some(new Caller(person.Value, name, email));
+            return new Caller(person, name, email);
         }
 
-        return Option<Caller>.None;
+        return null;
     }
 
     /// <summary>

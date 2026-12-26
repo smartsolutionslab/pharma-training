@@ -10,6 +10,9 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// simulated by its outcome: an <c>ExaminationPassed</c> in the examination's stream, with no marker and no envelope. A
 /// submit that announces its pass records the marker in the same commit, so the sweep never announces it again.
 /// </summary>
+[Trait("Module", "Assessment")]
+[Trait("Module", "Certification")]
+[Trait("Module", "Learning")]
 public class AssessmentAnnouncementSweepTests(AspireFixture aspire)
 {
     [Fact]
@@ -33,31 +36,26 @@ public class AssessmentAnnouncementSweepTests(AspireFixture aspire)
         var session = await StartedAsync(client, published, cancellationToken);
 
         // Learning's completion of that session, as Learning announces it, opens the examination.
-        await DeliverAsync(
-            aspire,
-            CompletedType,
-            new SentCompletion(
-                session.Id,
-                learner,
-                published.CourseId,
-                published.CourseVersionId,
-                new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow())),
-            cancellationToken);
+        var sentCompletion = new SentCompletion(
+            session.Id,
+            learner,
+            published.CourseId,
+            published.CourseVersionId,
+            new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow()));
+        await DeliverAsync(aspire, CompletedType, sentCompletion, cancellationToken);
         var examination = await ReadExaminationAsync(client, session.Id, cancellationToken);
         var attempt = Guid.CreateVersion7();
 
-        var version = await PlantPassAsync(
-            aspire,
-            new PlantedExaminationPassed(
-                examination.Id,
-                session.Id,
-                learner,
-                published.CourseId,
-                published.CourseVersionId,
-                attempt,
-                90,
-                TimeProvider.System.GetUtcNow()),
-            cancellationToken);
+        var plantedExaminationPassed = new PlantedExaminationPassed(
+            examination.Id,
+            session.Id,
+            learner,
+            published.CourseId,
+            published.CourseVersionId,
+            attempt,
+            90,
+            TimeProvider.System.GetUtcNow());
+        var version = await PlantPassAsync(aspire, plantedExaminationPassed, cancellationToken);
 
         await AnnouncementSweeps.WaitUntilAsync(
             async () => (await CertificationIssuing.CertificatesAsync(aspire, attempt, cancellationToken)).Count > 0,

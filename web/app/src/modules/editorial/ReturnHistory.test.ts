@@ -142,6 +142,7 @@ function client(user: User | null): AuthClient {
     signinCallback: vi.fn<AuthClient['signinCallback']>(() => Promise.resolve(user ?? undefined)),
     signinRedirect: vi.fn<AuthClient['signinRedirect']>(() => Promise.resolve()),
     signoutRedirect: vi.fn<AuthClient['signoutRedirect']>(() => Promise.resolve()),
+    signinSilent: vi.fn<AuthClient['signinSilent']>(() => Promise.resolve(null)),
     events: {
       addUserLoaded: vi.fn(),
       addUserUnloaded: vi.fn(),

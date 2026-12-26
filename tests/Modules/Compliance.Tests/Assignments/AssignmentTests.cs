@@ -8,19 +8,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Assignments;
 
 /// <summary>
 /// Behaviour of the Assignment aggregate: the reference tests (docs/domain/reference/tests/AssignmentTests.cs) with only
-/// what the error union forces changed, the helper's return type and <c>.Error.Value</c> where a step returns the union.
+/// what the error union forces changed, the helper's return type and <c>.ShouldBeRefused().Value</c> where a step returns the union.
 /// </summary>
 
 public class AssignmentTests
 {
-    private static readonly Timestamp Monday = Timestamp.From(new DateTimeOffset(
-        2027,
-        3,
-        1,
-        9,
-        0,
-        0,
-        TimeSpan.FromHours(1)));
+    private static readonly Timestamp Monday =
+        Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1)));
     private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
     private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
     private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
@@ -38,13 +32,13 @@ public class AssignmentTests
     [Fact]
     public void A_due_date_in_the_past_is_refused()
     {
-        Assign(DueInDays(-1)).Error.Value.ShouldBeOfType<DueDateInThePast>();
+        Assign(DueInDays(-1)).ShouldBeRefused().Value.ShouldBeOfType<DueDateInThePast>();
     }
 
     [Fact]
     public void A_due_date_of_today_is_accepted()
     {
-        Assign(DueInDays(0)).IsSuccess.ShouldBeTrue();
+        (Assign(DueInDays(0)) is Assignment).ShouldBeTrue();
     }
 
     [Fact]
@@ -64,9 +58,9 @@ public class AssignmentTests
     {
         var assignment = Assign(DueInDays(30)).Value;
 
-        assignment.Complete(
+        (assignment.Complete(
             Certificate(),
-            Later(1)).IsSuccess.ShouldBeTrue(); // CertificateIssued overtook LearningSessionStarted
+            Later(1)) is Unit).ShouldBeTrue(); // CertificateIssued overtook LearningSessionStarted
 
         assignment.Status.ShouldBe(AssignmentStatus.Completed);
     }
@@ -79,7 +73,7 @@ public class AssignmentTests
         assignment.Complete(certificate, Later(1));
         assignment.ClearDomainEvents();
 
-        assignment.Complete(certificate, Later(1)).IsSuccess.ShouldBeTrue();
+        (assignment.Complete(certificate, Later(1)) is Unit).ShouldBeTrue();
 
         assignment.DomainEvents.ShouldBeEmpty();
     }
@@ -89,7 +83,8 @@ public class AssignmentTests
     {
         var assignment = Assign(DueInDays(30)).Value;
 
-        assignment.Complete(Certificate(), Later(-1)).Error.Value.ShouldBeOfType<CertificatePredatesAssignment>();
+        var refused = assignment.Complete(Certificate(), Later(-1));
+        refused.ShouldBeRefused().Value.ShouldBeOfType<CertificatePredatesAssignment>();
     }
 
     [Fact]
@@ -101,7 +96,7 @@ public class AssignmentTests
         assignment.Cancel(
             Manager,
             ChangeReason.From("Versehen"),
-            Later(2)).Error.Value.ShouldBeOfType<AssignmentNotActive>();
+            Later(2)).ShouldBeRefused().Value.ShouldBeOfType<AssignmentNotActive>();
     }
 
     [Fact]
@@ -110,7 +105,7 @@ public class AssignmentTests
         var assignment = Assign(DueInDays(30)).Value;
         assignment.Cancel(Manager, ChangeReason.MembershipEnded, Later(1));
 
-        assignment.Cancel(Manager, ChangeReason.MembershipEnded, Later(1)).IsSuccess.ShouldBeTrue();
+        (assignment.Cancel(Manager, ChangeReason.MembershipEnded, Later(1)) is Unit).ShouldBeTrue();
     }
 
     [Fact]
@@ -118,11 +113,11 @@ public class AssignmentTests
     {
         var assignment = Assign(DueInDays(30)).Value;
 
-        assignment.ChangeDueDate(
+        (assignment.ChangeDueDate(
             DueInDays(60),
             Manager,
             ChangeReason.From("Urlaub"),
-            Later(1)).IsSuccess.ShouldBeTrue();
+            Later(1)) is Unit).ShouldBeTrue();
 
         var change = assignment.History.ShouldHaveSingleItem();
         change.Kind.ShouldBe(AssignmentChangeKind.DueDateChanged);
@@ -188,7 +183,7 @@ public class AssignmentTests
         var assignment = Assign(DueInDays(30)).Value;
         assignment.Complete(Certificate(), Later(10));
 
-        assignment.FollowUp(AssignmentId.New(), Later(10)).HasValue.ShouldBeFalse();
+        assignment.FollowUp(AssignmentId.New(), Later(10)).ShouldBeNull();
     }
 
     [Fact]
@@ -225,10 +220,10 @@ public class AssignmentTests
 
         var completed = next.Complete(certificate, Later(10));
 
-        completed.IsFailure.ShouldBeTrue();
-        completed.Error.Value.ShouldBeOfType<CertificatePredatesAssignment>();
+        var error = completed.ShouldBeRefused();
+        error.Value.ShouldBeOfType<CertificatePredatesAssignment>();
         next.Status.ShouldBe(AssignmentStatus.Open);
-        next.Certificate.ShouldBeNull();
+        next.Completion.ShouldBeOfType<NotCompleted>();
     }
 
     [Fact]
@@ -238,7 +233,7 @@ public class AssignmentTests
         assignment.Complete(Certificate(), Later(10));
         var next = assignment.FollowUp(AssignmentId.New(), Later(10)).Value;
 
-        next.Complete(Certificate(), Later(11)).IsSuccess.ShouldBeTrue();
+        (next.Complete(Certificate(), Later(11)) is Unit).ShouldBeTrue();
 
         next.Status.ShouldBe(AssignmentStatus.Completed);
     }

@@ -1,10 +1,9 @@
 # 0058: One-line guards, and the arguments of a long call one per line
 
-**Status:** Accepted. Changes one sentence of AGENTS.md ("Project structure (base)", code style: braces) and adds
-another, and relaxes `csharp_prefer_braces` in `.editorconfig` from `true` to `when_multiline`. That overrides
-"braces on every block (IDE0011)" in `docs/adr/fabric/base-core.md` for this project, ahead of the generator, as ADR
-0057 does for its two rules; `fabric upgrade` conflicts on `.editorconfig` and AGENTS.md until the generator adopts
-the same.
+**Status:** Superseded by the generator's own decision, [base-core](fabric/base-core.md) ("Four style rules the analyzers
+cannot express are architecture rules"), with fabric 0.12.0 (#676), as ADR 0057 is. The generated `.editorconfig`,
+sentences in AGENTS.md and architecture rules replaced the project's; where the text below differs from that ADR, that
+ADR holds. What follows is the history of the decision.
 
 ## Context
 

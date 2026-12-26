@@ -15,6 +15,7 @@ import {
 } from '@/api/generated';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
 import { type AssessmentFailure, assessmentFailure, assessmentFailureText } from './assessmentErrors';
 import ConfirmSubmitDialog from './ConfirmSubmitDialog.vue';
 import { useAnswerSaver } from './useAnswerSaver';
@@ -126,7 +127,9 @@ const intro = computed(() => {
 
 // The start: posted once, the examination read again, the focus on the questions. It counts as starting until the
 // examination is read again, so a second click meanwhile posts nothing.
-const { mutateAsync: postStart } = usePostAssessmentExaminationsIdAttempts();
+const { mutateAsync: postStart } = usePostAssessmentExaminationsIdAttempts({
+  mutation: { onError: reportedByTheScreen },
+});
 const starting = ref(false);
 const startFailure = ref<AssessmentFailure>();
 const startRetryable = ref(true);
@@ -199,7 +202,9 @@ const confirming = ref(false);
 const submitting = ref(false);
 const unsaved = ref(false);
 const submitFailure = ref<AssessmentFailure>();
-const { mutateAsync: postSubmit } = usePostAssessmentExaminationsIdAttemptsCurrentSubmit();
+const { mutateAsync: postSubmit } = usePostAssessmentExaminationsIdAttemptsCurrentSubmit({
+  mutation: { onError: reportedByTheScreen },
+});
 
 async function submit() {
   if (submitting.value || examinationId.value === '') {

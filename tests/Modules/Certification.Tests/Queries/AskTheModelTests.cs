@@ -15,8 +15,7 @@ public class AskTheModelTests
             new AskTheModel("When was invoice 7 paid?"),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.ShouldBe("Paid on 3 March.");
+        result.Value.ShouldBeOfType<string>().ShouldBe("Paid on 3 March.");
         model.Requests.ShouldHaveSingleItem().ShouldHaveSingleItem().Text.ShouldBe("When was invoice 7 paid?");
     }
 }

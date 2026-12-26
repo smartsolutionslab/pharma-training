@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// module's code, and only a draft takes one.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialCourseDetailsTests(AspireFixture aspire)
 {
     private const string Teaser = "Was die Apotheke täglich für saubere Hände tut.\nZwei kurze Absätze sind erlaubt.";

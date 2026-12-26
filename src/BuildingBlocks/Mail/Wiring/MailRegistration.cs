@@ -27,7 +27,7 @@ public static class MailRegistration
                 configuration,
                 provider.GetService<TimeProvider>() ?? TimeProvider.System,
                 provider.GetService<ILogger<SmtpMailSender>>() ?? NullLogger<SmtpMailSender>.Instance));
-            services.TryAddSingleton<IFrontendLinks>(_ => new FrontendLinks(configuration));
+            services.AddFrontendLinks(configuration);
 
             // Outside Development a host without usable mail settings does not start (MailSettingsValidation). Both calls
             // are idempotent, so one check runs however many modules the host registers.
@@ -36,6 +36,20 @@ public static class MailRegistration
                 provider => new MailSettingsValidation(
                     provider.GetRequiredService<IHostEnvironment>(),
                     configuration)));
+            return services;
+        }
+
+        /// <summary>
+        /// Registers <see cref="IFrontendLinks"/> (<c>Frontend:BaseUrl</c>) once per host, for a module that links into
+        /// the web app without sending mail. Registering reads nothing; a missing setting fails the first link, naming
+        /// it.
+        /// </summary>
+        public IServiceCollection AddFrontendLinks(IConfiguration configuration)
+        {
+            Ensure.That(services).IsNotNull();
+            Ensure.That(configuration).IsNotNull();
+
+            services.TryAddSingleton<IFrontendLinks>(_ => new FrontendLinks(configuration));
             return services;
         }
     }

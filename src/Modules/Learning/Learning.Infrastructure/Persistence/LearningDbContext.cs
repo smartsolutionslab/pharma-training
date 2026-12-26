@@ -5,8 +5,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Infrastructure.Persi
 
 public sealed class LearningDbContext(
     DbContextOptions<LearningDbContext> options,
-    IServiceProvider services)
-    : ModuleDbContext(options, services, Schema)
+    ModuleDbContextDependencies dependencies)
+    : ModuleDbContext(
+        options,
+        dependencies,
+        Schema)
 {
     /// <summary>The module's tables and its migrations history live in this schema.</summary>
     public const string Schema = "learning";

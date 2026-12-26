@@ -12,7 +12,7 @@ public static class Workflows
     /// <summary>The workflow's root mapping, or the reason it has none (missing, not valid YAML, not a mapping).</summary>
     public static (YamlMappingNode? Root, string? Problem) Load(string name)
     {
-        var path = Path.Combine(RepositoryRoot(), ".github", "workflows", name);
+        var path = Path.Combine(Repository.Root, ".github", "workflows", name);
         if (!File.Exists(path)) return (null, $".github/workflows/{name} is missing.");
 
         var stream = new YamlStream();
@@ -37,7 +37,7 @@ public static class Workflows
     /// <summary>The file name of every workflow in <c>.github/workflows</c>, in order.</summary>
     public static IReadOnlyList<string> Names()
     {
-        var directory = Path.Combine(RepositoryRoot(), ".github", "workflows");
+        var directory = Path.Combine(Repository.Root, ".github", "workflows");
         return Directory.Exists(directory)
             ? [.. Directory.EnumerateFiles(directory)
                 .Where(path => path.EndsWith(".yml", StringComparison.Ordinal) || path.EndsWith(
@@ -78,16 +78,4 @@ public static class Workflows
                 .Where(entry => entry.Key is YamlScalarNode { Value: not null })
                 .Select(entry => (((YamlScalarNode)entry.Key).Value!, entry.Value is YamlScalarNode { Value: { } value } ? value : string.Empty))
             : [];
-
-    /// <summary>The project root: the directory above the test output that holds build.proj.</summary>
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory.");
-    }
 }

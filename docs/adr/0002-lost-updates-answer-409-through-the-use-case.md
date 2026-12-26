@@ -1,6 +1,6 @@
 # 0002: Lost updates answer 409 through the use case
 
-**Status:** Accepted
+**Status:** Accepted; amended for #676 (fabric 0.12.0), at the end.
 
 ## Context
 
@@ -22,3 +22,10 @@
 - A handler that loads such an aggregate and calls `CommitAsync` instead of `TryCommitAsync` answers a lost race with `500`. Every new use case of Editorial's course versions, and #9 and #10's membership changes in Organisation, uses `TryCommitAsync`.
 - A root's bump is a full UPDATE of its columns with their loaded values, not a single-column write. The rows are small; a root with large columns would want a narrower bump.
 - `xmin` is PostgreSQL's. Another database is a decision that replaces the mapping in `RowVersion`.
+
+## Amendment (#676): the use-case answers sit beside the generated unit of work
+
+fabric 0.12.0 generates `ModuleUnitOfWork<TContext>` without `TryCommitAsync`, and answers a deadlock, a serialization failure or a lock timeout that reaches the host with `409 concurrency-conflict` (`ConcurrencyConflictResponses`).
+
+- `TryCommitAsync` and `CommitOneOfSeveralAsync` moved, unchanged, to `RaceAnsweringUnitOfWork<TContext>` (`src/BuildingBlocks/Messaging`), which derives from the generated class; every module's unit of work derives from it. The generated file stays as released.
+- "No exception handler maps the race" now holds for a moved row version alone: a `CommitAsync` that loses one still answers `500`. A `CommitAsync` that PostgreSQL ended as a deadlock answers the host's `concurrency-conflict`. A use case that opted in keeps answering its module's own code.

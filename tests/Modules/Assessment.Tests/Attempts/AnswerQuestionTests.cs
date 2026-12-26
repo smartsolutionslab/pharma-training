@@ -23,12 +23,12 @@ public class AnswerQuestionTests
 
         var answered = await fixture.AnswerAsync(Q1, A);
 
-        answered.IsSuccess.ShouldBeTrue();
+        (answered is Unit).ShouldBeTrue();
         var stored = fixture.Stream().OfType<QuestionAnswered>().ShouldHaveSingleItem();
         stored.Question.ShouldBe(Q1);
         stored.Chosen.ShouldBe([A]);
         stored.AnsweredAt.ShouldBe(Timestamp.From(fixture.Time.GetUtcNow()));
-        var current = (await fixture.CurrentAttemptAsync()).Value;
+        var current = (await fixture.CurrentAttemptAsync()).ShouldSucceed();
         current.Questions.Single(question => question.Id == Q1.Value).ChosenOptionIds.ShouldBe([A.Value]);
         current.Questions.Single(question => question.Id == Q2.Value).ChosenOptionIds.ShouldBeEmpty();
     }
@@ -38,11 +38,11 @@ public class AnswerQuestionTests
     {
         await StartedAsync();
 
-        (await fixture.AnswerAsync(Q1, D)).IsSuccess.ShouldBeTrue();
-        (await fixture.AnswerAsync(Q1, A)).IsSuccess.ShouldBeTrue();
+        ((await fixture.AnswerAsync(Q1, D)) is Unit).ShouldBeTrue();
+        ((await fixture.AnswerAsync(Q1, A)) is Unit).ShouldBeTrue();
 
         fixture.Stream().OfType<QuestionAnswered>().Select(answered => answered.Chosen.Single()).ShouldBe([D, A]);
-        (await fixture.CurrentAttemptAsync()).Value.Questions.Single(question => question.Id == Q1.Value).ChosenOptionIds.ShouldBe([A.Value]);
+        (await fixture.CurrentAttemptAsync()).ShouldSucceed().Questions.Single(question => question.Id == Q1.Value).ChosenOptionIds.ShouldBe([A.Value]);
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public class AnswerQuestionTests
 
         var answered = await fixture.AnswerAsync(Q2, C, B);
 
-        answered.IsSuccess.ShouldBeTrue();
+        (answered is Unit).ShouldBeTrue();
         fixture.Stream().OfType<QuestionAnswered>().ShouldHaveSingleItem().Chosen.ShouldBe([C, B], ignoreOrder: true);
     }
 
@@ -63,9 +63,9 @@ public class AnswerQuestionTests
 
         var answered = await fixture.AnswerAsync(Q1, A, D);
 
-        answered.IsFailure.ShouldBeTrue();
-        answered.Error.Code.ShouldBe("assessment.single-choice-takes-one-option");
-        answered.Error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        var refusal = answered.ShouldBeRefused();
+        refusal.Code.ShouldBe("assessment.single-choice-takes-one-option");
+        refusal.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
         ShouldHaveStoredNoAnswer();
     }
 
@@ -79,9 +79,9 @@ public class AnswerQuestionTests
 
         var answered = await fixture.AnswerAsync(Q1, option);
 
-        answered.IsFailure.ShouldBeTrue();
-        answered.Error.Code.ShouldBe("assessment.option-not-in-question");
-        answered.Error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        var refusal = answered.ShouldBeRefused();
+        refusal.Code.ShouldBe("assessment.option-not-in-question");
+        refusal.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
         ShouldHaveStoredNoAnswer();
     }
 
@@ -93,9 +93,9 @@ public class AnswerQuestionTests
         // An option of another question too: the domain's refusal comes before the check of the options.
         var answered = await fixture.AnswerAsync(QuestionVersionId.From(Guid.CreateVersion7()), B);
 
-        answered.IsFailure.ShouldBeTrue();
-        answered.Error.Code.ShouldBe("assessment.question-not-in-attempt");
-        answered.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        var refusal = answered.ShouldBeRefused();
+        refusal.Code.ShouldBe("assessment.question-not-in-attempt");
+        refusal.Status.ShouldBe(HttpStatusCode.NotFound);
         ShouldHaveStoredNoAnswer();
     }
 
@@ -107,9 +107,9 @@ public class AnswerQuestionTests
         // Two options on a single choice question too: the domain's refusal comes first.
         var answered = await fixture.AnswerAsync(Q1, A, D);
 
-        answered.IsFailure.ShouldBeTrue();
-        answered.Error.Code.ShouldBe("assessment.no-open-attempt");
-        answered.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        var refusal = answered.ShouldBeRefused();
+        refusal.Code.ShouldBe("assessment.no-open-attempt");
+        refusal.Status.ShouldBe(HttpStatusCode.Conflict);
         fixture.Saves.ShouldBe(0);
     }
 
@@ -117,14 +117,14 @@ public class AnswerQuestionTests
     public async Task Answering_after_the_submit_is_refused()
     {
         await StartedAsync();
-        (await fixture.SubmitAsync()).IsSuccess.ShouldBeTrue();
+        ((await fixture.SubmitAsync()) is AttemptId).ShouldBeTrue();
         var stored = fixture.Stream().Count;
 
         var answered = await fixture.AnswerAsync(Q1, A);
 
-        answered.IsFailure.ShouldBeTrue();
-        answered.Error.Code.ShouldBe("assessment.no-open-attempt");
-        answered.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        var refusal = answered.ShouldBeRefused();
+        refusal.Code.ShouldBe("assessment.no-open-attempt");
+        refusal.Status.ShouldBe(HttpStatusCode.Conflict);
         fixture.Stream().Count.ShouldBe(stored);
     }
 
@@ -135,9 +135,9 @@ public class AnswerQuestionTests
 
         var answered = await fixture.AnswerAsync(PersonId.From(Guid.CreateVersion7()), Q1, A);
 
-        answered.IsFailure.ShouldBeTrue();
-        answered.Error.Code.ShouldBe("assessment.examination-not-found");
-        answered.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        var refusal = answered.ShouldBeRefused();
+        refusal.Code.ShouldBe("assessment.examination-not-found");
+        refusal.Status.ShouldBe(HttpStatusCode.NotFound);
         ShouldHaveStoredNoAnswer();
     }
 
@@ -149,13 +149,13 @@ public class AnswerQuestionTests
     public async Task An_answer_whose_save_deadlocked_is_refused_as_a_concurrent_save_and_stores_nothing()
     {
         await StartedAsync();
-        fixture.Store.LoseNextSave(LostRaces.Deadlocked("40P01"));
+        fixture.Store.LoseNextCommit(LostRaces.Deadlocked("40P01"));
 
         var answered = await fixture.AnswerAsync(Q1, A);
 
-        answered.IsFailure.ShouldBeTrue("the deadlocked append was answered as a success");
-        answered.Error.Code.ShouldBe("assessment.concurrent-save");
-        answered.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        var refusal = answered.ShouldBeRefused("the deadlocked append was answered as a success");
+        refusal.Code.ShouldBe("assessment.concurrent-save");
+        refusal.Status.ShouldBe(HttpStatusCode.Conflict);
         fixture.Stream().OfType<QuestionAnswered>().ShouldBeEmpty();
     }
 
@@ -163,13 +163,13 @@ public class AnswerQuestionTests
     public async Task A_lost_race_is_refused()
     {
         await StartedAsync();
-        fixture.Store.LoseNextSave();
+        fixture.Store.LoseNextCommit();
 
         var answered = await fixture.AnswerAsync(Q1, A);
 
-        answered.IsFailure.ShouldBeTrue("the lost append was answered as a success");
-        answered.Error.Code.ShouldBe("assessment.examination-changed");
-        answered.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        var refusal = answered.ShouldBeRefused("the lost append was answered as a success");
+        refusal.Code.ShouldBe("assessment.examination-changed");
+        refusal.Status.ShouldBe(HttpStatusCode.Conflict);
         fixture.Stream().OfType<QuestionAnswered>().ShouldBeEmpty();
     }
 
@@ -177,7 +177,7 @@ public class AnswerQuestionTests
     private async Task StartedAsync()
     {
         await fixture.OpenAsync();
-        (await fixture.StartAsync()).IsSuccess.ShouldBeTrue();
+        ((await fixture.StartAsync()) is AttemptId).ShouldBeTrue();
         fixture.Steps.Clear();
     }
 

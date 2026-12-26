@@ -8,6 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// letting in every Azure address. The services reach Blob Storage through a private endpoint too, while its public
 /// endpoint stays for the browsers' SAS uploads and reads (#149, the owner's decision (a); docs/adr/0038).
 /// </summary>
+[Trait("Scope", "Platform")]
 public class AppHostPrivateNetworkTests
 {
     [Theory]

@@ -13,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// which OIDC redirect URIs name; the web app reads its identity provider from the edge at runtime (<c>/config.json</c>), so
 /// nothing hands it one at build time.
 /// </summary>
+[Trait("Module", "All")]
 public partial class AppHostEdgeTests
 {
     private const string Web = "web";
@@ -97,13 +98,14 @@ public partial class AppHostEdgeTests
     {
         var commit = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
         var time = "2026-12-05T14:32:00Z";
+        var settings = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["WEB_BUILD_COMMIT"] = commit,
+            ["WEB_BUILD_TIME"] = time,
+        };
         await using var builder = await PublishedAppHost.ModelAsync(
             PublishedAppHost.Staging,
-            new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["WEB_BUILD_COMMIT"] = commit,
-                ["WEB_BUILD_TIME"] = time,
-            },
+            settings,
             TestContext.Current.CancellationToken);
 
         var arguments = WebBuildArguments(builder);
@@ -121,13 +123,14 @@ public partial class AppHostEdgeTests
     [Fact]
     public async Task Published_without_a_commit_and_time_web_is_built_without_them()
     {
+        var settings = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["WEB_BUILD_COMMIT"] = " ",
+            ["WEB_BUILD_TIME"] = string.Empty,
+        };
         await using var builder = await PublishedAppHost.ModelAsync(
             PublishedAppHost.Staging,
-            new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["WEB_BUILD_COMMIT"] = " ",
-                ["WEB_BUILD_TIME"] = string.Empty,
-            },
+            settings,
             TestContext.Current.CancellationToken);
 
         var arguments = WebBuildArguments(builder);

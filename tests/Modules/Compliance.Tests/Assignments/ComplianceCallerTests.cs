@@ -14,8 +14,8 @@ public class ComplianceCallerTests
     {
         var person = ComplianceCaller.PersonOf(Caller(new Claim("sub", Subject)));
 
-        person.HasValue.ShouldBeTrue();
-        person.Value.ShouldBe(PersonId.From(Guid.Parse(Subject)));
+        person.ShouldNotBeNull();
+        person.ShouldBe(PersonId.From(Guid.Parse(Subject)));
     }
 
     [Fact]
@@ -23,8 +23,8 @@ public class ComplianceCallerTests
     {
         var person = ComplianceCaller.PersonOf(Caller(new Claim(ClaimTypes.NameIdentifier, Subject)));
 
-        person.HasValue.ShouldBeTrue();
-        person.Value.ShouldBe(PersonId.From(Guid.Parse(Subject)));
+        person.ShouldNotBeNull();
+        person.ShouldBe(PersonId.From(Guid.Parse(Subject)));
     }
 
     [Theory]
@@ -43,7 +43,7 @@ public class ComplianceCallerTests
 
         var person = ComplianceCaller.PersonOf(Caller([.. claims]));
 
-        person.HasValue.ShouldBeFalse();
+        person.ShouldBeNull();
     }
 
     [Fact]
@@ -52,6 +52,10 @@ public class ComplianceCallerTests
         Should.Throw<GuardException>(() => ComplianceCaller.PersonOf(null!));
     }
 
-    private static ClaimsPrincipal Caller(params Claim[] claims) =>
-        new(new ClaimsIdentity([new Claim("name", "Erika Mustermann"), .. claims], authenticationType: "Bearer"));
+    private static ClaimsPrincipal Caller(params Claim[] claims)
+    {
+        IEnumerable<Claim> otherClaims = [new Claim("name", "Erika Mustermann"), .. claims];
+
+        return new(new ClaimsIdentity(otherClaims, authenticationType: "Bearer"));
+    }
 }

@@ -12,7 +12,11 @@ public sealed class LearningDbContextFactory : IDesignTimeDbContextFactory<Learn
         const string connectionString = "Server=localhost";
         const string schema = LearningDbContext.Schema;
         var options = new DbContextOptionsBuilder<LearningDbContext>();
-        options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
-        return new LearningDbContext(options.Options, NoServices.Instance);
+        options.UseNpgsql(
+            connectionString,
+            npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
+        return new LearningDbContext(
+            options.Options,
+            ModuleDbContextDependencies.ForDesignTime());
     }
 }

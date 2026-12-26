@@ -14,23 +14,49 @@ public sealed class FakeChatClient(string answer) : IChatClient
 
     private readonly List<ChatOptions?> options = [];
 
-    /// <summary>The messages of every request, in the order they came.</summary>
-    public IReadOnlyList<IReadOnlyList<ChatMessage>> Requests => requests;
+    private readonly Lock recording = new();
 
-    /// <summary>The options of every request, in the order they came.</summary>
-    public IReadOnlyList<ChatOptions?> Options => options;
+    /// <summary>
+    /// The messages of every request, in the order they came: a copy taken when read, so requests asked at the same time
+    /// (a host serving several at once) are each kept.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<ChatMessage>> Requests
+    {
+        get
+        {
+            lock (recording)
+            {
+                return [.. requests];
+            }
+        }
+    }
+
+    /// <summary>The options of every request, in the order they came: a copy taken when read, as <see cref="Requests"/> is.</summary>
+    public IReadOnlyList<ChatOptions?> Options
+    {
+        get
+        {
+            lock (recording)
+            {
+                return [.. options];
+            }
+        }
+    }
 
     public Task<ChatResponse> GetResponseAsync(
         IEnumerable<ChatMessage> messages,
         ChatOptions? options = null,
         CancellationToken cancellationToken = default)
     {
-        requests.Add([.. messages]);
-        this.options.Add(options);
-        return Task.FromResult(new ChatResponse(new ChatMessage(
-            ChatRole.Assistant,
-            answer))
-        { ModelId = Metadata.DefaultModelId });
+        IReadOnlyList<ChatMessage> request = [.. messages];
+        lock (recording)
+        {
+            requests.Add(request);
+            this.options.Add(options);
+        }
+
+        var message = new ChatMessage(ChatRole.Assistant, answer);
+        return Task.FromResult(new ChatResponse(message) { ModelId = Metadata.DefaultModelId });
     }
 
     public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(

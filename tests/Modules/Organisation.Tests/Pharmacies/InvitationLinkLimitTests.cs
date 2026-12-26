@@ -37,10 +37,10 @@ public class InvitationLinkLimitTests
         for (var each = 0; each < Cap; each++)
         {
             var token = Token();
-            pharmacy.IssueInvitationLink(
+            (pharmacy.IssueInvitationLink(
                 membership,
                 token,
-                Now()).IsSuccess.ShouldBeTrue($"link {each + 1} of {Cap} was refused");
+                Now()) is Timestamp).ShouldBeTrue($"link {each + 1} of {Cap} was refused");
             issued.Add(token);
         }
 
@@ -49,8 +49,8 @@ public class InvitationLinkLimitTests
 
         var refused = pharmacy.IssueInvitationLink(membership, sixth, Now());
 
-        refused.IsSuccess.ShouldBeFalse("a sixth link was issued for one invitation version");
-        refused.Error.Code.ShouldBe(LimitReached);
+        (refused is IssueInvitationLinkError).ShouldBeTrue("a sixth link was issued for one invitation version");
+        refused.ShouldBeRefused().Value.ShouldBeOfType<InvitationLinkLimitReached>().Code.ShouldBe(LimitReached);
         pharmacy.DomainEvents.ShouldBeEmpty();
         Accepts(pharmacy, sixth).ShouldBeFalse("the refused sixth link opens the invitation");
         Accepts(pharmacy, issued[0]).ShouldBeTrue("the first link stopped working when the sixth was refused");
@@ -67,10 +67,10 @@ public class InvitationLinkLimitTests
         var membership = TestPharmacies.Invite(pharmacy, Anna.Value);
         for (var each = 0; each < Cap; each++)
         {
-            pharmacy.IssueInvitationLink(
+            (pharmacy.IssueInvitationLink(
                 membership,
                 Token(),
-                Now()).IsSuccess.ShouldBeTrue($"link {each + 1} of {Cap} was refused");
+                Now()) is Timestamp).ShouldBeTrue($"link {each + 1} of {Cap} was refused");
         }
 
         pharmacy.Stored(store);
@@ -92,9 +92,17 @@ public class InvitationLinkLimitTests
 
     private static InvitationToken Token() => InvitationToken.From(RandomNumberGenerator.GetHexString(64));
 
-    private static FrontendLinks Links() => new(new ConfigurationBuilder()
-        .AddInMemoryCollection([new KeyValuePair<string, string?>("Frontend:BaseUrl", "https://app.example")])
-        .Build());
+    private static FrontendLinks Links()
+    {
+        IEnumerable<KeyValuePair<string, string?>> initialData =
+        [
+            new KeyValuePair<string, string?>("Frontend:BaseUrl", "https://app.example"),
+        ];
+
+        return new(new ConfigurationBuilder()
+            .AddInMemoryCollection(initialData)
+            .Build());
+    }
 
     private Timestamp Now() => Timestamp.From(time.GetUtcNow());
 

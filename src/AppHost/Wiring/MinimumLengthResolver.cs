@@ -44,9 +44,10 @@ public sealed class MinimumLengthResolver : InfrastructureResolver
         if (plain is null) return;
 
         infrastructure.Remove(plain);
-        infrastructure.Add(new MinimumLengthParameter(
+        var parameter = new MinimumLengthParameter(
             bicepIdentifier,
             minimum)
-        { IsSecure = plain.IsSecure, Description = plain.Description });
+        { IsSecure = plain.IsSecure, Description = plain.Description };
+        infrastructure.Add(parameter);
     }
 }

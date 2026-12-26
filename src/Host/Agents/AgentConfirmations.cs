@@ -25,7 +25,7 @@ public static class AgentConfirmations
     /// <summary>The result a call the user did not confirm gets, for the model to read.</summary>
     public const string NotConfirmed = "Not confirmed: the user did not confirm this call, so nothing was sent.";
 
-    public static Result<ConfirmedRun, ApiError> Verify(
+    public static Result<ConfirmedRun> Verify(
         RunAgentInput input,
         HttpContext context)
     {
@@ -37,15 +37,21 @@ public static class AgentConfirmations
         Dictionary<string, Answer> answers = [with(StringComparer.Ordinal)];
         foreach (var entry in entries)
         {
-            var answer = Read(entry);
-            if (!answer.HasValue || !open.ContainsKey(answer.Value.CallId)) return Invalid();
-            if (!answers.TryAdd(answer.Value.CallId, answer.Value)) return Invalid();
+            if (Read(entry) is not { } answer || !open.ContainsKey(answer.CallId))
+            {
+                return new AgentConfirmationInvalid();
+            }
+
+            if (!answers.TryAdd(answer.CallId, answer)) return new AgentConfirmationInvalid();
         }
 
-        if (entries.Count > 0 && answers.Count != open.Count) return Invalid();
+        if (entries.Count > 0 && answers.Count != open.Count) return new AgentConfirmationInvalid();
 
         List<Answer> resolved = [.. answers.Values.Where(answer => !answer.Cancelled)];
-        if (resolved.Any(answer => answer.Approved && !Matches(open[answer.CallId], answer))) return Mismatch();
+        if (resolved.Any(answer => answer.Approved && !Matches(open[answer.CallId], answer)))
+        {
+            return new AgentConfirmationMismatch();
+        }
 
         HashSet<AGUIToolCall> removed = [.. resolved.Select(answer => open[answer.CallId])];
         Dictionary<string, string> results = [with(StringComparer.Ordinal)];
@@ -76,7 +82,7 @@ public static class AgentConfirmations
             ForwardedProperties = input.ForwardedProperties,
             Resume = resolved.Count == 0 ? null : [.. resolved.Select(answer => answer.Entry)],
         };
-        return Success(new ConfirmedRun(passed, results));
+        return new ConfirmedRun(passed, results);
     }
 
     /// <summary>
@@ -122,20 +128,24 @@ public static class AgentConfirmations
     }
 
     /// <summary>A resume entry as a tool approval or a cancellation of a call, or none when it is neither.</summary>
-    private static Option<Answer> Read(AGUIResume entry)
+    private static Answer? Read(AGUIResume entry)
     {
         if (entry.Status == ResumeStatus.Cancelled)
         {
-            return entry.Metadata is { ValueKind: JsonValueKind.Object } metadata
-                && Text(metadata, "toolCallId") is { Length: > 0 } cancelled
-                    ? Option<Answer>.Some(new Answer(
-                        entry,
-                        cancelled,
-                        Cancelled: true,
-                        Approved: false,
-                        string.Empty,
-                        default))
-                    : Option<Answer>.None;
+            if (entry.Metadata is not { ValueKind: JsonValueKind.Object } metadata
+                || Text(metadata, "toolCallId") is not { Length: > 0 } cancelled)
+            {
+                return null;
+            }
+
+            var cancellation = new Answer(
+                entry,
+                cancelled,
+                Cancelled: true,
+                Approved: false,
+                string.Empty,
+                default);
+            return cancellation;
         }
 
         if (entry.Status != ResumeStatus.Resolved
@@ -149,21 +159,18 @@ public static class AgentConfirmations
             || !call.TryGetProperty("arguments", out var arguments)
             || arguments.ValueKind != JsonValueKind.Object)
         {
-            return Option<Answer>.None;
+            return null;
         }
 
-        return Option<Answer>.Some(new Answer(
+        var answer = new Answer(
             entry,
             callId,
             Cancelled: false,
             approved.GetBoolean(),
             name,
-            arguments.Clone()));
+            arguments.Clone());
+        return answer;
     }
-
-    private static FailureOutcome<ApiError> Invalid() => Failure<ApiError>(new AgentConfirmationInvalid());
-
-    private static FailureOutcome<ApiError> Mismatch() => Failure<ApiError>(new AgentConfirmationMismatch());
 
     private static string? Text(
         JsonElement element,
@@ -213,7 +220,7 @@ public static class AgentConfirmations
             List<AGUIToolCall> left = [.. calls.Where(call => !removed.Contains(call))];
             if (left.Count == 0 && string.IsNullOrEmpty(assistant.Content)) continue;
 
-            kept.Add(new AGUIAssistantMessage
+            var keptMessage = new AGUIAssistantMessage
             {
                 Id = assistant.Id,
                 Metadata = assistant.Metadata,
@@ -222,7 +229,8 @@ public static class AgentConfirmations
                 EncryptedValue = assistant.EncryptedValue,
                 Content = assistant.Content,
                 ToolCalls = left.Count == 0 ? null : left,
-            });
+            };
+            kept.Add(keptMessage);
         }
 
         return kept;

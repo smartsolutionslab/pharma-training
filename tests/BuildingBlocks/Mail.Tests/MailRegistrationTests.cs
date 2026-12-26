@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Modules;
-using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Api;
+using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Infrastructure;
 
 namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Mail.Tests;
 
@@ -33,6 +33,21 @@ public class MailRegistrationTests
             .ShouldHaveSingleItem();
         using var provider = services.BuildServiceProvider();
         provider.GetRequiredService<IMailSender>().ShouldBeOfType<SmtpMailSender>();
+        provider.GetRequiredService<IFrontendLinks>().ShouldBeOfType<FrontendLinks>();
+    }
+
+    [Fact]
+    public void The_links_alone_register_once_without_a_sender_read_nothing_and_return_the_collection_to_chain_on()
+    {
+        var configuration = new UnreadableConfiguration();
+        var services = new ServiceCollection();
+
+        var returned = services.AddFrontendLinks(configuration).AddFrontendLinks(configuration);
+
+        returned.ShouldBeSameAs(services);
+        services.Count(service => service.ServiceType == typeof(IFrontendLinks)).ShouldBe(1);
+        services.ShouldNotContain(service => service.ServiceType == typeof(IMailSender));
+        using var provider = services.BuildServiceProvider();
         provider.GetRequiredService<IFrontendLinks>().ShouldBeOfType<FrontendLinks>();
     }
 
@@ -94,11 +109,14 @@ public class MailRegistrationTests
     public async Task Outside_development_a_host_that_registers_no_mail_starts_without_mail_settings()
     {
         var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = Environments.Production, DisableDefaults = true });
-        builder.Configuration.AddInMemoryCollection([new KeyValuePair<string, string?>(
-            "ConnectionStrings:database",
-            "Host=localhost")]);
+        IEnumerable<KeyValuePair<string, string?>> initialData =
+        [
+            new KeyValuePair<string,
+            string?>("ConnectionStrings:database", "Host=localhost"),
+        ];
+        builder.Configuration.AddInMemoryCollection(initialData);
         builder.Services.AddSingleton(TimeProvider.System);
-        builder.Services.AddModuleInfrastructure<CatalogModule>(builder.Configuration);
+        builder.Services.AddCatalogInfrastructure(builder.Configuration);
         builder.Services.ShouldNotContain(
             service => service.ServiceType == typeof(IMailSender),
             "the infrastructure of a module that sends no mail registered a mail sender");

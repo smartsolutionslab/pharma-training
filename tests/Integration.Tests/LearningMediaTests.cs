@@ -13,6 +13,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// chapter. Editorial releases the file when it publishes the version, and Learning copies it into its own container.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
+[Trait("Module", "Learning")]
 public class LearningMediaTests(AspireFixture aspire)
 {
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(60);

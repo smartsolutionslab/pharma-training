@@ -131,12 +131,13 @@ public sealed partial class ContentReviewEvalTests : IDisposable
     [Fact]
     public async Task An_answer_of_another_use_case_gets_no_review_metric()
     {
+        IReadOnlyList<EvalExample> examples = [new("What does an invoice record?")];
         var fixture = new EvalUseCase(
             "fixture",
             (model, example, cancellationToken) => model.GetResponseAsync(
                 EvalPrompt.Messages(example),
                 cancellationToken: cancellationToken),
-            [new("What does an invoice record?")]);
+            examples);
         using var model = new FakeChatClient("An invoice records what was sold, to whom and for how much.");
         using var judge = new FakeJudge(5);
 

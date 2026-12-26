@@ -54,10 +54,10 @@ internal static class InvitationMailRows
         }
         catch (Exception exception) when (TimedOut(exception) is { } timedOut)
         {
-            return Failure(LostRaces.Deadlocked(timedOut.SqlState));
+            return LostRaces.Deadlocked(timedOut.SqlState);
         }
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>The 55P03 that ended a statement's wait for a lock, however it is wrapped; none for any other failure.</summary>

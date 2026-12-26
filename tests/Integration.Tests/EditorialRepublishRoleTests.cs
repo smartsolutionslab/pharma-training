@@ -10,6 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// rows of <see cref="EditorialCourseVersionRoleTests"/>.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialRepublishRoleTests(AspireFixture aspire)
 {
     private static readonly Uri Republish = new("/editorial/course-versions/republish", UriKind.Relative);

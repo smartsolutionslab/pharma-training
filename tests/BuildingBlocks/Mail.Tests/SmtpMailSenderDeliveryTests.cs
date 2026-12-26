@@ -40,11 +40,12 @@ public class SmtpMailSenderDeliveryTests
     public async Task A_login_the_server_refuses_before_the_send_started_cannot_have_delivered_the_mail()
     {
         var client = Substitute.For<ISmtpClient>();
+        var smtpCommandException = new SmtpCommandException(
+            SmtpErrorCode.UnexpectedStatusCode,
+            SmtpStatusCode.AuthenticationInvalidCredentials,
+            ServerText);
         client.AuthenticateAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new SmtpCommandException(
-                SmtpErrorCode.UnexpectedStatusCode,
-                SmtpStatusCode.AuthenticationInvalidCredentials,
-                ServerText));
+            .ThrowsAsync(smtpCommandException);
 
         var failed = await Should.ThrowAsync<MailNotSentException>(
             () => Sender(

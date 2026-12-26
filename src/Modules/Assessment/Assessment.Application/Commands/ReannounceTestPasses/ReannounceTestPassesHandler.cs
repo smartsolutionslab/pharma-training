@@ -17,7 +17,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Comman
 /// Warning for all it skipped, naming how many, the first and the last, and the first failure's type (#360). Of two
 /// writers that announce the same event (a replica's sweep, the late submit), the marker's primary key lets one commit
 /// through; the other throws, and the hosted service logs it. The pass has no failure of its own: anything else throws.
-/// The pass itself is <see cref="AnnouncementSweepPass"/>, which the sweeps of failures and locks run too (#307).
+/// The pass itself is <see cref="AnnouncementSweepPass"/>, which the sweep of locks runs too (#307).
 /// </summary>
 public sealed class ReannounceTestPassesHandler(
     IUnannouncedTestPasses unannounced,
@@ -26,11 +26,11 @@ public sealed class ReannounceTestPassesHandler(
     [FromKeyedServices(typeof(ReannounceTestPasses))] AnnouncementSweepSettings settings,
     TimeProvider time,
     ILogger<ReannounceTestPassesHandler> logger)
-    : ICommandHandler<ReannounceTestPasses, Result<Unit, ApiError>>
+    : ICommandHandler<ReannounceTestPasses, Result<Unit>>
 {
     private const string EventType = nameof(Domain.Examinations.Events.ExaminationPassed);
 
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         ReannounceTestPasses command,
         CancellationToken cancellationToken)
     {
@@ -38,7 +38,7 @@ public sealed class ReannounceTestPassesHandler(
 
         var pass = new AnnouncementSweepPass(EventType, unitOfWork, announced.Mark, settings, time, logger);
         await pass.RunAsync(unannounced.FindAsync, AnnouncementOfAsync, cancellationToken);
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>The announcement of a stored test pass: TestPassedV1, the submit's mapping, so PassedAt is the stored one.</summary>

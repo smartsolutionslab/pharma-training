@@ -15,8 +15,6 @@ public sealed partial class ComplianceErasureCompletedV1Consumer(
     TimeProvider time,
     ILogger<ComplianceErasureCompletedV1Consumer> logger)
 {
-    private static readonly ErasureModule Compliance = ErasureModule.From("compliance");
-
     private readonly IErasureStore erasures = erasures;
     private readonly IOrganisationUnitOfWork unitOfWork = unitOfWork;
     private readonly TimeProvider time = time;
@@ -34,8 +32,8 @@ public sealed partial class ComplianceErasureCompletedV1Consumer(
             erasures,
             unitOfWork,
             time,
-            Compliance,
-            message.ErasureId,
+            ErasureModule.Compliance,
+            message.ToErasureId(),
             cancellationToken);
         if (!recorded)
         {

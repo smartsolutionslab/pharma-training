@@ -45,7 +45,7 @@ public sealed partial class TestDefinitionPublishedV2Consumer(
         Ensure.That(message.Questions.ReadUrl).IsNotNull();
         Ensure.That(message.Questions.Sha256).IsNotNull().Matches(Sha256(), "must be 64 lower-case hex characters.");
 
-        if (await definitions.ExistsAsync(CourseVersionId.From(message.CourseVersionId), cancellationToken)) return;
+        if (await definitions.ExistsAsync(message.ToCourseVersionId(), cancellationToken)) return;
 
         var read = await claimChecks.ReadAsync(
             new BlobUrl(message.Questions.ReadUrl, message.Questions.ExpiresAt),
@@ -156,7 +156,7 @@ public sealed partial class TestDefinitionPublishedV2Consumer(
         CancellationToken cancellationToken)
     {
         Refuse(message, document);
-        definitions.Add(new TestDefinitionCopy
+        var testDefinitionCopy = new TestDefinitionCopy
         {
             CourseVersionId = message.CourseVersionId,
             CourseId = message.CourseId,
@@ -180,7 +180,8 @@ public sealed partial class TestDefinitionPublishedV2Consumer(
                     IsCorrect = option.IsCorrect,
                 })],
             })],
-        });
+        };
+        definitions.Add(testDefinitionCopy);
         await unitOfWork.CommitAsync(cancellationToken);
     }
 }

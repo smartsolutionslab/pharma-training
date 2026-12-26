@@ -22,7 +22,7 @@ public sealed class LearningSessions(IDocumentStore store) : ILearningSessions
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<Option<LearningSessionView>> FindAsync(
+    public async Task<LearningSessionView?> FindAsync(
         LearningSessionId id,
         CancellationToken cancellationToken)
     {
@@ -30,7 +30,7 @@ public sealed class LearningSessions(IDocumentStore store) : ILearningSessions
 
         await using var session = store.QuerySession();
         return await session.LoadAsync<LearningSessionView>(id.Value, cancellationToken) is { } view
-            ? Option<LearningSessionView>.Some(view)
-            : Option<LearningSessionView>.None;
+            ? view
+            : null;
     }
 }

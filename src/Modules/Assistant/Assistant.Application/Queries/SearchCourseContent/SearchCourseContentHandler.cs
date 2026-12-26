@@ -9,9 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries
 /// goes back as the tool's own result and nowhere else (#616 D12).
 /// </summary>
 public sealed class SearchCourseContentHandler(ICourseContent courseContent)
-    : IQueryHandler<SearchCourseContent, Result<AssistantCourseContentDto, ApiError>>
+    : IQueryHandler<SearchCourseContent, Result<AssistantCourseContentDto>>
 {
-    public async Task<Result<AssistantCourseContentDto, ApiError>> HandleAsync(
+    public async Task<Result<AssistantCourseContentDto>> HandleAsync(
         SearchCourseContent query,
         CancellationToken cancellationToken)
     {
@@ -19,7 +19,7 @@ public sealed class SearchCourseContentHandler(ICourseContent courseContent)
 
         if (string.IsNullOrWhiteSpace(query.Question) || query.Question.Length > SearchCourseContent.MaximumQuestionLength)
         {
-            return Failure(AssistantFailures.InvalidQuestion());
+            return AssistantFailures.InvalidQuestion();
         }
 
         return await courseContent.SearchAsync(query.Question, cancellationToken);

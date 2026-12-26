@@ -1,8 +1,9 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.Persistence;
+using Wolverine.EntityFrameworkCore;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure;
 
@@ -10,19 +11,21 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure;
 /// The Editorial module's unit of work over its context, the one the request's stores use, whose transaction (the hold of
 /// a person, #115) <see cref="RollbackAsync"/> ends.
 /// </summary>
-public sealed class EditorialUnitOfWork : ModuleUnitOfWork<EditorialDbContext>, IEditorialUnitOfWork
+public sealed class EditorialUnitOfWork(
+    IDbContextOutbox<EditorialDbContext> outbox,
+    IntegrationEventMetadata metadata,
+    IEnumerable<IDomainEventScraper> scrapers,
+    ILogger<EditorialUnitOfWork> logger,
+    EditorialDbContext context)
+    : RaceAnsweringUnitOfWork<EditorialDbContext>(
+        outbox,
+        metadata,
+        scrapers,
+        logger),
+    IEditorialUnitOfWork
 {
-    private readonly IServiceProvider services;
-
-    public EditorialUnitOfWork(IServiceProvider services)
-        : base(services)
-    {
-        this.services = services;
-    }
-
     public async Task RollbackAsync(CancellationToken cancellationToken)
     {
-        var context = services.GetRequiredService<EditorialDbContext>();
         var transaction = context.Database.CurrentTransaction;
         if (transaction is null) return;
 

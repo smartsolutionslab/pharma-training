@@ -13,10 +13,16 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Comman
 /// request's, not a learner's: once the caller may assign, it is checked once against today in Germany, before the
 /// course or anyone in the list is looked up. A day in the past refuses the whole request (422, the same rule as
 /// <see cref="Assignment.Assign"/>, which keeps its own check), and one more than
-/// <see cref="AssignCourse.MaximumYearsAhead"/> years ahead refuses it too (400); either saves nothing. A save that lost a
+/// <see cref="DueDate.MaximumYearsAhead"/> years ahead refuses it too (400); either saves nothing. A save that lost a
 /// race saves and announces nothing (docs/adr/0002): 409 compliance.assignments-changed when a row moved on, 409
 /// compliance.concurrent-save when it deadlocked with another save; one the partial unique index refuses answers 409
 /// already-exists.
+/// <para>
+/// Before it reads who is a member, it holds each learner in the pharmacy, as the end of a membership there does
+/// (docs/adr/0065): an ending either committed before and is read, so the learner is refused, or waits until the
+/// assignment is saved and then cancels it. A hold waited for past its bound answers 409 compliance.concurrent-save,
+/// with nothing saved or announced. The holds end with the commit, or with the request's scope when nothing is created.
+/// </para>
 /// <para>
 /// The answer lists each learner assigned and each refused with the reason. That is a deliberate exception to
 /// CQRS-logical's "a command returns at most an identifier": #29 asks for the refusals to be reported per person, and
@@ -29,9 +35,9 @@ public sealed class AssignCourseHandler(
     IAssignmentStore assignments,
     IComplianceUnitOfWork unitOfWork,
     TimeProvider time)
-    : ICommandHandler<AssignCourse, Result<ComplianceCourseAssignmentDto, ApiError>>
+    : ICommandHandler<AssignCourse, Result<ComplianceCourseAssignmentDto>>
 {
-    public async Task<Result<ComplianceCourseAssignmentDto, ApiError>> HandleAsync(
+    public async Task<Result<ComplianceCourseAssignmentDto>> HandleAsync(
         AssignCourse command,
         CancellationToken cancellationToken)
     {
@@ -39,9 +45,9 @@ public sealed class AssignCourseHandler(
         Ensure.That(command.Learners).IsNotNull();
 
         List<PersonId> learners = [.. command.Learners.Distinct()];
-        if (learners.Count == 0) return Failure(AssignmentFailures.NoLearners());
+        if (learners.Count == 0) return AssignmentFailures.NoLearners();
 
-        if (learners.Count > AssignCourse.MaximumLearners) return Failure(AssignmentFailures.TooManyLearners());
+        if (learners.Count > AssignCourse.MaximumLearners) return AssignmentFailures.TooManyLearners();
 
         var access = await ComplianceAccess.RequireAsync(
             members,
@@ -49,27 +55,40 @@ public sealed class AssignCourseHandler(
             command.Pharmacy,
             Capability.AssignCourses,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
+        return access switch
+        {
+            ApiError error => error,
+            CurrentMembership => await AssignAsync(command, learners, cancellationToken),
+        };
+    }
 
+    /// <summary>What the caller may do: assigns the course to the learners who can take it.</summary>
+    private async Task<Result<ComplianceCourseAssignmentDto>> AssignAsync(
+        AssignCourse command,
+        List<PersonId> learners,
+        CancellationToken cancellationToken)
+    {
         var now = Timestamp.From(time.GetUtcNow());
         var today = now.DayInGermany();
         if (command.DueDate.AsDate() < today)
         {
-            return Failure(AssignmentFailures.From(AssignmentErrors.DueDateInThePast(command.DueDate)));
+            return AssignmentFailures.From(AssignmentErrors.DueDateInThePast(command.DueDate));
         }
 
-        if (command.DueDate.Value > today.Value.AddYears(AssignCourse.MaximumYearsAhead))
+        if (command.DueDate.IsTooFarFrom(today))
         {
-            return Failure(AssignmentFailures.DueDateTooFar());
+            return AssignmentFailures.From(AssignmentErrors.DueDateTooFar(command.DueDate));
         }
 
-        var course = await courses.FindCourseAsync(command.Course, cancellationToken);
-        if (!course.HasValue) return Failure(AssignmentFailures.CourseNotFound(command.Course.Value));
-
-        if (!course.Value.CurrentVersion().HasValue)
+        if (await courses.FindCourseAsync(command.Course, cancellationToken) is not { } course)
         {
-            return Failure(AssignmentFailures.CourseRetired(command.Course.Value));
+            return AssignmentFailures.CourseNotFound(command.Course.Value);
         }
+
+        if (course.CurrentVersion() is null) return AssignmentFailures.CourseRetired(command.Course.Value);
+
+        var held = await members.HoldMembershipsAsync(command.Pharmacy, learners, cancellationToken);
+        if (held is LostRace lostHold) return AssignmentFailures.LostRace(lostHold);
 
         var activeMembers = await members.ActiveMembersAsync(command.Pharmacy, learners, cancellationToken);
         var alreadyActive = await assignments.ActiveLearnersAsync(
@@ -97,7 +116,7 @@ public sealed class AssignCourseHandler(
                 continue;
             }
 
-            var assignment = Assignment.Assign(
+            var assigning = Assignment.Assign(
                 AssignmentId.New(),
                 learner,
                 command.Pharmacy,
@@ -106,10 +125,15 @@ public sealed class AssignCourseHandler(
                 command.Recurrence,
                 command.By,
                 now);
-            if (assignment.IsFailure) return Failure(AssignmentFailures.From(assignment.Error));
-
-            created.Add(assignment.Value);
-            assigned.Add(new LearnerAssigned(learner, assignment.Value.Id));
+            switch (assigning)
+            {
+                case AssignmentError refusal:
+                    return AssignmentFailures.From(refusal);
+                case Assignment assignment:
+                    created.Add(assignment);
+                    assigned.Add(new LearnerAssigned(learner, assignment.Id));
+                    break;
+            }
         }
 
         if (created.Count > 0)
@@ -124,9 +148,9 @@ public sealed class AssignCourseHandler(
             }
 
             var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-            if (saved.IsFailure) return Failure(AssignmentFailures.LostRace(saved.Error));
+            if (saved is LostRace lostSave) return AssignmentFailures.LostRace(lostSave);
         }
 
-        return Success(new AssignmentBatch(assigned, refused).ToDto());
+        return new AssignmentBatch(assigned, refused).ToDto();
     }
 }

@@ -29,8 +29,8 @@ public class PublishCountTests
 
         var published = Should.NotThrow(() => version.Publish(Reviewer, policy, Now));
 
-        published.IsFailure.ShouldBeTrue("a version whose questions do not match its blueprint was published");
-        CourseVersionFailures.From(published.Error).Code.ShouldBe("editorial.test-incomplete");
+        (published is CourseVersionWorkflowError).ShouldBeTrue("a version whose questions do not match its blueprint was published");
+        CourseVersionFailures.From(published.ShouldBeRefused()).Code.ShouldBe("editorial.test-incomplete");
         version.Status.ShouldBe(CourseVersionStatus.InReview);
         version.PublishedBy.ShouldBeNull();
         version.PublishedAt.ShouldBeNull();

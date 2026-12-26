@@ -9,6 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// named after the event's full CLR name as Wolverine names the exchange. An event a module both publishes and consumes is
 /// local to its host and never on the broker (docs/adr/0004), so it is in neither.
 /// </summary>
+[Trait("Module", "All")]
 public class MessagingTopologyTests
 {
     private const string Contracts = "SmartSolutionsLab.PharmaTraining.Contracts.";

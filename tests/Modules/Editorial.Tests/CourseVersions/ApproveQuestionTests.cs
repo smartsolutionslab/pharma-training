@@ -25,7 +25,7 @@ public class ApproveQuestionTests
             new ApproveQuestion(version.Id, id, Reviewer, ReviewersName),
             TestContext.Current.CancellationToken);
 
-        approved.IsSuccess.ShouldBeTrue();
+        (approved is Unit).ShouldBeTrue();
         var question = version.Questions.ShouldHaveSingleItem();
         question.Review.ShouldBe(ReviewState.Approved);
         question.ReviewedBy.ShouldBe(Reviewer);
@@ -44,7 +44,7 @@ public class ApproveQuestionTests
             new ApproveQuestion(version.Id, id, Reviewer, ReviewersName),
             TestContext.Current.CancellationToken);
 
-        approved.IsSuccess.ShouldBeTrue();
+        (approved is Unit).ShouldBeTrue();
         var question = version.Questions.ShouldHaveSingleItem();
         question.ReviewedBy.ShouldBe(Reviewer);
         question.ReviewedByName.ShouldBe(ReviewersName);
@@ -58,18 +58,18 @@ public class ApproveQuestionTests
     {
         var version = DraftWithQuestion(out _, out var id);
         store.Stored.Add(version);
-        (await Handler().HandleAsync(
+        ((await Handler().HandleAsync(
             new ApproveQuestion(version.Id, id, Author, AuthorsName),
-            TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
+            TestContext.Current.CancellationToken)) is Unit).ShouldBeTrue();
         time.Advance(TimeSpan.FromHours(3));
 
         var approved = await Handler().HandleAsync(
             new ApproveQuestion(version.Id, id, Reviewer, ReviewersName),
             TestContext.Current.CancellationToken);
 
-        approved.IsFailure.ShouldBeTrue("an approved question was approved again");
-        approved.Error.Code.ShouldBe("editorial.question-already-approved");
-        approved.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (approved is ApiError).ShouldBeTrue("an approved question was approved again");
+        approved.ShouldBeRefused().Code.ShouldBe("editorial.question-already-approved");
+        approved.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         var question = version.Questions.ShouldHaveSingleItem();
         question.ReviewedBy.ShouldBe(Author);
         question.ReviewedAt.ShouldBe(Timestamp.From(Start));
@@ -80,11 +80,11 @@ public class ApproveQuestionTests
     public async Task A_question_of_a_version_in_review_can_be_approved()
     {
         var version = DraftWithQuestion(out _, out _);
-        version.SetBlueprint(
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
         var question = version.Questions.ShouldHaveSingleItem();
         store.Stored.Add(version);
 
@@ -92,7 +92,7 @@ public class ApproveQuestionTests
             new ApproveQuestion(version.Id, question.Id, Reviewer, ReviewersName),
             TestContext.Current.CancellationToken);
 
-        approved.IsSuccess.ShouldBeTrue();
+        (approved is Unit).ShouldBeTrue();
         question.ReviewedBy.ShouldBe(Reviewer);
         question.ReviewedAt.ShouldBe(Timestamp.From(Start));
         store.Commits.ShouldBe(1);
@@ -107,7 +107,7 @@ public class ApproveQuestionTests
             new ApproveQuestion(version.Id, id, Reviewer, ReviewersName),
             TestContext.Current.CancellationToken);
 
-        ShouldBeUnprocessable(approved.Error, "editorial.single-choice-one-correct", version);
+        ShouldBeUnprocessable(approved.ShouldBeRefused(), "editorial.single-choice-one-correct", version);
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public class ApproveQuestionTests
             new ApproveQuestion(version.Id, id, Reviewer, ReviewersName),
             TestContext.Current.CancellationToken);
 
-        ShouldBeUnprocessable(approved.Error, "editorial.multiple-choice-a-correct", version);
+        ShouldBeUnprocessable(approved.ShouldBeRefused(), "editorial.multiple-choice-a-correct", version);
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public class ApproveQuestionTests
             new ApproveQuestion(version.Id, id, Reviewer, ReviewersName),
             TestContext.Current.CancellationToken);
 
-        ShouldBeUnprocessable(approved.Error, "editorial.too-few-options", version);
+        ShouldBeUnprocessable(approved.ShouldBeRefused(), "editorial.too-few-options", version);
     }
 
     [Fact]
@@ -145,8 +145,8 @@ public class ApproveQuestionTests
             new ApproveQuestion(version.Id, question.Id, Reviewer, ReviewersName),
             TestContext.Current.CancellationToken);
 
-        approved.Error.Code.ShouldBe("editorial.not-a-draft");
-        approved.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        approved.ShouldBeRefused().Code.ShouldBe("editorial.not-a-draft");
+        approved.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         question.ReviewedBy.ShouldBe(Author);
         store.Commits.ShouldBe(0);
     }
@@ -158,8 +158,8 @@ public class ApproveQuestionTests
             new ApproveQuestion(CourseVersionId.New(), QuestionId.New(), Reviewer, ReviewersName),
             TestContext.Current.CancellationToken);
 
-        approved.Error.Code.ShouldBe("editorial.course-version-not-found");
-        approved.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        approved.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        approved.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
     }
 
@@ -173,8 +173,8 @@ public class ApproveQuestionTests
             new ApproveQuestion(version.Id, QuestionId.New(), Reviewer, ReviewersName),
             TestContext.Current.CancellationToken);
 
-        approved.Error.Code.ShouldBe("editorial.question-not-found");
-        approved.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        approved.ShouldBeRefused().Code.ShouldBe("editorial.question-not-found");
+        approved.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
     }
 
@@ -183,7 +183,7 @@ public class ApproveQuestionTests
     private (CourseVersion Version, QuestionId Question) DraftHolding(Func<ChapterId, DraftedQuestion> draft)
     {
         var version = DraftWithChapter(out var chapter);
-        var question = version.AddQuestion(QuestionId.New(), draft(chapter), AnswerOptionId.New).Value;
+        var question = version.AddQuestion(QuestionId.New(), draft(chapter), AnswerOptionId.New).ShouldSucceed();
         store.Stored.Add(version);
         return (version, question);
     }

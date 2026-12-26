@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure;
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
@@ -47,7 +48,7 @@ public sealed class VerifyCertificateEndpointTests : IAsyncDisposable
         builder.Services.AddSingleton<TimeProvider>(time);
         builder.Services.AddUserRateLimit(CertificationVerificationLimits.From(configuration));
         builder.Services.AddDispatcher();
-        builder.Services.AddScoped<IQueryHandler<VerifyCertificate, Result<CertificateVerificationDto, ApiError>>, VerifyCertificateHandler>();
+        builder.Services.AddScoped<IQueryHandler<VerifyCertificate, Result<CertificateVerificationDto>>, VerifyCertificateHandler>();
         builder.Services.AddSingleton<ICertificateStore>(store);
         app = builder.Build();
         new VerifyCertificateEndpoint().Map(app);

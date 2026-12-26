@@ -9,15 +9,11 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// <c>break</c>, stands on one line without braces when that line fits in <see cref="MaximumLineLength"/> characters:
 /// <c>if (learners.Count == 0) return Failure(AssignmentFailures.NoLearners());</c>. A guard too long for one line, one
 /// whose block holds a comment, and every other <c>if</c> keep their braces. Sources under <c>src/</c> and
-/// <c>tests/</c> are parsed; EF Core migrations are generated and exempt.
+/// <c>tests/</c> are parsed; code a tool writes (<see cref="GeneratedCode"/>) is exempt.
 /// </summary>
 public sealed class GuardClausesStandOnOneLine : IArchitectureRule
 {
     public const int MaximumLineLength = 120;
-
-    private static readonly string[] SourceFolders = ["src", "tests"];
-
-    private static readonly CSharpParseOptions ParseOptions = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview);
 
     public string Description => "A guard that fits in 120 characters stands on one line without braces.";
 
@@ -25,43 +21,41 @@ public sealed class GuardClausesStandOnOneLine : IArchitectureRule
     {
         Ensure.That(model).IsNotNull();
 
-        var root = RepositoryRoot();
-        return SourceFiles(root).SelectMany(path => Violations(
-            path,
-            File.ReadAllText(Path.Combine(root, path)))).ToList();
+        return Sources.All
+            .Where(tree => !GeneratedCode.Holds(tree.FilePath))
+            .SelectMany(Violations)
+            .ToList();
     }
 
-    /// <summary>The violations in one source file; <paramref name="path"/> is relative to the repository root.</summary>
-    public static IEnumerable<string> Violations(
-        string path,
-        string source)
+    /// <summary>The violations in one source file, its path relative to the project root.</summary>
+    private static IEnumerable<string> Violations(SyntaxTree tree)
     {
-        var tree = CSharpSyntaxTree.ParseText(source, ParseOptions);
+        var path = tree.FilePath;
         var text = tree.GetText();
         foreach (var statement in tree.GetRoot().DescendantNodes().OfType<IfStatementSyntax>())
         {
             var folded = Folded(statement);
-            if (!folded.HasValue) continue;
+            if (folded is null) continue;
 
             var line = text.Lines.GetLineFromPosition(statement.SpanStart);
-            if (statement.SpanStart - line.Start + folded.Value.Length <= MaximumLineLength)
+            if (statement.SpanStart - line.Start + folded.Length <= MaximumLineLength)
             {
-                yield return $"{path}:{line.LineNumber + 1}: a guard keeps braces it does not need. Write it on one line: {folded.Value}";
+                yield return $"{path}:{line.LineNumber + 1}: a guard keeps braces it does not need. Write it on one line: {folded}";
             }
         }
     }
 
     /// <summary>The guard on one line, or none when the statement is not a guard that may stand on one.</summary>
-    private static Option<string> Folded(IfStatementSyntax statement)
+    private static string? Folded(IfStatementSyntax statement)
     {
-        if (statement.Else is not null || statement.Parent is ElseClauseSyntax) return Option<string>.None;
+        if (statement.Else is not null || statement.Parent is ElseClauseSyntax) return null;
 
-        if (statement.Statement is not BlockSyntax { Statements.Count: 1 } block) return Option<string>.None;
+        if (statement.Statement is not BlockSyntax { Statements.Count: 1 } block) return null;
 
         var jump = block.Statements[0];
         if (jump is not (ReturnStatementSyntax or ThrowStatementSyntax or ContinueStatementSyntax or BreakStatementSyntax))
         {
-            return Option<string>.None;
+            return null;
         }
 
         if (HasComment(statement.CloseParenToken.TrailingTrivia)
@@ -70,43 +64,19 @@ public sealed class GuardClausesStandOnOneLine : IArchitectureRule
             || HasComment(jump.GetTrailingTrivia())
             || HasComment(block.CloseBraceToken.LeadingTrivia))
         {
-            return Option<string>.None;
+            return null;
         }
 
         var condition = statement.Condition.ToString();
         var body = jump.ToString();
         if (condition.Contains('\n', StringComparison.Ordinal) || body.Contains('\n', StringComparison.Ordinal))
         {
-            return Option<string>.None;
+            return null;
         }
 
-        return Option<string>.Some($"if ({condition}) {body}");
+        return $"if ({condition}) {body}";
     }
 
     private static bool HasComment(SyntaxTriviaList trivia) =>
         trivia.Any(piece => !piece.IsKind(SyntaxKind.WhitespaceTrivia) && !piece.IsKind(SyntaxKind.EndOfLineTrivia));
-
-    private static IEnumerable<string> SourceFiles(string root) =>
-        SourceFolders
-            .SelectMany(folder => Directory.EnumerateFiles(
-                Path.Combine(root, folder),
-                "*.cs",
-                SearchOption.AllDirectories))
-            .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
-            .Where(path => !path.Contains("/bin/", StringComparison.Ordinal)
-                && !path.Contains("/obj/", StringComparison.Ordinal)
-                && !path.Contains("/Migrations/", StringComparison.Ordinal))
-            .Order(StringComparer.Ordinal);
-
-    /// <summary>The project root: the directory above the test output that holds build.proj.</summary>
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory.");
-    }
 }

@@ -8,6 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// <c>Edge:MaxBufferedRequestBodyBytes</c>, 1 MiB by default (docs/adr/0021). The path is one no service maps, so a
 /// service that got the body would answer <c>404</c>: a <c>413</c> can only be the edge's.
 /// </summary>
+[Trait("Module", "Compliance")]
 public class EdgeBufferedBodyTests(AspireFixture aspire)
 {
     private static readonly Uri Unmapped = new("/compliance/edge-buffer-probe", UriKind.Relative);
@@ -17,7 +18,8 @@ public class EdgeBufferedBodyTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var manager = await aspire.CreateHostClientAsync("developer");
-        using var body = JsonContent.Create(new { padding = new string('a', 1_100_000) });
+        var payload = new { padding = new string('a', 1_100_000) };
+        using var body = JsonContent.Create(payload);
         body.Headers.ContentLength.ShouldBeNull();
 
         using var response = await manager.PostAsync(Unmapped, body, cancellationToken);
@@ -30,7 +32,8 @@ public class EdgeBufferedBodyTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var manager = await aspire.CreateHostClientAsync("developer");
-        using var body = JsonContent.Create(new { padding = new string('a', 100_000) });
+        var payload = new { padding = new string('a', 100_000) };
+        using var body = JsonContent.Create(payload);
 
         using var response = await manager.PostAsync(Unmapped, body, cancellationToken);
 
@@ -42,7 +45,8 @@ public class EdgeBufferedBodyTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var anonymous = aspire.CreateHostClient();
-        using var body = JsonContent.Create(new { padding = new string('a', 1_100_000) });
+        var payload = new { padding = new string('a', 1_100_000) };
+        using var body = JsonContent.Create(payload);
 
         using var response = await anonymous.PostAsync(
             new Uri($"/compliance/pharmacies/{Guid.CreateVersion7()}/assignments", UriKind.Relative),

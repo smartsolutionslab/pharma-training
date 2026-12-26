@@ -15,8 +15,6 @@ public sealed partial class LearningErasureCompletedV1Consumer(
     TimeProvider time,
     ILogger<LearningErasureCompletedV1Consumer> logger)
 {
-    private static readonly ErasureModule Learning = ErasureModule.From("learning");
-
     private readonly IErasureStore erasures = erasures;
     private readonly IOrganisationUnitOfWork unitOfWork = unitOfWork;
     private readonly TimeProvider time = time;
@@ -34,8 +32,8 @@ public sealed partial class LearningErasureCompletedV1Consumer(
             erasures,
             unitOfWork,
             time,
-            Learning,
-            message.ErasureId,
+            ErasureModule.Learning,
+            message.ToErasureId(),
             cancellationToken);
         if (!recorded)
         {

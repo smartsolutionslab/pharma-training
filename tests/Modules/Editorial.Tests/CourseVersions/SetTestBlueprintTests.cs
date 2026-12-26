@@ -21,7 +21,7 @@ public class SetTestBlueprintTests
 
     public SetTestBlueprintTests()
     {
-        unitOfWork.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Success(Unit.Value));
+        unitOfWork.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Unit.Value);
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public class SetTestBlueprintTests
 
         var set = await SetAsync(version.Id, blueprint);
 
-        set.IsSuccess.ShouldBeTrue();
+        (set is Unit).ShouldBeTrue();
         version.Blueprint.ShouldBe(blueprint);
         await unitOfWork.Received(1).TryCommitAsync(Arg.Any<CancellationToken>());
         await unitOfWork.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
@@ -54,7 +54,7 @@ public class SetTestBlueprintTests
 
         var set = await SetAsync(version.Id, blueprint);
 
-        set.IsSuccess.ShouldBeTrue();
+        (set is Unit).ShouldBeTrue();
         version.Blueprint.ShouldBe(blueprint);
         var reset = version.Questions.ShouldHaveSingleItem();
         reset.Id.ShouldBe(question);
@@ -72,7 +72,7 @@ public class SetTestBlueprintTests
 
         var set = await SetAsync(version.Id, Blueprint(10, 80, 12));
 
-        set.IsSuccess.ShouldBeTrue();
+        (set is Unit).ShouldBeTrue();
         version.Blueprint.ShouldBe(TestBlueprint.Default);
         var kept = version.Questions.ShouldHaveSingleItem();
         kept.Id.ShouldBe(question);
@@ -84,13 +84,13 @@ public class SetTestBlueprintTests
     public async Task A_count_below_the_questions_held_removes_none()
     {
         var version = DraftWithQuestion(out var chapter, out var first);
-        var second = version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).Value;
+        var second = version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
         store.Stored.Add(version);
         var blueprint = Blueprint(1, 80, 12);
 
         var set = await SetAsync(version.Id, blueprint);
 
-        set.IsSuccess.ShouldBeTrue();
+        (set is Unit).ShouldBeTrue();
         version.Blueprint.ShouldBe(blueprint);
         version.Questions.Select(question => question.Id).ShouldBe([first, second]);
     }
@@ -100,9 +100,9 @@ public class SetTestBlueprintTests
     {
         var set = await SetAsync(CourseVersionId.New(), Blueprint(5, 70, 24));
 
-        set.IsFailure.ShouldBeTrue();
-        set.Error.Code.ShouldBe("editorial.course-version-not-found");
-        set.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        (set is ApiError).ShouldBeTrue();
+        set.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        set.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         await unitOfWork.DidNotReceive().TryCommitAsync(Arg.Any<CancellationToken>());
         await unitOfWork.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
     }
@@ -118,9 +118,9 @@ public class SetTestBlueprintTests
 
         var set = await SetAsync(version.Id, Blueprint(5, 70, 24));
 
-        set.IsFailure.ShouldBeTrue();
-        set.Error.Code.ShouldBe("editorial.not-a-draft");
-        set.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (set is ApiError).ShouldBeTrue();
+        set.ShouldBeRefused().Code.ShouldBe("editorial.not-a-draft");
+        set.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         version.Blueprint.ShouldBe(before);
         await unitOfWork.DidNotReceive().TryCommitAsync(Arg.Any<CancellationToken>());
         await unitOfWork.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
@@ -131,14 +131,14 @@ public class SetTestBlueprintTests
     {
         var version = Draft();
         store.Stored.Add(version);
-        unitOfWork.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
+        unitOfWork.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(LostRaces.VersionMovedOn());
 
         var set = await SetAsync(version.Id, Blueprint(5, 70, 24));
 
-        set.IsFailure.ShouldBeTrue();
-        set.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
-        set.Error.Code.ShouldBe("editorial.course-version-changed");
-        set.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (set is ApiError).ShouldBeTrue();
+        set.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        set.ShouldBeRefused().Code.ShouldBe("editorial.course-version-changed");
+        set.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }
 
     /// <summary>The reset names the editor the command carries, who need not be the one who approved (#246).</summary>
@@ -153,7 +153,7 @@ public class SetTestBlueprintTests
                 new SetTestBlueprint(version.Id, Blueprint(10, 81, 12), Reviewer),
                 TestContext.Current.CancellationToken);
 
-        set.IsSuccess.ShouldBeTrue();
+        (set is Unit).ShouldBeTrue();
         version.DomainEvents.OfType<QuestionApprovalsReset>().ShouldHaveSingleItem()
             .ShouldBe(new QuestionApprovalsReset(version.Id, Reviewer, ApprovalResetReason.TestSettingsChanged));
         await unitOfWork.Received(1).TryCommitAsync(Arg.Any<CancellationToken>());
@@ -165,7 +165,7 @@ public class SetTestBlueprintTests
         int validityMonths) =>
         new(QuestionCount.From(questions), ScorePercent.From(passingScore), RecurrenceInterval.From(validityMonths));
 
-    private Task<Result<Unit, ApiError>> SetAsync(
+    private Task<Result<Unit>> SetAsync(
         CourseVersionId version,
         TestBlueprint blueprint) =>
         new SetTestBlueprintHandler(store, unitOfWork).HandleAsync(

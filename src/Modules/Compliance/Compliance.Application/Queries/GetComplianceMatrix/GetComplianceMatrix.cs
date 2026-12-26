@@ -15,4 +15,4 @@ public sealed record GetComplianceMatrix(
     JobFunction? JobFunction,
     Page Page,
     PageSize PageSize)
-    : IQuery<Result<ComplianceMatrixDto, ApiError>>;
+    : IQuery<Result<ComplianceMatrixDto>>;

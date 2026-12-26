@@ -9,4 +9,4 @@ public sealed record CancelAssignment(
     PharmacyId Pharmacy,
     AssignmentId Assignment,
     PersonId By)
-    : ICommand<Result<Unit, ApiError>>;
+    : ICommand<Result<Unit>>;

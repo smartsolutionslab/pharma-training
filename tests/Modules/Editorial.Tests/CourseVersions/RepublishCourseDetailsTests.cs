@@ -42,7 +42,7 @@ public class RepublishCourseDetailsTests
 
         var republished = await RepublishAsync();
 
-        republished.IsSuccess.ShouldBeTrue(republished.IsFailure ? republished.Error.Code : string.Empty);
+        republished.ShouldSucceed();
         var events = store.Published.Skip(before).ToList();
         events.Where(announced => announced is not CourseContentIndexRequestedV1).Select(announced => announced.GetType()).ShouldBe(
         [
@@ -54,12 +54,13 @@ public class RepublishCourseDetailsTests
         var lifetime = BlobUrlLifetime.From(BlobUrlLifetime.Maximum);
         var name = BlobName.From(thumbnail.Value);
         urls.ReadsBesideContent.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("image/png"))]);
+        var expected = new CourseThumbnailReleasedV1(
+            version.Id.Value,
+            ThumbnailTypeV1.Png,
+            urls.UrlFor(name, lifetime, "r").Url,
+            Start.AddHours(1).AddMinutes(15));
         events.OfType<CourseThumbnailReleasedV1>().ShouldHaveSingleItem().ShouldBe(
-            new CourseThumbnailReleasedV1(
-                version.Id.Value,
-                ThumbnailTypeV1.Png,
-                urls.UrlFor(name, lifetime, "r").Url,
-                Start.AddHours(1).AddMinutes(15)),
+            expected,
             "the URL first released expired fifteen minutes after the publish; the republish signs its own");
     }
 
@@ -69,22 +70,22 @@ public class RepublishCourseDetailsTests
         await PublishAsync(PublishCourseDetailsTests.InReviewWithDetails(".png", out _));
         await PublishAsync(PublishCourseDetailsTests.InReviewWithDetails(".webp", out _));
         var plain = DraftWithChapter(out var chapter);
-        plain.SetBlueprint(
+        (plain.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
-        var question = plain.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        plain.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        plain.Describe(CourseDescription.From("Ohne Bild.")).IsSuccess.ShouldBeTrue();
-        plain.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
+        var question = plain.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        (plain.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (plain.Describe(CourseDescription.From("Ohne Bild.")) is Unit).ShouldBeTrue();
+        (plain.SubmitForReview(Author) is Unit).ShouldBeTrue();
         await PublishAsync(plain);
         var before = store.Published.Count;
 
         var republished = await RepublishAsync();
 
-        republished.IsSuccess.ShouldBeTrue(republished.IsFailure ? republished.Error.Code : string.Empty);
-        republished.Value.CourseVersions.ShouldBe(3);
-        republished.Value.FileReleases.ShouldBe(0);
-        republished.Value.ThumbnailReleases.ShouldBe(2);
+        republished.ShouldSucceed();
+        republished.ShouldSucceed().CourseVersions.ShouldBe(3);
+        republished.ShouldSucceed().FileReleases.ShouldBe(0);
+        republished.ShouldSucceed().ThumbnailReleases.ShouldBe(2);
         store.Published.Skip(before).OfType<CourseVersionPublishedV3>().Count().ShouldBe(3);
         store.Published.Skip(before).OfType<CourseThumbnailReleasedV1>().Count().ShouldBe(2);
     }
@@ -97,13 +98,13 @@ public class RepublishCourseDetailsTests
     public async Task A_version_published_before_descriptions_is_announced_again_as_v3_without_one()
     {
         var version = DraftWithChapter(out var chapter);
-        version.SetBlueprint(
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.Describe(CourseDescription.From("Wird gleich wieder entfernt.")).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.Describe(CourseDescription.From("Wird gleich wieder entfernt.")) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
         await PublishAsync(version);
         // A row the rules would refuse, loaded by EF Core past them: a version published before #503 has no description.
         typeof(CourseVersion).GetProperty(nameof(CourseVersion.Description)).ShouldNotBeNull().SetValue(version, null);
@@ -111,14 +112,14 @@ public class RepublishCourseDetailsTests
 
         var republished = await RepublishAsync();
 
-        republished.IsSuccess.ShouldBeTrue(republished.IsFailure ? republished.Error.Code : string.Empty);
+        republished.ShouldSucceed();
         store.Published.Skip(before).OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem().Description.ShouldBeNull();
         store.Published.Skip(before).OfType<CourseThumbnailReleasedV1>().ShouldBeEmpty();
-        republished.Value.ThumbnailReleases.ShouldBe(0);
+        republished.ShouldSucceed().ThumbnailReleases.ShouldBe(0);
         urls.ReadsBesideContent.ShouldBeEmpty();
     }
 
-    private Task<Result<EditorialRepublishedEventsDto, ApiError>> RepublishAsync() =>
+    private Task<Result<EditorialRepublishedEventsDto>> RepublishAsync() =>
         new RepublishCourseVersionsHandler(
             store,
             store,
@@ -137,8 +138,9 @@ public class RepublishCourseDetailsTests
             publishUrls,
             writes,
             ReviewSettings.Default,
-            time)
+            time,
+            NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
-        published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
+        published.ShouldSucceed();
     }
 }

@@ -45,31 +45,29 @@ public sealed partial class ContentCompletedV1Consumer(
         var eventIdentifier = message.Metadata.EventIdentifier;
         if (await handled.ContainsAsync(eventIdentifier, cancellationToken)) return;
 
-        var session = LearningSessionId.From(message.SessionId);
-        var learner = PersonId.From(message.PersonId);
-        var course = CourseId.From(message.CourseId);
-        var version = CourseVersionId.From(message.CourseVersionId);
+        var session = message.ToLearningSessionId();
+        var learner = message.ToPersonId();
+        var course = message.ToCourseId();
+        var version = message.ToCourseVersionId();
         var id = ExaminationId.For(session);
-        var now = Timestamp.From(time.GetUtcNow());
+        var now = time.ToTimestamp();
 
         var loaded = await examinations.LoadAsync<Examination>(id, cancellationToken);
         Examination examination;
-        if (loaded.HasValue)
+        if (loaded is { } stored)
         {
-            examination = loaded.Value;
+            examination = stored;
             // A session's examination belongs to one learner, course and version: never unlock someone else's.
             var same = examination.Learner == learner && examination.Course == course && examination.CourseVersion == version;
             Ensure.That(message.SessionId.ToString(), nameof(message.SessionId)).Satisfies(
                 _ => same,
                 "The session's examination belongs to another learner, course or course version.");
 
-            // Only a completion Learning published after the last exhaustion earns new attempts: a redelivery or a replay of
-            // an older one, even one whose handled marker was never committed, finds the examination as it is (docs/adr/0012).
-            if (examination.ExhaustedAt is { } exhaustedAt && Timestamp.From(message.Metadata.OccurredAt) > exhaustedAt)
-            {
-                examination.Unlock(now);
-            }
-            else if (examination.Status == ExaminationStatus.Exhausted)
+            // Only a completion Learning published after the last exhaustion earns new attempts, the examination's own rule: a
+            // redelivery or a replay of an older one, even one whose handled marker was never committed, finds it as it is
+            // (docs/adr/0012, #696).
+            var unlocked = examination.Unlock(message.ToTimestamp(), now);
+            if (unlocked is ExaminationError)
             {
                 // The rule compares Learning's clock with Assessment's: if skew ever strands a learner, it shows here.
                 LogCompletionPredatesExhaustion(logger, id.Value, eventIdentifier, message.SessionId);
@@ -81,12 +79,13 @@ public sealed partial class ContentCompletedV1Consumer(
         }
 
         await examinations.SaveAsync(examination, cancellationToken);
-        handled.Add(new HandledContentCompletion
+        var handledContentCompletion = new HandledContentCompletion
         {
             EventIdentifier = eventIdentifier,
             SessionId = message.SessionId,
             HandledAt = now.Value,
-        });
+        };
+        handled.Add(handledContentCompletion);
         await unitOfWork.CommitAsync(cancellationToken);
     }
 

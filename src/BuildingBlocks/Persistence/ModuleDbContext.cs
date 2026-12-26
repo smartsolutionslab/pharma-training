@@ -2,18 +2,17 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 
 /// <summary>The base of every module's DbContext: the module's own schema and its entity configurations.</summary>
 public abstract class ModuleDbContext(
     DbContextOptions options,
-    IServiceProvider services,
+    ModuleDbContextDependencies dependencies,
     string schema) : DbContext(options)
 {
-    /// <summary>The application's services, for conventions that depend on the current request.</summary>
-    public IServiceProvider Services { get; } = services;
+    /// <summary>What the project's choices give every module's context, each a constructor dependency of its own.</summary>
+    public ModuleDbContextDependencies Dependencies { get; } = dependencies;
 
     /// <summary>
     /// Value objects and identifiers map to their backing values by convention (module.ddd-depth: strict), and the
@@ -58,7 +57,7 @@ public abstract class ModuleDbContext(
         // aggregate roots it marks are part of the save the dispatch sees.
         optionsBuilder.AddInterceptors(
             new RowVersionBump(),
-            new SmartSolutionsLab.PharmaTraining.BuildingBlocks.DomainEvents.DomainEventDispatch(Services));
+            Dependencies.DomainEvents);
         base.OnConfiguring(optionsBuilder);
     }
 

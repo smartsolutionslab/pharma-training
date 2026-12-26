@@ -48,12 +48,13 @@ internal sealed class Mailpit(
                 new Uri($"/api/v1/message/{summary.Id}", UriKind.Relative),
                 cancellationToken)
                 ?? throw new InvalidOperationException($"Mailpit lost message {summary.Id}.");
-            mails.Add(new CaughtMail(
+            var caughtMail = new CaughtMail(
                 message.Subject,
                 message.Text,
                 message.From.Address,
                 [.. message.To.Select(to => to.Address)],
-                summary.Created));
+                summary.Created);
+            mails.Add(caughtMail);
         }
 
         return mails;

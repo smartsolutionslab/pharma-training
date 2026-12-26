@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.RateLimits;
@@ -154,7 +155,7 @@ public class OrganisationLimitsTests
 
         settings.Threshold.ShouldBe(5);
         settings.Window.ShouldBe(TimeSpan.FromHours(1));
-        settings.OwnerAddress.HasValue.ShouldBeFalse();
+        settings.OwnerAddress.ShouldBeNull();
         settings.ShouldBe(ErasureAlertSettings.Default);
     }
 
@@ -168,7 +169,7 @@ public class OrganisationLimitsTests
 
         settings.Threshold.ShouldBe(12);
         settings.Window.ShouldBe(TimeSpan.FromMinutes(30));
-        settings.OwnerAddress.ShouldBe(Option<EmailAddress>.Some(EmailAddress.From("alerts@example.com")));
+        settings.OwnerAddress.ShouldBe(EmailAddress.From("alerts@example.com"));
     }
 
     [Fact]
@@ -177,7 +178,7 @@ public class OrganisationLimitsTests
         var settings = ErasureAlertWith((AlertThresholdKey, "7"), (OwnerAddressKey, " "));
 
         settings.Threshold.ShouldBe(7, "the threshold is read beside the blank address");
-        settings.OwnerAddress.HasValue.ShouldBeFalse();
+        settings.OwnerAddress.ShouldBeNull();
     }
 
     [Theory]
@@ -235,9 +236,7 @@ public class OrganisationLimitsTests
         using var provider = ServicesWith(settings);
         var limits = provider.GetService<UserRateLimits>();
         limits.ShouldNotBeNull("the module registered no per-user limit");
-        var limit = limits.Find(AcceptLimit);
-        limit.HasValue.ShouldBeTrue($"the module registered no limit named {AcceptLimit}");
-        return limit.Value;
+        return limits.Find(AcceptLimit).ShouldNotBeNull($"the module registered no limit named {AcceptLimit}");
     }
 
     private static InvitationMailLimits LimitsWith(params (string Key, string Value)[] settings)

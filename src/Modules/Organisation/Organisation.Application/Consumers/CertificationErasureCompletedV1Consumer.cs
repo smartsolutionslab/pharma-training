@@ -15,8 +15,6 @@ public sealed partial class CertificationErasureCompletedV1Consumer(
     TimeProvider time,
     ILogger<CertificationErasureCompletedV1Consumer> logger)
 {
-    private static readonly ErasureModule Certification = ErasureModule.From("certification");
-
     private readonly IErasureStore erasures = erasures;
     private readonly IOrganisationUnitOfWork unitOfWork = unitOfWork;
     private readonly TimeProvider time = time;
@@ -34,8 +32,8 @@ public sealed partial class CertificationErasureCompletedV1Consumer(
             erasures,
             unitOfWork,
             time,
-            Certification,
-            message.ErasureId,
+            ErasureModule.Certification,
+            message.ToErasureId(),
             cancellationToken);
         if (!recorded)
         {

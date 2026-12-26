@@ -18,6 +18,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// storage included, which the runner builds as the administrator, never changing the module's schema or creating a schema
 /// of its own. Run against the Aspire PostgreSQL, in databases and under roles each test makes and drops again.
 /// </summary>
+[Trait("Module", "All")]
 public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDisposable
 {
     private const string InvalidPassword = "28P01";
@@ -51,14 +52,15 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
 
         var role = await RoleAsync(administrator, Username(application));
         role.ShouldNotBeNull($"There is no role {Username(application)}.");
-        role.ShouldBe(new DatabaseRoleAttributes(
+        var expected = new DatabaseRoleAttributes(
             CanLogin: true,
             Superuser: false,
             CreateDatabase: false,
             CreateRole: false,
             Replication: false,
             BypassRowLevelSecurity: false,
-            Inherit: true));
+            Inherit: true);
+        role.ShouldBe(expected);
         (await LoginAsync(application)).ShouldBe(Username(application));
     }
 

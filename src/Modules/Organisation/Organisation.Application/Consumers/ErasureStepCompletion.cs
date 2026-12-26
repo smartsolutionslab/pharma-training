@@ -1,5 +1,4 @@
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
-using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers;
 
@@ -16,18 +15,18 @@ public static class ErasureStepCompletion
         IOrganisationUnitOfWork unitOfWork,
         TimeProvider time,
         ErasureModule module,
-        Guid erasureId,
+        ErasureId id,
         CancellationToken cancellationToken)
     {
         Ensure.That(erasures).IsNotNull();
         Ensure.That(unitOfWork).IsNotNull();
         Ensure.That(time).IsNotNull();
         Ensure.That(module).IsNotNull();
+        Ensure.That(id).IsNotNull();
 
-        var found = await erasures.LoadAsync(ErasureId.From(erasureId), cancellationToken);
-        if (!found.HasValue) return false;
+        if (await erasures.LoadAsync(id, cancellationToken) is not { } erasure) return false;
 
-        found.Value.CompleteStep(module, Timestamp.From(time.GetUtcNow()));
+        erasure.CompleteStep(module, time.ToTimestamp());
         await unitOfWork.CommitAsync(cancellationToken);
         return true;
     }

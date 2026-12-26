@@ -13,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// traffic between its apps. Production sends through the deployment's relay (Azure Communication Services) on 587 with
 /// STARTTLS and its credentials, as before, and has no Mailpit.
 /// </summary>
+[Trait("Module", "All")]
 public class AppHostStagingMailTests
 {
     private const string Mailpit = "mailpit";

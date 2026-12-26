@@ -38,7 +38,8 @@ public class ActivityTimeoutTests
     {
         using var service = SilentService.Start();
         using var edge = new Edge();
-        var context = Caller(new MemoryStream(new byte[4_096]), signedIn: true);
+        var memoryStream = new MemoryStream(new byte[4_096]);
+        var context = Caller(memoryStream, signedIn: true);
         context.Request.ContentLength = 4_096;
 
         var error = await edge.ForwardAsync(context, service.Address);
@@ -65,9 +66,8 @@ public class ActivityTimeoutTests
         context.Response.Body = new MemoryStream();
         if (signedIn)
         {
-            context.User = new ClaimsPrincipal(new ClaimsIdentity(
-                [new Claim("preferred_username", "developer")],
-                "Bearer"));
+            IEnumerable<Claim> claims = [new Claim("preferred_username", "developer")];
+            context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         }
 
         return context;

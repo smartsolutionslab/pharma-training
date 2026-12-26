@@ -40,10 +40,10 @@ public sealed partial class TestPassedV1Consumer(
         Ensure.That(message.CourseVersionId).IsNotEmpty();
         Ensure.That(message.ScorePercent).InRange(ScorePercent.Minimum, ScorePercent.Maximum);
 
-        var attempt = AttemptId.From(message.AttemptId);
+        var attempt = message.ToAttemptId();
         if (await certificates.ExistsForAttemptAsync(attempt, cancellationToken)) return;
 
-        var person = PersonId.From(message.PersonId);
+        var person = message.ToPersonId();
         await erased.HoldAsync(person, cancellationToken);
         if (await erased.IsErasedAsync(person, cancellationToken))
         {
@@ -51,21 +51,18 @@ public sealed partial class TestPassedV1Consumer(
             return;
         }
 
-        var holderName = await memberships.FindHolderNameAsync(person, cancellationToken);
-        if (!holderName.HasValue)
+        if (await memberships.FindHolderNameAsync(person, cancellationToken) is not { } holderName)
         {
             throw new InvalidOperationException($"No membership of person {person} has arrived yet to name the holder of attempt {attempt}.");
         }
 
-        var course = CourseId.From(message.CourseId);
-        var versionId = CourseVersionId.From(message.CourseVersionId);
-        var stored = await courseVersions.FindAsync(versionId, cancellationToken);
-        if (!stored.HasValue)
+        var course = message.ToCourseId();
+        var versionId = message.ToCourseVersionId();
+        if (await courseVersions.FindAsync(versionId, cancellationToken) is not { } version)
         {
             throw new InvalidOperationException($"Course version {versionId} of attempt {attempt} has not arrived yet.");
         }
 
-        var version = stored.Value;
         if (version.Course != course)
         {
             throw new InvalidOperationException(
@@ -76,15 +73,15 @@ public sealed partial class TestPassedV1Consumer(
             CertificateId.New(),
             attempt,
             person,
-            holderName.Value,
+            holderName,
             course,
             versionId,
             version.Title,
             version.Number,
             version.Validity,
-            ScorePercent.From(message.ScorePercent),
+            message.ToScorePercent(),
             VerificationCodes.Next(),
-            Timestamp.From(message.PassedAt));
+            message.ToTimestamp());
         certificates.Add(certificate);
         foreach (var issued in certificate.DomainEvents.OfType<CertificateIssued>())
         {

@@ -1,5 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Time.Testing;
 using Wolverine;
 using Wolverine.EntityFrameworkCore;
 using Wolverine.Runtime;
@@ -24,11 +22,7 @@ public class ModuleUnitOfWorkFlushTests
         var runtime = Substitute.For<IWolverineRuntime>();
         runtime.Options.Returns(new WolverineOptions());
         outbox = new RecordingOutbox(runtime, RecordingOutbox.UnopenedContext());
-        var services = new ServiceCollection()
-            .AddSingleton<TimeProvider>(new FakeTimeProvider())
-            .AddSingleton<IDbContextOutbox<FlushDbContext>>(outbox)
-            .BuildServiceProvider();
-        unitOfWork = new FlushUnitOfWork(services);
+        unitOfWork = new FlushUnitOfWork(outbox);
     }
 
     [Fact]
@@ -68,9 +62,9 @@ public class ModuleUnitOfWorkFlushTests
         var cancellationToken = TestContext.Current.CancellationToken;
 
         await unitOfWork.PublishAsync(new AnnouncedV1(1));
-        (await unitOfWork.TryCommitAsync(cancellationToken)).IsSuccess.ShouldBeTrue();
+        ((await unitOfWork.TryCommitAsync(cancellationToken)) is Unit).ShouldBeTrue();
         await unitOfWork.PublishAsync(new AnnouncedV1(2));
-        (await unitOfWork.TryCommitAsync(cancellationToken)).IsSuccess.ShouldBeTrue();
+        ((await unitOfWork.TryCommitAsync(cancellationToken)) is Unit).ShouldBeTrue();
 
         outbox.MultiFlushMode.ShouldBe(MultiFlushMode.OnlyOnce);
     }

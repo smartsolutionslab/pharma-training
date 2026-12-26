@@ -1,7 +1,6 @@
 using Aspire.Hosting.Testing;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure.Persistence;
@@ -15,6 +14,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// still guarded by its row version, so of two saves that change it the second loses. The same module's step saved twice
 /// at once is refused by the key (erasure_id, module), and recorded once.
 /// </summary>
+[Trait("Module", "Organisation")]
 public class ErasureStepRacesTests(AspireFixture aspire)
 {
     private static readonly string[] Modules = ["organisation", "compliance", "editorial", "learning", "certification"];
@@ -113,7 +113,7 @@ public class ErasureStepRacesTests(AspireFixture aspire)
     {
         var options = new DbContextOptionsBuilder<OrganisationDbContext>();
         options.UseNpgsql(connectionString);
-        return new OrganisationDbContext(options.Options, NoServices.Instance);
+        return new OrganisationDbContext(options.Options, NoReactions.Dependencies());
     }
 
     private static async Task<ErasureId> RequestAsync(

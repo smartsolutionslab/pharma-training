@@ -8,9 +8,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Queries.L
 public sealed class ListCoursesHandler(
     ICourseVersionStore versions,
     IBlobUrls urls)
-    : IQueryHandler<ListCourses, Result<PagedResult<CatalogCourseDto>, ApiError>>
+    : IQueryHandler<ListCourses, Result<PagedResult<CatalogCourseDto>>>
 {
-    public async Task<Result<PagedResult<CatalogCourseDto>, ApiError>> HandleAsync(
+    public async Task<Result<PagedResult<CatalogCourseDto>>> HandleAsync(
         ListCourses query,
         CancellationToken cancellationToken)
     {
@@ -26,18 +26,18 @@ public sealed class ListCoursesHandler(
                 cancellationToken);
             foreach (var thumbnail in thumbnails)
             {
-                thumbnailUrls[thumbnail.CourseVersionId] = await urls.SignReadUrlAsync(
-                    thumbnail.CourseVersionId,
+                thumbnailUrls[thumbnail.Id.Value] = await urls.SignReadUrlAsync(
+                    thumbnail.Id.Value,
                     thumbnail.Type,
                     cancellationToken);
             }
         }
 
         var dtos = new PagedResult<CatalogCourseDto>(
-            [.. page.Items.Select(version => version.ToCatalogCourseDto(thumbnailUrls.GetValueOrDefault(version.Id)))],
+            [.. page.Items.Select(version => version.ToCatalogCourseDto(thumbnailUrls.GetValueOrDefault(version.Id.Value)))],
             page.TotalCount,
             page.Page,
             page.PageSize);
-        return Success(dtos);
+        return dtos;
     }
 }
