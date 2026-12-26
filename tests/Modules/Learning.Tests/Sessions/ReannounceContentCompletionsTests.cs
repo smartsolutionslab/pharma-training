@@ -320,7 +320,7 @@ public class ReannounceContentCompletionsTests
             "Learning");
     }
 
-    private Task<Result<Unit, ApiError>> PassAsync(AnnouncementSweepSettings settings) =>
+    private Task<Result<Unit>> PassAsync(AnnouncementSweepSettings settings) =>
         new ReannounceContentCompletionsHandler(unannounced, announced, unitOfWork, settings, time, logger)
             .HandleAsync(new ReannounceContentCompletions(), TestContext.Current.CancellationToken);
 }

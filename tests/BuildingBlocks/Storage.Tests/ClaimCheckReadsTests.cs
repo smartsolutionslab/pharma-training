@@ -211,9 +211,9 @@ public class ClaimCheckReadsTests
             IsCopy: true);
 
         storedBlobs.FindAsync(Copy, Arg.Any<CancellationToken>())
-            .Returns(Option<StoredBlob>.Some(storedBlob));
+            .Returns(storedBlob);
     }
 
     private void HoldsNoCopy() =>
-        storedBlobs.FindAsync(Copy, Arg.Any<CancellationToken>()).Returns(Option<StoredBlob>.None);
+        storedBlobs.FindAsync(Copy, Arg.Any<CancellationToken>()).Returns((StoredBlob?)null);
 }

@@ -236,9 +236,7 @@ public class OrganisationLimitsTests
         using var provider = ServicesWith(settings);
         var limits = provider.GetService<UserRateLimits>();
         limits.ShouldNotBeNull("the module registered no per-user limit");
-        var limit = limits.Find(AcceptLimit);
-        limit.HasValue.ShouldBeTrue($"the module registered no limit named {AcceptLimit}");
-        return limit.Value;
+        return limits.Find(AcceptLimit).ShouldNotBeNull($"the module registered no limit named {AcceptLimit}");
     }
 
     private static InvitationMailLimits LimitsWith(params (string Key, string Value)[] settings)

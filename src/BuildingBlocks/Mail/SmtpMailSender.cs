@@ -115,9 +115,9 @@ public sealed partial class SmtpMailSender : IMailSender
         try
         {
             await client.ConnectAsync(settings.Host, settings.Port, settings.Security, bound.Token);
-            if (settings.User is { } user)
+            if (settings is { User: { } user, Password: { } password })
             {
-                await client.AuthenticateAsync(user, settings.Password ?? string.Empty, bound.Token);
+                await client.AuthenticateAsync(user, password, bound.Token);
             }
 
             handingOver = true;

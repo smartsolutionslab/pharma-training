@@ -194,7 +194,7 @@ public sealed partial class ErasedPersonMessageSweepTests : IAsyncDisposable
         return pass.Task.WaitAsync(PassTimeout, Token);
     }
 
-    private async Task<Option<int>> Run(
+    private async Task<int?> Run(
         string schema,
         IReadOnlyCollection<Type> types,
         CancellationToken cancellationToken)
@@ -214,7 +214,7 @@ public sealed partial class ErasedPersonMessageSweepTests : IAsyncDisposable
         }
 
         pass.TrySetResult(new Pass(time.GetUtcNow(), schema, types));
-        return Option<int>.Some(await behaviour(cancellationToken));
+        return await behaviour(cancellationToken);
     }
 
     /// <summary>A pass as the purge saw it: when, over which schema and which message types.</summary>

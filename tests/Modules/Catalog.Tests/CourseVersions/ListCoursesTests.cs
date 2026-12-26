@@ -36,7 +36,7 @@ public class ListCoursesTests
         await PublishedVersions.PublishAsync(store, Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Ada");
         await PublishedVersions.PublishAsync(store, Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Bea");
 
-        var page = await Handler().HandleAsync(
+        var listed = await Handler().HandleAsync(
             new ListCourses(PageOf(2), PageSizeOf(2)),
             TestContext.Current.CancellationToken);
 
@@ -48,23 +48,25 @@ public class ListCoursesTests
             24,
             "Was Cleo lehrt.",
             null);
-        page.Value.Items.ShouldHaveSingleItem().ShouldBe(expected);
-        page.Value.TotalCount.ShouldBe(3);
-        page.Value.Page.ShouldBe(2);
-        page.Value.PageSize.ShouldBe(2);
+        var page = listed.Value.ShouldBeOfType<PagedResult<CatalogCourseDto>>();
+        page.Items.ShouldHaveSingleItem().ShouldBe(expected);
+        page.TotalCount.ShouldBe(3);
+        page.Page.ShouldBe(2);
+        page.PageSize.ShouldBe(2);
     }
 
     [Fact]
     public async Task Without_courses_the_first_page_is_empty_and_no_thumbnail_is_looked_up_or_signed()
     {
-        var page = await Handler().HandleAsync(
+        var listed = await Handler().HandleAsync(
             new ListCourses(Page.First, PageSize.Default),
             TestContext.Current.CancellationToken);
 
-        page.Value.Items.ShouldBeEmpty();
-        page.Value.TotalCount.ShouldBe(0);
-        page.Value.Page.ShouldBe(Page.First.Value);
-        page.Value.PageSize.ShouldBe(PageSize.Default.Value);
+        var page = listed.Value.ShouldBeOfType<PagedResult<CatalogCourseDto>>();
+        page.Items.ShouldBeEmpty();
+        page.TotalCount.ShouldBe(0);
+        page.Page.ShouldBe(Page.First.Value);
+        page.PageSize.ShouldBe(PageSize.Default.Value);
         store.ThumbnailQueries.ShouldBe(0);
         urls.ReceivedCalls().ShouldBeEmpty();
     }
@@ -77,7 +79,7 @@ public class ListCoursesTests
 
         var items = (await Handler().HandleAsync(
             new ListCourses(Page.First, PageSize.Default),
-            TestContext.Current.CancellationToken)).Value.Items;
+            TestContext.Current.CancellationToken)).Value.ShouldBeOfType<PagedResult<CatalogCourseDto>>().Items;
 
         items.Single(item => item.CourseVersionId == described).Description.ShouldBe("Hygiene in der Apotheke:\nHände, Flächen, Geräte.");
         items.Single(item => item.CourseVersionId == bare).Description.ShouldBeNull();
@@ -92,7 +94,7 @@ public class ListCoursesTests
 
         var items = (await Handler().HandleAsync(
             new ListCourses(Page.First, PageSize.Default),
-            TestContext.Current.CancellationToken)).Value.Items;
+            TestContext.Current.CancellationToken)).Value.ShouldBeOfType<PagedResult<CatalogCourseDto>>().Items;
 
         var name = BlobName.From($"course-versions/{pictured:D}/thumbnail.png");
         items.Single(item => item.CourseVersionId == pictured).ThumbnailUrl.ShouldBe(SignedFor(name));
@@ -116,7 +118,7 @@ public class ListCoursesTests
 
         var items = (await Handler().HandleAsync(
             new ListCourses(Page.First, PageSize.Default),
-            TestContext.Current.CancellationToken)).Value.Items;
+            TestContext.Current.CancellationToken)).Value.ShouldBeOfType<PagedResult<CatalogCourseDto>>().Items;
 
         items.Count.ShouldBe(3);
         store.ThumbnailQueries.ShouldBe(1);
@@ -144,7 +146,7 @@ public class ListCoursesTests
 
         var items = (await Handler().HandleAsync(
             new ListCourses(PageOf(2), PageSizeOf(1)),
-            TestContext.Current.CancellationToken)).Value.Items;
+            TestContext.Current.CancellationToken)).Value.ShouldBeOfType<PagedResult<CatalogCourseDto>>().Items;
 
         items.ShouldHaveSingleItem().CourseVersionId.ShouldBe(bea);
         urls.ReceivedCalls().Count().ShouldBe(1);

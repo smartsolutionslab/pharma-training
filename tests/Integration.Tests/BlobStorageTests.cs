@@ -244,9 +244,9 @@ public class BlobStorageTests(AspireFixture aspire)
         var stored = await blobs.FindAsync(name, TestContext.Current.CancellationToken);
 
         put.StatusCode.ShouldBe(HttpStatusCode.Created);
-        stored.HasValue.ShouldBeTrue("an uploaded blob is found");
-        stored.Value.ETag.ShouldNotBeNullOrWhiteSpace("the version of the blob found, which reading its start must match");
-        stored.Value.ShouldBe(new StoredBlob(name, "application/pdf", 300, IsBlockBlob: true, ETag: stored.Value.ETag));
+        stored.ShouldNotBeNull("an uploaded blob is found");
+        stored.ETag.ShouldNotBeNullOrWhiteSpace("the version of the blob found, which reading its start must match");
+        stored.ShouldBe(new StoredBlob(name, "application/pdf", 300, IsBlockBlob: true, ETag: stored.ETag));
     }
 
     [Fact]
@@ -265,8 +265,8 @@ public class BlobStorageTests(AspireFixture aspire)
 
         // The uploaded blob is found, so finding nothing for the other name says it is missing, not that the reader is blind.
         put.StatusCode.ShouldBe(HttpStatusCode.Created);
-        found.HasValue.ShouldBeTrue("the blob uploaded beside it is found");
-        missing.HasValue.ShouldBeFalse();
+        found.ShouldNotBeNull("the blob uploaded beside it is found");
+        missing.ShouldBeNull();
     }
 
     [Fact]
@@ -313,10 +313,10 @@ public class BlobStorageTests(AspireFixture aspire)
             shorterContent);
         var foundLonger = await blobs.FindAsync(longer, TestContext.Current.CancellationToken);
         var foundShorter = await blobs.FindAsync(shorter, TestContext.Current.CancellationToken);
-        foundLonger.HasValue.ShouldBeTrue("the longer blob was uploaded");
-        foundShorter.HasValue.ShouldBeTrue("the shorter blob was uploaded");
-        var startOfLonger = await blobs.ReadStartAsync(foundLonger.Value, 8, TestContext.Current.CancellationToken);
-        var startOfShorter = await blobs.ReadStartAsync(foundShorter.Value, 8, TestContext.Current.CancellationToken);
+        foundLonger.ShouldNotBeNull("the longer blob was uploaded");
+        foundShorter.ShouldNotBeNull("the shorter blob was uploaded");
+        var startOfLonger = await blobs.ReadStartAsync(foundLonger, 8, TestContext.Current.CancellationToken);
+        var startOfShorter = await blobs.ReadStartAsync(foundShorter, 8, TestContext.Current.CancellationToken);
 
         putLonger.StatusCode.ShouldBe(HttpStatusCode.Created);
         putShorter.StatusCode.ShouldBe(HttpStatusCode.Created);
@@ -350,17 +350,17 @@ public class BlobStorageTests(AspireFixture aspire)
 
         put.StatusCode.ShouldBe(HttpStatusCode.Created);
         properties.CopyStatus.ShouldBe(CopyStatus.Success, "the emulator ran the copy");
-        uploaded.HasValue.ShouldBeTrue("the uploaded blob is found");
-        uploaded.Value.IsCopy.ShouldBeFalse("a blob put directly is no copy");
-        copied.HasValue.ShouldBeTrue("the copied blob is found");
+        uploaded.ShouldNotBeNull("the uploaded blob is found");
+        uploaded.IsCopy.ShouldBeFalse("a blob put directly is no copy");
+        copied.ShouldNotBeNull("the copied blob is found");
         var expected = new StoredBlob(
             copy,
             "application/pdf",
             300,
             IsBlockBlob: true,
             IsCopy: true,
-            ETag: copied.Value.ETag);
-        copied.Value.ShouldBe(expected);
+            ETag: copied.ETag);
+        copied.ShouldBe(expected);
     }
 
     [Fact]
@@ -467,10 +467,10 @@ public class BlobStorageTests(AspireFixture aspire)
 
         put.StatusCode.ShouldBe(HttpStatusCode.Created);
         outcome.ShouldBe(BlobCopyOutcome.Copied);
-        copied.HasValue.ShouldBeTrue("the copy lies in Learning's own container");
-        copied.Value.Length.ShouldBe(content.Length);
+        copied.ShouldNotBeNull("the copy lies in Learning's own container");
+        copied.Length.ShouldBe(content.Length);
         (await learning.ReadStartAsync(
-            copied.Value,
+            copied,
             content.Length,
             TestContext.Current.CancellationToken)).ToArray().ShouldBe(content);
     }
@@ -501,9 +501,9 @@ public class BlobStorageTests(AspireFixture aspire)
         put.StatusCode.ShouldBe(HttpStatusCode.Created);
         first.ShouldBe(BlobCopyOutcome.Copied);
         second.ShouldBe(BlobCopyOutcome.AlreadyThere);
-        afterFirst.HasValue.ShouldBeTrue("the first copy lies in Learning's container");
-        afterSecond.HasValue.ShouldBeTrue("the second copy removed nothing");
-        afterSecond.Value.ETag.ShouldBe(afterFirst.Value.ETag, "a blob already there is not written again");
+        afterFirst.ShouldNotBeNull("the first copy lies in Learning's container");
+        afterSecond.ShouldNotBeNull("the second copy removed nothing");
+        afterSecond.ETag.ShouldBe(afterFirst.ETag, "a blob already there is not written again");
     }
 
     [Fact]
@@ -602,11 +602,11 @@ public class BlobStorageTests(AspireFixture aspire)
         put.StatusCode.ShouldBe(HttpStatusCode.Created);
         first.ShouldBe(BlobCopyOutcome.Copied);
         again.ShouldBe(BlobCopyOutcome.AlreadyThere);
-        before.HasValue.ShouldBeTrue("the first copy lies in Learning's container");
-        after.HasValue.ShouldBeTrue("the copy is still there");
-        after.Value.ETag.ShouldBe(before.Value.ETag, "a blob already there is not written again");
+        before.ShouldNotBeNull("the first copy lies in Learning's container");
+        after.ShouldNotBeNull("the copy is still there");
+        after.ETag.ShouldBe(before.ETag, "a blob already there is not written again");
         (await learning.ReadStartAsync(
-            after.Value,
+            after,
             content.Length,
             TestContext.Current.CancellationToken)).ToArray().ShouldBe(content);
     }
@@ -652,7 +652,7 @@ public class BlobStorageTests(AspireFixture aspire)
 
         written.ShouldBe(BlobWriteOutcome.Created);
         first.Value.ShouldBeOfType<ClaimCheckContent>().Bytes.ToArray().ShouldBe(content);
-        copied.HasValue.ShouldBeTrue("the copy lies in Learning's own container");
+        copied.ShouldNotBeNull("the copy lies in Learning's own container");
         // No IsCopy check: IBlobCopies puts the copy with Put Blob From URL, which sets no x-ms-copy-* properties, in Azure as in
         // Azurite; the content and its hash above show it came from Editorial's read URL.
         replayed.Value.ShouldBeOfType<ClaimCheckContent>().Bytes.ToArray().ShouldBe(content);
@@ -674,16 +674,16 @@ public class BlobStorageTests(AspireFixture aspire)
         var written = await blobs.FindAsync(name, TestContext.Current.CancellationToken);
 
         outcome.ShouldBe(BlobWriteOutcome.Created);
-        written.HasValue.ShouldBeTrue("the blob lies in Certification's own container");
+        written.ShouldNotBeNull("the blob lies in Certification's own container");
         var expected = new StoredBlob(
             name,
             "application/pdf",
             300,
             IsBlockBlob: true,
-            ETag: written.Value.ETag);
-        written.Value.ShouldBe(expected);
+            ETag: written.ETag);
+        written.ShouldBe(expected);
         (await blobs.ReadStartAsync(
-            written.Value,
+            written,
             content.Length,
             TestContext.Current.CancellationToken)).ToArray().ShouldBe(content);
     }
@@ -711,12 +711,12 @@ public class BlobStorageTests(AspireFixture aspire)
 
         created.ShouldBe(BlobWriteOutcome.Created);
         again.ShouldBe(BlobWriteOutcome.AlreadyThere);
-        afterFirst.HasValue.ShouldBeTrue("the first write lies in the container");
-        afterSecond.HasValue.ShouldBeTrue("the second write removed nothing");
-        afterSecond.Value.ETag.ShouldBe(afterFirst.Value.ETag, "a blob already there is not written again");
-        afterSecond.Value.ContentType.ShouldBe("application/pdf");
+        afterFirst.ShouldNotBeNull("the first write lies in the container");
+        afterSecond.ShouldNotBeNull("the second write removed nothing");
+        afterSecond.ETag.ShouldBe(afterFirst.ETag, "a blob already there is not written again");
+        afterSecond.ContentType.ShouldBe("application/pdf");
         (await blobs.ReadStartAsync(
-            afterSecond.Value,
+            afterSecond,
             256,
             TestContext.Current.CancellationToken)).ToArray().ShouldBe(first, "the first bytes stored win");
     }

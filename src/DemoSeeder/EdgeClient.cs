@@ -110,7 +110,7 @@ internal sealed class EdgeClient(
         HttpMethod method,
         string path,
         EdgeAnswer answer) =>
-        new($"{Describe(user, method, path)} answered {(int)answer.Status}{(answer.Code is null ? string.Empty : " " + answer.Code)}.");
+        new($"{Describe(user, method, path)} answered {(int)answer.Status}{(answer.Code is { } code ? " " + code : null)}.");
 
     private static string Describe(
         string user,

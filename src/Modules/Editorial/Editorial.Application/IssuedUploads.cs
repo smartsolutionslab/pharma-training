@@ -59,16 +59,18 @@ public static class IssuedUploads
         Ensure.That(notAccepted).IsNotNull();
 
         // An issued name is a blob name: the module wrote it.
-        var stored = await blobs.FindAsync(BlobName.From(file.Value), cancellationToken);
-        if (!stored.HasValue) return CourseVersionFailures.UploadNotFound();
+        if (await blobs.FindAsync(BlobName.From(file.Value), cancellationToken) is not { } stored)
+        {
+            return CourseVersionFailures.UploadNotFound();
+        }
 
-        if (!IsWhatIsExpected(stored.Value, expected)) return notAccepted;
+        if (!IsWhatIsExpected(stored, expected)) return notAccepted;
 
         // The read carries the found blob's ETag: a blob replaced since its lookup answers no bytes and is refused.
-        var start = await blobs.ReadStartAsync(stored.Value, expected.SignatureLength, cancellationToken);
+        var start = await blobs.ReadStartAsync(stored, expected.SignatureLength, cancellationToken);
         if (!expected.StartsAsExpected(start)) return notAccepted;
 
-        return stored.Value;
+        return stored;
     }
 
     /// <summary>
@@ -107,7 +109,7 @@ public static class IssuedUploads
         StoredBlob blob,
         ExpectedUpload expected)
     {
-        var mediaType = blob.ContentType.Split(';', 2)[0].Trim();
+        var mediaType = blob.ContentType?.Split(';', 2)[0].Trim();
         // A read URL serves the blob with the disposition and encoding its uploader set: the module sets those, not the uploader.
         return blob.IsBlockBlob
             && !blob.IsCopy

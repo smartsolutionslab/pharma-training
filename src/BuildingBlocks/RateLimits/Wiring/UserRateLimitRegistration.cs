@@ -27,7 +27,7 @@ public static class UserRateLimitRegistration
             }
 
             var duplicate = limits.Register(limit);
-            if (duplicate.HasValue) throw new InvalidOperationException(duplicate.Value);
+            if (duplicate is not null) throw new InvalidOperationException(duplicate);
 
             return services;
         }

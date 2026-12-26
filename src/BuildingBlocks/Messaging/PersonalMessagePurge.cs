@@ -68,7 +68,7 @@ public sealed partial class PersonalMessagePurge(NpgsqlDataSource dataSource) : 
         await transaction.CommitAsync(cancellationToken);
     }
 
-    public async Task<Option<int>> PurgeErasedAsync(
+    public async Task<int?> PurgeErasedAsync(
         string erasedPersonsSchema,
         IReadOnlyCollection<Type> types,
         CancellationToken cancellationToken)
@@ -79,7 +79,7 @@ public sealed partial class PersonalMessagePurge(NpgsqlDataSource dataSource) : 
         Ensure.That(types).IsNotNull();
 
         var names = Names(types);
-        if (names.Length == 0) return Option<int>.Some(0);
+        if (names.Length == 0) return 0;
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -90,7 +90,7 @@ public sealed partial class PersonalMessagePurge(NpgsqlDataSource dataSource) : 
                 // Another sweep of this database holds the lock: this pass ran nothing, which is not a pass that found
                 // nothing (#482).
                 await transaction.RollbackAsync(cancellationToken);
-                return Option<int>.None;
+                return null;
             }
         }
 
@@ -103,7 +103,7 @@ public sealed partial class PersonalMessagePurge(NpgsqlDataSource dataSource) : 
         }
 
         await transaction.CommitAsync(cancellationToken);
-        return Option<int>.Some(removed);
+        return removed;
     }
 
     private static string[] Names(IReadOnlyCollection<Type> types) => [.. types.Select(type => type.FullName ?? type.Name)];

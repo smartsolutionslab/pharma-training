@@ -241,7 +241,7 @@ public class ReannounceSessionStartsTests
         new StartLearningSessionHandler(copies, memberships, sessions, sessions, sessions, announced, time)
             .HandleAsync(new StartLearningSession(learner, Version), TestContext.Current.CancellationToken);
 
-    private Task<Result<Unit, ApiError>> PassAsync(AnnouncementSweepSettings settings) =>
+    private Task<Result<Unit>> PassAsync(AnnouncementSweepSettings settings) =>
         new ReannounceSessionStartsHandler(unannounced, announced, sessions, settings, time, logger)
             .HandleAsync(new ReannounceSessionStarts(), TestContext.Current.CancellationToken);
 }

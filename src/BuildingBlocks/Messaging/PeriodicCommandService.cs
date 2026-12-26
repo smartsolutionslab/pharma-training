@@ -16,27 +16,24 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 /// </summary>
 [ResolvesAtRunTime("each pass sends its command in a scope of its own")]
 public sealed partial class PeriodicCommandService<TCommand> : BackgroundService
+    where TCommand : ICommand<Result<Unit>>, new()
 {
     private readonly TimeSpan interval;
-    private readonly Func<IDispatcher, CancellationToken, Task<Result<Unit>>> send;
     private readonly IServiceScopeFactory scopes;
     private readonly TimeProvider time;
     private readonly ILogger<PeriodicCommandService<TCommand>> logger;
 
     public PeriodicCommandService(
         TimeSpan interval,
-        Func<IDispatcher, CancellationToken, Task<Result<Unit>>> send,
         IServiceScopeFactory scopes,
         TimeProvider time,
         ILogger<PeriodicCommandService<TCommand>> logger)
     {
-        Ensure.That(send).IsNotNull();
         Ensure.That(scopes).IsNotNull();
         Ensure.That(time).IsNotNull();
         Ensure.That(logger).IsNotNull();
 
         this.interval = interval;
-        this.send = send;
         this.scopes = scopes;
         this.time = time;
         this.logger = logger;
@@ -78,7 +75,7 @@ public sealed partial class PeriodicCommandService<TCommand> : BackgroundService
         {
             await using var scope = scopes.CreateAsyncScope();
             var dispatcher = scope.ServiceProvider.GetRequiredService<IDispatcher>();
-            var answer = await send(dispatcher, stoppingToken);
+            var answer = await dispatcher.SendAsync(new TCommand(), stoppingToken);
 
             // An answer nobody set matches neither case and throws, so it is logged as a failure below.
             var refusal = answer switch

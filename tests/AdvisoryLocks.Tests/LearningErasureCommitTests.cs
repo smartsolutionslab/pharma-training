@@ -85,7 +85,7 @@ public sealed class LearningErasureCommitTests(ApplicationDatabase database)
 
         thrown.Message.ShouldContain("one transaction");
         (await StoredAsync(message)).ShouldBe((Tombstones: 0, Announcements: 0));
-        (await sessions.LoadAsync<LearningSession>(session.Id, CancellationToken)).HasValue.ShouldBeFalse();
+        (await sessions.LoadAsync<LearningSession>(session.Id, CancellationToken)).ShouldBeNull();
     }
 
     private static PersonErasureRequestedV1 Erasure() => new(Guid.CreateVersion7(), Guid.CreateVersion7());

@@ -25,7 +25,7 @@ public static class AgentConfirmations
     /// <summary>The result a call the user did not confirm gets, for the model to read.</summary>
     public const string NotConfirmed = "Not confirmed: the user did not confirm this call, so nothing was sent.";
 
-    public static Result<ConfirmedRun, ApiError> Verify(
+    public static Result<ConfirmedRun> Verify(
         RunAgentInput input,
         HttpContext context)
     {
@@ -37,9 +37,12 @@ public static class AgentConfirmations
         Dictionary<string, Answer> answers = [with(StringComparer.Ordinal)];
         foreach (var entry in entries)
         {
-            var answer = Read(entry);
-            if (!answer.HasValue || !open.ContainsKey(answer.Value.CallId)) return new AgentConfirmationInvalid();
-            if (!answers.TryAdd(answer.Value.CallId, answer.Value)) return new AgentConfirmationInvalid();
+            if (Read(entry) is not { } answer || !open.ContainsKey(answer.CallId))
+            {
+                return new AgentConfirmationInvalid();
+            }
+
+            if (!answers.TryAdd(answer.CallId, answer)) return new AgentConfirmationInvalid();
         }
 
         if (entries.Count > 0 && answers.Count != open.Count) return new AgentConfirmationInvalid();
@@ -79,7 +82,7 @@ public static class AgentConfirmations
             ForwardedProperties = input.ForwardedProperties,
             Resume = resolved.Count == 0 ? null : [.. resolved.Select(answer => answer.Entry)],
         };
-        return Success(new ConfirmedRun(passed, results));
+        return new ConfirmedRun(passed, results);
     }
 
     /// <summary>
@@ -125,14 +128,14 @@ public static class AgentConfirmations
     }
 
     /// <summary>A resume entry as a tool approval or a cancellation of a call, or none when it is neither.</summary>
-    private static Option<Answer> Read(AGUIResume entry)
+    private static Answer? Read(AGUIResume entry)
     {
         if (entry.Status == ResumeStatus.Cancelled)
         {
             if (entry.Metadata is not { ValueKind: JsonValueKind.Object } metadata
                 || Text(metadata, "toolCallId") is not { Length: > 0 } cancelled)
             {
-                return Option<Answer>.None;
+                return null;
             }
 
             var cancellation = new Answer(
@@ -142,7 +145,7 @@ public static class AgentConfirmations
                 Approved: false,
                 string.Empty,
                 default);
-            return Option<Answer>.Some(cancellation);
+            return cancellation;
         }
 
         if (entry.Status != ResumeStatus.Resolved
@@ -156,7 +159,7 @@ public static class AgentConfirmations
             || !call.TryGetProperty("arguments", out var arguments)
             || arguments.ValueKind != JsonValueKind.Object)
         {
-            return Option<Answer>.None;
+            return null;
         }
 
         var answer = new Answer(
@@ -166,7 +169,7 @@ public static class AgentConfirmations
             approved.GetBoolean(),
             name,
             arguments.Clone());
-        return Option<Answer>.Some(answer);
+        return answer;
     }
 
     private static string? Text(

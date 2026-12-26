@@ -27,11 +27,11 @@ public sealed class ReannounceSessionStartsHandler(
     [FromKeyedServices(typeof(ReannounceSessionStarts))] AnnouncementSweepSettings settings,
     TimeProvider time,
     ILogger<ReannounceSessionStartsHandler> logger)
-    : ICommandHandler<ReannounceSessionStarts, Result<Unit, ApiError>>
+    : ICommandHandler<ReannounceSessionStarts, Result<Unit>>
 {
     private const string EventType = nameof(Domain.LearningSessions.Events.SessionStarted);
 
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         ReannounceSessionStarts command,
         CancellationToken cancellationToken)
     {

@@ -2,9 +2,9 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 
 namespace SmartSolutionsLab.PharmaTraining.Agents.Tests;
 
-public sealed class LongestWordHandler : IQueryHandler<LongestWord, Result<Option<string>, ApiError>>
+public sealed class LongestWordHandler : IQueryHandler<LongestWord, Result<Option<string>>>
 {
-    public Task<Result<Option<string>, ApiError>> HandleAsync(
+    public Task<Result<Option<string>>> HandleAsync(
         LongestWord query,
         CancellationToken cancellationToken)
     {
@@ -15,6 +15,6 @@ public sealed class LongestWordHandler : IQueryHandler<LongestWord, Result<Optio
             (char[]?)null,
             StringSplitOptions.RemoveEmptyEntries).Where(word => word.Length >= atLeast).MaxBy(word => word.Length);
         var found = longest is null ? Option<string>.None : Option<string>.Some(longest);
-        return Task.FromResult<Result<Option<string>, ApiError>>(Success(found));
+        return Task.FromResult<Result<Option<string>>>(found);
     }
 }

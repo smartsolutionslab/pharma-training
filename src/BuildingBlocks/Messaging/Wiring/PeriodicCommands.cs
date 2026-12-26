@@ -16,22 +16,13 @@ public static class PeriodicCommands
         /// command never runs there.
         /// </summary>
         public IServiceCollection AddPeriodicCommand<TCommand>(TimeSpan interval)
-            where TCommand : ICommand<Result<Unit>>, new() =>
-            services.AddPeriodicCommandService<TCommand>(
-                interval,
-                static (dispatcher, cancellationToken) => dispatcher.SendAsync(new TCommand(), cancellationToken));
-
-        /// <summary>The service of <typeparamref name="TCommand"/>, which <paramref name="send"/> sends at each pass.</summary>
-        internal IServiceCollection AddPeriodicCommandService<TCommand>(
-            TimeSpan interval,
-            Func<IDispatcher, CancellationToken, Task<Result<Unit>>> send)
+            where TCommand : ICommand<Result<Unit>>, new()
         {
             Ensure.That(services).IsNotNull();
 
             services.TryAddSingleton(TimeProvider.System);
             services.AddHostedService(provider => new PeriodicCommandService<TCommand>(
                 interval,
-                send,
                 provider.GetRequiredService<IServiceScopeFactory>(),
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<ILogger<PeriodicCommandService<TCommand>>>()));

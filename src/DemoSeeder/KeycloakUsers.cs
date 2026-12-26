@@ -152,16 +152,31 @@ internal sealed class KeycloakUsers(
         if (settings.Staging)
         {
             endpoint = new Uri($"{authority.ToString().TrimEnd('/')}/protocol/openid-connect/token");
-            form = [new("grant_type", "client_credentials"), new("client_id", settings.ClientId ?? string.Empty), new(
-                "client_secret",
-                settings.ClientSecret ?? string.Empty)];
+            var clientId = settings.ClientId
+                ?? throw new InvalidOperationException("The target Staging is read with a ClientId.");
+            var clientSecret = settings.ClientSecret
+                ?? throw new InvalidOperationException("The target Staging is read with a ClientSecret.");
+            form =
+            [
+                new("grant_type", "client_credentials"),
+                new("client_id", clientId),
+                new("client_secret", clientSecret),
+            ];
         }
         else
         {
             endpoint = new Uri($"{AdminBase.ToString().TrimEnd('/')}/realms/master/protocol/openid-connect/token");
-            form = [new("grant_type", "password"), new("client_id", "admin-cli"), new(
-                "username",
-                settings.AdminUser ?? string.Empty), new("password", settings.AdminPassword ?? string.Empty)];
+            var adminUser = settings.AdminUser
+                ?? throw new InvalidOperationException("The target Local is read with an AdminUser.");
+            var adminPassword = settings.AdminPassword
+                ?? throw new InvalidOperationException("The target Local is read with an AdminPassword.");
+            form =
+            [
+                new("grant_type", "password"),
+                new("client_id", "admin-cli"),
+                new("username", adminUser),
+                new("password", adminPassword),
+            ];
         }
 
         using var content = new FormUrlEncodedContent(form);
