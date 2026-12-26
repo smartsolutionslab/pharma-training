@@ -33,7 +33,7 @@ public class ApproveQuestionEndpointTests
         status.ShouldBe((int)HttpStatusCode.Forbidden);
         code.ShouldBe("editorial.identity-incomplete");
         await dispatcher.DidNotReceive().SendAsync(
-            Arg.Any<ICommand<Result<Unit, ApiError>>>(),
+            Arg.Any<ICommand<Result<Unit>>>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -56,7 +56,7 @@ public class ApproveQuestionEndpointTests
         status.ShouldBe((int)HttpStatusCode.Forbidden, $"POST …/approve with the name claim {name ?? "missing"}");
         code.ShouldBe("editorial.reviewer-name-missing");
         await dispatcher.DidNotReceive().SendAsync(
-            Arg.Any<ICommand<Result<Unit, ApiError>>>(),
+            Arg.Any<ICommand<Result<Unit>>>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -70,7 +70,7 @@ public class ApproveQuestionEndpointTests
         status.ShouldBe((int)HttpStatusCode.Forbidden);
         code.ShouldBe("editorial.identity-incomplete");
         await dispatcher.DidNotReceive().SendAsync(
-            Arg.Any<ICommand<Result<Unit, ApiError>>>(),
+            Arg.Any<ICommand<Result<Unit>>>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -83,7 +83,7 @@ public class ApproveQuestionEndpointTests
 
         status.ShouldBe((int)HttpStatusCode.OK);
         await dispatcher.Received(1).SendAsync(
-            Arg.Is<ICommand<Result<Unit, ApiError>>>(command =>
+            Arg.Is<ICommand<Result<Unit>>>(command =>
                 command is ApproveQuestion
                 && ((ApproveQuestion)command).Approver == PersonId.From(Subject)
                 && ((ApproveQuestion)command).ApproverName == ReviewerName.From("Emma Editor")),
@@ -93,8 +93,8 @@ public class ApproveQuestionEndpointTests
     private static IDispatcher Dispatcher()
     {
         var dispatcher = Substitute.For<IDispatcher>();
-        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>())
-            .Returns(Result<Unit, ApiError>.Success(Unit.Value));
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit>>>(), Arg.Any<CancellationToken>())
+            .Returns((Result<Unit>)Unit.Value);
         return dispatcher;
     }
 

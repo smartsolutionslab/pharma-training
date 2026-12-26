@@ -1,8 +1,9 @@
 using System.Net;
-using System.Net.Sockets;
 using System.Security.Cryptography;
 using Azure;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
+using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 
 namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage.Tests;
 
@@ -18,7 +19,7 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage.Tests;
 /// keyless, under the service's own managed identity: the <c>blobs</c> connection string has the account's endpoint and
 /// the container but no key (docs/adr/0002).
 /// </summary>
-public sealed class AzureStoredBlobsTests : IDisposable
+public sealed class AzureStoredBlobsTests : IAsyncLifetime
 {
     private const string Account = "probeaccount";
 
@@ -38,7 +39,7 @@ public sealed class AzureStoredBlobsTests : IDisposable
             BlobName.From("course-versions/handout.pdf"),
             TestContext.Current.CancellationToken);
 
-        found.HasValue.ShouldBeFalse();
+        found.ShouldBeNull();
         service.Requests.ShouldBe(
             1,
             "the storage service was asked, so absence is its answer, not the reader's blindness");
@@ -112,8 +113,8 @@ public sealed class AzureStoredBlobsTests : IDisposable
         var found = await blobs.FindAsync(
             BlobName.From("course-versions/handout.pdf"),
             TestContext.Current.CancellationToken);
-        found.HasValue.ShouldBeTrue("the service holds the blob");
-        var start = await blobs.ReadStartAsync(found.Value, 8, TestContext.Current.CancellationToken);
+        var blob = found.ShouldNotBeNull("the service holds the blob");
+        var start = await blobs.ReadStartAsync(blob, 8, TestContext.Current.CancellationToken);
 
         start.ToArray().ShouldBe("%PDF-1.7"u8.ToArray());
         service.IfMatchOfReads.ShouldBe(
@@ -130,10 +131,10 @@ public sealed class AzureStoredBlobsTests : IDisposable
         var found = await blobs.FindAsync(
             BlobName.From("course-versions/handout.pdf"),
             TestContext.Current.CancellationToken);
-        found.HasValue.ShouldBeTrue("the service holds the blob");
+        var blob = found.ShouldNotBeNull("the service holds the blob");
         // Another PUT under the name between the lookup and the read: the service refuses the read for the old ETag.
         service.AnswerReadsWith(HttpStatusCode.PreconditionFailed, "ConditionNotMet");
-        var start = await blobs.ReadStartAsync(found.Value, 8, TestContext.Current.CancellationToken);
+        var start = await blobs.ReadStartAsync(blob, 8, TestContext.Current.CancellationToken);
 
         start.Length.ShouldBe(
             0,
@@ -154,11 +155,11 @@ public sealed class AzureStoredBlobsTests : IDisposable
             BlobName.From("course-versions/handout.pdf"),
             TestContext.Current.CancellationToken);
 
-        found.HasValue.ShouldBeTrue("the service holds the blob");
-        found.Value.ContentDisposition.ShouldBe(
+        var blob = found.ShouldNotBeNull("the service holds the blob");
+        blob.ContentDisposition.ShouldBe(
             "attachment; filename=handout.html",
             "a read URL serves it back, so the module must see it to refuse it");
-        found.Value.ContentEncoding.ShouldBe(
+        blob.ContentEncoding.ShouldBe(
             "gzip",
             "a read URL serves it back, so the module must see it to refuse it");
     }
@@ -172,9 +173,9 @@ public sealed class AzureStoredBlobsTests : IDisposable
             BlobName.From("course-versions/handout.pdf"),
             TestContext.Current.CancellationToken);
 
-        found.HasValue.ShouldBeTrue("the service holds the blob");
-        found.Value.ContentDisposition.ShouldBeNull();
-        found.Value.ContentEncoding.ShouldBeNull();
+        var blob = found.ShouldNotBeNull("the service holds the blob");
+        blob.ContentDisposition.ShouldBeNull();
+        blob.ContentEncoding.ShouldBeNull();
     }
 
     [Fact]
@@ -192,7 +193,9 @@ public sealed class AzureStoredBlobsTests : IDisposable
         failure.Message.ShouldContain("AZURE_CLIENT_ID");
     }
 
-    public void Dispose() => service.Dispose();
+    public async ValueTask InitializeAsync() => await service.StartAsync(TestContext.Current.CancellationToken);
+
+    public ValueTask DisposeAsync() => service.DisposeAsync();
 
     /// <summary>A blob as FindAsync would have reported it, for a read that fails before any property is checked.</summary>
     private static StoredBlob Found() =>
@@ -212,9 +215,9 @@ public sealed class AzureStoredBlobsTests : IDisposable
     /// blob, its properties to a HEAD and its bytes to a ranged GET until told to answer reads otherwise. It records the
     /// <c>If-Match</c> of every GET.
     /// </summary>
-    private sealed class FailingBlobService : IDisposable
+    private sealed class FailingBlobService : IAsyncDisposable
     {
-        private readonly HttpListener listener = new();
+        private LoopbackHttpServer? server;
 
         private HttpStatusCode status = HttpStatusCode.NotFound;
 
@@ -236,15 +239,7 @@ public sealed class AzureStoredBlobsTests : IDisposable
 
         private string readErrorCode = string.Empty;
 
-        public FailingBlobService()
-        {
-            Endpoint = new Uri($"http://127.0.0.1:{FreePort()}/");
-            listener.Prefixes.Add(Endpoint.AbsoluteUri);
-            listener.Start();
-            _ = Task.Run(AnswerAsync);
-        }
-
-        public Uri Endpoint { get; }
+        public Uri Endpoint => server?.Address ?? throw new InvalidOperationException("The service is not started.");
 
         public int Requests => Volatile.Read(ref requests);
 
@@ -287,81 +282,64 @@ public sealed class AzureStoredBlobsTests : IDisposable
             this.errorCode = errorCode;
         }
 
-        public void Dispose() => listener.Close();
+        public async Task StartAsync(CancellationToken cancellationToken) =>
+            server = await LoopbackHttpServer.StartAsync(AnswerAsync, cancellationToken);
 
-        private static int FreePort()
+        public async ValueTask DisposeAsync()
         {
-            using var probe = new TcpListener(IPAddress.Loopback, 0);
-            probe.Start();
-            return ((IPEndPoint)probe.LocalEndpoint).Port;
+            if (server is not null)
+            {
+                await server.DisposeAsync();
+            }
         }
 
-        private async Task AnswerAsync()
+        private async Task AnswerAsync(HttpContext context)
         {
-            while (listener.IsListening)
+            Interlocked.Increment(ref requests);
+            var response = context.Response;
+            response.Headers["x-ms-request-id"] = Guid.CreateVersion7().ToString();
+            response.Headers["x-ms-version"] = "2025-01-05";
+            var isRead = HttpMethods.IsGet(context.Request.Method);
+            if (isRead)
             {
-                HttpListenerContext context;
-                try
+                lock (ifMatchOfReads)
                 {
-                    context = await listener.GetContextAsync();
+                    ifMatchOfReads.Add(context.Request.Headers.IfMatch);
                 }
-                catch (HttpListenerException)
-                {
-                    return;
-                }
-                catch (ObjectDisposedException)
-                {
-                    return;
-                }
-
-                Interlocked.Increment(ref requests);
-                var response = context.Response;
-                response.Headers["x-ms-request-id"] = Guid.CreateVersion7().ToString();
-                response.Headers["x-ms-version"] = "2025-01-05";
-                var isRead = string.Equals(context.Request.HttpMethod, "GET", StringComparison.Ordinal);
-                if (isRead)
-                {
-                    lock (ifMatchOfReads)
-                    {
-                        ifMatchOfReads.Add(context.Request.Headers["If-Match"]);
-                    }
-                }
-
-                if (heldETag is null || (isRead && readStatus is not null))
-                {
-                    response.StatusCode = (int)(isRead && readStatus is { } refused ? refused : status);
-                    response.Headers["x-ms-error-code"] = isRead && readStatus is not null ? readErrorCode : errorCode;
-                    response.Close();
-                    continue;
-                }
-
-                response.Headers["ETag"] = heldETag;
-                response.Headers["Last-Modified"] = "Fri, 20 Nov 2026 10:00:00 GMT";
-                response.Headers["x-ms-blob-type"] = "BlockBlob";
-                response.ContentType = "application/pdf";
-                if (heldContentDisposition is not null)
-                {
-                    response.Headers["Content-Disposition"] = heldContentDisposition;
-                }
-
-                if (heldContentEncoding is not null)
-                {
-                    response.Headers["Content-Encoding"] = heldContentEncoding;
-                }
-                if (!isRead)
-                {
-                    response.StatusCode = (int)HttpStatusCode.OK;
-                    response.ContentLength64 = 300;
-                    response.Close();
-                    continue;
-                }
-
-                response.StatusCode = (int)HttpStatusCode.PartialContent;
-                response.Headers["Content-Range"] = $"bytes 0-{heldContent.Length - 1}/300";
-                response.ContentLength64 = heldContent.Length;
-                await response.OutputStream.WriteAsync(heldContent);
-                response.Close();
             }
+
+            if (heldETag is null || (isRead && readStatus is not null))
+            {
+                response.StatusCode = (int)(isRead && readStatus is { } refused ? refused : status);
+                response.Headers["x-ms-error-code"] = isRead && readStatus is not null ? readErrorCode : errorCode;
+                return;
+            }
+
+            response.Headers.ETag = heldETag;
+            response.Headers.LastModified = "Fri, 20 Nov 2026 10:00:00 GMT";
+            response.Headers["x-ms-blob-type"] = "BlockBlob";
+            response.ContentType = "application/pdf";
+            if (heldContentDisposition is not null)
+            {
+                response.Headers.ContentDisposition = heldContentDisposition;
+            }
+
+            if (heldContentEncoding is not null)
+            {
+                response.Headers.ContentEncoding = heldContentEncoding;
+            }
+
+            if (!isRead)
+            {
+                response.StatusCode = StatusCodes.Status200OK;
+                response.ContentLength = 300;
+                return;
+            }
+
+            response.StatusCode = StatusCodes.Status206PartialContent;
+            response.Headers.ContentRange = $"bytes 0-{heldContent.Length - 1}/300";
+            response.ContentLength = heldContent.Length;
+            await response.Body.WriteAsync(heldContent, context.RequestAborted);
         }
     }
 }

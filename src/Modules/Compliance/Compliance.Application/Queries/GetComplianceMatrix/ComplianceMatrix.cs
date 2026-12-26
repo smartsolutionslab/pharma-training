@@ -70,7 +70,7 @@ public sealed class ComplianceMatrix
         List<ComplianceMatrixRow> rows =
         [
             .. members
-                .OrderBy(member => member.Name?.Value ?? string.Empty, StringComparer.InvariantCultureIgnoreCase)
+                .OrderBy(member => member.Name?.Value, StringComparer.InvariantCultureIgnoreCase)
                 .ThenBy(member => member.Person.Value)
                 .Select(member => new ComplianceMatrixRow(
                     member,
@@ -104,49 +104,28 @@ public sealed class ComplianceMatrix
 
             var shown = held.OrderByDescending(assignment => assignment.AssignedAt).ThenByDescending(assignment => assignment.Id.Value).First();
             var lastCompleted = held
-                .Where(assignment => assignment.Status == AssignmentStatus.Completed)
-                .Select(assignment => assignment.CompletedAt)
-                .OfType<Timestamp>()
+                .Select(assignment => assignment.Completion)
+                .OfType<CompletedWith>()
+                .Select(completion => completion.At)
                 .Order()
                 .LastOrDefault();
             var state = shown.StateOn(today);
-            var validUntil = state is AssignmentState.Completed or AssignmentState.CompletedLate && shown.CompletedAt is { } completedAt
-                ? CalendarDate.From(completedAt.DayInGermany().Value.AddMonths(ValidityOf(
-                    shown,
-                    column,
-                    certifiedVersions).Value))
+
+            // The validity of the version the certificate was issued for (#287), from Compliance's copy of
+            // CertificateIssued; without a copy the course counts its latest version's.
+            var validUntil = state is AssignmentState.Completed or AssignmentState.CompletedLate && shown.Completion is CompletedWith completion
+                ? column.ValidityOf(certifiedVersions.GetValueOrDefault(completion.Certificate)).ValidUntil(completion.At)
                 : null;
-            cells.Add(new ComplianceMatrixCell(
+            var complianceMatrixCell = new ComplianceMatrixCell(
                 column.Course,
                 shown.Id,
                 state,
                 shown.DueDate,
                 lastCompleted?.DayInGermany(),
-                validUntil));
+                validUntil);
+            cells.Add(complianceMatrixCell);
         }
 
         return cells;
-    }
-
-    /// <summary>
-    /// The months a completion stays valid (#287): the validity of the version the certificate that completed it was
-    /// issued for, from Compliance's copy of CertificateIssued; without a copy, or for a version Compliance has not
-    /// received, the latest version's.
-    /// </summary>
-    private static ValidityMonths ValidityOf(
-        Assignment shown,
-        PublishedCourse course,
-        IReadOnlyDictionary<CertificateId, CourseVersionId> certifiedVersions)
-    {
-        if (shown.Certificate is not { } certificate || !certifiedVersions.TryGetValue(certificate, out var version))
-        {
-            return course.Latest.Validity;
-        }
-
-        return course.FindVersion(version) switch
-        {
-            Some<CourseVersion> certified => certified.Value.Validity,
-            None => course.Latest.Validity,
-        };
     }
 }

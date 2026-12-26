@@ -31,13 +31,12 @@ public sealed class MyCertificatesEndpoints : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var caller = CertificationCaller.PersonOf(user);
-        if (!caller.HasValue)
+        if (CertificationCaller.PersonOf(user) is not { } caller)
         {
-            return Result<PagedResult<HeldCertificateDto>, ApiError>.Failure(CertificateFailures.IdentityIncomplete()).ToHttpResult();
+            return CertificateFailures.IdentityIncomplete().ToProblem();
         }
 
-        var query = new ListMyCertificates(caller.Value.Value, page ?? Page.First, pageSize ?? PageSize.Default);
+        var query = new ListMyCertificates(caller.Value, page ?? Page.First, pageSize ?? PageSize.Default);
         return (await dispatcher.QueryAsync(query, cancellationToken)).ToHttpResult();
     }
 }

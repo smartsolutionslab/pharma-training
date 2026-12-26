@@ -10,6 +10,7 @@ import {
 import { t, type MessageKey } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { notify } from '@/lib/notify';
+import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
 import { useOpenPharmacy } from './useOpenPharmacy';
 
 /**
@@ -46,7 +47,7 @@ export function useRegisterPharmacy() {
   const queryClient = useQueryClient();
   const { open: openPharmacy } = useOpenPharmacy();
   const router = useRouter();
-  const { mutateAsync, isPending } = usePostOrganisationPharmacies();
+  const { mutateAsync, isPending } = usePostOrganisationPharmacies({ mutation: { onError: reportedByTheScreen } });
   // From the host's answer until the page has moved on: the memberships are read again meanwhile.
   const isOpening = ref(false);
 

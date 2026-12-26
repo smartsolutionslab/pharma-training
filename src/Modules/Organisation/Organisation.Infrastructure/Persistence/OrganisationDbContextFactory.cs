@@ -12,7 +12,11 @@ public sealed class OrganisationDbContextFactory : IDesignTimeDbContextFactory<O
         const string connectionString = "Server=localhost";
         const string schema = OrganisationDbContext.Schema;
         var options = new DbContextOptionsBuilder<OrganisationDbContext>();
-        options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
-        return new OrganisationDbContext(options.Options, NoServices.Instance);
+        options.UseNpgsql(
+            connectionString,
+            npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
+        return new OrganisationDbContext(
+            options.Options,
+            ModuleDbContextDependencies.ForDesignTime());
     }
 }

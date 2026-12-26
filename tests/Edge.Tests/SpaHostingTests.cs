@@ -34,7 +34,7 @@ public class SpaHostingTests
             response.StatusCode.ShouldBe(
                 HttpStatusCode.OK,
                 $"HEAD / as a page load answered {(int)response.StatusCode}; it should answer as GET does, without a body.");
-            response.Content.Headers.ContentType?.MediaType.ShouldBe(
+            response.Content.Headers.ContentType.ShouldNotBeNull("HEAD / as a page load should have a content type.").MediaType.ShouldBe(
                 "text/html",
                 "HEAD / as a page load should describe index.html.");
         }

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.GetCourseVersion;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
@@ -13,14 +14,14 @@ public class GetCourseVersionDescriptionTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = Draft();
-        version.Describe(CourseDescription.From("  Was die Apotheke täglich für saubere Hände tut.\nZweiter Absatz. ")).IsSuccess.ShouldBeTrue();
+        (version.Describe(CourseDescription.From("  Was die Apotheke täglich für saubere Hände tut.\nZweiter Absatz. ")) is Unit).ShouldBeTrue();
         store.Stored.Add(version);
 
         var read = await Handler(store).HandleAsync(
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        read.Value.Description.ShouldBe("Was die Apotheke täglich für saubere Hände tut.\nZweiter Absatz.");
+        read.ShouldSucceed().Description.ShouldBe("Was die Apotheke täglich für saubere Hände tut.\nZweiter Absatz.");
     }
 
     [Fact]
@@ -34,10 +35,13 @@ public class GetCourseVersionDescriptionTests
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        read.Value.Description.ShouldBeNull();
+        read.ShouldSucceed().Description.ShouldBeNull();
     }
 
-    private static GetCourseVersionHandler Handler(InMemoryCourseVersionStore store) => new(
-        store,
-        new FakeBlobUrls(new FakeTimeProvider()));
+    private static GetCourseVersionHandler Handler(InMemoryCourseVersionStore store)
+    {
+        var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
+
+        return new(store, fakeBlobUrls, NullLogger<GetCourseVersionHandler>.Instance);
+    }
 }

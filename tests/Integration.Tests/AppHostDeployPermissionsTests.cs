@@ -9,6 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// needs and the README leaves out fails the deploy in Azure (MissingSubscriptionRegistration, AuthorizationFailed), which
 /// no other test sees (#532).
 /// </summary>
+[Trait("Module", "All")]
 public partial class AppHostDeployPermissionsTests
 {
     /// <summary>Providers every subscription has registered, which the setup need not name.</summary>

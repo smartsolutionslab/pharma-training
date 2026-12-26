@@ -317,10 +317,11 @@ public class ValueObjectTests
         blueprint.Questions.ShouldBe(QuestionCount.Default);
         blueprint.PassingScore.ShouldBe(ScorePercent.From(80));
         blueprint.Validity.ShouldBe(RecurrenceInterval.Yearly);
-        blueprint.ShouldBe(new TestBlueprint(
+        var expected = new TestBlueprint(
             QuestionCount.From(10),
             ScorePercent.From(80),
-            RecurrenceInterval.From(12)));
+            RecurrenceInterval.From(12));
+        blueprint.ShouldBe(expected);
     }
 
     [Fact]

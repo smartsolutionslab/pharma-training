@@ -1,8 +1,70 @@
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
+import {
+  type DefaultError,
+  type Mutation,
+  MutationCache,
+  type Query,
+  QueryCache,
+  QueryClient,
+  VueQueryPlugin,
+} from '@tanstack/vue-query';
 import type { App, Component } from 'vue';
+import { ApiError } from '@/api/baseApi';
+import { t } from '@/i18n';
+import { notify } from '@/lib/notify';
+
+/** A 4xx answer other than a timeout (408) or a rate limit (429) is the same however often it is asked. */
+const isRefusal = (error: unknown) =>
+  error instanceof ApiError && error.status >= 400 && error.status < 500 && ![408, 429].includes(error.status);
+
+/** What the client does with a failed query besides keeping its error; the factory's parameter replaces it. */
+export type QueryErrorHook = (error: DefaultError, query: Query<unknown, unknown, unknown>) => void;
+
+/** What the client does with a failed mutation besides rejecting it; the factory's parameter replaces it. */
+export type MutationErrorHook = (error: DefaultError, mutation: Mutation<unknown, unknown, unknown, unknown>) => void;
+
+/** A 401 the sign-in client took over: it signs the user in again, so a toast would only repeat it. */
+const isSigningIn = (error: unknown) => error instanceof ApiError && error.signingIn;
+
+/**
+ * A refetch that failed while the query still shows data: only a toast says it may be stale. A first load that fails
+ * shows its own LoadFailure instead.
+ */
+export const reportStaleQuery: QueryErrorHook = (error, query) => {
+  if (query.state.data !== undefined && !isSigningIn(error)) {
+    notify.failure(t('toasts.staleData'));
+  }
+};
+
+/** A mutation whose caller handles no failure of its own (no onError): nothing else would tell the user. */
+export const reportUnhandledMutation: MutationErrorHook = (error, mutation) => {
+  if (mutation.options.onError === undefined && !isSigningIn(error)) {
+    notify.failure(t('toasts.notSaved'));
+  }
+};
+
+/** The app's query client; tests build theirs here too, with no wait between attempts. */
+export function createQueryClient({
+  retryDelay,
+  onQueryError = reportStaleQuery,
+  onMutationError = reportUnhandledMutation,
+}: { retryDelay?: number; onQueryError?: QueryErrorHook; onMutationError?: MutationErrorHook } = {}) {
+  return new QueryClient({
+    queryCache: new QueryCache({ onError: onQueryError }),
+    mutationCache: new MutationCache({
+      onError: (error, _variables, _result, mutation) => onMutationError(error, mutation),
+    }),
+    defaultOptions: {
+      queries: {
+        // TanStack Query's own default is three retries of any failure.
+        retry: (failureCount, error) => failureCount < 3 && !isRefusal(error),
+        ...(retryDelay === undefined ? {} : { retryDelay }),
+      },
+    },
+  });
+}
 
 /** The one cache of server data; the generated hooks (src/api/generated.ts) read and invalidate it. */
-const queryClient = new QueryClient();
+const queryClient = createQueryClient();
 
 export const withQueryClient = (app: App, root: Component) => {
   app.use(VueQueryPlugin, { queryClient });

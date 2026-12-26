@@ -46,6 +46,8 @@ public static class AssistantAgent
         When the user names a course loosely, call list_courses first and pass the catalog's exact title.
         Pass the learners' names exactly as the user gave them, or as list_team_overdue_courses returned them, and the
         due date as yyyy-MM-dd.
+        A member without a name cannot be assigned a course by name: their data was erased. Leave them out of the call,
+        assign the course to the others, and tell the user that you left them out.
         With the call, say in one short sentence that the assignment waits for the user's confirmation.
         Never say a course is assigned before the tool's result says so. After a refusal or a call that was not
         confirmed, say so, and do not call assign_course again unless the user asks.
@@ -64,8 +66,9 @@ public static class AssistantAgent
     /// </summary>
     public static AIAgent Create(
         IChatClient model,
-        IDispatcher dispatcher) =>
-        model.AsAIAgent(new ChatClientAgentOptions
+        IDispatcher dispatcher)
+    {
+        var chatClientAgentOptions = new ChatClientAgentOptions
         {
             Name = AgentName,
             Description =
@@ -82,7 +85,10 @@ public static class AssistantAgent
                         "Assigns a course of the catalog, by its exact title, to members of the pharmacy, by their names, due on a date (yyyy-MM-dd), recurring every so many months or not at all. Runs only once the user confirmed the call in the panel."),
                 ],
             },
-        });
+        };
+
+        return model.AsAIAgent(chatClientAgentOptions);
+    }
 
     /// <summary>
     /// The answering assistant of a single question (#616 D13): the queries only. Nobody can confirm a call in its run,
@@ -90,8 +96,9 @@ public static class AssistantAgent
     /// </summary>
     public static AIAgent CreateAnswering(
         IChatClient model,
-        IDispatcher dispatcher) =>
-        model.AsAIAgent(new ChatClientAgentOptions
+        IDispatcher dispatcher)
+    {
+        var chatClientAgentOptions = new ChatClientAgentOptions
         {
             Name = AgentName,
             Description =
@@ -101,7 +108,10 @@ public static class AssistantAgent
                 Instructions = CommonInstructions + "\n" + AnsweringInstructions,
                 Tools = [.. Queries(dispatcher)],
             },
-        });
+        };
+
+        return model.AsAIAgent(chatClientAgentOptions);
+    }
 
     /// <summary>The four queries both assistants offer, the course search first.</summary>
     private static IEnumerable<AITool> Queries(IDispatcher dispatcher) =>
@@ -114,7 +124,7 @@ public static class AssistantAgent
             "Lists the caller's own open courses in a pharmacy, overdue first, a page at a time."),
         DispatcherTool.For<ListTeamOverdueCourses>(
             dispatcher,
-            "Lists the overdue courses of a pharmacy's team members, a page of members at a time."),
+            "Lists the overdue courses of a pharmacy's team members, a page of members at a time. A member whose name is null is a person whose data was erased."),
         DispatcherTool.For<ListCourses>(
             dispatcher,
             "Lists the catalog's courses with their exact titles, a page at a time."),

@@ -15,30 +15,44 @@ public sealed class ApplyAiTestDraftHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork,
     IChatClient model)
-    : ICommandHandler<ApplyAiTestDraft, Result<EditorialTestDraftDto, ApiError>>
+    : ICommandHandler<ApplyAiTestDraft, Result<EditorialTestDraftDto>>
 {
-    public async Task<Result<EditorialTestDraftDto, ApiError>> HandleAsync(
+    public async Task<Result<EditorialTestDraftDto>> HandleAsync(
         ApplyAiTestDraft command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
-
-        var version = found.Value;
-        var draft = await TestDrafter.DraftAsync(model, version, cancellationToken);
-        if (draft.IsFailure) return Failure(draft.Error);
-
-        var applied = version.ApplyAiTestDraft(draft.Value.Questions, QuestionId.New, AnswerOptionId.New);
-        if (applied.IsFailure) return Failure(CourseVersionFailures.From(applied.Error));
-
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
-
-        return Success(new AppliedTestDraft(
-            applied.Value,
-            draft.Value.LeftOutChapters,
-            draft.Value.TruncatedChapters).ToDto());
+        var applied = await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => ApplyAsync(version, cancellationToken),
+            cancellationToken);
+        return applied switch
+        {
+            ApiError error => error,
+            AppliedTestDraft draft => draft.ToDto(),
+        };
     }
+
+    private async Task<Result<AppliedTestDraft>> ApplyAsync(
+        CourseVersion version,
+        CancellationToken cancellationToken) =>
+        await TestDrafter.DraftAsync(model, version, cancellationToken) switch
+        {
+            ApiError error => error,
+            TestDraft draft => Apply(version, draft),
+        };
+
+    private static Result<AppliedTestDraft> Apply(
+        CourseVersion version,
+        TestDraft draft) =>
+        version.ApplyAiTestDraft(draft.Questions, QuestionId.New, AnswerOptionId.New) switch
+        {
+            DomainError refusal => CourseVersionFailures.From(refusal),
+            IReadOnlyList<QuestionId> questions => new AppliedTestDraft(
+                questions,
+                draft.LeftOutChapters,
+                draft.TruncatedChapters),
+        };
 }

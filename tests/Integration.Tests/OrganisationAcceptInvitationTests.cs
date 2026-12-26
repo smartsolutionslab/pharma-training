@@ -16,6 +16,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// knows them; and the database backs the rule the aggregate checks: a person is active at most once per pharmacy.
 /// </summary>
 [Collection(InvitationSenders.Name)]
+[Trait("Module", "Compliance")]
+[Trait("Module", "Organisation")]
 public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
 {
     private const string UniqueViolation = "23505";
@@ -720,12 +722,13 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
                 await using var reader = await command.ExecuteReaderAsync(cancellationToken);
                 while (await reader.ReadAsync(cancellationToken))
                 {
-                    rows.Add(new ComplianceMember(
+                    var complianceMember = new ComplianceMember(
                         reader.GetGuid(0),
                         reader.GetGuid(1),
                         reader.GetString(2),
                         reader.GetString(3),
-                        reader.GetString(4)));
+                        reader.GetString(4));
+                    rows.Add(complianceMember);
                 }
             }
 

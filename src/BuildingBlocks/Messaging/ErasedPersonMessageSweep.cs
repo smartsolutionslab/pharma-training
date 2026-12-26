@@ -74,9 +74,9 @@ public sealed partial class ErasedPersonMessageSweep : BackgroundService
         try
         {
             var removed = await purge.PurgeErasedAsync(erasedPersonsSchema, types, stoppingToken);
-            if (removed.HasValue && removed.Value > 0)
+            if (removed is { } count && count > 0)
             {
-                LogRemoved(logger, removed.Value, module);
+                LogRemoved(logger, count, module);
             }
         }
         catch (Exception exception) when (!IsStopping(exception, stoppingToken))

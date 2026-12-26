@@ -14,6 +14,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// on it, signed as an attachment of its type, which the storage service serves with the same bytes.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialThumbnailTests(AspireFixture aspire)
 {
     private const long TwoMiB = 2_097_152;

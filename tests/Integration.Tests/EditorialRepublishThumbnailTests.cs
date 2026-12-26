@@ -13,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// releases in its answer. The queues are bound after the version was published, so only the republish can bring them.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialRepublishThumbnailTests(AspireFixture aspire)
 {
     private const string CourseVersionPublishedV3Exchange = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV3";

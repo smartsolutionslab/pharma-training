@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Time.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Commands.AnswerQuestion;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Commands.StartAttempt;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Commands.SubmitAttempt;
@@ -7,9 +9,11 @@ using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Queries.GetAttemptResult;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Queries.GetCurrentAttempt;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Queries.GetExaminationBySession;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Queries.GetStartedAttempt;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadModels;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Consumers;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Examinations;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Attempts;
 
@@ -39,8 +43,9 @@ internal sealed class AttemptFixture
     public AttemptFixture()
     {
         Store = new InMemoryAssessmentAggregateStore(Steps);
-        UnitOfWork = new RecordingAssessmentUnitOfWork(Steps);
         Announced = new InMemoryAnnouncedEvents(Steps);
+        UnitOfWork = new RecordingAssessmentUnitOfWork(Steps, Store, Announced);
+        Views = new InMemoryExaminationViews(Store);
     }
 
     public List<string> Steps { get; } = [];
@@ -50,6 +55,9 @@ internal sealed class AttemptFixture
     public InMemoryAssessmentAggregateStore Store { get; }
 
     public InMemoryTestDefinitionCopies Copies { get; } = new();
+
+    /// <summary>The examinations' views over <see cref="Store"/>'s streams, as the inline projection keeps them.</summary>
+    public InMemoryExaminationViews Views { get; }
 
     public RecordingAssessmentUnitOfWork UnitOfWork { get; }
 
@@ -72,15 +80,19 @@ internal sealed class AttemptFixture
     public static CancellationToken Token => TestContext.Current.CancellationToken;
 
     /// <summary>V's test as the domain scores it, written out by hand: arranging a passed or exhausted examination needs no mapping of the copy.</summary>
-    public TestDefinition Definition =>
-        new(
-            Version,
+    public TestDefinition Definition
+    {
+        get
+        {
+            IReadOnlyList<DefinedQuestion> questions =
             [
                 new DefinedQuestion(Q1, Hygiene, [A, D], [A]),
                 new DefinedQuestion(Q2, Gloves, [B, C, E], [B, C]),
-            ],
-            ScorePercent.From(80),
-            AttemptNumber.From(3));
+            ];
+
+            return new(Version, questions, ScorePercent.From(80), AttemptNumber.From(3));
+        }
+    }
 
     /// <summary>V's test as Assessment copied it from Editorial, solutions included; its lists out of position order, as a store may hold them.</summary>
     public TestDefinitionCopy Copy() =>
@@ -135,18 +147,22 @@ internal sealed class AttemptFixture
             Copies.Definitions.Add(Copy());
         }
 
-        await Store.SaveAsync(
-            Domain.Examinations.Examination.Open(Examination, Session, Learner, Course, Version, Timestamp.From(Now)),
-            Token);
+        await Store.StoreAsync(Domain.Examinations.Examination.Open(
+            Examination,
+            Session,
+            Learner,
+            Course,
+            Version,
+            Timestamp.From(Now)));
         Steps.Clear();
     }
 
     /// <summary>Stores what the domain does to the examination outside the use cases under test, such as a whole earlier attempt.</summary>
     public async Task ChangeAsync(Action<Examination> change)
     {
-        var examination = (await Store.LoadAsync<Examination>(Examination, Token)).Value;
+        var examination = (await Store.LoadAsync<Examination>(Examination, Token)).ShouldNotBeNull();
         change(examination);
-        await Store.SaveAsync(examination, Token);
+        await Store.StoreAsync(examination);
         Steps.Clear();
     }
 
@@ -156,52 +172,70 @@ internal sealed class AttemptFixture
         IReadOnlyList<AnswerOptionId> q2) =>
         ChangeAsync(examination =>
         {
-            examination.StartAttempt(AttemptId.New(), [Q1, Q2], Timestamp.From(Now)).IsSuccess.ShouldBeTrue();
-            examination.Answer(Q1, q1, Timestamp.From(Now)).IsSuccess.ShouldBeTrue();
-            examination.Answer(Q2, q2, Timestamp.From(Now)).IsSuccess.ShouldBeTrue();
-            examination.Submit(Definition, Timestamp.From(Now)).IsSuccess.ShouldBeTrue();
+            (examination.StartAttempt(AttemptId.New(), [Q1, Q2], Timestamp.From(Now)) is AttemptId).ShouldBeTrue();
+            (examination.Answer(Q1, q1, Answerables.Of(Definition), Timestamp.From(Now)) is Unit).ShouldBeTrue();
+            (examination.Answer(Q2, q2, Answerables.Of(Definition), Timestamp.From(Now)) is Unit).ShouldBeTrue();
+            (examination.Submit(Definition, Timestamp.From(Now)) is AttemptOutcome).ShouldBeTrue();
         });
+
+    /// <summary>The fixture's stores and clock as the host's container holds them, for the use cases a real dispatcher resolves.</summary>
+    public IServiceCollection Register(IServiceCollection services)
+    {
+        services.AddSingleton<IAssessmentAggregateStore>(Store);
+        services.AddSingleton<ITestDefinitionCopies>(Copies);
+        services.AddSingleton<IAssessmentUnitOfWork>(UnitOfWork);
+        services.AddSingleton<IExaminationViews>(Views);
+        services.AddSingleton<TimeProvider>(Time);
+        return services;
+    }
 
     public IReadOnlyList<IDomainEvent> Stream() => Store.Streams[Examination.Value];
 
-    public Task<Result<AttemptId, ApiError>> StartAsync(
+    public Task<Result<AttemptId>> StartAsync(
         PersonId? by = null,
         ExaminationId? examination = null) =>
-        new StartAttemptHandler(Store, Copies, Time).HandleAsync(
+        new StartAttemptHandler(Store, Copies, UnitOfWork, Time).HandleAsync(
             new StartAttempt(examination ?? Examination, by ?? Learner),
             Token);
 
-    public Task<Result<Unit, ApiError>> AnswerAsync(
+    public Task<Result<Unit>> AnswerAsync(
         QuestionVersionId question,
         params AnswerOptionId[] chosen) =>
         AnswerAsync(Learner, question, chosen);
 
-    public Task<Result<Unit, ApiError>> AnswerAsync(
+    public Task<Result<Unit>> AnswerAsync(
         PersonId by,
         QuestionVersionId question,
         params AnswerOptionId[] chosen) =>
-        new AnswerQuestionHandler(Store, Copies, Time).HandleAsync(
+        new AnswerQuestionHandler(Store, Copies, UnitOfWork, Time).HandleAsync(
             new AnswerQuestion(Examination, by, question, chosen),
             Token);
 
-    public Task<Result<AttemptId, ApiError>> SubmitAsync(PersonId? by = null) =>
+    public Task<Result<AttemptId>> SubmitAsync(PersonId? by = null) =>
         new SubmitAttemptHandler(Store, Copies, UnitOfWork, Announced, Time).HandleAsync(
             new SubmitAttempt(Examination, by ?? Learner),
             Token);
 
-    public Task<Result<AssessmentExaminationDto, ApiError>> BySessionAsync(
+    public Task<Result<AssessmentExaminationDto>> BySessionAsync(
         Guid? session = null,
         Guid? by = null) =>
         new GetExaminationBySessionHandler(Store, Copies).HandleAsync(
             new GetExaminationBySession(session ?? Session.Value, by ?? Learner.Value),
             Token);
 
-    public Task<Result<AssessmentAttemptDto, ApiError>> CurrentAttemptAsync(Guid? by = null) =>
+    public Task<Result<AssessmentAttemptDto>> CurrentAttemptAsync(Guid? by = null) =>
         new GetCurrentAttemptHandler(Store, Copies).HandleAsync(
             new GetCurrentAttempt(Examination.Value, by ?? Learner.Value),
             Token);
 
-    public Task<Result<AssessmentAttemptResultDto, ApiError>> ResultAsync(
+    public Task<Result<AssessmentStartedAttemptDto>> StartedAttemptAsync(
+        AttemptId attempt,
+        Guid? by = null) =>
+        new GetStartedAttemptHandler(Views, Store, Copies).HandleAsync(
+            new GetStartedAttempt(Examination.Value, attempt.Value, by ?? Learner.Value),
+            Token);
+
+    public Task<Result<AssessmentAttemptResultDto>> ResultAsync(
         AttemptId attempt,
         Guid? by = null) =>
         new GetAttemptResultHandler(Store, Copies).HandleAsync(
@@ -209,13 +243,13 @@ internal sealed class AttemptFixture
             Token);
 
     /// <summary>Starts an attempt, answers Q1 and Q2 as given and submits it, all through the use cases; the submit's result.</summary>
-    public async Task<Result<AttemptId, ApiError>> AttemptAsync(
+    public async Task<Result<AttemptId>> AttemptAsync(
         AnswerOptionId[] q1,
         AnswerOptionId[] q2)
     {
-        (await StartAsync()).IsSuccess.ShouldBeTrue();
-        (await AnswerAsync(Q1, q1)).IsSuccess.ShouldBeTrue();
-        (await AnswerAsync(Q2, q2)).IsSuccess.ShouldBeTrue();
+        ((await StartAsync()) is AttemptId).ShouldBeTrue();
+        ((await AnswerAsync(Q1, q1)) is Unit).ShouldBeTrue();
+        ((await AnswerAsync(Q2, q2)) is Unit).ShouldBeTrue();
         return await SubmitAsync();
     }
 

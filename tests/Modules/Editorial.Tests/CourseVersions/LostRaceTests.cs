@@ -24,7 +24,7 @@ public class LostRaceTests
     {
         version = DraftWithChapter(out chapter);
         store.Stored.Add(version);
-        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
+        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(LostRaces.VersionMovedOn());
     }
 
     [Fact]
@@ -35,23 +35,22 @@ public class LostRaceTests
                 new AddTextChapter(version.Id, ChapterTitle.From("Neu"), MarkdownText.From("Neu.")),
                 TestContext.Current.CancellationToken);
 
-        ShouldBeChanged(added.Error);
+        ShouldBeChanged(added.ShouldBeRefused());
     }
 
     [Fact]
     public async Task A_replaced_chapter_that_lost_the_race_is_told_the_version_changed()
     {
+        var replaceTextChapter = new ReplaceTextChapter(
+            version.Id,
+            chapter,
+            ChapterTitle.From("Neu"),
+            MarkdownText.From("Neu."),
+            Author);
         var replaced = await new ReplaceTextChapterHandler(store, lostRace)
-            .HandleAsync(
-                new ReplaceTextChapter(
-                    version.Id,
-                    chapter,
-                    ChapterTitle.From("Neu"),
-                    MarkdownText.From("Neu."),
-                    Author),
-                TestContext.Current.CancellationToken);
+            .HandleAsync(replaceTextChapter, TestContext.Current.CancellationToken);
 
-        ShouldBeChanged(replaced.Error);
+        ShouldBeChanged(replaced.ShouldBeRefused());
     }
 
     [Fact]
@@ -61,18 +60,17 @@ public class LostRaceTests
         var file = AddFileChapterTests.IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
 
+        var addFileChapter = new AddFileChapter(
+            version.Id,
+            ChapterTitle.From("Neu"),
+            ChapterKind.Pdf,
+            BlobReference.From(file),
+            null);
         var added = await new AddFileChapterHandler(store, lostRace, blobs, new FakePdfTextExtractor())
-            .HandleAsync(
-                new AddFileChapter(
-                    version.Id,
-                    ChapterTitle.From("Neu"),
-                    ChapterKind.Pdf,
-                    BlobReference.From(file),
-                    null),
-                TestContext.Current.CancellationToken);
+            .HandleAsync(addFileChapter, TestContext.Current.CancellationToken);
 
-        added.IsFailure.ShouldBeTrue();
-        ShouldBeChanged(added.Error);
+        (added is ApiError).ShouldBeTrue();
+        ShouldBeChanged(added.ShouldBeRefused());
     }
 
     [Fact]
@@ -82,20 +80,19 @@ public class LostRaceTests
         var file = AddFileChapterTests.IssuedName(version.Id, ".mp4");
         blobs.Upload(file, "video/mp4", 1024);
 
+        var replaceFileChapter = new ReplaceFileChapter(
+            version.Id,
+            chapter,
+            ChapterTitle.From("Neu"),
+            ChapterKind.Video,
+            BlobReference.From(file),
+            VideoDuration.From(90),
+            Author);
         var replaced = await new ReplaceFileChapterHandler(store, lostRace, blobs, new FakePdfTextExtractor())
-            .HandleAsync(
-                new ReplaceFileChapter(
-                    version.Id,
-                    chapter,
-                    ChapterTitle.From("Neu"),
-                    ChapterKind.Video,
-                    BlobReference.From(file),
-                    VideoDuration.From(90),
-                    Author),
-                TestContext.Current.CancellationToken);
+            .HandleAsync(replaceFileChapter, TestContext.Current.CancellationToken);
 
-        replaced.IsFailure.ShouldBeTrue();
-        ShouldBeChanged(replaced.Error);
+        (replaced is ApiError).ShouldBeTrue();
+        ShouldBeChanged(replaced.ShouldBeRefused());
     }
 
     [Fact]
@@ -104,7 +101,7 @@ public class LostRaceTests
         var removed = await new RemoveChapterHandler(store, lostRace)
             .HandleAsync(new RemoveChapter(version.Id, chapter), TestContext.Current.CancellationToken);
 
-        ShouldBeChanged(removed.Error);
+        ShouldBeChanged(removed.ShouldBeRefused());
     }
 
     [Fact]
@@ -113,17 +110,7 @@ public class LostRaceTests
         var reordered = await new ReorderChaptersHandler(store, lostRace)
             .HandleAsync(new ReorderChapters(version.Id, [chapter]), TestContext.Current.CancellationToken);
 
-        ShouldBeChanged(reordered.Error);
-    }
-
-    [Fact]
-    public async Task A_unit_of_work_that_cannot_lose_a_race_commits_and_says_so()
-    {
-        IEditorialUnitOfWork unitOfWork = store;
-
-        (await unitOfWork.TryCommitAsync(TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
-
-        store.Commits.ShouldBe(1);
+        ShouldBeChanged(reordered.ShouldBeRefused());
     }
 
     private void ShouldBeChanged(ApiError error)

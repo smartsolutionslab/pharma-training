@@ -1,4 +1,5 @@
 import { accessToken } from '@/auth/accessToken';
+import { reauthorize } from '@/auth/reauthorize';
 
 /** A response outside 2xx; the generated hooks report it as their error. */
 export class ApiError extends Error {
@@ -20,8 +21,10 @@ export class ApiError extends Error {
    * words for the user: a page tells the host's own refusals above 500 from an edge's by it. Absent without one.
    */
   readonly failureCode?: string;
+  /** A 401 the sign-in client took over: it is signing the user in again, so nothing else needs to say so. */
+  readonly signingIn: boolean;
 
-  constructor(status: number, body: string) {
+  constructor(status: number, body: string, signingIn = false) {
     super(`The API answered ${status}: ${body}`);
     this.name = 'ApiError';
     this.status = status;
@@ -29,6 +32,7 @@ export class ApiError extends Error {
     this.serverMessage = refusal === undefined ? undefined : serverMessageOf(refusal);
     this.code = refusal?.code;
     this.failureCode = failureCodeOf(body);
+    this.signingIn = signingIn;
   }
 }
 
@@ -81,20 +85,35 @@ function isModuleCode(code: unknown): code is string {
   return typeof code === 'string' && code.trim() !== '' && code !== 'invalid-argument' && code.includes('.');
 }
 
-/** Every generated call (src/api/generated.ts) goes through here; /api reaches the host. */
-export async function apiFetch<T>(url: string, init: RequestInit): Promise<T> {
+/** Sends one request with what every request carries and the token this attempt uses. */
+function send(url: string, init: RequestInit, token: string | undefined) {
   const headers = new Headers(init.headers);
-  const token = accessToken();
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
   }
-  const response = await fetch(`/api${url}`, { ...init, headers });
+  return fetch(`/api${url}`, { ...init, headers });
+}
+
+function renewedSince(token: string | undefined): boolean {
+  const current = accessToken();
+  return current !== undefined && current !== token;
+}
+
+/** Every generated call (src/api/generated.ts) goes through here; /api reaches the host. */
+export async function apiFetch<T>(url: string, init: RequestInit): Promise<T> {
+  const token = accessToken();
+  let response = await send(url, init, token);
+  // A 401 to a token that still looked valid here: once the sign-in client renews it, the request is asked once more.
+  // Another request may have renewed it while this one was under way; renewing again could fail and sign the user out.
+  if (response.status === 401 && (renewedSince(token) || (await reauthorize.renew()))) {
+    response = await send(url, init, accessToken());
+  }
   if (response.ok && isBinary(response.headers.get('Content-Type'))) {
     return (await binaryOf(response)) as T;
   }
   const body = await response.text();
   if (!response.ok) {
-    throw new ApiError(response.status, body);
+    throw new ApiError(response.status, body, response.status === 401 && reauthorize.signIn());
   }
 
   return (body === '' ? undefined : JSON.parse(body)) as T;

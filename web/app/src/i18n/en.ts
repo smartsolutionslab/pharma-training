@@ -12,6 +12,7 @@ export const en: MessageSchema = {
     en: 'English',
   },
   glossary: {
+    erasedPerson: 'Erased person',
     membershipRole: {
       Manager: 'Pharmacy manager',
       Employee: 'Employee',
@@ -175,8 +176,6 @@ export const en: MessageSchema = {
     unavailable: 'The assistant is unavailable.',
   },
   assistant: {
-    manage: 'Manage',
-    permissionsFailed: 'The permissions for the assistant could not be loaded.',
     notTheSelectedPharmacy: '{pharmacy} is not the selected pharmacy. Decline, select the pharmacy and ask again.',
   },
   catalog: {
@@ -1051,6 +1050,8 @@ export const en: MessageSchema = {
     },
   },
   toasts: {
+    staleData: 'The latest data could not be loaded; what is shown may be out of date.',
+    notSaved: 'The change could not be saved.',
     region: 'Notifications',
     close: 'Close notification',
   },
@@ -1068,6 +1069,13 @@ export const en: MessageSchema = {
     next: 'Next page',
   },
   ui: {
+    loadFailure: {
+      failed: 'This could not be loaded.',
+      retry: 'Try again',
+    },
+    pager: {
+      position: 'Page {page} of {pages}',
+    },
     close: 'Close',
     sidebar: {
       toggle: 'Toggle sidebar',
@@ -1086,11 +1094,14 @@ export const en: MessageSchema = {
   errors: {
     'invalid-argument': 'A value is not valid. Check your entries and try again.',
     'already-exists': 'This was just created already. Reload the page and check its current state.',
+    'concurrency-conflict': 'Another change was saved at the same moment; nothing was changed. Try again.',
     'model-not-configured':
       "No language model is set up, so AI features are not available. Contact the platform's operators.",
     agents: {
       'limit-reached': 'You have reached your limit of requests to the assistant. Try again later.',
       'run-too-large': 'The conversation is too long for the assistant. Start a new one.',
+      'invalid-input': 'The assistant could not read this conversation; nothing was sent. Start a new conversation.',
+      'not-found': 'This assistant does not exist. Reload the page.',
       'unsupported-content':
         'The assistant takes text only. This conversation holds something else, such as an image or a file.',
       'invalid-confirmation':
@@ -1101,6 +1112,8 @@ export const en: MessageSchema = {
     assessment: {
       'examination-changed': 'Your test has changed in the meantime; nothing was saved. Try again.',
       'concurrent-save': 'Another change to your test was saved at the same moment; nothing was saved. Try again.',
+      'completion-predates-exhaustion':
+        'You completed the content before the test was locked, so it unlocks no new attempts. Work through the chapters again.',
       'examination-not-found': 'This test does not exist for you.',
       'examination-not-unlocked': 'The test is not unlocked at the moment. Reload the page to see where you stand.',
       'identity-incomplete': 'Your sign-in names no person. Please sign in again.',
@@ -1111,6 +1124,7 @@ export const en: MessageSchema = {
       'test-definition-missing': 'The test of this course version is not ready yet. Try again later.',
     },
     assistant: {
+      'identity-incomplete': 'Your sign-in names no person. Please sign in again.',
       'answer-limit-reached': 'You have asked the assistant too many questions. Try again later.',
       'course-ambiguous': 'More than one course has this title. Name the course exactly.',
       'course-not-found': 'No course has this title.',
@@ -1132,6 +1146,7 @@ export const en: MessageSchema = {
         'The pharmacy has more members or the catalog more courses than the assistant reads. Assign the course on the compliance page.',
     },
     catalog: {
+      'identity-incomplete': 'Your sign-in names no person. Please sign in again.',
       'course-version-not-found': 'This course version does not exist.',
     },
     certification: {

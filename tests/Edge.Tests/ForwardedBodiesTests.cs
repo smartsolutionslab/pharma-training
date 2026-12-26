@@ -197,9 +197,8 @@ public class ForwardedBodiesTests
         context.Request.Body = body;
         if (signedIn)
         {
-            context.User = new ClaimsPrincipal(new ClaimsIdentity(
-                [new Claim("preferred_username", "developer")],
-                "Bearer"));
+            IEnumerable<Claim> claims = [new Claim("preferred_username", "developer")];
+            context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         }
 
         return context;

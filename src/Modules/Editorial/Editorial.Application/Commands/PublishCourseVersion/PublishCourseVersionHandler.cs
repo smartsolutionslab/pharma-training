@@ -4,7 +4,6 @@ using SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.IntegrationEvents;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.PublishCourseVersion;
 
@@ -33,23 +32,31 @@ public sealed class PublishCourseVersionHandler(
     IBlobWrites writes,
     ReviewSettings review,
     TimeProvider time,
-    ILogger<PublishCourseVersionHandler>? logger = null)
-    : ICommandHandler<PublishCourseVersion, Result<Unit, ApiError>>
+    ILogger<PublishCourseVersionHandler> logger)
+    : ICommandHandler<PublishCourseVersion, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         PublishCourseVersion command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
+        return await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => PublishAsync(version, command, cancellationToken),
+            cancellationToken);
+    }
 
-        var version = found.Value;
+    private async Task<Result<Unit>> PublishAsync(
+        CourseVersion version,
+        PublishCourseVersion command,
+        CancellationToken cancellationToken)
+    {
         var predecessors = await versions.ListPublishedForUpdateAsync(version.Course, cancellationToken);
 
         var published = version.Publish(command.Editor, review.Policy, Timestamp.From(time.GetUtcNow()));
-        if (published.IsFailure) return Failure(CourseVersionFailures.From(published.Error));
+        if (published.WithApiErrors() is ApiError refused) return refused;
 
         foreach (var predecessor in predecessors.Where(predecessor => predecessor.Id != version.Id))
         {
@@ -57,32 +64,15 @@ public sealed class PublishCourseVersionHandler(
         }
 
         // Before the first publish, which opens the outbox's transaction: signing may ask the storage service for a key.
-        var readUrls = await urls.SignReadUrlsAsync(version, cancellationToken);
-        var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(
+        var announcement = await CourseVersionAnnouncement.SignAsync(
             version,
-            logger ?? NullLogger<PublishCourseVersionHandler>.Instance,
+            writes,
+            urls,
+            logger,
             cancellationToken);
-        var (content, questions) = await new PublishedContent(writes, urls).ReleaseAsync(version, cancellationToken);
-        await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV3(content));
-        await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV2(questions));
-        if (readUrls.Count > 0)
-        {
-            foreach (var release in version.ToChapterFileReleasesV1(readUrls))
-            {
-                await unitOfWork.PublishAsync(release);
-            }
-        }
-
-        if (thumbnailUrl.HasValue)
-        {
-            await unitOfWork.PublishAsync(version.ToCourseThumbnailReleasedV1(thumbnailUrl.Value));
-        }
-
+        await announcement.PublishAsync(unitOfWork);
         await unitOfWork.PublishAsync(new CourseContentIndexRequestedV1(version.Course.Value));
 
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
-
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }

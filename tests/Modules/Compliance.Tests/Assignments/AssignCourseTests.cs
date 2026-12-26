@@ -29,7 +29,10 @@ public class AssignCourseTests
     private readonly FakeTimeProvider time = new(Monday);
     private readonly InMemoryMemberStore members = new();
     private readonly InMemoryCourseVersionStore courses = new();
-    private readonly InMemoryAssignmentStore assignments = new();
+    private readonly InMemoryAssignmentStore assignments;
+
+    // The assignment store records its reads in the member store's call log, so a test sees the order of both.
+    public AssignCourseTests() => assignments = new InMemoryAssignmentStore(members.MembershipCalls);
 
     [Fact]
     public async Task A_manager_assigns_a_course_to_several_members_and_each_is_announced()
@@ -38,7 +41,7 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna, Ben]);
 
-        var answer = result.Value;
+        var answer = result.ShouldSucceed();
         answer.Refused.ShouldBeEmpty();
         answer.Assigned.Select(learner => learner.PersonId).ShouldBe([Anna.Value, Ben.Value]);
         answer.Assigned.Select(learner => learner.AssignmentId).Distinct().Count().ShouldBe(2);
@@ -76,7 +79,7 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna, Ben], recurrence: RecurrenceInterval.Yearly);
 
-        result.Value.Assigned.Count.ShouldBe(2);
+        result.ShouldSucceed().Assigned.Count.ShouldBe(2);
         assignments.Stored.Select(stored => stored.Recurrence).ShouldBe([RecurrenceInterval.Yearly, RecurrenceInterval.Yearly]);
     }
 
@@ -88,7 +91,7 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna, Ben]);
 
-        var answer = result.Value;
+        var answer = result.ShouldSucceed();
         answer.Assigned.ShouldHaveSingleItem().PersonId.ShouldBe(Ben.Value);
         var refused = answer.Refused.ShouldHaveSingleItem();
         refused.PersonId.ShouldBe(Anna.Value);
@@ -109,8 +112,8 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna]);
 
-        result.Value.Assigned.ShouldHaveSingleItem().PersonId.ShouldBe(Anna.Value);
-        result.Value.Refused.ShouldBeEmpty();
+        result.ShouldSucceed().Assigned.ShouldHaveSingleItem().PersonId.ShouldBe(Anna.Value);
+        result.ShouldSucceed().Refused.ShouldBeEmpty();
     }
 
     [Fact]
@@ -120,15 +123,15 @@ public class AssignCourseTests
         await AssignAsync([Anna, Ben]);
         var anna = assignments.Stored.Single(stored => stored.Learner == Anna);
         var ben = assignments.Stored.Single(stored => stored.Learner == Ben);
-        anna.Complete(
+        (anna.Complete(
             CertificateId.From(Guid.CreateVersion7()),
-            Timestamp.From(Monday.AddDays(1))).IsSuccess.ShouldBeTrue();
-        ben.Cancel(Manager, ChangeReason.From("Versehen"), Timestamp.From(Monday.AddDays(1))).IsSuccess.ShouldBeTrue();
+            Timestamp.From(Monday.AddDays(1))) is Unit).ShouldBeTrue();
+        (ben.Cancel(Manager, ChangeReason.From("Versehen"), Timestamp.From(Monday.AddDays(1))) is Unit).ShouldBeTrue();
 
         var result = await AssignAsync([Anna, Ben]);
 
-        result.Value.Assigned.Select(learner => learner.PersonId).ShouldBe([Anna.Value, Ben.Value]);
-        result.Value.Refused.ShouldBeEmpty();
+        result.ShouldSucceed().Assigned.Select(learner => learner.PersonId).ShouldBe([Anna.Value, Ben.Value]);
+        result.ShouldSucceed().Refused.ShouldBeEmpty();
         assignments.Stored.Count(stored => stored.Status == AssignmentStatus.Open).ShouldBe(2);
     }
 
@@ -149,7 +152,7 @@ public class AssignCourseTests
 
         var result = await AssignAsync([stranger, Anna, leaver, elsewhere]);
 
-        var answer = result.Value;
+        var answer = result.ShouldSucceed();
         answer.Assigned.ShouldHaveSingleItem().PersonId.ShouldBe(Anna.Value);
         answer.Refused.Select(refused => refused.PersonId).ShouldBe([stranger.Value, leaver.Value, elsewhere.Value]);
         answer.Refused.ShouldAllBe(refused => refused.Code == "compliance.learner-not-a-member");
@@ -163,8 +166,8 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna, Ben, Anna]);
 
-        result.Value.Assigned.Select(learner => learner.PersonId).ShouldBe([Anna.Value, Ben.Value]);
-        result.Value.Refused.ShouldBeEmpty();
+        result.ShouldSucceed().Assigned.Select(learner => learner.PersonId).ShouldBe([Anna.Value, Ben.Value]);
+        result.ShouldSucceed().Refused.ShouldBeEmpty();
         assignments.Stored.Count.ShouldBe(2);
         assignments.Published.Count.ShouldBe(2);
     }
@@ -178,7 +181,7 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna, stranger]);
 
-        var answer = result.Value;
+        var answer = result.ShouldSucceed();
         answer.Assigned.ShouldBeEmpty();
         answer.Refused.Select(refused => (refused.PersonId, refused.Code)).ShouldBe(
         [
@@ -198,9 +201,10 @@ public class AssignCourseTests
 
         var result = await AssignAsync([stranger], dueDate: DueDate.From(new DateOnly(2027, 2, 28)));
 
-        result.IsFailure.ShouldBeTrue("a past due date was accepted because no learner reached the aggregate");
-        result.Error.Code.ShouldBe("compliance.due-date-in-the-past");
-        result.Error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (result is ApiError).ShouldBeTrue("a past due date was accepted because no learner reached the aggregate");
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("compliance.due-date-in-the-past");
+        error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
         assignments.Commits.ShouldBe(0);
     }
 
@@ -212,9 +216,10 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna], dueDate: DueDate.From(new DateOnly(2037, 3, 2)));
 
-        result.IsFailure.ShouldBeTrue("a due date more than ten years ahead was accepted");
-        result.Error.Code.ShouldBe("compliance.due-date-too-far");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        (result is ApiError).ShouldBeTrue("a due date more than ten years ahead was accepted");
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("compliance.due-date-too-far");
+        error.Status.ShouldBe(HttpStatusCode.BadRequest);
         assignments.Commits.ShouldBe(0);
     }
 
@@ -225,7 +230,7 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna], dueDate: DueDate.From(new DateOnly(2037, 3, 1)));
 
-        result.Value.Assigned.ShouldHaveSingleItem().PersonId.ShouldBe(Anna.Value);
+        result.ShouldSucceed().Assigned.ShouldHaveSingleItem().PersonId.ShouldBe(Anna.Value);
     }
 
     [Fact]
@@ -235,8 +240,8 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Ben], by: Anna);
 
-        result.Error.Code.ShouldBe("compliance.capability-missing");
-        result.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.capability-missing");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         assignments.Stored.ShouldBeEmpty();
         assignments.Published.ShouldBeEmpty();
         assignments.Commits.ShouldBe(0);
@@ -250,8 +255,8 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna]);
 
-        result.Error.Code.ShouldBe("compliance.capability-missing");
-        result.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.capability-missing");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         assignments.Stored.ShouldBeEmpty();
     }
 
@@ -264,7 +269,7 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Ben], by: Anna);
 
-        result.Value.Assigned.ShouldHaveSingleItem().PersonId.ShouldBe(Ben.Value);
+        result.ShouldSucceed().Assigned.ShouldHaveSingleItem().PersonId.ShouldBe(Ben.Value);
         assignments.Stored.ShouldHaveSingleItem().AssignedBy.ShouldBe(Anna);
     }
 
@@ -275,8 +280,8 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna], by: PersonId.From(Guid.CreateVersion7()));
 
-        result.Error.Code.ShouldBe("compliance.pharmacy-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.pharmacy-not-found");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         assignments.Commits.ShouldBe(0);
     }
 
@@ -293,8 +298,8 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna], by: otherManager);
 
-        result.Error.Code.ShouldBe("compliance.pharmacy-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.pharmacy-not-found");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         assignments.Stored.ShouldBeEmpty();
     }
 
@@ -305,8 +310,8 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna], course: CourseId.From(Guid.CreateVersion7()));
 
-        result.Error.Code.ShouldBe("compliance.course-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.course-not-found");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         assignments.Stored.ShouldBeEmpty();
     }
 
@@ -319,8 +324,8 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna]);
 
-        result.Error.Code.ShouldBe("compliance.course-retired");
-        result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.course-retired");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         assignments.Stored.ShouldBeEmpty();
         assignments.Published.ShouldBeEmpty();
     }
@@ -335,7 +340,7 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna]);
 
-        result.Value.Assigned.ShouldHaveSingleItem().PersonId.ShouldBe(Anna.Value);
+        result.ShouldSucceed().Assigned.ShouldHaveSingleItem().PersonId.ShouldBe(Anna.Value);
     }
 
     [Fact]
@@ -345,8 +350,8 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna, Ben], dueDate: DueDate.From(new DateOnly(2027, 2, 28)));
 
-        result.Error.Code.ShouldBe("compliance.due-date-in-the-past");
-        result.Error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.due-date-in-the-past");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
         assignments.Stored.ShouldBeEmpty();
         assignments.Published.ShouldBeEmpty();
         assignments.Commits.ShouldBe(0);
@@ -360,15 +365,16 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna], dueDate: DueDate.From(new DateOnly(2027, 3, 2)));
 
-        result.Value.Assigned.ShouldHaveSingleItem().PersonId.ShouldBe(Anna.Value);
-        assignments.Stored.ShouldHaveSingleItem().AssignedAt.ShouldBe(Timestamp.From(new DateTimeOffset(
+        result.ShouldSucceed().Assigned.ShouldHaveSingleItem().PersonId.ShouldBe(Anna.Value);
+        var dateTimeOffset = new DateTimeOffset(
             2027,
             3,
             1,
             23,
             30,
             0,
-            TimeSpan.Zero)));
+            TimeSpan.Zero);
+        assignments.Stored.ShouldHaveSingleItem().AssignedAt.ShouldBe(Timestamp.From(dateTimeOffset));
     }
 
     [Fact]
@@ -378,8 +384,8 @@ public class AssignCourseTests
 
         var result = await AssignAsync([]);
 
-        result.Error.Code.ShouldBe("compliance.no-learners");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.no-learners");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.BadRequest);
         assignments.Commits.ShouldBe(0);
     }
 
@@ -393,8 +399,8 @@ public class AssignCourseTests
 
         var result = await AssignAsync(learners);
 
-        result.Error.Code.ShouldBe("compliance.too-many-learners");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.too-many-learners");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.BadRequest);
         assignments.Commits.ShouldBe(0);
     }
 
@@ -408,9 +414,8 @@ public class AssignCourseTests
 
         var result = await AssignAsync(learners);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.Assigned.ShouldHaveSingleItem().PersonId.ShouldBe(Anna.Value);
-        result.Value.Refused.Count.ShouldBe(AssignCourse.MaximumLearners - 1);
+        result.ShouldSucceed().Assigned.ShouldHaveSingleItem().PersonId.ShouldBe(Anna.Value);
+        result.ShouldSucceed().Refused.Count.ShouldBe(AssignCourse.MaximumLearners - 1);
     }
 
     [Fact]
@@ -427,10 +432,82 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna, Ben]);
 
-        result.Error.Code.ShouldBe("compliance.assignments-changed");
-        result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.assignments-changed");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         assignments.Stored.ShouldBeEmpty();
         assignments.Published.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// An assignment and the end of a learner's membership in the pharmacy wait for each other (docs/adr/0065): the
+    /// handler holds each learner there, once, before it reads who is a member, so an ending either committed before and
+    /// is read, or waits until the assignment is saved and then cancels it.
+    /// </summary>
+    [Fact]
+    public async Task The_learners_are_held_in_the_pharmacy_before_their_memberships_are_read()
+    {
+        await SeedAsync();
+
+        var result = await AssignAsync([Anna, Ben, Anna]);
+
+        (result is ComplianceCourseAssignmentDto).ShouldBeTrue();
+        members.HeldMemberships.ShouldBe([(Pharmacy, Anna), (Pharmacy, Ben)], ignoreOrder: true);
+        var calls = members.MembershipCalls;
+        calls.ShouldContain("active-members");
+        calls.IndexOf("hold").ShouldBeLessThan(
+            calls.IndexOf("active-members"),
+            $"the learners were held after their memberships were read: {string.Join(", ", calls)}");
+    }
+
+    /// <summary>
+    /// The read of who already has an active assignment of the course comes after the hold too (#678's review): a
+    /// follow-up or a membership's end that holds a learner first has committed by then, so the handler decides on what
+    /// it left, never on what it was about to change (docs/adr/0065).
+    /// </summary>
+    [Fact]
+    public async Task The_learners_are_held_in_the_pharmacy_before_their_active_assignments_of_the_course_are_read()
+    {
+        await SeedAsync();
+
+        var result = await AssignAsync([Anna, Ben]);
+
+        (result is ComplianceCourseAssignmentDto).ShouldBeTrue();
+        var calls = members.MembershipCalls;
+        calls.ShouldContain("active-learners");
+        calls.IndexOf("hold").ShouldBeLessThan(
+            calls.IndexOf("active-learners"),
+            $"the learners' active assignments were read before they were held: {string.Join(", ", calls)}");
+    }
+
+    /// <summary>A hold the membership's end keeps past the lock timeout is a lost race: 409, try again (docs/adr/0002).</summary>
+    [Fact]
+    public async Task A_hold_past_the_lock_timeout_answers_concurrent_save_and_saves_nothing()
+    {
+        await SeedAsync();
+        members.HoldsTimeOut = true;
+
+        var result = await AssignAsync([Anna]);
+
+        (result is ApiError).ShouldBeTrue("the learner was assigned although holding them in the pharmacy timed out");
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("compliance.concurrent-save");
+        error.Status.ShouldBe(HttpStatusCode.Conflict);
+        assignments.Stored.ShouldBeEmpty();
+        assignments.Published.ShouldBeEmpty();
+        assignments.Commits.ShouldBe(0);
+    }
+
+    /// <summary>The capability is checked first (docs/adr/0003): a caller who may not assign holds nobody.</summary>
+    [Fact]
+    public async Task Nothing_is_held_for_a_caller_who_may_not_assign()
+    {
+        await SeedAsync();
+
+        var result = await AssignAsync([Ben], by: Anna);
+
+        result.ShouldBeRefused().Code.ShouldBe("compliance.capability-missing");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
+        members.HeldMemberships.ShouldBeEmpty();
     }
 
     /// <summary>The manager, Anna and Ben as members of the pharmacy, and the course at version 1; answers the manager's membership.</summary>
@@ -475,7 +552,7 @@ public class AssignCourseTests
     private MembershipId MembershipOf(PersonId person) =>
         members.Members.Single(member => member.Person == person && member.Pharmacy == Pharmacy).Id;
 
-    private Task<Result<ComplianceCourseAssignmentDto, ApiError>> AssignAsync(
+    private Task<Result<ComplianceCourseAssignmentDto>> AssignAsync(
         IReadOnlyList<PersonId> learners,
         PersonId? by = null,
         CourseId? course = null,

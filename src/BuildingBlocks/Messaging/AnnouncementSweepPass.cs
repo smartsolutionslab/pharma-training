@@ -7,11 +7,9 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 /// One pass of a module's announcement sweep over one type of its stored events (#277, #307, docs/adr/0016). Every stored
 /// event of the type without a marker, stored between the lookback and the grace period ago, is announced as the handler
 /// that stored it would have announced it, oldest first, each with its marker, keyed on the stream the event is stored in,
-/// in a commit of its own, and logged as a Warning naming the type, the stream and the version. An event whose
-/// announcement belongs to another stored event (Assessment's passed AttemptSubmitted, announced by its ExaminationPassed)
-/// is settled with its marker alone, in a commit of its own, and nothing is announced or logged for it. One that cannot be
+/// in a commit of its own, and logged as a Warning naming the type, the stream and the version. One that cannot be
 /// read or mapped is skipped and keeps no marker; the pass reads on past it a page at a time
-/// (<see cref="UnannouncedEventPages"/>, #337, #351) until it has settled a batch, reached the end of the window or read
+/// (<see cref="UnannouncedEventPages"/>, #337, #351) until it has announced a batch, reached the end of the window or read
 /// as far as a pass may, and then logs one Warning for all it skipped (<see cref="UnreadableEvents"/>, #360). A database
 /// failure is no unreadable data: it ends the pass. Of two writers that announce the same event (a replica's sweep, the
 /// late handler), the marker's primary key lets one commit through; the other throws, and the hosted service logs it.
@@ -56,8 +54,7 @@ public sealed partial class AnnouncementSweepPass
 
     /// <param name="find">Answers at most <c>limit</c> unannounced events stored from <c>storedFrom</c> to <c>storedUntil</c>, after the sequence <c>after</c>, oldest first.</param>
     /// <param name="announcementOf">
-    /// What to do with a found event: <see cref="SweptEvents.Announce"/> its announcement, or
-    /// <see cref="SweptEvents.MarkOnly"/> when it has none of its own and needs only its marker; throws (or answers
+    /// What to do with a found event: <see cref="SweptEvents.Announce"/> its announcement; throws (or answers
     /// <see cref="SweptEvents.Unreadable"/>) when the event cannot be read or mapped, and throws a
     /// <see cref="DbException"/> when the database fails.
     /// </param>
@@ -77,7 +74,7 @@ public sealed partial class AnnouncementSweepPass
             (after, limit, token) => find(storedFrom, storedUntil, after, limit, token),
             settings.BatchSize,
             cancellationToken);
-        var settled = 0;
+        var announced = 0;
         var unreadable = new UnreadableEvents(eventType);
         try
         {
@@ -90,9 +87,6 @@ public sealed partial class AnnouncementSweepPass
                         mark(stored, now);
                         LogReannounced(logger, eventType, stored.StreamId, stored.StreamVersion, stored.StoredAt);
                         break;
-                    case MarkSweptEventOnly:
-                        mark(stored, now);
-                        break;
                     case UnreadableSweptEvent skipped:
                         // Noted by its type alone: a message about the stored data may quote it, and it is about a learner.
                         unreadable.Add(stored, skipped.Failure);
@@ -100,8 +94,8 @@ public sealed partial class AnnouncementSweepPass
                 }
 
                 await unitOfWork.CommitAsync(cancellationToken);
-                settled++;
-                if (settled == settings.BatchSize) break;
+                announced++;
+                if (announced == settings.BatchSize) break;
             }
         }
         finally

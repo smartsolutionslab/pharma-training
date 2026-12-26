@@ -84,6 +84,7 @@
     <Project Path="src/Services/Organisation/Host/Host.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/AdvisoryLocks.Tests/AdvisoryLocks.Tests.csproj" />
     <Project Path="tests/Architecture.Tests/Architecture.Tests.csproj" />
     <Project Path="tests/Agents.Tests/Agents.Tests.csproj" />
     <Project Path="tests/Contracts.Tests/Contracts.Tests.csproj" />
@@ -91,10 +92,13 @@
     <Project Path="tests/Edge.Tests/Edge.Tests.csproj" />
     <Project Path="tests/Evals.Tests/Evals.Tests.csproj" />
     <Project Path="tests/Evals/Evals.csproj" />
+    <Project Path="tests/Fakes.Tests/Fakes.Tests.csproj" />
     <Project Path="tests/Host.Tests/Host.Tests.csproj" />
+    <Project Path="tests/Identity.Tests/Identity.Tests.csproj" />
     <Project Path="tests/Integration.Tests/Integration.Tests.csproj" />
     <Project Path="tests/Rag.Tests/Rag.Tests.csproj" />
     <Project Path="tests/ServiceDefaults.Tests/ServiceDefaults.Tests.csproj" />
+    <Project Path="tests/Settings.Tests/Settings.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/BuildingBlocks/">
     <Project Path="tests/BuildingBlocks/EventStore.Tests/EventStore.Tests.csproj" />

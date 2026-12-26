@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 import { setLanguage, t } from '@/i18n';
 import { createAppRouter } from '@/router';
+import { reauthorize } from './reauthorize';
 import SignedIn from './SignedIn.vue';
 import { type AuthClient, authKey, createAuth } from './useAuth';
 
@@ -33,6 +34,7 @@ function client(overrides: Partial<AuthClient> = {}): AuthClient {
     signinCallback: vi.fn<AuthClient['signinCallback']>(() => Promise.resolve(developer)),
     signinRedirect: vi.fn<AuthClient['signinRedirect']>(() => Promise.resolve()),
     signoutRedirect: vi.fn<AuthClient['signoutRedirect']>(() => Promise.resolve()),
+    signinSilent: vi.fn<AuthClient['signinSilent']>(() => Promise.resolve(developer)),
     events: {
       addUserLoaded: vi.fn(),
       addUserUnloaded: vi.fn(),
@@ -394,5 +396,71 @@ test('a failed sign-in is not shown on a public page', async () => {
   expect(await screen.findByRole('heading', { name: 'pharma-training' })).toBeInTheDocument();
   await vi.waitFor(() => expect(auth.error.value).not.toBeNull());
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(fake.signinRedirect).not.toHaveBeenCalled();
+});
+
+test('a 401 a renewal cures keeps the user signed in, with the user the renewal stored', async () => {
+  const renewed = new User({
+    access_token: 'renewed',
+    token_type: 'Bearer',
+    profile: developer.profile,
+    expires_at: Math.floor(Date.now() / 1000) + 600,
+  });
+  const fake = client({ getUser: vi.fn<AuthClient['getUser']>(() => Promise.resolve(developer)) });
+  // oidc-client-ts stores the renewed user and raises userLoaded, which re-arms its expiry, before signinSilent returns.
+  fake.signinSilent = vi.fn<AuthClient['signinSilent']>(() => {
+    const [loaded] = vi.mocked(fake.events.addUserLoaded).mock.calls[0] ?? [];
+    loaded?.(renewed);
+    return Promise.resolve(renewed);
+  });
+  renderSignedIn(fake);
+  expect(await screen.findByRole('heading', { name: 'pharma-training' })).toBeInTheDocument();
+
+  await expect(reauthorize.renew()).resolves.toBe(true);
+
+  expect(screen.getByRole('heading', { name: 'pharma-training' })).toBeInTheDocument();
+  expect(fake.signinRedirect).not.toHaveBeenCalled();
+});
+
+test('however many requests the renewal could not cure, one sign-in starts', async () => {
+  const fake = client({
+    getUser: vi.fn<AuthClient['getUser']>(() => Promise.resolve(developer)),
+    signinRedirect: vi.fn<AuthClient['signinRedirect']>(() => new Promise<never>(() => undefined)),
+  });
+  renderSignedIn(fake);
+  expect(await screen.findByRole('heading', { name: 'pharma-training' })).toBeInTheDocument();
+
+  expect([reauthorize.signIn(), reauthorize.signIn()]).toEqual([true, true]);
+
+  await vi.waitFor(() => expect(fake.signinRedirect).toHaveBeenCalledOnce());
+});
+
+test('a sign-in the API client asked for whose redirect fails is shown', async () => {
+  const fake = client({
+    getUser: vi.fn<AuthClient['getUser']>(() => Promise.resolve(developer)),
+    signinRedirect: vi.fn<AuthClient['signinRedirect']>(() => Promise.reject(new Error('discovery failed'))),
+  });
+  renderSignedIn(fake);
+  expect(await screen.findByRole('heading', { name: 'pharma-training' })).toBeInTheDocument();
+
+  reauthorize.signIn();
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(t('auth.signInFailed', { message: 'discovery failed' }));
+  expect(fake.signinRedirect).toHaveBeenCalledOnce();
+});
+
+test('a 401 while the user signs out starts no sign-in', async () => {
+  const fake = client({
+    getUser: vi.fn<AuthClient['getUser']>(() => Promise.resolve(developer)),
+    signoutRedirect: vi.fn<AuthClient['signoutRedirect']>(() => new Promise<never>(() => undefined)),
+  });
+  const auth = createAuth(fake);
+  render(SignedIn, { global: { provide: { [authKey]: auth } }, slots: { default: '<h1>pharma-training</h1>' } });
+  await screen.findByRole('heading', { name: 'pharma-training' });
+  void auth.signoutRedirect();
+
+  reauthorize.signIn();
+
+  await vi.waitFor(() => expect(fake.signoutRedirect).toHaveBeenCalledOnce());
   expect(fake.signinRedirect).not.toHaveBeenCalled();
 });

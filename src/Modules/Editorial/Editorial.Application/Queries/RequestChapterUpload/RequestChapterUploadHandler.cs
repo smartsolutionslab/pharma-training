@@ -1,7 +1,6 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.RequestChapterUpload;
 
@@ -12,9 +11,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries
 public sealed class RequestChapterUploadHandler(
     ICourseVersionStore versions,
     IBlobUrls urls)
-    : IQueryHandler<RequestChapterUpload, Result<EditorialChapterUploadDto, ApiError>>
+    : IQueryHandler<RequestChapterUpload, Result<EditorialChapterUploadDto>>
 {
-    public async Task<Result<EditorialChapterUploadDto, ApiError>> HandleAsync(
+    public async Task<Result<EditorialChapterUploadDto>> HandleAsync(
         RequestChapterUpload query,
         CancellationToken cancellationToken)
     {
@@ -22,28 +21,24 @@ public sealed class RequestChapterUploadHandler(
 
         if (query.Kind is not (EditorialChapterKind.Pdf or EditorialChapterKind.Video))
         {
-            return Failure(CourseVersionFailures.InvalidUploadKind());
+            return CourseVersionFailures.InvalidUploadKind();
         }
 
-        if (query.Version == Guid.Empty) return Failure(CourseVersionFailures.NotFound(query.Version));
-
-        var version = CourseVersionId.From(query.Version);
-        var found = await versions.FindAsync(version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(query.Version));
-
-        var accepts = found.Value.AcceptsUploads();
-        if (accepts.IsFailure) return Failure(CourseVersionFailures.From(accepts.Error));
-
         var kind = query.Kind.ToDomain();
-        var name = ChapterUploads.NameFor(version, kind);
-        var url = await urls.CreateUploadUrlAsync(
-            name,
-            BlobUrlLifetime.From(BlobUrlLifetime.Maximum),
+        var signed = await IssuedUploads.SignForDraftAsync(
+            versions,
+            urls,
+            query.Version,
+            version => ChapterUploads.NameFor(version, kind),
             cancellationToken);
-        return Success(new ChapterUpload(
-            name,
-            url,
-            ChapterUploads.ContentTypeOf(kind),
-            ChapterUploads.MaxBytesOf(kind)).ToDto());
+        return signed switch
+        {
+            ApiError error => error,
+            SignedUpload upload => new ChapterUpload(
+                upload.Name,
+                upload.Url,
+                ChapterUploads.ContentTypeOf(kind),
+                ChapterUploads.MaxBytesOf(kind)).ToDto(),
+        };
     }
 }

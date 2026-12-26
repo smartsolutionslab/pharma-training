@@ -100,7 +100,7 @@ async function renderPage() {
   const router = createAppRouter(createMemoryHistory());
   await router.push('/assistant');
 
-  // The page asks whether the user may manage the module, through the query client; its agent panel needs neither.
+  // The page asks for the user's pharmacies through the query client; its agent panel needs none.
   const { container } = render(AssistantPage, {
     global: {
       plugins: [router, createPinia(), [VueQueryPlugin, { queryClient: new QueryClient() }], signedInAsDeveloper],

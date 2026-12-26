@@ -20,9 +20,6 @@ public static class ThumbnailUploads
 
     private const string Folder = "thumbnails";
 
-    /// <summary>The length of a Guid in its "D" format, <c>xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx</c>.</summary>
-    private const int GuidLength = 36;
-
     /// <summary>How many leading bytes tell the three types apart: WebP names itself at bytes 8 to 11.</summary>
     private const int SignatureLength = 12;
 
@@ -47,11 +44,11 @@ public static class ThumbnailUploads
         ThumbnailType type)
     {
         Ensure.That(version).IsNotNull();
-        return BlobName.From($"{PrefixOf(version)}{Guid.CreateVersion7():D}{ExtensionOf(Defined(type))}");
+        return IssuedUploads.NameFor(PrefixOf(version), ExtensionOf(Defined(type)));
     }
 
     /// <summary>The type of the thumbnail, when the file is a name <see cref="NameFor"/> issues for the version, exactly; none otherwise.</summary>
-    public static Option<ThumbnailType> IsIssuedFor(
+    public static ThumbnailType? IsIssuedFor(
         BlobReference file,
         CourseVersionId version)
     {
@@ -59,20 +56,12 @@ public static class ThumbnailUploads
         Ensure.That(version).IsNotNull();
 
         var prefix = PrefixOf(version);
-        var name = file.Value;
         foreach (var type in Types)
         {
-            var extension = ExtensionOf(type);
-            if (name.Length == prefix.Length + GuidLength + extension.Length
-                && name.StartsWith(prefix, StringComparison.Ordinal)
-                && name.EndsWith(extension, StringComparison.Ordinal)
-                && IsIssuedGuid(name.Substring(prefix.Length, GuidLength)))
-            {
-                return Option<ThumbnailType>.Some(type);
-            }
+            if (IssuedUploads.IsIssued(file, prefix, ExtensionOf(type))) return type;
         }
 
-        return Option<ThumbnailType>.None;
+        return null;
     }
 
     /// <summary>
@@ -80,19 +69,16 @@ public static class ThumbnailUploads
     /// possibly for the version it was drafted from, so only the extension is read, not the version in the name. None for a
     /// name with no thumbnail's extension, which only a row changed past the module's rules holds.
     /// </summary>
-    public static Option<ThumbnailType> TypeOf(BlobReference thumbnail)
+    public static ThumbnailType? TypeOf(BlobReference thumbnail)
     {
         Ensure.That(thumbnail).IsNotNull();
 
         foreach (var type in Types)
         {
-            if (thumbnail.Value.EndsWith(ExtensionOf(type), StringComparison.Ordinal))
-            {
-                return Option<ThumbnailType>.Some(type);
-            }
+            if (thumbnail.Value.EndsWith(ExtensionOf(type), StringComparison.Ordinal)) return type;
         }
 
-        return Option<ThumbnailType>.None;
+        return null;
     }
 
     /// <summary>The content type the browser uploads a thumbnail of the type with.</summary>
@@ -117,7 +103,7 @@ public static class ThumbnailUploads
     /// directly, not created by a server-side copy, with no content disposition or encoding of the uploader's, and whose
     /// own first 12 bytes are the type's. Answers the thumbnail's type.
     /// </summary>
-    public static async Task<Result<ThumbnailType, ApiError>> AcceptAsync(
+    public static async Task<Result<ThumbnailType>> AcceptAsync(
         IStoredBlobs blobs,
         BlobReference file,
         CourseVersionId version,
@@ -125,35 +111,24 @@ public static class ThumbnailUploads
     {
         Ensure.That(blobs).IsNotNull();
 
-        var issued = IsIssuedFor(file, version);
-        if (!issued.HasValue) return Failure(CourseVersionFailures.InvalidThumbnailFile());
+        if (IsIssuedFor(file, version) is not { } type) return CourseVersionFailures.InvalidThumbnailFile();
 
-        var type = issued.Value;
-        // An issued name is a blob name: the module wrote it.
-        var stored = await blobs.FindAsync(BlobName.From(file.Value), cancellationToken);
-        if (!stored.HasValue) return Failure(CourseVersionFailures.UploadNotFound());
-
-        if (!IsWhatTheTypeTakes(stored.Value, type)) return Failure(CourseVersionFailures.ThumbnailNotAccepted());
-
-        // The read carries the found blob's ETag: a blob replaced since its lookup answers no bytes and is refused.
-        var start = await blobs.ReadStartAsync(stored.Value, SignatureLength, cancellationToken);
-        if (!StartsAsTheTypeDoes(start.Span, type)) return Failure(CourseVersionFailures.ThumbnailNotAccepted());
-
-        return Success(type);
-    }
-
-    private static bool IsWhatTheTypeTakes(
-        StoredBlob blob,
-        ThumbnailType type)
-    {
-        var mediaType = blob.ContentType.Split(';', 2)[0].Trim();
-        return blob.IsBlockBlob
-            && !blob.IsCopy
-            && blob.ContentDisposition is null
-            && blob.ContentEncoding is null
-            && blob.Length > 0
-            && blob.Length <= MaxBytes
-            && string.Equals(mediaType, ContentTypeOf(type), StringComparison.OrdinalIgnoreCase);
+        var expected = new ExpectedUpload(
+            ContentTypeOf(type),
+            MaxBytes,
+            SignatureLength,
+            start => StartsAsTheTypeDoes(start.Span, type));
+        var accepted = await IssuedUploads.AcceptAsync(
+            blobs,
+            file,
+            expected,
+            CourseVersionFailures.ThumbnailNotAccepted(),
+            cancellationToken);
+        return accepted switch
+        {
+            ApiError error => error,
+            StoredBlob => type,
+        };
     }
 
     private static bool StartsAsTheTypeDoes(
@@ -176,13 +151,6 @@ public static class ThumbnailUploads
             "A thumbnail is a PNG, JPEG or WebP image.");
         return type;
     }
-
-    /// <summary>A Guid as <see cref="NameFor"/> writes it, in lower case: "D" parsing alone would take upper case too.</summary>
-    private static bool IsIssuedGuid(string segment) =>
-        Guid.TryParseExact(segment, "D", out var parsed) && string.Equals(
-            segment,
-            parsed.ToString("D"),
-            StringComparison.Ordinal);
 
     private static string PrefixOf(CourseVersionId version) => $"{Prefix}/{version.Value:D}/{Folder}/";
 

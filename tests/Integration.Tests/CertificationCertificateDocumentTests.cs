@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// <c>application/pdf</c>. Until the document is stored it answers 409; to anyone but the holder, and for an id nobody
 /// holds, 404, so nobody learns which certificates exist.
 /// </summary>
+[Trait("Module", "Certification")]
 public class CertificationCertificateDocumentTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";
@@ -129,13 +130,17 @@ public class CertificationCertificateDocumentTests(AspireFixture aspire)
             "Employee",
             now,
             NewMetadata());
+        IReadOnlyList<SentChapter> chapters =
+        [
+            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+        ];
         var published = new PublishedEvent(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             2,
             $"Hygiene {Guid.CreateVersion7()}",
             12,
-            [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
+            chapters,
             NewMetadata());
         var passed = new PassedEvent(
             Guid.CreateVersion7(),

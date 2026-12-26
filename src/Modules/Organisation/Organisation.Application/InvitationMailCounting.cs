@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.InvitationRecipients;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.InvitationSenders;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
@@ -19,7 +20,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 /// </summary>
 public static partial class InvitationMailCounting
 {
-    public static async Task<Result<Unit, ApiError>> CountAsync(
+    public static async Task<Result<Unit>> CountAsync(
         IInvitationRecipientStore recipients,
         IInvitationSenderStore senders,
         RecipientAndSenderMailLimits limits,
@@ -43,33 +44,50 @@ public static partial class InvitationMailCounting
         // request never holds one while waiting for the other's holder. Each is created when missing and held until the
         // commit, so two requests mailing one address or counting on one sender at once count one after the other, the
         // very first two included (#369, #375).
-        var loadedRecipient = await recipients.LoadForMailAsync(to, cancellationToken);
-        if (loadedRecipient.IsFailure) return Failure(PharmacyFailures.LostRace(loadedRecipient.Error, pharmacy.Value));
-
-        var recipient = loadedRecipient.Value;
-        var mailedAhead = recipient.MailedBeyond(now, limits.RecipientCooldown);
-        if (mailedAhead.HasValue)
+        var countedOnRecipient = await recipients.LoadForMailAsync(to, cancellationToken) switch
         {
-            LogRecipientMailedAhead(logger, mailedAhead.Value.Value, now.Value);
+            InvitationRecipient recipient => CountOn(recipient, limits.RecipientCooldown, logger, now),
+            LostRace race => PharmacyFailures.LostRace(race, pharmacy.Value),
+        };
+        if (countedOnRecipient is ApiError refused) return refused;
+
+        return await senders.LoadForMailAsync(by, now, cancellationToken) switch
+        {
+            InvitationSender sender => CountOn(sender, limits.MailsPerSenderPerDay, logger, now),
+            LostRace race => PharmacyFailures.LostRace(race, pharmacy.Value),
+        };
+    }
+
+    private static Result<Unit> CountOn(
+        InvitationRecipient recipient,
+        RecipientCooldown cooldown,
+        ILogger logger,
+        Timestamp now)
+    {
+        if (recipient.MailedBeyond(now, cooldown) is { } ahead)
+        {
+            LogRecipientMailedAhead(logger, ahead.Value, now.Value);
         }
 
-        var mailed = recipient.RequestMail(now, limits.RecipientCooldown);
-        if (mailed.IsFailure) return Failure(PharmacyFailures.From(mailed.Error));
+        if (recipient.RequestMail(now, cooldown) is RecipientMailError refused) return PharmacyFailures.From(refused);
 
-        var loadedSender = await senders.LoadForMailAsync(by, now, cancellationToken);
-        if (loadedSender.IsFailure) return Failure(PharmacyFailures.LostRace(loadedSender.Error, pharmacy.Value));
+        return Unit.Value;
+    }
 
-        var sender = loadedSender.Value;
-        var ahead = sender.MailDayBeyondTomorrow(now);
-        if (ahead.HasValue)
+    private static Result<Unit> CountOn(
+        InvitationSender sender,
+        DailyMailCap cap,
+        ILogger logger,
+        Timestamp now)
+    {
+        if (sender.MailDayBeyondTomorrow(now) is { } ahead)
         {
-            LogSenderDayAhead(logger, sender.Id.Value, ahead.Value.Value, UtcDay.Of(now).Value);
+            LogSenderDayAhead(logger, sender.Id.Value, ahead.Value, UtcDay.Of(now).Value);
         }
 
-        var sent = sender.RequestMail(now, limits.MailsPerSenderPerDay);
-        if (sent.IsFailure) return Failure(PharmacyFailures.From(sent.Error));
+        if (sender.RequestMail(now, cap) is SenderMailError refused) return PharmacyFailures.From(refused);
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "A recipient stored the invitation mail time {LastMailedAt:O}, a cooldown or more beyond now {Now:O}; it is not trusted and the address may be mailed. The row was edited by hand, or the database's clock moved back (a failover or a restore).")]

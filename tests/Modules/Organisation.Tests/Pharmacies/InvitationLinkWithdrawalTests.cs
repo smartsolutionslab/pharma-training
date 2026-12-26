@@ -50,10 +50,11 @@ public class InvitationLinkWithdrawalTests
     public async Task A_bound_that_fired_before_the_send_started_leaves_the_link_set_as_it_was_and_still_throws()
     {
         var (pharmacy, membership) = Invited();
+        var mailSendTimedOutException = new MailSendTimedOutException(
+            mayHaveBeenDelivered: false,
+            new CancellationToken(canceled: true));
         mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromException(new MailSendTimedOutException(
-                mayHaveBeenDelivered: false,
-                new CancellationToken(canceled: true))));
+            .Returns(Task.FromException(mailSendTimedOutException));
 
         await Should.ThrowAsync<OperationCanceledException>(() => Consumer().HandleAsync(
             Request(pharmacy, membership),
@@ -100,12 +101,14 @@ public class InvitationLinkWithdrawalTests
     {
         var (pharmacy, membership) = Invited();
         await using var server = new RefusingSmtpServer(refused);
+        IEnumerable<KeyValuePair<string, string?>> initialData =
+        [
+            new KeyValuePair<string, string?>("ConnectionStrings:mail", server.ConnectionString),
+            new KeyValuePair<string, string?>("Mail:From", "noreply@example.com"),
+        ];
         var sender = new SmtpMailSender(
             new ConfigurationBuilder()
-                .AddInMemoryCollection([
-                    new KeyValuePair<string, string?>("ConnectionStrings:mail", server.ConnectionString),
-                    new KeyValuePair<string, string?>("Mail:From", "noreply@example.com"),
-                ])
+                .AddInMemoryCollection(initialData)
                 .Build(),
             time);
         var consumer = BothClocks.Consumer(store, sender, Links(), time, logger);
@@ -186,11 +189,11 @@ public class InvitationLinkWithdrawalTests
         var (pharmacy, membership) = Invited();
         var kept = Token();
         var withdrawn = Token();
-        pharmacy.IssueInvitationLink(membership, kept, Now()).IsSuccess.ShouldBeTrue();
-        pharmacy.IssueInvitationLink(membership, withdrawn, Now()).IsSuccess.ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, kept, Now()) is Timestamp).ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, withdrawn, Now()) is Timestamp).ShouldBeTrue();
         pharmacy.ClearDomainEvents();
 
-        pharmacy.WithdrawInvitationLink(membership, withdrawn).IsSuccess.ShouldBeTrue();
+        (pharmacy.WithdrawInvitationLink(membership, withdrawn) is Unit).ShouldBeTrue();
 
         pharmacy.Membership(membership).InvitationLinks.Select(link => link.Hash).ShouldBe([InvitationTokenHash.Of(kept)]);
         var raised = pharmacy.DomainEvents.OfType<InvitationLinkWithdrawn>().ShouldHaveSingleItem();
@@ -203,10 +206,10 @@ public class InvitationLinkWithdrawalTests
     {
         var (pharmacy, membership) = Invited();
         var kept = Token();
-        pharmacy.IssueInvitationLink(membership, kept, Now()).IsSuccess.ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, kept, Now()) is Timestamp).ShouldBeTrue();
         pharmacy.ClearDomainEvents();
 
-        pharmacy.WithdrawInvitationLink(membership, Token()).IsSuccess.ShouldBeTrue();
+        (pharmacy.WithdrawInvitationLink(membership, Token()) is Unit).ShouldBeTrue();
 
         pharmacy.Membership(membership).InvitationLinks.Select(link => link.Hash).ShouldBe([InvitationTokenHash.Of(kept)]);
         pharmacy.DomainEvents.ShouldBeEmpty();
@@ -221,7 +224,7 @@ public class InvitationLinkWithdrawalTests
         var target = membership;
         if (which == "revoked")
         {
-            pharmacy.RevokeInvitation(membership).IsSuccess.ShouldBeTrue();
+            (pharmacy.RevokeInvitation(membership) is Unit).ShouldBeTrue();
         }
         else
         {
@@ -230,7 +233,7 @@ public class InvitationLinkWithdrawalTests
 
         pharmacy.ClearDomainEvents();
 
-        pharmacy.WithdrawInvitationLink(target, Token()).Error.ShouldBeOfType<NoOpenInvitation>();
+        pharmacy.WithdrawInvitationLink(target, Token()).ShouldBeRefused().Value.ShouldBeOfType<NoOpenInvitation>();
         pharmacy.DomainEvents.ShouldBeEmpty();
     }
 
@@ -240,9 +243,17 @@ public class InvitationLinkWithdrawalTests
         Pharmacy pharmacy,
         MembershipId membership) => new(membership.Value, pharmacy.Id.Value);
 
-    private static FrontendLinks Links() => new(new ConfigurationBuilder()
-        .AddInMemoryCollection([new KeyValuePair<string, string?>("Frontend:BaseUrl", "https://app.example")])
-        .Build());
+    private static FrontendLinks Links()
+    {
+        IEnumerable<KeyValuePair<string, string?>> initialData =
+        [
+            new KeyValuePair<string, string?>("Frontend:BaseUrl", "https://app.example"),
+        ];
+
+        return new(new ConfigurationBuilder()
+            .AddInMemoryCollection(initialData)
+            .Build());
+    }
 
     private Timestamp Now() => Timestamp.From(time.GetUtcNow());
 

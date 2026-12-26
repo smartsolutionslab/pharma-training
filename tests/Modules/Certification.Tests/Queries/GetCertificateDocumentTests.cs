@@ -39,8 +39,9 @@ public class GetCertificateDocumentTests
         var document = await HandleAsync(certificate.Id.Value, holder.Value);
 
         var expected = UrlFor(BlobName.From("certificates/2027/03/anna.pdf"));
-        document.IsSuccess.ShouldBeTrue(document.IsFailure ? document.Error.Code : string.Empty);
-        document.Value.ShouldBe(new CertificationDocumentUrlDto(expected.Url, expected.ExpiresAt));
+        (document is CertificationDocumentUrlDto).ShouldBeTrue(document is ApiError failure ? failure.Code : string.Empty);
+        var answered = document.Value.ShouldBeOfType<CertificationDocumentUrlDto>();
+        answered.ShouldBe(new CertificationDocumentUrlDto(expected.Url, expected.ExpiresAt));
         await urls.Received(1).CreateReadUrlAsync(
             BlobName.From("certificates/2027/03/anna.pdf"),
             BlobUrlLifetime.From(TimeSpan.FromMinutes(5)),
@@ -119,7 +120,7 @@ public class GetCertificateDocumentTests
     private static BlobUrl UrlFor(BlobName name) =>
         new(new Uri($"https://blobs.example/certification/{name.Value}?sp=r&sig=fake"), Now.AddMinutes(5));
 
-    private Task<Result<CertificationDocumentUrlDto, ApiError>> HandleAsync(
+    private Task<Result<CertificationDocumentUrlDto>> HandleAsync(
         Guid certificateId,
         Guid caller) =>
         new GetCertificateDocumentHandler(certificates, urls).HandleAsync(
@@ -135,13 +136,14 @@ public class GetCertificateDocumentTests
     }
 
     private void ShouldBeRefused(
-        Result<CertificationDocumentUrlDto, ApiError> document,
+        Result<CertificationDocumentUrlDto> document,
         HttpStatusCode status,
         string code)
     {
-        document.IsFailure.ShouldBeTrue();
-        document.Error.Code.ShouldBe(code);
-        document.Error.Status.ShouldBe(status);
+        (document is ApiError).ShouldBeTrue();
+        var error = document.Value.ShouldBeAssignableTo<ApiError>();
+        error.Code.ShouldBe(code);
+        error.Status.ShouldBe(status);
         urls.ReceivedCalls().ShouldBeEmpty("nothing is signed for a refused caller");
     }
 }

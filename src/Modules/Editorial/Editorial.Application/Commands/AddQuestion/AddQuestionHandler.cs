@@ -6,24 +6,26 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 public sealed class AddQuestionHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork)
-    : ICommandHandler<AddQuestion, Result<Guid, ApiError>>
+    : ICommandHandler<AddQuestion, Result<Guid>>
 {
-    public async Task<Result<Guid, ApiError>> HandleAsync(
+    public async Task<Result<Guid>> HandleAsync(
         AddQuestion command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
-
         // The version refuses a question about a chapter it does not hold, after checking that it is a draft.
-        var added = found.Value.AddQuestion(QuestionId.New(), command.Draft, AnswerOptionId.New);
-        if (added.IsFailure) return Failure(CourseVersionFailures.From(added.Error));
-
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
-
-        return Success(added.Value.Value);
+        var added = await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => version
+                .AddQuestion(QuestionId.New(), command.Draft, AnswerOptionId.New)
+                .WithApiErrors(),
+            cancellationToken);
+        return added switch
+        {
+            ApiError error => error,
+            QuestionId question => question.Value,
+        };
     }
 }

@@ -14,6 +14,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// PostgreSQL as Azure's Flexible Server runs it: the administrator is no superuser, has CREATEROLE and owns the database.
 /// Databases and roles are made and dropped by each test.
 /// </summary>
+[Trait("Module", "All")]
 public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposable
 {
     private const string InvalidPassword = "28P01";
@@ -39,14 +40,15 @@ public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposabl
 
         var role = await RoleAsync(administrator, Username(application));
         role.ShouldNotBeNull($"There is no role {Username(application)}.");
-        role.ShouldBe(new DatabaseRoleAttributes(
+        var expected = new DatabaseRoleAttributes(
             CanLogin: true,
             Superuser: false,
             CreateDatabase: false,
             CreateRole: false,
             Replication: false,
             BypassRowLevelSecurity: false,
-            Inherit: true));
+            Inherit: true);
+        role.ShouldBe(expected);
         (await LoginAsync(application)).ShouldBe(Username(application));
         (await SchemaOwnerAsync(administrator, Schema)).ShouldBe(
             Username(application),

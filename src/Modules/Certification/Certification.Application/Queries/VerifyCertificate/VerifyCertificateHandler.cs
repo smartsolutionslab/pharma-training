@@ -11,20 +11,20 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Que
 public sealed class VerifyCertificateHandler(
     ICertificateStore certificates,
     TimeProvider time)
-    : IQueryHandler<VerifyCertificate, Result<CertificateVerificationDto, ApiError>>
+    : IQueryHandler<VerifyCertificate, Result<CertificateVerificationDto>>
 {
-    public async Task<Result<CertificateVerificationDto, ApiError>> HandleAsync(
+    public async Task<Result<CertificateVerificationDto>> HandleAsync(
         VerifyCertificate query,
         CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        if (!VerificationCode.TryFrom(query.Code, out var code)) return Failure(VerificationFailures.NotVerifiable());
+        if (!VerificationCode.TryFrom(query.Code, out var code)) return VerificationFailures.NotVerifiable();
 
-        var certificate = await certificates.FindByVerificationCodeAsync(code, cancellationToken);
-        if (!certificate.HasValue) return Failure(VerificationFailures.NotVerifiable());
+        var found = await certificates.FindByVerificationCodeAsync(code, cancellationToken);
+        if (found is not { } certificate) return VerificationFailures.NotVerifiable();
 
         var today = Timestamp.From(time.GetUtcNow()).DayInGermany();
-        return Success(certificate.Value.ToVerificationDto(today));
+        return certificate.ToVerificationDto(today);
     }
 }

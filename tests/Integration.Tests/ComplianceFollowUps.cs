@@ -59,9 +59,10 @@ internal sealed class ComplianceFollowUps(AspireFixture aspire)
         await DeliverAsync(PublishedType, await AnnouncedAsync(course, cancellationToken), cancellationToken);
 
         using var client = await aspire.CreateHostClientAsync("developer");
+        var payload = new { courseId = course.CourseId, personIds = new[] { employeeA }, dueDate = Today().AddDays(30), recurrenceMonths = (int?)Yearly };
         using var response = await client.PostAsJsonAsync(
             new Uri($"/compliance/pharmacies/{pharmacy}/assignments", UriKind.Relative),
-            new { courseId = course.CourseId, personIds = new[] { employeeA }, dueDate = Today().AddDays(30), recurrenceMonths = (int?)Yearly },
+            payload,
             cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
@@ -223,15 +224,15 @@ internal sealed class ComplianceFollowUps(AspireFixture aspire)
             TimeProvider.System.GetUtcNow(),
             NewMetadata());
 
-    private static PublishedEvent Published(Guid courseId) =>
-        new(
-            courseId,
-            Guid.CreateVersion7(),
-            1,
-            $"Hygiene {Guid.CreateVersion7()}",
-            24,
-            [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
-            NewMetadata());
+    private static PublishedEvent Published(Guid courseId)
+    {
+        IReadOnlyList<SentChapter> chapters =
+        [
+            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+        ];
+
+        return new(courseId, Guid.CreateVersion7(), 1, $"Hygiene {Guid.CreateVersion7()}", 24, chapters, NewMetadata());
+    }
 
     private async Task<DateTimeOffset> AssignedAtAsync(
         Guid assignment,

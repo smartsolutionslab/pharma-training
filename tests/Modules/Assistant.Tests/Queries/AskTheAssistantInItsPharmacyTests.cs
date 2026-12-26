@@ -42,26 +42,32 @@ public sealed class AskTheAssistantInItsPharmacyTests
             "Kühlkette in der Apotheke",
             AssistantAssignmentState.Open,
             new DateOnly(2027, 1, 31));
+        Result<PagedResult<AssistantOpenCourseDto>> openCourses = new PagedResult<AssistantOpenCourseDto>(
+            [open],
+            1,
+            1,
+            10);
         myAssignments.ListOpenCoursesAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<Page>(),
                 Arg.Any<PageSize>(),
                 Arg.Any<CancellationToken>())
-            .Returns(Result<PagedResult<AssistantOpenCourseDto>, ApiError>.Success(new([open], 1, 1, 10)));
+            .Returns(openCourses);
         AssistantOverdueCourseDto overdue = new(Guid.CreateVersion7(), "Hygiene", new DateOnly(2026, 11, 30));
+        IReadOnlyList<AssistantOverdueMemberDto> assistantOverdueMemberDtos =
+        [
+            new AssistantOverdueMemberDto("Anna Berger", [overdue]),
+        ];
+        var assistantTeamOverdueDto = new AssistantTeamOverdueDto(
+            1,
+            4,
+            new PagedResult<AssistantOverdueMemberDto>(assistantOverdueMemberDtos, 1, 1, 10));
         teamCompliance.ListOverdueCoursesAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<Page>(),
                 Arg.Any<PageSize>(),
                 Arg.Any<CancellationToken>())
-            .Returns(Result<AssistantTeamOverdueDto, ApiError>.Success(new AssistantTeamOverdueDto(
-                1,
-                4,
-                new PagedResult<AssistantOverdueMemberDto>(
-                    [new AssistantOverdueMemberDto("Anna Berger", [overdue])],
-                    1,
-                    1,
-                    10))));
+            .Returns(new Result<AssistantTeamOverdueDto>(assistantTeamOverdueDto));
     }
 
     /// <summary>
@@ -147,8 +153,8 @@ public sealed class AskTheAssistantInItsPharmacyTests
             cancellationToken);
 
         model.Offered[0].ShouldContain(tool);
-        result.IsSuccess.ShouldBeTrue();
-        return result.Value.Text;
+        var value = result.ShouldSucceed();
+        return value.Text;
     }
 
     /// <summary>The module's services with what the host provides, and the edge interfaces substituted.</summary>

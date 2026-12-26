@@ -1,7 +1,7 @@
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { cleanup, render } from '@testing-library/vue';
 import { afterEach, expect, test, vi } from 'vitest';
-import { defineComponent } from 'vue';
+import { defineComponent, ref } from 'vue';
 import { type EditorialChapterRequest, getGetEditorialCourseVersionsIdQueryKey } from '@/api/generated';
 import { useChapterMutations } from './useChapterMutations';
 
@@ -122,4 +122,35 @@ test.each([
   const result = await change(mutations);
 
   expect(result).toEqual({ ok: false, error: expect.objectContaining({ status: 500, failureCode: undefined }) });
+});
+
+test('a change answered after the page moved to another version marks the changed version stale, not the shown one', async () => {
+  const otherId = '0198c1a0-0000-7000-8000-0000000000c2';
+  const otherKey = getGetEditorialCourseVersionsIdQueryKey(otherId);
+  let answer: (response: Response) => void = () => undefined;
+  host.mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)));
+  const shown = ref(versionId);
+  const used: { mutations?: ReturnType<typeof useChapterMutations> } = {};
+  const Mutations = defineComponent({
+    setup() {
+      used.mutations = useChapterMutations(shown);
+      return () => null;
+    },
+  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  queryClient.setQueryData(versionKey, { id: versionId, chapters: [] });
+  queryClient.setQueryData(otherKey, { id: otherId, chapters: [] });
+  render(Mutations, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } });
+  if (used.mutations === undefined) {
+    throw new Error('The component did not set up.');
+  }
+
+  const adding = used.mutations.add(request);
+  await vi.waitFor(() => expect(host).toHaveBeenCalledOnce());
+  shown.value = otherId;
+  answer(Response.json(chapterId, { status: 201 }));
+
+  await expect(adding).resolves.toEqual({ ok: true });
+  expect(queryClient.getQueryState(versionKey)?.isInvalidated).toBe(true);
+  expect(queryClient.getQueryState(otherKey)?.isInvalidated).toBe(false);
 });

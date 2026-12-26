@@ -154,7 +154,7 @@ public sealed class FakeApplication : HttpMessageHandler
             if (throwing is not null)
             {
                 thrown.Remove(throwing);
-                requests.Add(new RecordedRequest(
+                var recordedRequest = new RecordedRequest(
                     name,
                     request.Method.Method,
                     path,
@@ -165,7 +165,8 @@ public sealed class FakeApplication : HttpMessageHandler
                     cookie,
                     time.GetUtcNow(),
                     0)
-                { Address = uri, Headers = headers, Content = content });
+                { Address = uri, Headers = headers, Content = content };
+                requests.Add(recordedRequest);
                 throw throwing.Exception;
             }
 
@@ -200,7 +201,7 @@ public sealed class FakeApplication : HttpMessageHandler
                 };
             }
 
-            requests.Add(new RecordedRequest(
+            var otherRecordedRequest = new RecordedRequest(
                 name,
                 request.Method.Method,
                 path,
@@ -211,7 +212,8 @@ public sealed class FakeApplication : HttpMessageHandler
                 cookie,
                 time.GetUtcNow(),
                 (int)answer.Response.StatusCode)
-            { Address = uri, Headers = headers, Content = content });
+            { Address = uri, Headers = headers, Content = content };
+            requests.Add(otherRecordedRequest);
             return answer.Response;
         }
     }

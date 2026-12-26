@@ -9,6 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// that loaded the pharmacy before it lose a race nobody ran.
 /// </summary>
 [Collection(InvitationSenders.Name)]
+[Trait("Module", "Organisation")]
 public class OrganisationSequentialInvitationsTests(AspireFixture aspire)
 {
     // The mail consumer may run before the pharmacy's row is first read; such a run shows nothing and is started again.

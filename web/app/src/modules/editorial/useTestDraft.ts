@@ -6,6 +6,7 @@ import {
   getPostEditorialCourseVersionsIdTestDraftMutationKey,
   usePostEditorialCourseVersionsIdTestDraft,
 } from '@/api/generated';
+import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
 
 /** The draft's answer (EditorialTestDraftDto), checked: whatever the host sends is data, never trusted for its shape. */
 const draftAnswer = z.object({
@@ -31,6 +32,7 @@ export function useTestDraft(versionId: MaybeRefOrGetter<string>) {
   const queryClient = useQueryClient();
   const drafting = usePostEditorialCourseVersionsIdTestDraft({
     mutation: {
+      onError: reportedByTheScreen,
       onSettled: (_data, _error, variables) =>
         queryClient.invalidateQueries({ queryKey: getGetEditorialCourseVersionsIdQueryKey(variables.id) }),
     },

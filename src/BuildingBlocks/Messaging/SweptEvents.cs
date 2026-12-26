@@ -12,9 +12,6 @@ public static class SweptEvents
         return new AnnounceSweptEvent(announcement);
     }
 
-    /// <summary>Mark the stored event and announce nothing: its announcement belongs to another stored event.</summary>
-    public static SweptEvent MarkOnly() => new MarkSweptEventOnly();
-
     /// <summary>Skip the stored event, which cannot be read or mapped for this reason, and leave it without a marker.</summary>
     public static SweptEvent Unreadable(Exception failure)
     {

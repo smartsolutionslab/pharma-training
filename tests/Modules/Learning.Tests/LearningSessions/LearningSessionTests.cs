@@ -78,12 +78,13 @@ public class LearningSessionTests
     {
         var session = Start();
 
-        session.RecordProgress(
+        var refused = session.RecordProgress(
             ChapterId.From(Guid.CreateVersion7()),
             ProgressPercent.Complete,
-            Option<VideoDuration>.None,
-            Now)
-            .Error.Value.ShouldBeOfType<ChapterNotInCourse>();
+            null,
+            Now);
+
+        RefusalOf(refused).ShouldBeOfType<ChapterNotInCourse>();
     }
 
     [Fact]
@@ -133,12 +134,13 @@ public class LearningSessionTests
         session.Finish(Now);
         var stored = Pending(session).Count;
 
-        session.RecordProgress(
+        var refused = session.RecordProgress(
             Intro,
             ProgressPercent.Complete,
             DurationOf(Intro),
-            Now).Error.Value.ShouldBeOfType<SessionFinishedAlready>();
-        session.ReopenChapters(Notice(), [Intro], Now).IsSuccess.ShouldBeTrue();
+            Now);
+        RefusalOf(refused).ShouldBeOfType<SessionFinishedAlready>();
+        (session.ReopenChapters(Notice(), [Intro], Now) is Unit).ShouldBeTrue();
 
         Pending(session).Count.ShouldBe(stored);
         session.Status.ShouldBe(SessionStatus.Finished);
@@ -156,7 +158,7 @@ public class LearningSessionTests
         session.Status.ShouldBe(SessionStatus.ContentCompleted);
         var stored = Pending(session).Count;
 
-        session.ReopenChapters(notice, [Handbook], Now).IsSuccess.ShouldBeTrue();
+        (session.ReopenChapters(notice, [Handbook], Now) is Unit).ShouldBeTrue();
 
         Pending(session).Count.ShouldBe(stored, "the same lock, delivered again, reopened the chapters a second time");
         session.Status.ShouldBe(SessionStatus.ContentCompleted);
@@ -171,7 +173,7 @@ public class LearningSessionTests
         var stored = Pending(session).Count;
         var notice = Notice();
 
-        session.ReopenChapters(notice, [Handbook, Handbook], Now).IsSuccess.ShouldBeTrue();
+        (session.ReopenChapters(notice, [Handbook, Handbook], Now) is Unit).ShouldBeTrue();
 
         var raised = Pending(session).Skip(stored).ToList();
         raised.Count.ShouldBe(2);
@@ -195,7 +197,7 @@ public class LearningSessionTests
         original.RecordProgress(Handbook, ProgressPercent.Complete, DurationOf(Handbook), Now);
 
         var replayed = Replay(Pending(original));
-        replayed.ReopenChapters(notice, [Handbook], Now).IsSuccess.ShouldBeTrue();
+        (replayed.ReopenChapters(notice, [Handbook], Now) is Unit).ShouldBeTrue();
 
         Pending(replayed).ShouldBeEmpty("the replayed session forgot the lock it noted and reopened its chapters again");
         replayed.Status.ShouldBe(SessionStatus.ContentCompleted);
@@ -209,7 +211,7 @@ public class LearningSessionTests
         session.ReopenChapters(Notice(), [Handbook], Now);
         session.RecordProgress(Handbook, ProgressPercent.Complete, DurationOf(Handbook), Now);
 
-        session.ReopenChapters(Notice(), [Handbook], Now).IsSuccess.ShouldBeTrue();
+        (session.ReopenChapters(Notice(), [Handbook], Now) is Unit).ShouldBeTrue();
 
         session.Status.ShouldBe(SessionStatus.InProgress);
         session.CompletedChapters.ShouldBe([Intro, Film], ignoreOrder: true);
@@ -225,8 +227,8 @@ public class LearningSessionTests
 
         var reopened = session.ReopenChapters(Notice(), [Handbook, ChapterId.From(Guid.CreateVersion7())], Now);
 
-        reopened.IsFailure.ShouldBeTrue("a lock naming a chapter the session does not have was accepted");
-        reopened.Error.ShouldBeOfType<ChapterNotInCourse>().Code.ShouldBe("learning.chapter-not-in-course");
+        (reopened is DomainError).ShouldBeTrue("a lock naming a chapter the session does not have was accepted");
+        (reopened is DomainError refusal ? refusal : null).ShouldBeOfType<ChapterNotInCourse>().Code.ShouldBe("learning.chapter-not-in-course");
         Pending(session).Count.ShouldBe(stored);
         session.Status.ShouldBe(SessionStatus.ContentCompleted);
         session.CompletedChapters.ShouldBe([Intro, Handbook, Film], ignoreOrder: true);
@@ -240,10 +242,10 @@ public class LearningSessionTests
         session.Finish(Now);
         var stored = Pending(session).Count;
 
-        session.ReopenChapters(
+        (session.ReopenChapters(
             Notice(),
             [Handbook, ChapterId.From(Guid.CreateVersion7())],
-            Now).IsSuccess.ShouldBeTrue();
+            Now) is Unit).ShouldBeTrue();
 
         Pending(session).Count.ShouldBe(stored);
         session.Status.ShouldBe(SessionStatus.Finished);
@@ -262,6 +264,10 @@ public class LearningSessionTests
         replayed.CompletedChapters.ShouldBe(original.CompletedChapters, ignoreOrder: true);
         replayed.Learner.ShouldBe(original.Learner);
     }
+
+    /// <summary>The case of the error a refused report holds, or <see langword="null"/> for a report that was accepted.</summary>
+    private static object? RefusalOf(Result<Unit, RecordProgressError> reported) =>
+        reported is RecordProgressError refusal ? refusal.Value : null;
 
     private static LearningSession Start() =>
         LearningSession.Start(
@@ -284,8 +290,8 @@ public class LearningSessionTests
     }
 
     /// <summary>What the handler reads from Learning's copy: the film's length for the film, nothing for any other chapter.</summary>
-    private static Option<VideoDuration> DurationOf(ChapterId chapter) =>
-        chapter == Film ? Option<VideoDuration>.Some(FilmDuration) : Option<VideoDuration>.None;
+    private static VideoDuration? DurationOf(ChapterId chapter) =>
+        chapter == Film ? FilmDuration : null;
 
     private static IReadOnlyList<IDomainEvent> Pending(LearningSession session) => ((IEventSourced)session).PendingEvents;
 

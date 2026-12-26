@@ -15,6 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// Certification's own copy of the caller's membership and its current role (docs/adr/0003): a non-member gets 404, a
 /// member whose role lacks the capability 403, a caller without a token 401. A period is 2 to 30 whole years.
 /// </summary>
+[Trait("Module", "Certification")]
 public class CertificationRetentionPeriodTests(AspireFixture aspire)
 {
     private static readonly DateTimeOffset LongAgo = new(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);

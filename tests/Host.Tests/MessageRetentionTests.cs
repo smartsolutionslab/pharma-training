@@ -32,13 +32,17 @@ public class MessageRetentionTests
     }
 
     /// <summary>A service's messaging settings, the emulator's connection string among them.</summary>
-    private static IConfiguration Configuration() =>
-        new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
-            {
-                ["ConnectionStrings:database"] = "Host=localhost;Database=organisation",
-                ["ConnectionStrings:messaging"] = ServiceBusEmulator.ConnectionString(),
-                ["Messaging:Subscription"] = "organisation",
-            })
+    private static IConfiguration Configuration()
+    {
+        var initialData = new Dictionary<string, string?>(StringComparer.Ordinal)
+        {
+            ["ConnectionStrings:database"] = "Host=localhost;Database=organisation",
+            ["ConnectionStrings:messaging"] = ServiceBusEmulator.ConnectionString(),
+            ["Messaging:Subscription"] = "organisation",
+        };
+
+        return new ConfigurationBuilder()
+            .AddInMemoryCollection(initialData)
             .Build();
+    }
 }

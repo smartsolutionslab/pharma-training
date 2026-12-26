@@ -15,4 +15,4 @@ public sealed record ReplaceFileChapter(
     BlobReference File,
     VideoDuration? Duration,
     PersonId Editor)
-    : ICommand<Result<Unit, ApiError>>;
+    : ICommand<Result<Unit>>;

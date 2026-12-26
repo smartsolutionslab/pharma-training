@@ -29,9 +29,6 @@ public static class AssignmentFailures
 
     public static ApiError DueDateMissing() => new DueDateMissing();
 
-    /// <summary>The due date lies more than <see cref="Commands.AssignCourse.AssignCourse.MaximumYearsAhead"/> years ahead of today in Germany.</summary>
-    public static ApiError DueDateTooFar() => new DueDateTooFar();
-
     public static ApiError InvalidRecurrence() => new InvalidRecurrence();
 
     /// <summary>The job function asked for is a number no job function has.</summary>
@@ -65,13 +62,15 @@ public static class AssignmentFailures
     public static ApiError AlreadyActive(DomainError error) => ApiError.From(error, HttpStatusCode.Conflict);
 
     /// <summary>
-    /// An assignment's own refusals: a due date in the past cannot be processed until it is changed, and every other
+    /// An assignment's own refusals: a due date in the past cannot be processed until it is changed, one too far ahead is
+    /// the caller's mistake (400), and every other
     /// refusal is a conflict with the assignment's state. The union is closed and the switch has no discard arm, so a new
     /// case fails the build until it is mapped here.
     /// </summary>
     public static ApiError From(AssignmentError error) => error switch
     {
         DueDateInThePast refusal => ApiError.From(refusal, HttpStatusCode.UnprocessableEntity),
+        DueDateTooFar refusal => ApiError.From(refusal, HttpStatusCode.BadRequest),
         AssignmentNotActive refusal => ApiError.From(refusal, HttpStatusCode.Conflict),
         CertificatePredatesAssignment refusal => ApiError.From(refusal, HttpStatusCode.Conflict),
     };

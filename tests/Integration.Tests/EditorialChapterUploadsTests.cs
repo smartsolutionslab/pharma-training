@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// version and that the blob is what the kind asks for before it records the chapter.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialChapterUploadsTests(AspireFixture aspire)
 {
     /// <summary>The most bytes the upload-request route reads of a body: 4 KiB.</summary>
@@ -50,14 +51,11 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
 
         await ShouldAnswerAsync(added, HttpStatusCode.Created, cancellationToken);
         var chapter = await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
-        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe([new ChapterView(
-            chapter,
-            1,
-            "Hygieneplan",
-            "Pdf",
-            null,
-            upload.BlobName,
-            null)]);
+        IReadOnlyList<ChapterView> expected =
+        [
+            new ChapterView(chapter, 1, "Hygieneplan", "Pdf", null, upload.BlobName, null),
+        ];
+        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe(expected);
     }
 
     [Fact]
@@ -81,14 +79,11 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
 
         await ShouldAnswerAsync(added, HttpStatusCode.Created, cancellationToken);
         var chapter = await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
-        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe([new ChapterView(
-            chapter,
-            1,
-            "Vorführung",
-            "Video",
-            null,
-            upload.BlobName,
-            90)]);
+        IReadOnlyList<ChapterView> expected =
+        [
+            new ChapterView(chapter, 1, "Vorführung", "Video", null, upload.BlobName, 90),
+        ];
+        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe(expected);
     }
 
     [Theory]
@@ -268,14 +263,11 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
             cancellationToken);
 
         await ShouldBeRefusedAsync(second, HttpStatusCode.Conflict, "editorial.file-in-use", cancellationToken);
-        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe([new ChapterView(
-            chapter,
-            1,
-            "Hygieneplan",
-            "Pdf",
-            null,
-            upload.BlobName,
-            null)]);
+        IReadOnlyList<ChapterView> expected =
+        [
+            new ChapterView(chapter, 1, "Hygieneplan", "Pdf", null, upload.BlobName, null),
+        ];
+        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe(expected);
     }
 
     [Theory]
@@ -501,11 +493,12 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
             cancellationToken);
 
         await ShouldAnswerAsync(replaced, HttpStatusCode.OK, cancellationToken);
-        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe(
+        IReadOnlyList<ChapterView> expected =
         [
             new ChapterView(chapter, 1, "Hygieneplan", "Pdf", null, upload.BlobName, null),
             new ChapterView(after, 2, "Flächendesinfektion", "Text", "Vor und nach …", null, null),
-        ]);
+        ];
+        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe(expected);
     }
 
     private static Uri Version(Guid id) => new($"/editorial/course-versions/{id}", UriKind.Relative);

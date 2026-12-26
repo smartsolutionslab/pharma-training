@@ -6,4 +6,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// <summary>Adds a question about one of a draft's chapters after its others, written by a person and unreviewed; answers its id.</summary>
 public sealed record AddQuestion(
     CourseVersionId Version,
-    DraftedQuestion Draft) : ICommand<Result<Guid, ApiError>>;
+    DraftedQuestion Draft) : ICommand<Result<Guid>>;

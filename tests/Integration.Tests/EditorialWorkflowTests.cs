@@ -13,6 +13,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// previous one, which keeps its content.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Catalog")]
+[Trait("Module", "Editorial")]
 public class EditorialWorkflowTests(AspireFixture aspire)
 {
     [Fact]
@@ -78,15 +80,16 @@ public class EditorialWorkflowTests(AspireFixture aspire)
         }
 
         var chapter = await AddChapterAsync(client, id, cancellationToken);
+        var body = new
+        {
+            chapterId = chapter,
+            text = "Wann desinfizieren Sie die Hände?",
+            type = "SingleChoice",
+            options = new[] { new { text = "Vor der Rezeptur", correct = true }, new { text = "Einmal am Tag", correct = false } },
+        };
         using (var question = await client.PostAsJsonAsync(new Uri(
             $"/editorial/course-versions/{id}/questions",
-            UriKind.Relative), new
-            {
-                chapterId = chapter,
-                text = "Wann desinfizieren Sie die Hände?",
-                type = "SingleChoice",
-                options = new[] { new { text = "Vor der Rezeptur", correct = true }, new { text = "Einmal am Tag", correct = false } },
-            }, cancellationToken))
+            UriKind.Relative), body, cancellationToken))
         {
             question.StatusCode.ShouldBe(HttpStatusCode.Created);
         }

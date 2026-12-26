@@ -7,6 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// The AppHost publishes one Azure Container Apps environment, <c>aca</c>, for each environment the deploy workflow names,
 /// and writes the same Bicep for the same commit every time (docs/adr/0005).
 /// </summary>
+[Trait("Module", "All")]
 public class AppHostPublishTests
 {
     [Theory]

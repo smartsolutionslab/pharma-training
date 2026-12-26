@@ -13,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// The MigrationRunner retargets every such envelope to the event's topic before the service starts, so it is sent through
 /// Service Bus like any other, and nothing announced before the deploy is lost.
 /// </summary>
+[Trait("Module", "Organisation")]
 public class RabbitMqOutboxCutoverTests(AspireFixture aspire)
 {
     private const string Organisation = "organisation";
@@ -34,14 +35,14 @@ public class RabbitMqOutboxCutoverTests(AspireFixture aspire)
             cancellationToken);
 
         retargeted.ShouldBeGreaterThanOrEqualTo(1, "The cutover retargeted no envelope left for RabbitMQ.");
-        var received = await Broker.ReceiveWithMessageIdAsync(
+        var (messageId, _) = await Broker.ReceiveWithMessageIdAsync(
             channel,
             queue,
             body => body.TryGetProperty(
                 "membershipId",
                 out var started) && started.TryGetGuid(out var startedId) && startedId == membershipId,
             cancellationToken);
-        received.MessageId.ShouldBe(id);
+        messageId.ShouldBe(id);
     }
 
     [Fact]

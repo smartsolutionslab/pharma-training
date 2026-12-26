@@ -168,10 +168,11 @@ public class CertificateExportArchiveTests
             Holder,
             new DateTimeOffset(2025, 6, 1, 9, 0, 0, TimeSpan.Zero));
 
-        var entries = await EntriesOfAsync(new CertificateExportArchive(
+        var certificateExportArchive = new CertificateExportArchive(
             Period(),
             [pending, stored, withoutLocation],
-            blobs));
+            blobs);
+        var entries = await EntriesOfAsync(certificateExportArchive);
 
         var index = Encoding.UTF8.GetString(entries[0].Content, 3, entries[0].Content.Length - 3);
         var named = index[..^2].Split("\r\n").Skip(1)
@@ -181,7 +182,8 @@ public class CertificateExportArchiveTests
         named.ShouldBe(entries.Skip(1).Select(entry => entry.Name).ToList());
     }
 
-    private static ExportPeriod Period() => ExportPeriod.Of(new DateOnly(2025, 5, 1), new DateOnly(2025, 6, 30)).Value;
+    private static ExportPeriod Period() => ExportPeriod.Of(new DateOnly(2025, 5, 1), new DateOnly(2025, 6, 30))
+        .Value.ShouldBeOfType<ExportPeriod>();
 
     private static async Task<byte[]> WrittenAsync(CertificateExportArchive archive)
     {

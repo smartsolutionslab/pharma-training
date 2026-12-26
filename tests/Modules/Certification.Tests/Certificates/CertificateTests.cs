@@ -8,14 +8,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Tests.Certifica
 
 public class CertificateTests
 {
-    private static readonly Timestamp PassedAt = Timestamp.From(new DateTimeOffset(
-        2027,
-        3,
-        1,
-        23,
-        30,
-        0,
-        TimeSpan.Zero));
+    private static readonly Timestamp PassedAt =
+        Timestamp.From(new DateTimeOffset(2027, 3, 1, 23, 30, 0, TimeSpan.Zero));
 
     [Fact]
     public void Issuing_announces_the_certificate_with_its_validity()
@@ -50,10 +44,11 @@ public class CertificateTests
         int day,
         Validity expected)
     {
-        Issue(RecurrenceInterval.Yearly).ValidityOn(CalendarDate.From(new DateOnly(
+        var dateOnly = new DateOnly(
             year,
             month,
-            day))).ShouldBe(expected);
+            day);
+        Issue(RecurrenceInterval.Yearly).ValidityOn(CalendarDate.From(dateOnly)).ShouldBe(expected);
     }
 
     [Fact]

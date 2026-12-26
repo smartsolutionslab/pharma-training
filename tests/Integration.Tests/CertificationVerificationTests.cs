@@ -13,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// tests run in a collection of their own and leave the minute's window reset.
 /// </summary>
 [Collection(CertificationVerification.Name)]
+[Trait("Module", "Certification")]
 public class CertificationVerificationTests(AspireFixture aspire)
 {
     private const string Unknown = "k7Qp2xV9mL4rT8wZ1nB6cY3hAbCdEfGh";

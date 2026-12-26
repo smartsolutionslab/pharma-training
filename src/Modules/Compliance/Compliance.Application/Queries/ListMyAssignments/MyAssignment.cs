@@ -12,6 +12,6 @@ public sealed record MyAssignment(
     Assignment Assignment,
     AssignmentState State,
     CourseTitle Title,
-    Option<CourseStart> Start,
+    CourseStart? Start,
     CourseVersionId LatestVersion,
     CourseDescription? Description);

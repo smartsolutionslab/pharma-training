@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Npgsql;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -11,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// pharmacy of its own, where developer is the manager "Mara Manager", employee-a the Pta "Anna Arndt" and employee-b
 /// the Pka "Berta Braun".
 /// </summary>
+[Trait("Module", "Compliance")]
 public class ComplianceMembersTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";
@@ -29,12 +31,13 @@ public class ComplianceMembersTests(AspireFixture aspire)
         using var response = await manager.GetAsync(MembersUri(setting.Pharmacy), cancellationToken);
 
         var page = await PageOfAsync(response, cancellationToken);
-        page.Items.ShouldBe(
+        IReadOnlyList<MemberRow> expected =
         [
             new MemberRow(setting.EmployeeA.PersonId, "Anna Arndt", "Pta"),
             new MemberRow(setting.EmployeeB.PersonId, "Berta Braun", "Pka"),
             new MemberRow(setting.Manager.PersonId, "Mara Manager", "Pharmacist"),
-        ]);
+        ];
+        page.Items.ShouldBe(expected);
         page.TotalCount.ShouldBe(3);
         page.Page.ShouldBe(1);
         page.PageSize.ShouldBe(20);
@@ -129,10 +132,11 @@ public class ComplianceMembersTests(AspireFixture aspire)
             cancellationToken);
 
         var page = await PageOfAsync(response, cancellationToken);
-        page.Items.ShouldHaveSingleItem().ShouldBe(new MemberRow(
+        var expected = new MemberRow(
             setting.Manager.PersonId,
             "Mara Manager",
-            "Pharmacist"));
+            "Pharmacist");
+        page.Items.ShouldHaveSingleItem().ShouldBe(expected);
         page.TotalCount.ShouldBe(3);
         page.Page.ShouldBe(2);
         page.PageSize.ShouldBe(2);
@@ -153,6 +157,32 @@ public class ComplianceMembersTests(AspireFixture aspire)
         var page = await PageOfAsync(after, cancellationToken);
         page.Items.Select(row => row.PersonId).ShouldBe([setting.EmployeeA.PersonId, setting.Manager.PersonId]);
         page.TotalCount.ShouldBe(2);
+    }
+
+    /// <summary>An erased person (#115) whose membership still counts here: the member list and the matrix say null.</summary>
+    [Theory]
+    [InlineData("members")]
+    [InlineData("matrix")]
+    public async Task An_erased_member_is_listed_first_without_a_name(string list)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var setting = await PharmacyAsync(cancellationToken);
+        await ForgetNameAsync(setting.EmployeeB.MembershipId, cancellationToken);
+        using var manager = await aspire.CreateHostClientAsync("developer");
+
+        using var response = await manager.GetAsync(
+            new Uri($"/compliance/pharmacies/{setting.Pharmacy}/{list}", UriKind.Relative),
+            cancellationToken);
+
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
+        using var answer = JsonDocument.Parse(body);
+        var root = answer.RootElement;
+        var rows = (list == "matrix" ? root.GetProperty("members") : root).GetProperty("items");
+        rows.GetArrayLength().ShouldBe(3);
+        rows[0].GetProperty("personId").GetGuid().ShouldBe(setting.EmployeeB.PersonId);
+        rows[0].GetProperty("name").ValueKind.ShouldBe(JsonValueKind.Null, body);
+        rows[1].GetProperty("name").GetString().ShouldBe("Anna Arndt");
     }
 
     [Fact]
@@ -282,6 +312,19 @@ public class ComplianceMembersTests(AspireFixture aspire)
         await DeliverAsync(StartedType, employeeA, cancellationToken);
         await DeliverAsync(StartedType, employeeB, cancellationToken);
         return new Setting(pharmacy, manager, employeeA, employeeB);
+    }
+
+    /// <summary>Forgets a member's name as Compliance's part of an erasure does, and leaves the membership as it is.</summary>
+    private async Task ForgetNameAsync(
+        Guid membership,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await ComplianceDatabase.OpenAsync(aspire, cancellationToken);
+        await using var command = new NpgsqlCommand(
+            "update compliance.members set display_name = null where id = @id",
+            connection);
+        command.Parameters.AddWithValue("id", membership);
+        (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1, "Compliance does not hold the member");
     }
 
     private Task DeliverAsync<T>(
