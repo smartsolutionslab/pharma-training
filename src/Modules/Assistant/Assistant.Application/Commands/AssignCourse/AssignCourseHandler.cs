@@ -42,7 +42,7 @@ public sealed class AssignCourseHandler(
         return await ResolveLearnersAsync(command, cancellationToken) switch
         {
             ApiError error => error,
-            List<PharmacyMember> people => await AssignToAsync(people, command, cancellationToken),
+            List<NamedMember> people => await AssignToAsync(people, command, cancellationToken),
         };
     }
 
@@ -114,23 +114,29 @@ public sealed class AssignCourseHandler(
 
     /// <summary>
     /// The person each name the user gave names, with that name as given, in the user's order; or the failure of the
-    /// first name that names nobody or several.
+    /// first name that names nobody or several. An erased member has no name, so no name names them.
     /// </summary>
-    private static Result<List<PharmacyMember>> Named(
+    private static Result<List<NamedMember>> Named(
         IReadOnlyList<string> learners,
         List<PharmacyMember> listed)
     {
-        var byKey = listed
-            .DistinctBy(member => member.PersonId)
-            .ToLookup(member => Key(member.Name), StringComparer.OrdinalIgnoreCase);
-        List<PharmacyMember> people = [];
+        List<NamedMember> named = [];
+        foreach (var member in listed.DistinctBy(member => member.PersonId))
+        {
+            if (member.Name is not { } memberName) continue;
+
+            named.Add(new NamedMember(member.PersonId, memberName));
+        }
+
+        var byKey = named.ToLookup(member => Key(member.Name), StringComparer.OrdinalIgnoreCase);
+        List<NamedMember> people = [];
         foreach (var name in learners)
         {
             var matches = byKey[Key(name)].ToList();
             if (matches.Count == 0) return AssistantFailures.LearnerNotFound();
             if (matches.Count > 1) return AssistantFailures.LearnerAmbiguous();
 
-            people.Add(new PharmacyMember(matches[0].PersonId, name));
+            people.Add(new NamedMember(matches[0].PersonId, name));
         }
 
         return people;
@@ -165,7 +171,7 @@ public sealed class AssignCourseHandler(
         return outcome.ToAssistantCourseAssignmentDto(course.Title, command.DueDate, names);
     }
 
-    private async Task<Result<List<PharmacyMember>>> ResolveLearnersAsync(
+    private async Task<Result<List<NamedMember>>> ResolveLearnersAsync(
         AssignCourse command,
         CancellationToken cancellationToken) =>
         await ReadAsync<PharmacyMember>(
@@ -189,7 +195,7 @@ public sealed class AssignCourseHandler(
 
     /// <summary>Resolves the course and assigns it to the people the names resolved to.</summary>
     private async Task<Result<AssistantCourseAssignmentDto>> AssignToAsync(
-        List<PharmacyMember> people,
+        List<NamedMember> people,
         AssignCourse command,
         CancellationToken cancellationToken) =>
         await ResolveCourseAsync(command.CourseTitle, cancellationToken) switch
@@ -200,7 +206,7 @@ public sealed class AssignCourseHandler(
 
     private async Task<Result<AssistantCourseAssignmentDto>> AssignAsync(
         AssistantCourseDto course,
-        List<PharmacyMember> people,
+        List<NamedMember> people,
         AssignCourse command,
         CancellationToken cancellationToken)
     {
@@ -218,4 +224,9 @@ public sealed class AssignCourseHandler(
             CourseAssignmentOutcome outcome => Answered(outcome, course, command, names),
         };
     }
+
+    /// <summary>A member who has a name: in the member list Compliance's, among the learners the one the user gave.</summary>
+    private sealed record NamedMember(
+        Guid PersonId,
+        string Name);
 }

@@ -311,10 +311,10 @@ public sealed class EdgeModules(
         public bool IsWhole => Items.All(member => member is not null);
     }
 
-    /// <summary>A member of the pharmacy; the job function is not read.</summary>
+    /// <summary>A member of the pharmacy, without a name once erased (#115); the job function is not read.</summary>
     private sealed record MemberAnswer(
         Guid PersonId,
-        string Name)
+        string? Name)
     {
         public PharmacyMember ToMember() => new(PersonId, Name);
     }

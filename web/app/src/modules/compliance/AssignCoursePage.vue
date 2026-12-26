@@ -15,6 +15,7 @@ import { toTypedSchema } from '@/forms/toTypedSchema';
 import { type MessageKey, t as translate } from '@/i18n';
 import { type ErrorMessage, messageText } from '@/i18n/errorText';
 import { calendarDate } from '@/i18n/formats';
+import { personName } from '@/i18n/personName';
 import { today } from '@/lib/germanDay';
 import { notify } from '@/lib/notify';
 import { useCurrentPharmacy } from '@/shell/useCurrentPharmacy';
@@ -60,8 +61,8 @@ const { assign } = useAssignCourse();
 
 const step = ref<Step>('course');
 const course = ref<CatalogCourseDto>();
-/** The people selected, each id with the name, in the order they were selected. */
-const selected = ref(new Map<string, string>());
+/** The people selected in the order they were, each id with the host's name for them, null for an erased person. */
+const selected = ref(new Map<string, string | null>());
 /** A refused Next on the course or learners step, or a course the host no longer assigns. */
 const stepError = ref<{ key: MessageKey; values?: Record<string, unknown> }>();
 const reviewError = ref<MessageKey>();
@@ -323,7 +324,8 @@ async function again() {
 }
 
 function nameOf(personId: string) {
-  return selected.value.get(personId) ?? personId;
+  const name = selected.value.get(personId);
+  return name === undefined ? personId : personName(name);
 }
 </script>
 
@@ -419,7 +421,7 @@ function nameOf(personId: string) {
             <dt class="font-medium">{{ t('compliance.assign.review.learners', { count }) }}</dt>
             <dd>
               <ul class="flex flex-wrap gap-x-3 gap-y-1">
-                <li v-for="[personId, name] in learners" :key="personId">{{ name }}</li>
+                <li v-for="[personId, name] in learners" :key="personId">{{ personName(name) }}</li>
               </ul>
             </dd>
             <dt class="font-medium">{{ t('compliance.assign.review.due') }}</dt>

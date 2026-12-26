@@ -23,6 +23,8 @@ export const de = {
     en: 'English',
   },
   glossary: {
+    /** Stands in for the name of a person whose data was erased (src/i18n/personName.ts). */
+    erasedPerson: 'Gelöschte Person',
     membershipRole: {
       Manager: 'Apothekenleiter',
       Employee: 'Mitarbeiter',

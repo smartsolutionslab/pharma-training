@@ -46,6 +46,8 @@ public static class AssistantAgent
         When the user names a course loosely, call list_courses first and pass the catalog's exact title.
         Pass the learners' names exactly as the user gave them, or as list_team_overdue_courses returned them, and the
         due date as yyyy-MM-dd.
+        A member without a name cannot be assigned a course by name: their data was erased. Leave them out of the call,
+        assign the course to the others, and tell the user that you left them out.
         With the call, say in one short sentence that the assignment waits for the user's confirmation.
         Never say a course is assigned before the tool's result says so. After a refusal or a call that was not
         confirmed, say so, and do not call assign_course again unless the user asks.
@@ -122,7 +124,7 @@ public static class AssistantAgent
             "Lists the caller's own open courses in a pharmacy, overdue first, a page at a time."),
         DispatcherTool.For<ListTeamOverdueCourses>(
             dispatcher,
-            "Lists the overdue courses of a pharmacy's team members, a page of members at a time."),
+            "Lists the overdue courses of a pharmacy's team members, a page of members at a time. A member whose name is null is a person whose data was erased."),
         DispatcherTool.For<ListCourses>(
             dispatcher,
             "Lists the catalog's courses with their exact titles, a page at a time."),

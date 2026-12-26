@@ -22,7 +22,8 @@ const memberships = {
 
 // The catalog (GET /catalog/courses), the last page of a longer list so the pager shows, one course with a description
 // and a thumbnail, one with neither, and the pharmacy's members
-// (GET /compliance/pharmacies/{id}/members), one of each job function but one.
+// (GET /compliance/pharmacies/{id}/members), one of each job function but one, the first
+// a person whose data was erased: the host has no name for them.
 export const examples: Record<string, unknown> = {
   useGetOrganisationPharmaciesMine: memberships,
   useGetCatalogCourses: {
@@ -54,12 +55,13 @@ export const examples: Record<string, unknown> = {
   },
   useGetCompliancePharmaciesIdMembers: {
     items: [
+      { personId: '0198c1a0-0000-7000-8000-0000000000e5', name: null, jobFunction: 'Pta' },
       { personId: '0198c1a0-0000-7000-8000-0000000000e1', name: 'Anna Albers', jobFunction: 'Pharmacist' },
       { personId: '0198c1a0-0000-7000-8000-0000000000e2', name: 'Ben Becker', jobFunction: 'Pta' },
       { personId: '0198c1a0-0000-7000-8000-0000000000e3', name: 'Carla Claasen', jobFunction: 'Pka' },
       { personId: '0198c1a0-0000-7000-8000-0000000000e4', name: 'David Dahl', jobFunction: 'Trainee' },
     ],
-    totalCount: 4,
+    totalCount: 5,
     page: 1,
     pageSize: 20,
   },

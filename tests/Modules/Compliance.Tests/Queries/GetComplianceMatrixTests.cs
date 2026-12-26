@@ -174,7 +174,7 @@ public class GetComplianceMatrixTests
     }
 
     [Fact]
-    public async Task A_member_whose_name_was_erased_is_the_first_row_with_an_empty_name()
+    public async Task A_member_whose_name_was_erased_is_the_first_row_without_a_name()
     {
         await ComplianceMembers.StartAsync(
             members,
@@ -195,8 +195,10 @@ public class GetComplianceMatrixTests
 
         var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
-        matrix.Members.Items.Select(row => row.PersonId).ShouldBe([erased.Value, Manager.Value]);
-        matrix.Members.Items.Select(row => row.Name).ShouldBe([string.Empty, "Mara Manager"]);
+        var rows = matrix.Members.Items;
+        rows.Select(row => row.PersonId).ShouldBe([erased.Value, Manager.Value]);
+        rows[0].Name.ShouldBeNull("an erased person has no name, not an empty one");
+        rows[1].Name.ShouldBe("Mara Manager");
     }
 
     [Fact]
