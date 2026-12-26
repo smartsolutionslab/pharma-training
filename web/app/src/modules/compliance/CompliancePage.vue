@@ -8,6 +8,8 @@ import type { ComplianceJobFunction } from '@/api/generated';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { messageText } from '@/i18n/errorText';
+import { lastPageInstead, useReplacePage } from '@/lib/lastPage';
+import { usePageAddress } from '@/lib/paging';
 import { useCurrentPharmacy } from '@/shell/useCurrentPharmacy';
 import { useReadMembershipsAgain } from '@/shell/useReadMembershipsAgain';
 import ComplianceMatrixTable from './ComplianceMatrixTable.vue';
@@ -18,7 +20,7 @@ import MemberComplianceSheet from './MemberComplianceSheet.vue';
 import { matrixFailure, matrixRetryable } from './matrixErrors';
 import { type MatrixQuery, parseMatrixQuery, toLocationQuery } from './matrixQuery';
 import { titleKey } from './titleKey';
-import { useTeamMatrix } from './useTeamMatrix';
+import { matrixPageSize, useTeamMatrix } from './useTeamMatrix';
 
 // The team matrix (#36): the current pharmacy's members by the courses assigned there, the manager's main page. The
 // filters and the page are in the address; whether the member may see the matrix the host decides (ADR 0003), and a
@@ -30,6 +32,8 @@ const clock = () => new Date();
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
+const { goToPage } = usePageAddress(matrixPageSize);
+const replacePage = useReplacePage();
 const readMembershipsAgain = useReadMembershipsAgain();
 const { current } = useCurrentPharmacy();
 const teamHeadingId = useId();
@@ -72,16 +76,12 @@ watch([data, isFetching], ([shown, fetching]) => {
   if (shown === undefined || fetching) {
     return;
   }
-  const settled: MatrixQuery = { ...query.value };
-  if (settled.course !== undefined && course.value === undefined) {
-    delete settled.course;
-  }
-  const last = Math.ceil(Number(shown.members.totalCount) / Number(shown.members.pageSize));
-  if (shown.members.items.length === 0 && last > 0 && Number(shown.members.page) > last) {
-    settled.page = last;
-  }
-  if (settled.course !== query.value.course || settled.page !== query.value.page) {
+  const last = Number(shown.members.totalCount) === 0 ? undefined : lastPageInstead(query.value.page, shown.members);
+  if (query.value.course !== undefined && course.value === undefined) {
+    const settled = { ...query.value, course: undefined, page: last ?? query.value.page };
     void router.replace({ query: toLocationQuery(settled) });
+  } else if (last !== undefined) {
+    void replacePage(last);
   }
 });
 
@@ -95,10 +95,6 @@ function chooseCourse(chosen: string | undefined) {
 
 function chooseJobFunction(chosen: ComplianceJobFunction | undefined) {
   void show({ ...query.value, jobFunction: chosen, page: 1 });
-}
-
-function choosePage(page: number) {
-  void show({ ...query.value, page });
 }
 
 async function reset() {
@@ -190,7 +186,7 @@ function openPerson(personId: string, opener: HTMLElement) {
           :pending="isPending"
           :busy="isFetching"
           :today="clock()"
-          @update:page="choosePage"
+          @update:page="goToPage"
           @open="openPerson"
         />
       </section>

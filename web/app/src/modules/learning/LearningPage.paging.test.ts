@@ -167,6 +167,25 @@ describe('the pager', () => {
     await waitFor(() => expect(router.currentRoute.value.path).toBe('/'));
   });
 
+  test('paging keeps the rest of the address', async () => {
+    const user = userEvent.setup();
+    host.assignments = pagedCourses(60);
+    const { router } = await renderMyCoursesPage({ address: '/learning?from=mail' });
+
+    await screen.findByText('Einträge 1–50 von 60');
+    await user.click(screen.getByRole('button', { name: 'Nächste Seite' }));
+
+    await waitFor(() => expect(router.currentRoute.value.query).toEqual({ from: 'mail', page: '2' }));
+  });
+
+  test('a page past the last one is replaced and keeps the rest of the address', async () => {
+    host.assignments = pagedCourses(60);
+    const { router } = await renderMyCoursesPage({ address: '/learning?from=mail&page=9' });
+
+    await screen.findByText('Einträge 51–60 von 60');
+    expect(router.currentRoute.value.query).toEqual({ from: 'mail', page: '2' });
+  });
+
   test('a later page with nothing to show replaces the address with the first page', async () => {
     host.assignments = async () => nothing();
     const { router } = await renderMyCoursesPage({ from: '/', address: '/learning?page=2' });
@@ -175,6 +194,13 @@ describe('the pager', () => {
     expect(await emptyStateSaying(emptyText())).toBeInTheDocument();
     router.back();
     await waitFor(() => expect(router.currentRoute.value.path).toBe('/'));
+  });
+
+  test('a page size in the address changes nothing', async () => {
+    await renderMyCoursesPage({ address: '/learning?pageSize=20' });
+
+    await screen.findByText('Einträge 1–5 von 5');
+    expect(readsOf(fetch, assignmentsPath)).toEqual([readOf(1)]);
   });
 
   test('is named and worded in English once switched', async () => {
@@ -214,6 +240,16 @@ describe('another pharmacy', () => {
     expect(
       await screen.findByText('Ihre Schulungen in Apotheke am Ufer: Überfällige zuerst, dann nach Fälligkeit.'),
     ).toBeInTheDocument();
+  });
+
+  test('choosing another pharmacy keeps the rest of the address', async () => {
+    host.assignments = pagedCourses(60);
+    const { store, router } = await renderOnMarkt('/learning?from=mail&page=2');
+
+    await screen.findByText('Einträge 51–60 von 60');
+    store.choose(ufer.id);
+
+    await waitFor(() => expect(router.currentRoute.value.query).toEqual({ from: 'mail' }));
   });
 
   // From #341's review: the courses of the pharmacy left are not shown, with their Start links, under the one chosen
