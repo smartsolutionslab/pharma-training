@@ -156,7 +156,7 @@ public class AgentConfirmationsTests
 
         var verified = AgentConfirmations.Verify(Input(OneOpenCall, $"[{Approval(true)}]"), context);
 
-        verified.IsSuccess.ShouldBeTrue();
+        (verified is ConfirmedRun).ShouldBeTrue();
         var passed = PassedOn(verified.Value.Input);
         MessageIds(passed).ShouldBe(["message-1"]);
         CallIds(passed).ShouldBeEmpty();
@@ -202,7 +202,7 @@ public class AgentConfirmationsTests
 
         var verified = AgentConfirmations.Verify(Input(OneOpenCall, $"[{Approval(false)}]"), context);
 
-        verified.IsSuccess.ShouldBeTrue();
+        (verified is ConfirmedRun).ShouldBeTrue();
         var passed = PassedOn(verified.Value.Input);
         CallIds(passed).ShouldBeEmpty();
         var entry = Resume(passed).ShouldHaveSingleItem().ShouldNotBeNull();
@@ -218,7 +218,7 @@ public class AgentConfirmationsTests
 
         var verified = AgentConfirmations.Verify(Input(OneOpenCall, $"[{approval}]"), context);
 
-        verified.IsSuccess.ShouldBeFalse();
+        (verified is ApiError).ShouldBeTrue();
         verified.Error.Code.ShouldBe("agents.confirmation-mismatch");
         verified.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         context.Items.ShouldBeEmpty();
@@ -232,7 +232,7 @@ public class AgentConfirmationsTests
 
         var verified = AgentConfirmations.Verify(Input(OneOpenCall, $"[{decline}]"), context);
 
-        verified.IsSuccess.ShouldBeTrue("a decline runs nothing, so after a mismatch the user can still decline");
+        (verified is ConfirmedRun).ShouldBeTrue("a decline runs nothing, so after a mismatch the user can still decline");
         context.Items.ShouldBeEmpty();
     }
 
@@ -258,7 +258,7 @@ public class AgentConfirmationsTests
 
         var verified = AgentConfirmations.Verify(Input(OneOpenCall, $"[{decline}]"), context);
 
-        verified.IsSuccess.ShouldBeFalse();
+        (verified is ApiError).ShouldBeTrue();
         verified.Error.Code.ShouldBe("agents.invalid-confirmation");
         verified.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
         context.Items.ShouldBeEmpty();
@@ -272,7 +272,7 @@ public class AgentConfirmationsTests
 
         var verified = AgentConfirmations.Verify(Input(OneOpenCall, $"[{approval}]"), context);
 
-        verified.IsSuccess.ShouldBeTrue();
+        (verified is ConfirmedRun).ShouldBeTrue();
         context.Items.ShouldNotBeEmpty();
     }
 
@@ -286,7 +286,7 @@ public class AgentConfirmationsTests
 
         var verified = AgentConfirmations.Verify(Input(messages, resume), context);
 
-        verified.IsSuccess.ShouldBeFalse();
+        (verified is ApiError).ShouldBeTrue();
         verified.Error.Code.ShouldBe("agents.invalid-confirmation");
         verified.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
         context.Items.ShouldBeEmpty();
@@ -343,7 +343,7 @@ public class AgentConfirmationsTests
             Input(OneOpenCallThenAnotherMessage, $"[{Cancelled("call-1")}]"),
             context);
 
-        verified.IsSuccess.ShouldBeTrue();
+        (verified is ConfirmedRun).ShouldBeTrue();
         var passed = PassedOn(verified.Value.Input);
         MessageIds(passed).ShouldBe(["message-1", "message-2", "message-3"]);
         CallIds(passed).ShouldBe(["call-1"]);
@@ -366,7 +366,7 @@ public class AgentConfirmationsTests
 
         var verified = AgentConfirmations.Verify(Input(OneOpenCallThenAnotherMessage), context);
 
-        verified.IsSuccess.ShouldBeTrue();
+        (verified is ConfirmedRun).ShouldBeTrue();
         var passed = PassedOn(verified.Value.Input);
         MessageIds(passed).ShouldBe(["message-1", "message-2", "message-3"]);
         var history = History(verified.Value.Input, verified.Value.Results);
@@ -386,7 +386,7 @@ public class AgentConfirmationsTests
             Input(OneOpenCall, $"[{Approval(true)}]", BrowserTools),
             context);
 
-        verified.IsSuccess.ShouldBeTrue();
+        (verified is ConfirmedRun).ShouldBeTrue();
         var tools = PassedOn(verified.Value.Input)["tools"] as JsonArray ?? [];
         tools.ShouldBeEmpty();
     }

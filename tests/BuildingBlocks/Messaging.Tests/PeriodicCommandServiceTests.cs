@@ -169,7 +169,7 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
         var running = Expect(async cancellationToken =>
         {
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
-            return Success(Unit.Value);
+            return Unit.Value;
         });
         await StartAsync();
         time.Advance(Interval);
@@ -205,7 +205,7 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
         lock (gate)
         {
             passes.Add(pass);
-            behaviours.Add(behaviour ?? (_ => Task.FromResult<Result<Unit, ApiError>>(Success(Unit.Value))));
+            behaviours.Add(behaviour ?? (_ => Task.FromResult<Result<Unit, ApiError>>(Unit.Value)));
         }
 
         return pass.Task.WaitAsync(PassTimeout, Token);

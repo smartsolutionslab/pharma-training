@@ -70,9 +70,9 @@ public static class AgentRunLimits
         foreach (var content in messages.SelectMany(message => message.Contents))
         {
             var counted = Characters(content);
-            if (!counted.HasValue) return Option<ApiError>.Some(new AgentRunContentUnsupported());
+            if (counted is not { } countedValue) return Option<ApiError>.Some(new AgentRunContentUnsupported());
 
-            characters += counted.Value;
+            characters += countedValue;
         }
 
         if (messages.Count > MaxMessages) return Option<ApiError>.Some(new AgentRunTooLarge());
@@ -87,15 +87,15 @@ public static class AgentRunLimits
     /// content (an image, a link, a hosted file, reasoning, a tool result of media parts or any other object, an
     /// approval of another kind of call, a kind a library adds later) is none: it is not counted, it is refused.
     /// </summary>
-    private static Option<long> Characters(AIContent content) => content switch
+    private static long? Characters(AIContent content) => content switch
     {
-        TextContent text => Option<long>.Some(text.Text?.Length ?? 0),
-        FunctionCallContent call => Option<long>.Some(CallCharacters(call)),
-        FunctionResultContent { Result: null } => Option<long>.Some(0),
-        FunctionResultContent { Result: string text } => Option<long>.Some(text.Length),
-        ToolApprovalRequestContent { ToolCall: FunctionCallContent call } => Option<long>.Some(CallCharacters(call)),
-        ToolApprovalResponseContent { ToolCall: FunctionCallContent call } => Option<long>.Some(CallCharacters(call)),
-        _ => Option<long>.None,
+        TextContent text => text.Text?.Length ?? 0,
+        FunctionCallContent call => CallCharacters(call),
+        FunctionResultContent { Result: null } => 0,
+        FunctionResultContent { Result: string text } => text.Length,
+        ToolApprovalRequestContent { ToolCall: FunctionCallContent call } => CallCharacters(call),
+        ToolApprovalResponseContent { ToolCall: FunctionCallContent call } => CallCharacters(call),
+        _ => null,
     };
 
     private static long CallCharacters(FunctionCallContent call) =>

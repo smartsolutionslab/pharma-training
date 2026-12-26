@@ -8,5 +8,5 @@ public sealed class ProbeChosenLeftOutOfTheDocumentHandler : IQueryHandler<Probe
     public Task<Result<string, ApiError>> HandleAsync(
         ProbeChosenLeftOutOfTheDocument query,
         CancellationToken cancellationToken) =>
-        Task.FromResult<Result<string, ApiError>>(Success("probe"));
+        Task.FromResult<Result<string, ApiError>>("probe");
 }

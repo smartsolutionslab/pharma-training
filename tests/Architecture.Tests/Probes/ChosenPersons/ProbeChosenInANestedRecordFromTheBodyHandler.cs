@@ -8,5 +8,5 @@ public sealed class ProbeChosenInANestedRecordFromTheBodyHandler : IQueryHandler
     public Task<Result<string, ApiError>> HandleAsync(
         ProbeChosenInANestedRecordFromTheBody query,
         CancellationToken cancellationToken) =>
-        Task.FromResult<Result<string, ApiError>>(Success("probe"));
+        Task.FromResult<Result<string, ApiError>>("probe");
 }

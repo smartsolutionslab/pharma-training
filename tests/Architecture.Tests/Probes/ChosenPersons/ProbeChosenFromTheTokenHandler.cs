@@ -8,5 +8,5 @@ public sealed class ProbeChosenFromTheTokenHandler : IQueryHandler<ProbeChosenFr
     public Task<Result<string, ApiError>> HandleAsync(
         ProbeChosenFromTheToken query,
         CancellationToken cancellationToken) =>
-        Task.FromResult<Result<string, ApiError>>(Success("probe"));
+        Task.FromResult<Result<string, ApiError>>("probe");
 }

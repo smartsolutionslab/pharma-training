@@ -8,5 +8,5 @@ public sealed class ProbeToolQueryMarkingEveryPersonHandler : IQueryHandler<Prob
     public Task<Result<string, ApiError>> HandleAsync(
         ProbeToolQueryMarkingEveryPerson query,
         CancellationToken cancellationToken) =>
-        Task.FromResult<Result<string, ApiError>>(Success("probe"));
+        Task.FromResult<Result<string, ApiError>>("probe");
 }

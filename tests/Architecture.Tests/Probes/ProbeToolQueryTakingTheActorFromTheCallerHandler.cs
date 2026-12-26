@@ -8,5 +8,5 @@ public sealed class ProbeToolQueryTakingTheActorFromTheCallerHandler : IQueryHan
     public Task<Result<string, ApiError>> HandleAsync(
         ProbeToolQueryTakingTheActorFromTheCaller query,
         CancellationToken cancellationToken) =>
-        Task.FromResult<Result<string, ApiError>>(Success("probe"));
+        Task.FromResult<Result<string, ApiError>>("probe");
 }

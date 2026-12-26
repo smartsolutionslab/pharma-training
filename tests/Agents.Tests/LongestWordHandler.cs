@@ -15,6 +15,6 @@ public sealed class LongestWordHandler : IQueryHandler<LongestWord, Result<Optio
             (char[]?)null,
             StringSplitOptions.RemoveEmptyEntries).Where(word => word.Length >= atLeast).MaxBy(word => word.Length);
         var found = longest is null ? Option<string>.None : Option<string>.Some(longest);
-        return Task.FromResult<Result<Option<string>, ApiError>>(Success(found));
+        return Task.FromResult<Result<Option<string>, ApiError>>(found);
     }
 }

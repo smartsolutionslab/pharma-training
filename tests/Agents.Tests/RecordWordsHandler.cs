@@ -16,8 +16,8 @@ public sealed class RecordWordsHandler : ICommandHandler<RecordWords, Result<int
         Ensure.That(command).IsNotNull();
 
         received.Add(command);
-        return Task.FromResult<Result<int, ApiError>>(Success(command.Text.Split(
+        return Task.FromResult<Result<int, ApiError>>(command.Text.Split(
             (char[]?)null,
-            StringSplitOptions.RemoveEmptyEntries).Length));
+            StringSplitOptions.RemoveEmptyEntries).Length);
     }
 }

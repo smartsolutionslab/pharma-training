@@ -36,7 +36,7 @@ public sealed class PeriodicCommandsTests
         dispatcher.SendAsync(Arg.Any<Purge>(), Arg.Any<CancellationToken>()).Returns(_ =>
         {
             sent.TrySetResult(time.GetUtcNow());
-            return Task.FromResult<Result<Unit, ApiError>>(Success(Unit.Value));
+            return Task.FromResult<Result<Unit, ApiError>>(Unit.Value);
         });
         var services = new ServiceCollection();
         services.AddLogging();

@@ -8,5 +8,5 @@ public sealed class ProbeToolQueryNamingALearnerHandler : IQueryHandler<ProbeToo
     public Task<Result<string, ApiError>> HandleAsync(
         ProbeToolQueryNamingALearner query,
         CancellationToken cancellationToken) =>
-        Task.FromResult<Result<string, ApiError>>(Success("probe"));
+        Task.FromResult<Result<string, ApiError>>("probe");
 }

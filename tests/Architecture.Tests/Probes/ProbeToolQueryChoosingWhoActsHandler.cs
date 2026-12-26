@@ -8,5 +8,5 @@ public sealed class ProbeToolQueryChoosingWhoActsHandler : IQueryHandler<ProbeTo
     public Task<Result<string, ApiError>> HandleAsync(
         ProbeToolQueryChoosingWhoActs query,
         CancellationToken cancellationToken) =>
-        Task.FromResult<Result<string, ApiError>>(Success("probe"));
+        Task.FromResult<Result<string, ApiError>>("probe");
 }

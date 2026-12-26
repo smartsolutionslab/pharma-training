@@ -8,5 +8,5 @@ public sealed class ProbeChosenInANestedRecordBesideAnUnrelatedLearnerHandler : 
     public Task<Result<string, ApiError>> HandleAsync(
         ProbeChosenInANestedRecordBesideAnUnrelatedLearner query,
         CancellationToken cancellationToken) =>
-        Task.FromResult<Result<string, ApiError>>(Success("probe"));
+        Task.FromResult<Result<string, ApiError>>("probe");
 }

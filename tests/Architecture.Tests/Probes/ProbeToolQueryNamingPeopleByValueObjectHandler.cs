@@ -8,5 +8,5 @@ public sealed class ProbeToolQueryNamingPeopleByValueObjectHandler : IQueryHandl
     public Task<Result<string, ApiError>> HandleAsync(
         ProbeToolQueryNamingPeopleByValueObject query,
         CancellationToken cancellationToken) =>
-        Task.FromResult<Result<string, ApiError>>(Success("probe"));
+        Task.FromResult<Result<string, ApiError>>("probe");
 }

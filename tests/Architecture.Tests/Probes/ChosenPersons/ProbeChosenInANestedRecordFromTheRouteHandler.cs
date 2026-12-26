@@ -8,5 +8,5 @@ public sealed class ProbeChosenInANestedRecordFromTheRouteHandler : IQueryHandle
     public Task<Result<string, ApiError>> HandleAsync(
         ProbeChosenInANestedRecordFromTheRoute query,
         CancellationToken cancellationToken) =>
-        Task.FromResult<Result<string, ApiError>>(Success("probe"));
+        Task.FromResult<Result<string, ApiError>>("probe");
 }

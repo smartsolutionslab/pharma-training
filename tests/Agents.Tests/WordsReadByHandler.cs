@@ -10,6 +10,6 @@ public sealed class WordsReadByHandler : IQueryHandler<WordsReadBy, Result<strin
     {
         Ensure.That(query).IsNotNull();
 
-        return Task.FromResult<Result<string, ApiError>>(Success($"{query.ReadBy.Value} read {query.Text}"));
+        return Task.FromResult<Result<string, ApiError>>($"{query.ReadBy.Value} read {query.Text}");
     }
 }
