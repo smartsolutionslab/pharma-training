@@ -62,10 +62,7 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
     public Timestamp? TestAccessChangedAt { get; private set; }
 
     /// <summary>The completion as the certificate that brought it leaves it, or that there is none yet.</summary>
-    public AssignmentCompletion Completion =>
-        Certificate is { } certificate && CompletedAt is { } completedAt
-            ? new CompletedWith(certificate, completedAt)
-            : new NotCompleted();
+    public AssignmentCompletion Completion => AssignmentCompletion.Of(Certificate, CompletedAt);
 
     /// <summary>The assignment this one follows up, when it was created by <see cref="FollowUp"/>; null for one assigned by hand.</summary>
     public AssignmentId? Follows { get; }
@@ -266,21 +263,7 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
     }
 
     /// <summary>What the dashboard shows on that day.</summary>
-    public AssignmentState StateOn(CalendarDate today)
-    {
-        Ensure.That(today).IsNotNull();
-
-        return Status switch
-        {
-            AssignmentStatus.Cancelled => AssignmentState.Cancelled,
-            AssignmentStatus.Completed when Completion is CompletedWith { At: var at } && DueDate.IsMissedBy(at) => AssignmentState.CompletedLate,
-            AssignmentStatus.Completed => AssignmentState.Completed,
-            _ when today > DueDate.AsDate() => AssignmentState.Overdue,
-            AssignmentStatus.InProgress when TestAccess == TestAccess.LockedAfterFailedAttempts => AssignmentState.Locked,
-            AssignmentStatus.InProgress => AssignmentState.InProgress,
-            _ => AssignmentState.Open,
-        };
-    }
+    public AssignmentState StateOn(CalendarDate today) => Status.StateOn(today, DueDate, TestAccess, Completion);
 
     private bool Predates(Timestamp issuedAt) => Follows is null ? issuedAt < AssignedAt : issuedAt <= AssignedAt;
 }

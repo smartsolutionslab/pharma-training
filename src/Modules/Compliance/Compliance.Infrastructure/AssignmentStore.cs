@@ -15,6 +15,22 @@ public sealed class AssignmentStore(ComplianceDbContext context) : IAssignmentSt
     private static readonly Expression<Func<Assignment, bool>> IsActive = assignment =>
         assignment.Status == AssignmentStatus.Open || assignment.Status == AssignmentStatus.InProgress;
 
+    /// <summary>
+    /// The columns of an <see cref="AssignmentRecord"/>. It is here rather than beside the record because the completion's
+    /// two columns are private to the aggregate (AssignmentConfiguration names them).
+    /// </summary>
+    private static readonly Expression<Func<Assignment, AssignmentRecord>> ToRecord = assignment => new AssignmentRecord(
+        assignment.Id,
+        assignment.Learner,
+        assignment.Course,
+        assignment.AssignedAt,
+        assignment.DueDate,
+        assignment.Status,
+        assignment.TestAccess,
+        AssignmentCompletion.Of(
+            EF.Property<CertificateId?>(assignment, "Certificate"),
+            EF.Property<Timestamp?>(assignment, "CompletedAt")));
+
     public async Task<Assignment?> ReadAsync(
         AssignmentId assignment,
         CancellationToken cancellationToken) =>
@@ -27,12 +43,13 @@ public sealed class AssignmentStore(ComplianceDbContext context) : IAssignmentSt
         CancellationToken cancellationToken) =>
         context.Set<Assignment>().AnyAsync(stored => stored.Follows == assignment, cancellationToken);
 
-    public async Task<IReadOnlyList<Assignment>> InPharmacyAsync(
+    public async Task<IReadOnlyList<AssignmentRecord>> InPharmacyAsync(
         PharmacyId pharmacy,
         CancellationToken cancellationToken) =>
         await context.Set<Assignment>()
             .AsNoTracking()
             .Where(assignment => assignment.Pharmacy == pharmacy)
+            .Select(ToRecord)
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlySet<PersonId>> ActiveLearnersAsync(
@@ -100,7 +117,7 @@ public sealed class AssignmentStore(ComplianceDbContext context) : IAssignmentSt
             .Where(IsActive)
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<Assignment>> ReadActiveOfLearnerInPharmacyAsync(
+    public async Task<IReadOnlyList<AssignmentRecord>> ReadActiveOfLearnerInPharmacyAsync(
         PersonId learner,
         PharmacyId pharmacy,
         CancellationToken cancellationToken) =>
@@ -109,5 +126,6 @@ public sealed class AssignmentStore(ComplianceDbContext context) : IAssignmentSt
             .Where(assignment => assignment.Learner == learner
                 && assignment.Pharmacy == pharmacy)
             .Where(IsActive)
+            .Select(ToRecord)
             .ToListAsync(cancellationToken);
 }

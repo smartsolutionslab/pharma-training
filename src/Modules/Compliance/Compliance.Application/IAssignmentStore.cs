@@ -20,8 +20,8 @@ public interface IAssignmentStore
         AssignmentId assignment,
         CancellationToken cancellationToken);
 
-    /// <summary>Every assignment in the pharmacy, whatever its status or learner, read without tracking.</summary>
-    Task<IReadOnlyList<Assignment>> InPharmacyAsync(
+    /// <summary>Every assignment in the pharmacy, whatever its status or learner, without its history, for a query.</summary>
+    Task<IReadOnlyList<AssignmentRecord>> InPharmacyAsync(
         PharmacyId pharmacy,
         CancellationToken cancellationToken);
 
@@ -62,8 +62,8 @@ public interface IAssignmentStore
         PharmacyId pharmacy,
         CancellationToken cancellationToken);
 
-    /// <summary>The learner's open or in-progress assignments in the pharmacy, every course, read without tracking, for a query.</summary>
-    Task<IReadOnlyList<Assignment>> ReadActiveOfLearnerInPharmacyAsync(
+    /// <summary>The learner's open or in-progress assignments in the pharmacy, every course, without their history, for a query.</summary>
+    Task<IReadOnlyList<AssignmentRecord>> ReadActiveOfLearnerInPharmacyAsync(
         PersonId learner,
         PharmacyId pharmacy,
         CancellationToken cancellationToken);
