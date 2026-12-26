@@ -1,8 +1,8 @@
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>
-/// A directory with a copy of <c>integration-shard.sh</c> and a <c>tests/Integration.Tests</c> of the test's own, for a
-/// selection over classes the project does not have (#784). Deleted when disposed.
+/// A directory with a copy of <c>integration-shard.sh</c> and a <c>src/Modules</c> and <c>tests/Integration.Tests</c>
+/// of the test's own, for a selection over classes the project does not have (#784). Deleted when disposed.
 /// </summary>
 public sealed class ShardTree : IDisposable
 {
@@ -10,8 +10,15 @@ public sealed class ShardTree : IDisposable
 
     private readonly string tests;
 
-    public ShardTree(string script)
+    public ShardTree(
+        string script,
+        params string[] modules)
     {
+        foreach (var module in modules)
+        {
+            Directory.CreateDirectory(Path.Combine(root, "src", "Modules", module));
+        }
+
         tests = Directory.CreateDirectory(Path.Combine(root, "tests", "Integration.Tests")).FullName;
         Script = Path.Combine(
             Directory.CreateDirectory(Path.Combine(root, ".github", "scripts")).FullName,

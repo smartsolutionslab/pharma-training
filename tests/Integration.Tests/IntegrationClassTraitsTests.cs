@@ -59,6 +59,20 @@ public class IntegrationClassTraitsTests
         params string[] traits) =>
         Problem(traits, ["Billing", "Shipping"]).ShouldContain(problem, Case.Sensitive);
 
+    /// <summary>
+    /// The AppHost finds the services by listing <c>src/Services</c>, a module's own path to affected.sh, so any module's
+    /// change can alter the model these classes build over every service (#842).
+    /// </summary>
+    [Theory]
+    [InlineData(typeof(AppHostBlobContainersTests))]
+    [InlineData(typeof(AppHostComputeTests))]
+    [InlineData(typeof(AppHostForwardedHeadersTests))]
+    [InlineData(typeof(AppHostKeycloakTests))]
+    [InlineData(typeof(AppHostMigrationsTests))]
+    [InlineData(typeof(AppHostPostgresTests))]
+    public void A_class_that_reads_every_service_from_the_AppHosts_model_runs_with_any_module(Type type) =>
+        Traits(type).ShouldBe(["Module=All"]);
+
     /// <summary>What is wrong with a class's traits, each as <c>Name=Value</c>, or an empty string.</summary>
     private static string Problem(
         IReadOnlyList<string> traits,
