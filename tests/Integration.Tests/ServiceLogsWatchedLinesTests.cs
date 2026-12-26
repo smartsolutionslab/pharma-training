@@ -6,6 +6,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// The lines are shaped as a host's console writes them to its resource log: a timestamp, then the entry's level in
 /// colours and its category, then the message and an exception's lines indented. Read from lines alone; no app is started.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class ServiceLogsWatchedLinesTests
 {
     private const string Stamp = "2026-12-09T16:32:45.1240000Z ";

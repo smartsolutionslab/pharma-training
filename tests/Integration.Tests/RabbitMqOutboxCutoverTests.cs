@@ -13,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// The MigrationRunner retargets every such envelope to the event's topic before the service starts, so it is sent through
 /// Service Bus like any other, and nothing announced before the deploy is lost.
 /// </summary>
+[Trait("Module", "Organisation")]
 public class RabbitMqOutboxCutoverTests(AspireFixture aspire)
 {
     private const string Organisation = "organisation";

@@ -13,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// migration applied after <c>20261118000000_CreateSamples</c>, which stays in the history. The rows name the modules
 /// explicitly, so a module <c>fabric add-module</c> adds later, with its sample, is not held by them.
 /// </summary>
+[Trait("Module", "All")]
 public class SamplesAreGoneTests(AspireFixture aspire)
 {
     private const string CreateSamples = "20261118000000_CreateSamples";

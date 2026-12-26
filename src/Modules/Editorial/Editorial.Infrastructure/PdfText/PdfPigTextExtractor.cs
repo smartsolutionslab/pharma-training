@@ -53,10 +53,10 @@ public sealed partial class PdfPigTextExtractor(ILogger<PdfPigTextExtractor> log
         ReadOnlyMemory<byte> pdf,
         CancellationToken cancellationToken)
     {
-        var bytes = MemoryMarshal.TryGetArray(
-            pdf,
-            out var segment) && segment.Offset == 0 && segment.Count == segment.Array!.Length
-            ? segment.Array
+        var bytes = MemoryMarshal.TryGetArray(pdf, out var segment)
+            && segment is { Offset: 0, Array: { } buffer }
+            && segment.Count == buffer.Length
+            ? buffer
             : pdf.ToArray();
         using var document = PdfDocument.Open(
             bytes,

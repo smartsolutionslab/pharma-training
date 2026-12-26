@@ -89,7 +89,8 @@ internal sealed class SmtpSettings
         if (string.IsNullOrEmpty(userInfo)) return (null, null);
 
         var separator = userInfo.IndexOf(':', StringComparison.Ordinal);
-        if (separator < 0) return (Uri.UnescapeDataString(userInfo), null);
+        // A user without a colon gives the empty password: the user signs in with it.
+        if (separator < 0) return (Uri.UnescapeDataString(userInfo), string.Empty);
 
         return (Uri.UnescapeDataString(userInfo[..separator]), Uri.UnescapeDataString(userInfo[(separator + 1)..]));
     }

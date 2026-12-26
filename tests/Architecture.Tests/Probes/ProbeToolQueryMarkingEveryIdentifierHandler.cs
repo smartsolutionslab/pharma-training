@@ -4,10 +4,10 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Probes;
 
 /// <summary>The handler the probe's [ChosenPerson] reason names.</summary>
 public sealed class ProbeToolQueryMarkingEveryIdentifierHandler
-    : IQueryHandler<ProbeToolQueryMarkingEveryIdentifier, Result<string, ApiError>>
+    : IQueryHandler<ProbeToolQueryMarkingEveryIdentifier, Result<string>>
 {
-    public Task<Result<string, ApiError>> HandleAsync(
+    public Task<Result<string>> HandleAsync(
         ProbeToolQueryMarkingEveryIdentifier query,
         CancellationToken cancellationToken) =>
-        Task.FromResult<Result<string, ApiError>>(Success("probe"));
+        Task.FromResult<Result<string>>("probe");
 }

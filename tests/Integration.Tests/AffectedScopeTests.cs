@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// <c>HEAD^1</c>, the base branch as it was merged. Git and the script run without the developer's git configuration,
 /// so hooks, signing or colours cannot change what git prints.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class AffectedScopeTests
 {
     /// <summary>

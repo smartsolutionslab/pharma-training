@@ -579,6 +579,6 @@ public sealed class AgentTests
             .AddScoped<IQueryHandler<CountWords, Result<int>>, CountWordsHandler>()
             .AddScoped<IQueryHandler<ListWords, Result<PagedResult<string>>>, ListWordsHandler>()
             .AddScoped<IQueryHandler<BrowseWords, Result<PagedResult<string>>>, BrowseWordsHandler>()
-            .AddScoped<IQueryHandler<LongestWord, Result<Option<string>, ApiError>>, LongestWordHandler>()
+            .AddScoped<IQueryHandler<LongestWord, Result<Option<string>>>, LongestWordHandler>()
             .BuildServiceProvider();
 }

@@ -15,9 +15,9 @@ public sealed class ApplyAiTestDraftHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork,
     IChatClient model)
-    : ICommandHandler<ApplyAiTestDraft, Result<EditorialTestDraftDto, ApiError>>
+    : ICommandHandler<ApplyAiTestDraft, Result<EditorialTestDraftDto>>
 {
-    public async Task<Result<EditorialTestDraftDto, ApiError>> HandleAsync(
+    public async Task<Result<EditorialTestDraftDto>> HandleAsync(
         ApplyAiTestDraft command,
         CancellationToken cancellationToken)
     {
@@ -28,25 +28,31 @@ public sealed class ApplyAiTestDraftHandler(
             command.Version,
             version => ApplyAsync(version, cancellationToken),
             cancellationToken);
-        if (applied.IsFailure) return Failure(applied.Error);
-
-        return Success(applied.Value.ToDto());
+        return applied switch
+        {
+            ApiError error => error,
+            AppliedTestDraft draft => draft.ToDto(),
+        };
     }
 
-    private async Task<Result<AppliedTestDraft, ApiError>> ApplyAsync(
+    private async Task<Result<AppliedTestDraft>> ApplyAsync(
         CourseVersion version,
-        CancellationToken cancellationToken)
-    {
-        var draft = await TestDrafter.DraftAsync(model, version, cancellationToken);
-        if (draft.IsFailure) return Failure(draft.Error);
+        CancellationToken cancellationToken) =>
+        await TestDrafter.DraftAsync(model, version, cancellationToken) switch
+        {
+            ApiError error => error,
+            TestDraft draft => Apply(version, draft),
+        };
 
-        var applied = version.ApplyAiTestDraft(draft.Value.Questions, QuestionId.New, AnswerOptionId.New);
-        if (applied.IsFailure) return Failure(CourseVersionFailures.From(applied.Error));
-
-        var appliedTestDraft = new AppliedTestDraft(
-            applied.Value,
-            draft.Value.LeftOutChapters,
-            draft.Value.TruncatedChapters);
-        return Success(appliedTestDraft);
-    }
+    private static Result<AppliedTestDraft> Apply(
+        CourseVersion version,
+        TestDraft draft) =>
+        version.ApplyAiTestDraft(draft.Questions, QuestionId.New, AnswerOptionId.New) switch
+        {
+            DomainError refusal => CourseVersionFailures.From(refusal),
+            IReadOnlyList<QuestionId> questions => new AppliedTestDraft(
+                questions,
+                draft.LeftOutChapters,
+                draft.TruncatedChapters),
+        };
 }

@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// in the Container Apps environment is encrypted (decisions OQ8 on #114, docs/adr/0005). A secret reaches an app only
 /// through the vault: a secret parameter the vault does not hold is a mistake in the AppHost, never a plain value.
 /// </summary>
+[Trait("Module", "All")]
 public partial class AppHostSecretAccessTests
 {
     private const string KeyVaultSecretsUser = "4633458b-17de-408a-b874-0445c86b69e6";

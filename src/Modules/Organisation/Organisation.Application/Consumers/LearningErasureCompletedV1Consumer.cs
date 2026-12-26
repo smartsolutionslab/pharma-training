@@ -1,13 +1,13 @@
 using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.Contracts.Learning;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
-using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers;
 
 /// <summary>
-/// Records Learning's part of an erasure as its step <c>learning</c> (#115). It is idempotent by the erasure's state:
-/// a step that is recorded already stays as it first arrived. An erasure Organisation does not know is logged and dropped.
+/// Records Learning's part of an erasure as its step <c>learning</c> (#115).
+/// <see cref="ErasureStepCompletion"/> records it, idempotent by the erasure's state; an erasure Organisation does not
+/// know is logged and dropped.
 /// </summary>
 public sealed partial class LearningErasureCompletedV1Consumer(
     IErasureStore erasures,
@@ -28,14 +28,17 @@ public sealed partial class LearningErasureCompletedV1Consumer(
         Ensure.That(message).IsNotNull();
         Ensure.That(message.ErasureId).IsNotEmpty();
 
-        if (await erasures.LoadAsync(message.ToErasureId(), cancellationToken) is not { } erasure)
+        var recorded = await ErasureStepCompletion.RecordAsync(
+            erasures,
+            unitOfWork,
+            time,
+            ErasureModule.Learning,
+            message.ToErasureId(),
+            cancellationToken);
+        if (!recorded)
         {
             ErasureUnknown(logger, message.ErasureId);
-            return;
         }
-
-        erasure.CompleteStep(ErasureModule.Learning, time.ToTimestamp());
-        await unitOfWork.CommitAsync(cancellationToken);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No erasure {Erasure} is logged; Learning's completion is dropped.")]

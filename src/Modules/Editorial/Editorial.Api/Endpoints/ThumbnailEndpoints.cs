@@ -37,7 +37,7 @@ public sealed class ThumbnailEndpoints : IEndpoint
                     cancellationToken);
                 if (request is not { Type: var type } || !Enum.IsDefined(type))
                 {
-                    return Result<EditorialThumbnailUploadDto, ApiError>.Failure(CourseVersionFailures.InvalidThumbnailType()).ToHttpResult();
+                    return CourseVersionFailures.InvalidThumbnailType().ToProblem();
                 }
 
                 return (await dispatcher.QueryAsync(
@@ -53,14 +53,11 @@ public sealed class ThumbnailEndpoints : IEndpoint
             "/course-versions/{id:guid}/thumbnail",
             async (Guid id, EditorialThumbnailRequest request, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (id == Guid.Empty)
-                {
-                    return Result<Unit, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToNoContentHttpResult();
-                }
+                if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
 
                 if (!request.TryToBlobReference(out var file))
                 {
-                    return Result<Unit, ApiError>.Failure(CourseVersionFailures.InvalidThumbnailFile()).ToNoContentHttpResult();
+                    return CourseVersionFailures.InvalidThumbnailFile().ToProblem();
                 }
 
                 return (await dispatcher.SendAsync(
@@ -72,10 +69,7 @@ public sealed class ThumbnailEndpoints : IEndpoint
             "/course-versions/{id:guid}/thumbnail",
             async (Guid id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (id == Guid.Empty)
-                {
-                    return Result<Unit, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToNoContentHttpResult();
-                }
+                if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
 
                 return (await dispatcher.SendAsync(
                     new RemoveThumbnail(id.ToCourseVersionId()),

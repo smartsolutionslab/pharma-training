@@ -121,12 +121,12 @@ internal sealed class InMemoryLearningSessions : ILearningAggregateStore, ILearn
         return Task.FromResult(views);
     }
 
-    public Task<Option<LearningSessionView>> FindAsync(
+    public Task<LearningSessionView?> FindAsync(
         LearningSessionId id,
         CancellationToken cancellationToken) =>
         Task.FromResult(streams.TryGetValue(id.Value, out var stream)
-            ? Option<LearningSessionView>.Some(LearningSessionViews.Project(stream))
-            : Option<LearningSessionView>.None);
+            ? (LearningSessionView?)LearningSessionViews.Project(stream)
+            : (LearningSessionView?)null);
 
     public Task PublishAsync(IntegrationEvent integrationEvent)
     {
@@ -143,11 +143,11 @@ internal sealed class InMemoryLearningSessions : ILearningAggregateStore, ILearn
         {
             loseNextCommit = false;
             RollBack();
-            return Failure(how);
+            return how;
         }
 
         await CommitAsync(cancellationToken);
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>Like the module's own commit, a cancelled token commits nothing.</summary>

@@ -6,4 +6,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries
 /// <summary>A short-lived URL that uploads one PDF or video for a chapter of a draft, under a name the module chooses.</summary>
 public sealed record RequestChapterUpload(
     Guid Version,
-    EditorialChapterKind Kind) : IQuery<Result<EditorialChapterUploadDto, ApiError>>;
+    EditorialChapterKind Kind) : IQuery<Result<EditorialChapterUploadDto>>;

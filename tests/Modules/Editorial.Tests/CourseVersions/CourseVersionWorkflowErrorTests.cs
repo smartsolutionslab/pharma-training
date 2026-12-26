@@ -124,7 +124,7 @@ public class CourseVersionWorkflowErrorTests
 
     /// <summary>Compiles only for a step that returns the workflow union: <see cref="Result{TValue, TError}"/> is invariant.</summary>
     private static CourseVersionWorkflowError WorkflowError<TValue>(Result<TValue, CourseVersionWorkflowError> result)
-        where TValue : notnull => result.Error;
+        where TValue : notnull => result.ShouldBeRefused();
 
     /// <summary>
     /// Builds the case named <paramref name="name"/> and converts it to the union. With the keyword union each record

@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// version is read back as the winner left it. Each round lets a different request through first.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialQuestionRacesTests(AspireFixture aspire)
 {
     private const int Rounds = 4;

@@ -89,16 +89,16 @@ public abstract partial class RaceAnsweringUnitOfWork<TContext>(
                 LogOtherFailure(logger, other, typeof(TContext).Name);
             }
 
-            return Failure(LostRaces.Deadlocked(ended.SqlState));
+            return LostRaces.Deadlocked(ended.SqlState);
         }
         catch (DbUpdateConcurrencyException)
         {
-            return Failure(LostRaces.VersionMovedOn());
+            return LostRaces.VersionMovedOn();
         }
 
         // After the commit: the change is saved, so nothing here is a lost race, whatever the flush throws.
         await outbox.FlushOutgoingMessagesAsync();
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>

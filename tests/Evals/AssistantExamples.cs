@@ -238,7 +238,7 @@ public static class AssistantExamples
     }
 
     private static IEnumerable<string> MemberRecords(AssistantOverdueMemberDto member) =>
-        member.Courses.Select(course => course.CourseTitle).Prepend(member.Name);
+        member.Courses.Select(course => course.CourseTitle).Prepend(member.Name).OfType<string>();
 
     private static AssistantCoursePassageDto Passage(
         string courseTitle,

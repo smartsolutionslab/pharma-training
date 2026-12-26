@@ -33,7 +33,7 @@ public class CourseValidityTests
         var second = Version(2, 36);
         var published = PublishedCourse.Of(course, [first, second], []).Value;
 
-        published.ValidityOf(Option<CourseVersionId>.Some(first.Id)).ShouldBe(ValidityMonths.From(12));
+        published.ValidityOf(first.Id).ShouldBe(ValidityMonths.From(12));
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public class CourseValidityTests
     {
         var published = PublishedCourse.Of(course, [Version(1, 12), Version(2, 36)], []).Value;
 
-        published.ValidityOf(Option<CourseVersionId>.None).ShouldBe(ValidityMonths.From(36));
+        published.ValidityOf(null).ShouldBe(ValidityMonths.From(36));
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public class CourseValidityTests
     {
         var published = PublishedCourse.Of(course, [Version(1, 12)], []).Value;
 
-        published.ValidityOf(Option<CourseVersionId>.Some(CourseVersionId.From(Guid.CreateVersion7())))
+        published.ValidityOf(CourseVersionId.From(Guid.CreateVersion7()))
             .ShouldBe(ValidityMonths.From(12));
     }
 

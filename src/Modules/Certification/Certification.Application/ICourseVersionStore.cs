@@ -16,7 +16,7 @@ public interface ICourseVersionStore
     void Add(CourseVersion version);
 
     /// <summary>The version stored under that id; none while it has not arrived.</summary>
-    Task<Option<CourseVersion>> FindAsync(
+    Task<CourseVersion?> FindAsync(
         CourseVersionId version,
         CancellationToken cancellationToken);
 }

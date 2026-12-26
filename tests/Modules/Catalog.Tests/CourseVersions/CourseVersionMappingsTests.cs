@@ -19,8 +19,8 @@ public class CourseVersionMappingsTests
         var dto = version.ToCatalogCourseDto(Signed);
 
         var expected = new CatalogCourseDto(
-            version.CourseId,
-            version.Id,
+            version.CourseId.Value,
+            version.Id.Value,
             2,
             "Hygiene",
             24,
@@ -59,13 +59,12 @@ public class CourseVersionMappingsTests
         dto.ThumbnailUrl.ShouldBeNull();
     }
 
-    private static CourseVersion Version(string? description) => new()
-    {
-        Id = Guid.CreateVersion7(),
-        CourseId = Guid.CreateVersion7(),
-        VersionNumber = 2,
-        Title = "Hygiene",
-        ValidityMonths = 24,
-        Description = description,
-    };
+    private static CourseVersion Version(string? description) => CourseVersion.Published(
+        CourseVersionIdentifier.From(Guid.CreateVersion7()),
+        CourseIdentifier.From(Guid.CreateVersion7()),
+        VersionNumber.From(2),
+        CourseTitle.From("Hygiene"),
+        ValidityMonths.From(24),
+        description is null ? null : CourseDescription.From(description),
+        []);
 }

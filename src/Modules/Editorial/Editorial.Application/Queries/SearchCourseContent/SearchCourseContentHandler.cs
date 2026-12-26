@@ -8,9 +8,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries
 /// the index is asked, then answers the index's hits in its order, nearest first.
 /// </summary>
 public sealed class SearchCourseContentHandler(ICourseContentIndex index)
-    : IQueryHandler<SearchCourseContent, Result<EditorialCourseContentSearchDto, ApiError>>
+    : IQueryHandler<SearchCourseContent, Result<EditorialCourseContentSearchDto>>
 {
-    public async Task<Result<EditorialCourseContentSearchDto, ApiError>> HandleAsync(
+    public async Task<Result<EditorialCourseContentSearchDto>> HandleAsync(
         SearchCourseContent query,
         CancellationToken cancellationToken)
     {
@@ -18,15 +18,15 @@ public sealed class SearchCourseContentHandler(ICourseContentIndex index)
 
         if (string.IsNullOrWhiteSpace(query.Question) || query.Question.Length > SearchCourseContent.MaximumQuestionLength)
         {
-            return Failure(CourseContentFailures.InvalidSearchQuestion());
+            return CourseContentFailures.InvalidSearchQuestion();
         }
 
         if (query.Count < 1 || query.Count > SearchCourseContent.MaximumCount)
         {
-            return Failure(CourseContentFailures.InvalidSearchCount());
+            return CourseContentFailures.InvalidSearchCount();
         }
 
         var hits = await index.SearchPublishedAsync(query.Question, query.Count, cancellationToken);
-        return Success(hits.ToEditorialCourseContentSearchDto());
+        return hits.ToEditorialCourseContentSearchDto();
     }
 }

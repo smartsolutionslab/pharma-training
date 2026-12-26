@@ -154,7 +154,7 @@ public static partial class EventStoreRegistration
             // build: outside a transaction, and without a command timeout, since the build takes as long as the table needs.
             // Its lock waits are bounded, though (#351), by the runner's setting (#359): a session left idle in a transaction
             // would otherwise hold it for good.
-            var logger = services.GetService<ILoggerFactory>()?.CreateLogger(typeof(SweptEventIndex).FullName!) ?? NullLogger.Instance;
+            var logger = services.GetService<ILoggerFactory>()?.CreateLogger(typeof(SweptEventIndex).FullName ?? nameof(SweptEventIndex)) ?? NullLogger.Instance;
             await using var connection = store.Storage.Database.CreateConnection();
             await connection.OpenAsync();
             await using (var boundLockWaits = new NpgsqlCommand(lockTimeout.Statement, connection))

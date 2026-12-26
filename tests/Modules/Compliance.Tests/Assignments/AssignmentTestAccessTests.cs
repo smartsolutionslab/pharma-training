@@ -244,11 +244,11 @@ public class AssignmentTestAccessTests
         var assignment = Started();
         if (status == AssignmentStatus.Completed)
         {
-            assignment.Complete(CertificateId.From(Guid.CreateVersion7()), Later(2)).IsSuccess.ShouldBeTrue();
+            (assignment.Complete(CertificateId.From(Guid.CreateVersion7()), Later(2)) is Unit).ShouldBeTrue();
         }
         else
         {
-            assignment.Cancel(Manager, ChangeReason.From("Versehen"), Later(2)).IsSuccess.ShouldBeTrue();
+            (assignment.Cancel(Manager, ChangeReason.From("Versehen"), Later(2)) is Unit).ShouldBeTrue();
         }
 
         assignment.MarkStarted(Monday);

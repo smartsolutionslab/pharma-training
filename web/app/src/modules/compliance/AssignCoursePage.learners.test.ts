@@ -7,6 +7,7 @@ import {
   ben,
   carla,
   david,
+  erased,
   type Fetch,
   hostFrom,
   hostState,
@@ -279,4 +280,17 @@ test("a member's checkbox stays that member's when the members are read again wi
   expect(await memberCheckbox(ben)).toBeChecked();
   expect(await memberCheckbox(aaron)).not.toBeChecked();
   expect(await memberCheckbox(anna)).not.toBeChecked();
+});
+
+test('an erased person is listed in the app’s own words, their checkbox too', async () => {
+  const user = userEvent.setup();
+  state.members = { ...state.members, [markt.id]: [erased, ...team] };
+  await renderAssignPage();
+  await toLearners(user);
+
+  const checkbox = await screen.findByRole('checkbox', { name: 'Gelöschte Person auswählen' });
+  expect(within(screen.getByRole('table')).getByText('Gelöschte Person')).toBeInTheDocument();
+  await user.click(checkbox);
+  await liveCount(1);
+  expect(checkbox).toBeChecked();
 });

@@ -15,15 +15,13 @@ public static partial class OrganisationInfrastructureModule
             // Organisation mails its invitations, so it registers the mail sender and the links into the web app itself;
             // its host says so with <SendsMail>, from which the AppHost gives it the mail settings (docs/adr/0004).
             .AddModuleMail(configuration)
-            .AddSingleton(OrganisationLimits.InvitationMailsFrom(configuration))
-            .AddSingleton(OrganisationLimits.RecipientAndSenderMailsFrom(configuration))
-            .AddSingleton(OrganisationLimits.ErasureAlertFrom(configuration))
+            .AddOrganisationLimits(configuration)
             // Organisation deletes an erased person's Keycloak account (#115 slice 6, docs/adr/0041): its host says so
             // with <ManagesAccounts>, from which the AppHost gives it Keycloak:Accounts, checked at start-up. A host
             // without that section (a test host) still builds the erasure consumers; their first account call fails
             // naming the setting.
             .AddKeycloakAccounts(configuration)
-            // The per-user limit on accepting invitations, read once here like the lines above (docs/adr/0004,
-            // docs/adr/0020).
+            // The per-user limit on accepting invitations, read here: its registry takes the limit as it is
+            // registered (docs/adr/0004, docs/adr/0020).
             .AddUserRateLimit(OrganisationLimits.AcceptFrom(configuration));
 }

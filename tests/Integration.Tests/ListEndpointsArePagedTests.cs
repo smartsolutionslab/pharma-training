@@ -8,6 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// one that sorts takes <c>sortBy</c> and <c>sortDirection</c>, named enums (docs/adr). Read from the OpenAPI document
 /// the running host serves: a GET whose success is a JSON array, or a <c>PagedResult</c>, is a list endpoint.
 /// </summary>
+[Trait("Module", "All")]
 public class ListEndpointsArePagedTests(AspireFixture aspire)
 {
     private const string PagedResultSchema = "#/components/schemas/PagedResultOf";

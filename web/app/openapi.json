@@ -3422,7 +3422,10 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "courses": {
             "type": "array",
@@ -4139,7 +4142,10 @@
             "format": "uuid"
           },
           "name": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "jobFunction": {
             "$ref": "#/components/schemas/ComplianceJobFunction"
@@ -4165,7 +4171,10 @@
             "format": "uuid"
           },
           "name": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "jobFunction": {
             "$ref": "#/components/schemas/ComplianceJobFunction"

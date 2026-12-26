@@ -25,7 +25,7 @@ public class QuestionLostRaceTests
     {
         version = DraftWithQuestion(out chapter, out question);
         store.Stored.Add(version);
-        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
+        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(LostRaces.VersionMovedOn());
     }
 
     [Fact]
@@ -34,7 +34,7 @@ public class QuestionLostRaceTests
         var added = await new AddQuestionHandler(store, lostRace)
             .HandleAsync(new AddQuestion(version.Id, MultipleChoice(chapter)), TestContext.Current.CancellationToken);
 
-        ShouldBeChanged(added.Error);
+        ShouldBeChanged(added.ShouldBeRefused());
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public class QuestionLostRaceTests
                 new EditQuestion(version.Id, question, MultipleChoice(chapter), Author),
                 TestContext.Current.CancellationToken);
 
-        ShouldBeChanged(edited.Error);
+        ShouldBeChanged(edited.ShouldBeRefused());
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public class QuestionLostRaceTests
         var removed = await new RemoveQuestionHandler(store, lostRace)
             .HandleAsync(new RemoveQuestion(version.Id, question), TestContext.Current.CancellationToken);
 
-        ShouldBeChanged(removed.Error);
+        ShouldBeChanged(removed.ShouldBeRefused());
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public class QuestionLostRaceTests
                 new ApproveQuestion(version.Id, question, Reviewer, ReviewersName),
                 TestContext.Current.CancellationToken);
 
-        ShouldBeChanged(approved.Error);
+        ShouldBeChanged(approved.ShouldBeRefused());
     }
 
     private void ShouldBeChanged(ApiError error)

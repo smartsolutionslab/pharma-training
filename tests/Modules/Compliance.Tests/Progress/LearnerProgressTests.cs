@@ -20,8 +20,8 @@ public class LearnerProgressTests
     [Fact]
     public void Without_starts_no_session_runs()
     {
-        LearnerProgress.Of(Learner, Course, [], []).RunningSession().HasValue.ShouldBeFalse();
-        LearnerProgress.Of(Learner, Course, [], [Certificate(At(1))]).RunningSession().HasValue.ShouldBeFalse();
+        LearnerProgress.Of(Learner, Course, [], []).RunningSession().ShouldBeNull();
+        LearnerProgress.Of(Learner, Course, [], [Certificate(At(1))]).RunningSession().ShouldBeNull();
     }
 
     [Fact]
@@ -42,8 +42,8 @@ public class LearnerProgressTests
 
         var running = LearnerProgress.Of(Learner, Course, [first, latest, between], []).RunningSession();
 
-        running.HasValue.ShouldBeTrue();
-        running.Value.ShouldBeSameAs(latest);
+        running.ShouldNotBeNull();
+        running.ShouldBeSameAs(latest);
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public class LearnerProgressTests
             [start],
             [Certificate(At(1)), Certificate(At(3), onSecondVersion)]);
 
-        progress.RunningSession().HasValue.ShouldBeFalse();
+        progress.RunningSession().ShouldBeNull();
     }
 
     [Fact]
@@ -75,8 +75,8 @@ public class LearnerProgressTests
             [finished, afterTheFirstCertificate, afterTheLatestCertificate],
             [Certificate(At(2)), Certificate(At(4))]).RunningSession();
 
-        running.HasValue.ShouldBeTrue();
-        running.Value.ShouldBeSameAs(afterTheLatestCertificate);
+        running.ShouldNotBeNull();
+        running.ShouldBeSameAs(afterTheLatestCertificate);
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public class LearnerProgressTests
     {
         var progress = LearnerProgress.Of(Learner, Course, [Start(At(1)), Start(At(3))], [Certificate(At(4))]);
 
-        progress.RunningSession().HasValue.ShouldBeFalse();
+        progress.RunningSession().ShouldBeNull();
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public class LearnerProgressTests
     {
         var progress = LearnerProgress.Of(Learner, Course, [Start(At(2))], [Certificate(At(2))]);
 
-        progress.RunningSession().HasValue.ShouldBeFalse();
+        progress.RunningSession().ShouldBeNull();
     }
 
     [Fact]
@@ -104,8 +104,8 @@ public class LearnerProgressTests
 
         var running = LearnerProgress.Of(Learner, Course, [one, other], []).RunningSession();
 
-        running.HasValue.ShouldBeTrue();
-        running.Value.ShouldBeSameAs(greater);
+        running.ShouldNotBeNull();
+        running.ShouldBeSameAs(greater);
     }
 
     [Fact]

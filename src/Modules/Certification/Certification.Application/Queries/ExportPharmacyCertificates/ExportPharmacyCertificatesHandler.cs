@@ -26,18 +26,18 @@ public sealed class ExportPharmacyCertificatesHandler(
     IPharmacyRetentionStore retention,
     IBlobReads blobs,
     TimeProvider time)
-    : IQueryHandler<ExportPharmacyCertificates, Result<CertificateExportArchive, ApiError>>
+    : IQueryHandler<ExportPharmacyCertificates, Result<CertificateExportArchive>>
 {
-    public async Task<Result<CertificateExportArchive, ApiError>> HandleAsync(
+    public async Task<Result<CertificateExportArchive>> HandleAsync(
         ExportPharmacyCertificates query,
         CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Caller == Guid.Empty) return Failure(CertificateFailures.IdentityIncomplete());
+        if (query.Caller == Guid.Empty) return CertificateFailures.IdentityIncomplete();
 
         // The empty Guid is no pharmacy; nobody is a member of it.
-        if (query.PharmacyId == Guid.Empty) return Failure(ExportFailures.PharmacyNotFound(query.PharmacyId));
+        if (query.PharmacyId == Guid.Empty) return ExportFailures.PharmacyNotFound(query.PharmacyId);
 
         var pharmacy = PharmacyId.From(query.PharmacyId);
         var access = await CertificationAccess.RequireAsync(
@@ -46,29 +46,40 @@ public sealed class ExportPharmacyCertificatesHandler(
             pharmacy,
             Capability.ExportCertificates,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
 
-        var period = ExportPeriod.Of(query.From, query.To);
-        if (period.IsFailure) return Failure(period.Error);
+        // The period is judged only for a caller who may export.
+        return access switch
+        {
+            ApiError error => error,
+            Unit => ExportPeriod.Of(query.From, query.To) switch
+            {
+                ApiError error => error,
+                ExportPeriod period => await ExportAsync(pharmacy, period, cancellationToken),
+            },
+        };
+    }
 
+    private async Task<Result<CertificateExportArchive>> ExportAsync(
+        PharmacyId pharmacy,
+        ExportPeriod period,
+        CancellationToken cancellationToken)
+    {
         // Retention (#53, docs/adr/0034) is applied in the query, before the limit is counted: a certificate the pharmacy
         // no longer keeps neither appears in the export nor makes it too large.
         var now = Timestamp.From(time.GetUtcNow());
 
         // The pharmacy's retention period (default five years), applied to every certificate as it stands now (#391).
-        var keptFor = (await retention.FindAsync(pharmacy, cancellationToken)).Match(
-            stored => stored.Period,
-            () => RetentionPeriod.Default);
+        var keptFor = (await retention.FindAsync(pharmacy, cancellationToken))?.Period ?? RetentionPeriod.Default;
         var chosen = await certificates.IssuedInPharmacyAsync(
             pharmacy,
-            period.Value.Start,
-            period.Value.End,
+            period.Start,
+            period.End,
             now,
             keptFor,
             CertificateExportArchive.MaxCertificates + 1,
             cancellationToken);
-        if (chosen.Count > CertificateExportArchive.MaxCertificates) return Failure(ExportFailures.TooLarge());
+        if (chosen.Count > CertificateExportArchive.MaxCertificates) return ExportFailures.TooLarge();
 
-        return Success(new CertificateExportArchive(period.Value, chosen, blobs));
+        return new CertificateExportArchive(period, chosen, blobs);
     }
 }

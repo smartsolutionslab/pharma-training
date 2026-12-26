@@ -42,8 +42,7 @@ public sealed class ClaimCheckReads : IClaimCheckReads
         Ensure.That(sha256).IsNotNullOrWhiteSpace();
         Ensure.That(copy).IsNotNull();
 
-        var own = await storedBlobs.FindAsync(copy, cancellationToken);
-        if (!own.HasValue)
+        if (await storedBlobs.FindAsync(copy, cancellationToken) is null)
         {
             if (source.ExpiresAt <= time.GetUtcNow() + Margin) return new ClaimCheckExpired();
 

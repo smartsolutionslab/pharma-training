@@ -8,6 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// <c>Edge:MaxBufferedRequestBodyBytes</c>, 1 MiB by default (docs/adr/0021). The path is one no service maps, so a
 /// service that got the body would answer <c>404</c>: a <c>413</c> can only be the edge's.
 /// </summary>
+[Trait("Module", "Compliance")]
 public class EdgeBufferedBodyTests(AspireFixture aspire)
 {
     private static readonly Uri Unmapped = new("/compliance/edge-buffer-probe", UriKind.Relative);

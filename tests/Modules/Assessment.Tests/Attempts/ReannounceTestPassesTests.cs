@@ -343,7 +343,7 @@ public class ReannounceTestPassesTests
             "Assessment");
     }
 
-    private Task<Result<Unit, ApiError>> PassAsync(AnnouncementSweepSettings settings) =>
+    private Task<Result<Unit>> PassAsync(AnnouncementSweepSettings settings) =>
         new ReannounceTestPassesHandler(unannounced, announced, unitOfWork, settings, time, logger)
             .HandleAsync(new ReannounceTestPasses(), TestContext.Current.CancellationToken);
 }

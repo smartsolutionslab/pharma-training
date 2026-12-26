@@ -13,15 +13,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Que
 public sealed class ListMyCertificatesHandler(
     ICertificateStore certificates,
     TimeProvider time)
-    : IQueryHandler<ListMyCertificates, Result<PagedResult<HeldCertificateDto>, ApiError>>
+    : IQueryHandler<ListMyCertificates, Result<PagedResult<HeldCertificateDto>>>
 {
-    public async Task<Result<PagedResult<HeldCertificateDto>, ApiError>> HandleAsync(
+    public async Task<Result<PagedResult<HeldCertificateDto>>> HandleAsync(
         ListMyCertificates query,
         CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Caller == Guid.Empty) return Failure(CertificateFailures.IdentityIncomplete());
+        if (query.Caller == Guid.Empty) return CertificateFailures.IdentityIncomplete();
 
         var (items, totalCount) = await certificates.ListForHolderAsync(
             PersonId.From(query.Caller),
@@ -34,6 +34,6 @@ public sealed class ListMyCertificatesHandler(
             totalCount,
             query.Page.Value,
             query.PageSize.Value);
-        return Success(pagedResult);
+        return pagedResult;
     }
 }

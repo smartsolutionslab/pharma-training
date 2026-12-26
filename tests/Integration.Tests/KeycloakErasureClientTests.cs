@@ -16,6 +16,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// does when it erases a person. Organisation's own reader, <see cref="KeycloakAccounts"/>, recognises the client's
 /// service account as one, whatever shape Keycloak's admin API answers it in, so an erasure never deletes it.
 /// </summary>
+[Trait("Module", "Organisation")]
 public class KeycloakErasureClientTests(AspireFixture aspire)
 {
     private const string ClientId = "pharma-training-erasure";

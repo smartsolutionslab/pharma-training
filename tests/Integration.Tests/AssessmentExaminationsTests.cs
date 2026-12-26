@@ -8,6 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// opens the session's one examination in Assessment's event store, once, however often it arrives, and whether or
 /// not the version's test definition has arrived yet.
 /// </summary>
+[Trait("Module", "Assessment")]
 public class AssessmentExaminationsTests(AspireFixture aspire)
 {
     [Fact]

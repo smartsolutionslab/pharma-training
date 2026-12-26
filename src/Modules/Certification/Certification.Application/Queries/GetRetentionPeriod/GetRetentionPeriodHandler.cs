@@ -13,18 +13,18 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Que
 public sealed class GetRetentionPeriodHandler(
     IMembershipStore memberships,
     IPharmacyRetentionStore retention)
-    : IQueryHandler<GetRetentionPeriod, Result<CertificationRetentionPeriodDto, ApiError>>
+    : IQueryHandler<GetRetentionPeriod, Result<CertificationRetentionPeriodDto>>
 {
-    public async Task<Result<CertificationRetentionPeriodDto, ApiError>> HandleAsync(
+    public async Task<Result<CertificationRetentionPeriodDto>> HandleAsync(
         GetRetentionPeriod query,
         CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Caller == Guid.Empty) return Failure(CertificateFailures.IdentityIncomplete());
+        if (query.Caller == Guid.Empty) return CertificateFailures.IdentityIncomplete();
 
         // The empty Guid is no pharmacy; nobody is a member of it.
-        if (query.PharmacyId == Guid.Empty) return Failure(ExportFailures.PharmacyNotFound(query.PharmacyId));
+        if (query.PharmacyId == Guid.Empty) return ExportFailures.PharmacyNotFound(query.PharmacyId);
 
         var pharmacy = PharmacyId.From(query.PharmacyId);
         var access = await CertificationAccess.RequireAsync(
@@ -33,8 +33,10 @@ public sealed class GetRetentionPeriodHandler(
             pharmacy,
             Capability.ManageRetention,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
-
-        return Success((await retention.FindAsync(pharmacy, cancellationToken)).ToCertificationRetentionPeriodDto());
+        return access switch
+        {
+            ApiError error => error,
+            Unit => (await retention.FindAsync(pharmacy, cancellationToken)).ToCertificationRetentionPeriodDto(),
+        };
     }
 }

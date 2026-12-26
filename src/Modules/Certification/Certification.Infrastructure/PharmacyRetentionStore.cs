@@ -13,18 +13,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure;
 /// </summary>
 public sealed class PharmacyRetentionStore(CertificationDbContext context) : IPharmacyRetentionStore
 {
-    public async Task<Option<PharmacyRetention>> FindAsync(
+    public async Task<PharmacyRetention?> FindAsync(
         PharmacyId pharmacy,
         CancellationToken cancellationToken)
     {
         Ensure.That(pharmacy).IsNotNull();
 
-        var stored = await context.Set<PharmacyRetention>()
+        return await context.Set<PharmacyRetention>()
             .AsNoTracking()
             .SingleOrDefaultAsync(retention => retention.Id == pharmacy, cancellationToken);
-        if (stored is null) return Option<PharmacyRetention>.None;
-
-        return Option<PharmacyRetention>.Some(stored);
     }
 
     public async Task SetAsync(

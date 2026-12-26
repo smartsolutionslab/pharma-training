@@ -64,25 +64,35 @@ export const labelling: CatalogCourseDto = {
   thumbnailUrl: null,
 };
 
-export const anna: ComplianceMemberDto = {
+/** A member the host has a name for: anyone not erased. */
+type NamedMember = ComplianceMemberDto & { name: string };
+
+export const anna: NamedMember = {
   personId: '0198c1a0-0000-7000-8000-0000000000e1',
   name: 'Anna Albers',
   jobFunction: 'Pharmacist',
 };
-export const ben: ComplianceMemberDto = {
+export const ben: NamedMember = {
   personId: '0198c1a0-0000-7000-8000-0000000000e2',
   name: 'Ben Becker',
   jobFunction: 'Pta',
 };
-export const carla: ComplianceMemberDto = {
+export const carla: NamedMember = {
   personId: '0198c1a0-0000-7000-8000-0000000000e3',
   name: 'Carla Claasen',
   jobFunction: 'Pta',
 };
-export const david: ComplianceMemberDto = {
+export const david: NamedMember = {
   personId: '0198c1a0-0000-7000-8000-0000000000e4',
   name: 'David Dahl',
   jobFunction: 'Pka',
+};
+
+/** A person whose data was erased (#827) while their membership still counts: the host has no name for them. */
+export const erased: ComplianceMemberDto = {
+  personId: '0198c1a0-0000-7000-8000-0000000000e5',
+  name: null,
+  jobFunction: 'Pta',
 };
 
 /** The Apotheke am Markt's members, by name, as the host lists them. */
@@ -227,7 +237,9 @@ export const submitButton = () => screen.getByRole('button', { name: t('complian
 export const chooseButton = (course: CatalogCourseDto) =>
   screen.findByRole('button', { name: t('compliance.assign.course.choose', { title: course.title }) });
 export const memberCheckbox = (member: ComplianceMemberDto) =>
-  screen.findByRole('checkbox', { name: t('compliance.assign.learners.select', { name: member.name }) });
+  screen.findByRole('checkbox', {
+    name: t('compliance.assign.learners.select', { name: member.name ?? t('glossary.erasedPerson') }),
+  });
 export const jobFunctionButton = (jobFunction: ComplianceJobFunction) =>
   screen.getByRole('button', {
     name: t('compliance.assign.learners.selectJobFunction', { jobFunction: t(`glossary.jobFunction.${jobFunction}`) }),
@@ -263,7 +275,7 @@ export async function setDueDate(date: string) {
 /** Goes through every step to the review, with a due date and the recurrence. */
 export async function toReview(
   user: User,
-  { members = [anna, ben], due = '2027-03-15', yearly = true, course = hygiene } = {},
+  { members = [anna, ben] as ComplianceMemberDto[], due = '2027-03-15', yearly = true, course = hygiene } = {},
 ) {
   await toDueDate(user, members, course);
   await setDueDate(due);

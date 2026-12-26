@@ -10,6 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// The same certificate again, under a new envelope or a new event identifier, makes no second one and leaves it open
 /// (docs/adr/0026).
 /// </summary>
+[Trait("Module", "Compliance")]
 public class ComplianceFollowUpTests(AspireFixture aspire)
 {
     private readonly ComplianceFollowUps followUps = new(aspire);

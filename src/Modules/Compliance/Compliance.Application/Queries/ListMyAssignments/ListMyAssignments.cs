@@ -14,4 +14,4 @@ public sealed record ListMyAssignments(
     PharmacyId Pharmacy,
     Page Page,
     PageSize PageSize)
-    : IQuery<Result<PagedResult<ComplianceMyAssignmentDto>, ApiError>>;
+    : IQuery<Result<PagedResult<ComplianceMyAssignmentDto>>>;

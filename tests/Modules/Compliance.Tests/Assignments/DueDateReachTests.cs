@@ -19,7 +19,7 @@ public class DueDateReachTests
     {
         var assigned = Assign(DueDate.On(CalendarDate.From(Today.Value.AddYears(10).AddDays(1))));
 
-        assigned.IsFailure.ShouldBeTrue("an assignment due more than ten years ahead was created");
+        (assigned is AssignmentError).ShouldBeTrue("an assignment due more than ten years ahead was created");
     }
 
     [Fact]
@@ -33,19 +33,19 @@ public class DueDateReachTests
             null,
             Monday);
 
-        changed.IsFailure.ShouldBeTrue("a due date more than ten years ahead was accepted");
+        (changed is AssignmentError).ShouldBeTrue("a due date more than ten years ahead was accepted");
     }
 
     [Fact]
     public void A_due_date_exactly_ten_years_ahead_is_accepted() =>
-        Assign(DueDate.On(CalendarDate.From(Today.Value.AddYears(10)))).IsSuccess.ShouldBeTrue();
+        Assign(DueDate.On(CalendarDate.From(Today.Value.AddYears(10)))).ShouldSucceed();
 
     [Fact]
     public void The_refusal_names_the_due_date_too_far_ahead()
     {
         var dueDate = DueDate.On(CalendarDate.From(Today.Value.AddYears(10).AddDays(1)));
 
-        Assign(dueDate).Error.ShouldBe(AssignmentErrors.DueDateTooFar(dueDate));
+        Assign(dueDate).ShouldBeRefused().ShouldBe(AssignmentErrors.DueDateTooFar(dueDate));
     }
 
     private static Result<Assignment, AssignmentError> Assign(DueDate dueDate) =>

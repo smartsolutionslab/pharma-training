@@ -80,6 +80,18 @@ public class TalkToTheAssistantTests
         instructions.ShouldContain("panel", Case.Insensitive);
     }
 
+    [Fact]
+    public async Task The_instructions_keep_a_member_without_a_name_out_of_assign_course()
+    {
+        using var model = new FakeChatClient("Gern.");
+        await using var services = Services(model);
+
+        await TalkAsync(services, "Weise Lena Lernt den Kurs Hygiene zu.", TestContext.Current.CancellationToken);
+
+        var instructions = SystemText(model.Requests.ShouldHaveSingleItem(), model.Options.ShouldHaveSingleItem());
+        instructions.ShouldContain("A member without a name cannot be assigned a course by name");
+    }
+
     [Theory]
     [InlineData("D")]
     [InlineData("N")]
@@ -169,8 +181,9 @@ public class TalkToTheAssistantTests
             "Insulin lagern",
             Planted);
         var courseContent = Substitute.For<ICourseContent>();
+        Result<AssistantCourseContentDto> content = new AssistantCourseContentDto([passage]);
         courseContent.SearchAsync("Wie lagere ich Insulin?", Arg.Any<CancellationToken>())
-            .Returns(Result<AssistantCourseContentDto, ApiError>.Success(new AssistantCourseContentDto([passage])));
+            .Returns(content);
         using var caller = AgentCaller.SignedIn("developer", AgentCaller.Sending<SearchCourseContent>());
         var toolCallingChatClient = new ToolCallingChatClient(
             "search_course_content",
@@ -216,8 +229,9 @@ public class TalkToTheAssistantTests
             "Insulin lagern",
             "Insulin lagert ungeöffnet bei 2 bis 8 °C im Kühlschrank.");
         var courseContent = Substitute.For<ICourseContent>();
+        Result<AssistantCourseContentDto> content = new AssistantCourseContentDto([passage]);
         courseContent.SearchAsync("Wie lagere ich Insulin?", Arg.Any<CancellationToken>())
-            .Returns(Result<AssistantCourseContentDto, ApiError>.Success(new AssistantCourseContentDto([passage])));
+            .Returns(content);
         using var caller = AgentCaller.SignedIn("developer", AgentCaller.Sending<SearchCourseContent>());
         var model = new ToolCallingChatClient(
             "search_course_content",
@@ -265,12 +279,17 @@ public class TalkToTheAssistantTests
             AssistantAssignmentState.Overdue,
             new DateOnly(2026, 11, 30));
         var myAssignments = Substitute.For<IMyAssignments>();
+        Result<PagedResult<AssistantOpenCourseDto>> openCourses = new PagedResult<AssistantOpenCourseDto>(
+            [course],
+            1,
+            1,
+            10);
         myAssignments.ListOpenCoursesAsync(
                 pharmacy,
                 Arg.Is<Page>(page => page.Value == 1),
                 Arg.Is<PageSize>(pageSize => pageSize.Value == 10),
                 Arg.Any<CancellationToken>())
-            .Returns(Result<PagedResult<AssistantOpenCourseDto>, ApiError>.Success(new([course], 1, 1, 10)));
+            .Returns(openCourses);
         using var caller = AgentCaller.SignedIn("developer", AgentCaller.Sending<ListMyOpenCourses>());
         var model = new ToolCallingChatClient("list_my_open_courses", PharmacyPage(pharmacy));
         await using var services = Services(model, myAssignments: myAssignments);
@@ -341,7 +360,7 @@ public class TalkToTheAssistantTests
                 Arg.Is<Page>(page => page.Value == 1),
                 Arg.Is<PageSize>(pageSize => pageSize.Value == 10),
                 Arg.Any<CancellationToken>())
-            .Returns(Result<AssistantTeamOverdueDto, ApiError>.Success(overdue));
+            .Returns(new Result<AssistantTeamOverdueDto>(overdue));
         using var caller = AgentCaller.SignedIn("developer", AgentCaller.Sending<ListTeamOverdueCourses>());
         var model = new ToolCallingChatClient("list_team_overdue_courses", PharmacyPage(pharmacy));
         await using var services = Services(model, teamCompliance: teamCompliance);
@@ -399,11 +418,12 @@ public class TalkToTheAssistantTests
         var cancellationToken = TestContext.Current.CancellationToken;
         AssistantCourseDto course = new(Guid.CreateVersion7(), "Kühlkette in der Apotheke");
         var courseCatalog = Substitute.For<ICourseCatalog>();
+        Result<PagedResult<AssistantCourseDto>> courses = new PagedResult<AssistantCourseDto>([course], 11, 2, 10);
         courseCatalog.ListCoursesAsync(
                 Arg.Is<Page>(page => page.Value == 2),
                 Arg.Is<PageSize>(pageSize => pageSize.Value == 10),
                 Arg.Any<CancellationToken>())
-            .Returns(Result<PagedResult<AssistantCourseDto>, ApiError>.Success(new([course], 11, 2, 10)));
+            .Returns(courses);
         using var caller = AgentCaller.SignedIn("developer", AgentCaller.Sending<ListCourses>());
         var model = new ToolCallingChatClient("list_courses", Paging(2, 10));
         await using var services = Services(model, courseCatalog: courseCatalog);
@@ -580,8 +600,7 @@ public class TalkToTheAssistantTests
             TalkToTheAssistant.Start(messages, state),
             cancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        var stream = result.Value.ShouldBeAssignableTo<IAsyncEnumerable<ChatResponseUpdate>>();
+        var stream = result.ShouldSucceed();
         List<ChatResponseUpdate> updates = [];
         await foreach (var update in stream.WithCancellation(cancellationToken))
         {

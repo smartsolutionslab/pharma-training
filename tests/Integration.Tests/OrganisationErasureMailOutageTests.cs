@@ -13,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// apart from the erasure (docs/adr/0036).
 /// </summary>
 [Collection(nameof(MailOutage))]
+[Trait("Module", "Organisation")]
 public class OrganisationErasureMailOutageTests(AspireFixture aspire)
 {
     private const string MailpitResource = "mailpit";

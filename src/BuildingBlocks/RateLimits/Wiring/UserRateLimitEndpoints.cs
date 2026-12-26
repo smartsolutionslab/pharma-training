@@ -33,14 +33,13 @@ public static class UserRateLimitEndpoints
             builder.AddEndpointFilterFactory((factoryContext, next) =>
             {
                 var services = factoryContext.ApplicationServices;
-                var registered = services.GetService<UserRateLimits>()?.Find(name) ?? Option<UserRateLimit>.None;
-                if (!registered.HasValue)
+                if (services.GetService<UserRateLimits>()?.Find(name) is not { } registered)
                 {
                     throw new InvalidOperationException($"The endpoint names the rate limit '{name}', which no module registered with AddUserRateLimit.");
                 }
 
                 var filter = filterOf(
-                    registered.Value,
+                    registered,
                     services.GetRequiredService<UserRateLimiter>(),
                     services.GetRequiredService<ILogger<UserRateLimitFilter>>());
                 return invocation => filter.InvokeAsync(invocation, next);

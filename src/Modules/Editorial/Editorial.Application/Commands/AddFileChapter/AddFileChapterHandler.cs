@@ -10,9 +10,9 @@ public sealed class AddFileChapterHandler(
     IEditorialUnitOfWork unitOfWork,
     IStoredBlobs blobs,
     IPdfTextExtractor extractor)
-    : ICommandHandler<AddFileChapter, Result<Guid, ApiError>>
+    : ICommandHandler<AddFileChapter, Result<Guid>>
 {
-    public async Task<Result<Guid, ApiError>> HandleAsync(
+    public async Task<Result<Guid>> HandleAsync(
         AddFileChapter command,
         CancellationToken cancellationToken)
     {
@@ -26,7 +26,7 @@ public sealed class AddFileChapterHandler(
             cancellationToken);
     }
 
-    private async Task<Result<Guid, ApiError>> AddAsync(
+    private async Task<Result<Guid>> AddAsync(
         CourseVersion version,
         AddFileChapter command,
         CancellationToken cancellationToken)
@@ -34,8 +34,7 @@ public sealed class AddFileChapterHandler(
         // The version is checked before the storage is asked: a version that takes no chapter, or a file another chapter
         // of it already holds, needs no look at a blob.
         var chapter = ChapterId.New();
-        var accepts = version.AcceptsFile(chapter, command.File);
-        if (accepts.IsFailure) return Failure(CourseVersionFailures.From(accepts.Error));
+        if (version.AcceptsFile(chapter, command.File).WithApiErrors() is ApiError refused) return refused;
 
         var accepted = await ChapterUploads.AcceptAsync(
             blobs,
@@ -43,26 +42,38 @@ public sealed class AddFileChapterHandler(
             command.Version,
             command.Kind,
             cancellationToken);
-        if (accepted.IsFailure) return Failure(accepted.Error);
+        return accepted switch
+        {
+            ApiError error => error,
+            StoredBlob file => await AddAcceptedAsync(version, command, chapter, file, cancellationToken),
+        };
+    }
+
+    private async Task<Result<Guid>> AddAcceptedAsync(
+        CourseVersion version,
+        AddFileChapter command,
+        ChapterId chapter,
+        StoredBlob file,
+        CancellationToken cancellationToken)
+    {
+        if (command.Kind != ChapterKind.Pdf) return Add(version, command, chapter, text: null);
 
         // A PDF's text is read now, from the file just accepted, and saved with the chapter (ADR 0008 D11).
-        PdfChapterText? text = null;
-        if (command.Kind == ChapterKind.Pdf)
+        return await PdfChapterTexts.ExtractAsync(blobs, extractor, file, cancellationToken) switch
         {
-            var extracted = await PdfChapterTexts.ExtractAsync(blobs, extractor, accepted.Value, cancellationToken);
-            if (extracted.IsFailure) return Failure(extracted.Error);
-
-            text = extracted.Value;
-        }
-
-        var changed = version.AddChapter(FileChapters.Of(
-            chapter,
-            command.Title,
-            command.File,
-            command.Duration,
-            text));
-        if (changed.IsFailure) return Failure(CourseVersionFailures.From(changed.Error));
-
-        return Success(changed.Value.Value);
+            ApiError error => error,
+            PdfChapterText text => Add(version, command, chapter, text),
+        };
     }
+
+    private static Result<Guid> Add(
+        CourseVersion version,
+        AddFileChapter command,
+        ChapterId chapter,
+        PdfChapterText? text) =>
+        version.AddChapter(FileChapters.Of(chapter, command.Title, command.File, command.Duration, text)) switch
+        {
+            DomainError refusal => CourseVersionFailures.From(refusal),
+            ChapterId added => added.Value,
+        };
 }

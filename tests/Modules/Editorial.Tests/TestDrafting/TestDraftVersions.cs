@@ -14,15 +14,15 @@ internal static class TestDraftVersions
         var version = Draft("Kurs-Unikat 4711");
         foreach (var title in titles)
         {
-            version.AddChapter(TextChapter(
+            (version.AddChapter(TextChapter(
                 ChapterId.New(),
                 title,
-                $"Inhalt von {title}: was in der Apotheke dazu gilt.")).IsSuccess.ShouldBeTrue();
+                $"Inhalt von {title}: was in der Apotheke dazu gilt.")) is ChapterId).ShouldBeTrue();
         }
 
-        version.SetBlueprint(
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(questions), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
         return version;
     }
 
@@ -45,20 +45,20 @@ internal static class TestDraftVersions
         var firstPdf = fileIds[1];
         var secondPdf = fileIds[0];
         var version = Draft("Kurs-Unikat 4711");
-        version.AddChapter(TextChapter(
+        (version.AddChapter(TextChapter(
             ChapterId.New(),
             "Händehygiene",
-            "Hände vor und nach der Rezeptur desinfizieren.")).IsSuccess.ShouldBeTrue();
-        version.AddChapter(VideoChapter(video, "Lehrvideo Händedesinfektion")).IsSuccess.ShouldBeTrue();
-        version.AddChapter(PdfChapter(firstPdf, "Merkblatt Hautschutz")).IsSuccess.ShouldBeTrue();
-        version.AddChapter(TextChapter(
+            "Hände vor und nach der Rezeptur desinfizieren.")) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(VideoChapter(video, "Lehrvideo Händedesinfektion")) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(PdfChapter(firstPdf, "Merkblatt Hautschutz")) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(TextChapter(
             ChapterId.New(),
             "Flächen",
-            "Rezepturtisch und Waage täglich desinfizieren.")).IsSuccess.ShouldBeTrue();
-        version.AddChapter(PdfChapter(secondPdf, "Merkblatt Flächendesinfektion")).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(
+            "Rezepturtisch und Waage täglich desinfizieren.")) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(PdfChapter(secondPdf, "Merkblatt Flächendesinfektion")) is ChapterId).ShouldBeTrue();
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(questions), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
         leftOutInOrder = [video, firstPdf, secondPdf];
         return version;
     }
@@ -146,13 +146,13 @@ internal static class TestDraftVersions
                 'V' => VideoChapter(id, $"Video {position}"),
                 _ => throw new System.Diagnostics.UnreachableException(layout),
             };
-            version.AddChapter(chapter).IsSuccess.ShouldBeTrue();
+            (version.AddChapter(chapter) is ChapterId).ShouldBeTrue();
             added.Add(id);
         }
 
-        version.SetBlueprint(
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(questions), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
         ids = added;
         return version;
     }
@@ -197,22 +197,22 @@ internal static class TestDraftVersions
     {
         var version = WithTextChapters(1, "Händehygiene");
         var chapter = TextChapterIds(version)[0];
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         return version;
     }
 
     private static CourseVersion TooLong()
     {
         var version = Draft();
-        version.AddChapter(TextChapter(
+        (version.AddChapter(TextChapter(
             ChapterId.New(),
             "A",
-            new string('a', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
-        version.AddChapter(TextChapter(
+            new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(TextChapter(
             ChapterId.New(),
             "B",
-            new string('b', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
+            new string('b', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
         return version;
     }
 }

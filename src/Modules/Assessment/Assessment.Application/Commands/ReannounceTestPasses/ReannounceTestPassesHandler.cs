@@ -26,11 +26,11 @@ public sealed class ReannounceTestPassesHandler(
     [FromKeyedServices(typeof(ReannounceTestPasses))] AnnouncementSweepSettings settings,
     TimeProvider time,
     ILogger<ReannounceTestPassesHandler> logger)
-    : ICommandHandler<ReannounceTestPasses, Result<Unit, ApiError>>
+    : ICommandHandler<ReannounceTestPasses, Result<Unit>>
 {
     private const string EventType = nameof(Domain.Examinations.Events.ExaminationPassed);
 
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         ReannounceTestPasses command,
         CancellationToken cancellationToken)
     {

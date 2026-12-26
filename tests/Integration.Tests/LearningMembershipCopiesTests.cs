@@ -9,6 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// only, once each, whatever order they arrive in and however often. Each test uses a person of its own, not a realm
 /// user, and reads Learning's tables directly, as <see cref="ComplianceLocalCopiesTests"/> does for Compliance.
 /// </summary>
+[Trait("Module", "Learning")]
 public class LearningMembershipCopiesTests(AspireFixture aspire)
 {
     private const string EndingsById = "select count(*) from learning.membership_endings where id = @id";

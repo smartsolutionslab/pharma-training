@@ -24,14 +24,11 @@ public sealed class DescriptionEndpoints : IEndpoint
             "/course-versions/{id:guid}/description",
             async (Guid id, EditorialDescriptionRequest request, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (id == Guid.Empty)
-                {
-                    return Result<Unit, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToNoContentHttpResult();
-                }
+                if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
 
                 if (!request.TryToCourseDescription(out var description))
                 {
-                    return Result<Unit, ApiError>.Failure(CourseVersionFailures.InvalidDescription()).ToNoContentHttpResult();
+                    return CourseVersionFailures.InvalidDescription().ToProblem();
                 }
 
                 return (await dispatcher.SendAsync(
