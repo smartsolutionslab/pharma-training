@@ -11,7 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Querie
 /// <summary>
 /// Lists the learner's active assignments in the pharmacy after checking that they are a member there (docs/adr/0003,
 /// docs/adr/0015). A learner has a handful of them, so they are resolved, ordered and paged in memory: each state is the
-/// assignment's own <see cref="Assignment.StateOn"/> on today's German day, and the version to open follows the running
+/// assignment's <see cref="AssignmentRecord.StateOn"/> on today's German day, and the version to open follows the running
 /// session (docs/adr/0028). The thumbnails of the page's rows are read in one query and a URL is signed only for a row
 /// whose course's latest version has one recorded (docs/adr/0051).
 /// </summary>
@@ -100,7 +100,7 @@ public sealed class ListMyAssignmentsHandler(
     }
 
     private static MyAssignment Row(
-        Assignment assignment,
+        AssignmentRecord assignment,
         CalendarDate today,
         Dictionary<CourseId, PublishedCourse> published,
         Dictionary<CourseId, LearningSessionStart?> running)

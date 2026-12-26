@@ -38,7 +38,7 @@ public sealed class ComplianceMatrix
     /// </summary>
     public static ComplianceMatrix Of(
         IReadOnlyCollection<CurrentMembership> members,
-        IReadOnlyCollection<Assignment> assignments,
+        IReadOnlyCollection<AssignmentRecord> assignments,
         IReadOnlyCollection<PublishedCourse> courses,
         IReadOnlyCollection<IssuedCertificate> certificates,
         CalendarDate today)
@@ -92,7 +92,7 @@ public sealed class ComplianceMatrix
     private static List<ComplianceMatrixCell> CellsOf(
         PersonId person,
         IReadOnlyList<PublishedCourse> columns,
-        ILookup<(PersonId Learner, CourseId Course), Assignment> byLearnerAndCourse,
+        ILookup<(PersonId Learner, CourseId Course), AssignmentRecord> byLearnerAndCourse,
         IReadOnlyDictionary<CertificateId, CourseVersionId> certifiedVersions,
         CalendarDate today)
     {

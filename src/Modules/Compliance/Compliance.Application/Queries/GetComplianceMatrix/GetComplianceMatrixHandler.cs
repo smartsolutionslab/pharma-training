@@ -7,8 +7,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Querie
 
 /// <summary>
 /// Builds the team matrix after checking the caller's capability (docs/adr/0003). A pharmacy has tens of members and
-/// courses, so its memberships and assignments are resolved in memory: each cell's state is the assignment's own
-/// <see cref="Assignment.StateOn"/> on today's German day, a domain rule no SQL projection repeats.
+/// courses, so its memberships and assignments, read without their history, are resolved in memory: each cell's state is
+/// <see cref="AssignmentRecord.StateOn"/> on today's German day, a domain rule no SQL projection repeats.
 /// </summary>
 public sealed class GetComplianceMatrixHandler(
     IMemberStore members,
