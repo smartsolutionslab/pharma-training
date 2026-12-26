@@ -15,8 +15,8 @@
 #   integration-shards=[1,2]                       one shard per 500 measured seconds, 1 to 4; [] when no class runs
 #   integration-selection=full|{"modules":...}     what plan and run take
 # A test source affected.sh lists that holds no test (a helper such as ErrorCodeCatalog.cs) selects the classes that use
-# it; one that no class uses selects every class. select fails, printing nothing on stdout, on a class without a trait:
-# no change could be known to need it.
+# it; one that no class uses selects every class. select fails, printing nothing on stdout, on a class without a trait,
+# or with one that names no module: no change could be known to need it.
 # Usage: bash .github/scripts/integration-shard.sh select <file with affected.sh's output>
 #        bash .github/scripts/integration-shard.sh plan <count> [<selection>]          (prints "<shard> <class>" lines)
 #        bash .github/scripts/integration-shard.sh run <shard> <count> <coverage directory> [<selection>]
@@ -152,7 +152,7 @@ output_of() {
 # which clears errexit.
 select_classes() {
   local affected="$1" scope backend modules classes doc_tests every_class
-  local names name traits untagged found mapped="" unplaced=false
+  local names name traits untagged unknown found mapped="" unplaced=false
   local selected="" selection=full count=0 weight=0 weighed="" seconds shards
   [ -f "$affected" ] || fail "no file $affected."
   scope="$(output_of scope "$affected")"
@@ -167,10 +167,16 @@ select_classes() {
     none | partial)
       case "$backend" in
         true)
-          traits="$(grep -HoE '^\[Trait\("(Module|Scope)", "[A-Za-z0-9]+"\)\]' "$sources"/*.cs \
-            | sed -E 's|^.*/([^/]+)\.cs:\[Trait\("([A-Za-z]+)", "([A-Za-z0-9]+)"\)\]$|\1 \2=\3|')" || traits=""
+          traits="$(grep -HoE '^\[Trait\("(Module|Scope)", "[^"]*"\)\]' "$sources"/*.cs \
+            | sed -E 's|^.*/([^/]+)\.cs:\[Trait\("([A-Za-z]+)", "([^"]*)"\)\]$|\1 \2=\3|')" || traits=""
           untagged="$(comm -23 <(sort -u <<<"$every_class") <(cut -d ' ' -f 1 <<<"$traits" | sort -u))"
           [ -z "$untagged" ] || fail "no trait says which change can alter $(tr '\n' ' ' <<<"$untagged")(AGENTS.md, CI scope)."
+          unknown="$(awk '
+            NR == FNR { known["Module=" $0]; next }
+            { trait = $0; sub(/^[^ ]+ /, "", trait) }
+            trait != "Module=All" && trait != "Scope=Platform" && !(trait in known)
+          ' <(find src/Modules -mindepth 1 -maxdepth 1 -type d | sed 's|.*/||') - <<<"$traits")"
+          [ -z "$unknown" ] || fail "no module of src/Modules, All or Platform is named by $(tr '\n' ';' <<<"$unknown") so no change would select it (AGENTS.md, CI scope)."
 
           names="$(jq -r '.[]' <<<"$modules")" || fail "modules is no JSON list: $modules"
           if [ -n "$names" ]; then

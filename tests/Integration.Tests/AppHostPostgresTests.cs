@@ -11,7 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// password in the Key Vault; a database per service, named after its module, and one for Keycloak. Its size and backups
 /// follow the environment: the smallest Burstable size for staging, the smallest General Purpose size for production.
 /// </summary>
-[Trait("Scope", "Platform")]
+[Trait("Module", "All")]
 public class AppHostPostgresTests
 {
     private const string ConnectionString = "ConnectionStrings__database";

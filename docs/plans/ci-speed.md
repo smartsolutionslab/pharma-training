@@ -134,8 +134,8 @@ and a path that makes the run full makes it full.
   - `[Trait("Module", "<Module>")]`, once per module whose change can alter what the class checks;
   - `[Trait("Module", "All")]` when any module's change can alter it: the OpenAPI document, paged lists, migrations
     and roles per module, the samples' absence;
-  - `[Trait("Scope", "Platform")]` when only shared code can alter it: the AppHost's model, the edge, the broker,
-    Keycloak and the scripts.
+  - `[Trait("Scope", "Platform")]` when only shared code can alter it: the broker, Keycloak and the scripts. Classes that read
+    every service from the AppHost's model are `All` (#842), since the AppHost lists `src/Services`.
 
   If unsure, use `All`.
 - **A test fails a class that carries none.** It lives in `Integration.Tests` beside `IntegrationShardsTests`.
