@@ -15,22 +15,29 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
     private readonly HashSet<ExhaustionNotice> notices = [];
 
     // The session's clock for the video pace (ADR 0024): its last recorded activity, moved only by what is stored.
-    private Timestamp lastRecordedAt = null!;
+    private Timestamp? lastRecordedAt;
+
+    // Set by SessionStarted, the first event of every session's stream; an empty session holds none until it is applied.
+    private PersonId? learner;
+    private CourseId? course;
+    private CourseVersionId? courseVersion;
 
     // Only loading creates an empty session, which its first event fills.
     private LearningSession()
     {
     }
 
-    public PersonId Learner { get; private set; } = null!;
+    public PersonId Learner => learner ?? throw NotStarted();
 
-    public CourseId Course { get; private set; } = null!;
+    public CourseId Course => course ?? throw NotStarted();
 
-    public CourseVersionId CourseVersion { get; private set; } = null!;
+    public CourseVersionId CourseVersion => courseVersion ?? throw NotStarted();
 
     public SessionStatus Status { get; private set; }
 
     public IReadOnlyCollection<ChapterId> CompletedChapters => completed;
+
+    private Timestamp LastRecordedAt => lastRecordedAt ?? throw NotStarted();
 
     /// <summary>
     /// Starts a session. "At most one unfinished session per learner and course version" spans streams:
@@ -78,33 +85,30 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
     public Result<Unit, RecordProgressError> RecordProgress(
         ChapterId chapter,
         ProgressPercent reported,
-        Option<VideoDuration> duration,
+        VideoDuration? duration,
         Timestamp now)
     {
         Ensure.That(chapter).IsNotNull();
         Ensure.That(reported).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        if (Status == SessionStatus.Finished) return Failure(LearningSessionErrors.FinishedAlready(Id));
+        if (Status == SessionStatus.Finished) return LearningSessionErrors.FinishedAlready(Id);
 
-        if (!chapters.TryGetValue(chapter, out var kind))
-        {
-            return Failure(LearningSessionErrors.ChapterNotInCourse(Id, chapter));
-        }
+        if (!chapters.TryGetValue(chapter, out var kind)) return LearningSessionErrors.ChapterNotInCourse(Id, chapter);
 
-        if (reported <= progress[chapter]) return Success(Unit.Value);
+        if (reported <= progress[chapter]) return Unit.Value;
 
         if (kind == ChapterKind.Video)
         {
             // Learning's copy refuses a video chapter without a duration, so its absence here is broken data.
-            if (!duration.HasValue)
+            if (duration is not { } durationValue)
             {
                 throw new InvalidOperationException($"Session {Id.Value} has no duration for its video chapter {chapter.Value}.");
             }
 
-            if (!VideoPace.Allows(progress[chapter], reported, duration.Value, lastRecordedAt, now))
+            if (!VideoPace.Allows(progress[chapter], reported, durationValue, LastRecordedAt, now))
             {
-                return Failure(LearningSessionErrors.ProgressTooFast(Id, chapter));
+                return LearningSessionErrors.ProgressTooFast(Id, chapter);
             }
         }
 
@@ -120,7 +124,7 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
             Raise(new ContentCompleted(Id, Learner, Course, CourseVersion, now));
         }
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>
@@ -142,17 +146,17 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
         if (Status == SessionStatus.Finished)
         {
             // A passed test outranks a late lock.
-            return Success(Unit.Value);
+            return Unit.Value;
         }
 
         if (notices.Contains(notice))
         {
             // This lock was delivered before.
-            return Success(Unit.Value);
+            return Unit.Value;
         }
 
         var outside = failedChapters.FirstOrDefault(chapter => !chapters.ContainsKey(chapter));
-        if (outside is not null) return Failure(LearningSessionErrors.FailedChapterNotInCourse(Id, outside));
+        if (outside is not null) return LearningSessionErrors.FailedChapterNotInCourse(Id, outside);
 
         var toReopen = failedChapters.Where(completed.Contains).Distinct().ToList();
         if (toReopen.Count > 0)
@@ -162,7 +166,7 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
 
         // Noted even when nothing reopens, so a redelivery never reopens what the learner completed meanwhile.
         Raise(new ExhaustionNoted(Id, notice, now));
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>The test was passed (TestPassed). Idempotent.</summary>
@@ -180,9 +184,9 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
     private void Apply(SessionStarted started)
     {
         Id = started.Session;
-        Learner = started.Learner;
-        Course = started.Course;
-        CourseVersion = started.CourseVersion;
+        learner = started.Learner;
+        course = started.Course;
+        courseVersion = started.CourseVersion;
         Status = SessionStatus.InProgress;
         lastRecordedAt = started.StartedAt;
 
@@ -229,7 +233,7 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
 
         // The pace never measures from an instant before one already recorded (ADR 0024): a reopening stamped by an
         // instance whose clock runs behind leaves the clock where the last progress put it.
-        if (reopened.ReopenedAt > lastRecordedAt)
+        if (reopened.ReopenedAt > LastRecordedAt)
         {
             lastRecordedAt = reopened.ReopenedAt;
         }
@@ -238,4 +242,7 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
     private void Apply(SessionFinished finished) => Status = SessionStatus.Finished;
 
     private void Apply(ExhaustionNoted noted) => notices.Add(noted.Notice);
+
+    private static InvalidOperationException NotStarted() =>
+        new("A learning session's stream begins with SessionStarted; this one was loaded without it.");
 }

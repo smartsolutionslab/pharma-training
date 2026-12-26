@@ -68,9 +68,9 @@ public class TestOutcomeOrderTests
                 new ReportProgress(session, sessions.Learner, sessions.Film, ProgressPercent.Complete),
                 TestContext.Current.CancellationToken);
 
-        reported.IsFailure.ShouldBeTrue("a progress report on a passed session was accepted");
-        reported.Error.Code.ShouldBe("learning.session-finished");
-        reported.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (reported is ApiError).ShouldBeTrue("a progress report on a passed session was accepted");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.session-finished");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Conflict);
         sessions.Stream(session).Count.ShouldBe(stored);
     }
 

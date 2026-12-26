@@ -64,14 +64,16 @@ public class ReannounceSessionStartsTests
 
         await Should.ThrowAsync<DatabaseUnavailable>(() => StartAsync(lostLearner));
 
-        sessions.Streams.Keys.ShouldBe([delivered.Value.Id], "the start whose commit failed stored its session");
-        sessions.Published.ShouldHaveSingleItem().ShouldBeOfType<LearningSessionStartedV1>().SessionId.ShouldBe(delivered.Value.Id);
+        sessions.Streams.Keys.ShouldBe(
+            [delivered.Value.ShouldBeOfType<LearningSessionStart>().Id],
+            "the start whose commit failed stored its session");
+        sessions.Published.ShouldHaveSingleItem().ShouldBeOfType<LearningSessionStartedV1>().SessionId.ShouldBe(delivered.Value.ShouldBeOfType<LearningSessionStart>().Id);
         announced.Committed.Select(marker => (marker.StreamId, marker.StreamVersion, marker.AnnouncedAt))
-            .ShouldBe([(delivered.Value.Id, 1L, Now)]);
+            .ShouldBe([(delivered.Value.ShouldBeOfType<LearningSessionStart>().Id, 1L, Now)]);
         time.Advance(TimeSpan.FromMinutes(3));
         var commits = sessions.Commits;
 
-        (await PassAsync(Settings())).IsSuccess.ShouldBeTrue();
+        ((await PassAsync(Settings())) is Unit).ShouldBeTrue();
 
         sessions.Published.Count.ShouldBe(1, "a pass announced a start whose marker is committed");
         sessions.Commits.ShouldBe(commits);
@@ -88,7 +90,7 @@ public class ReannounceSessionStartsTests
 
         var passed = await PassAsync(Settings());
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
 
         // The in-memory unit of work leaves the metadata to the real one, so the payloads compare as the mapping builds them.
         sessions.Published.ShouldBe([older.ToIntegrationEvent(), newer.ToIntegrationEvent()]);
@@ -145,7 +147,7 @@ public class ReannounceSessionStartsTests
 
         var passed = await PassAsync(Settings());
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         sessions.Published.ShouldBe([readable.ToIntegrationEvent()]);
         announced.Committed.ShouldHaveSingleItem().StreamId.ShouldBe(readable.Session.Value);
         var skipped = logger.Collector.GetSnapshot()
@@ -182,7 +184,7 @@ public class ReannounceSessionStartsTests
     {
         var passed = await PassAsync(Settings());
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         unannounced.Asked.ShouldHaveSingleItem();
         sessions.Published.ShouldBeEmpty();
         announced.Added.ShouldBeEmpty();
@@ -235,7 +237,7 @@ public class ReannounceSessionStartsTests
         return sessions.Streams[session.Id.Value].ShouldHaveSingleItem().ShouldBeOfType<SessionStarted>();
     }
 
-    private Task<Result<LearningSessionStart, ApiError>> StartAsync(PersonId learner) =>
+    private Task<Result<LearningSessionStart>> StartAsync(PersonId learner) =>
         new StartLearningSessionHandler(copies, memberships, sessions, sessions, sessions, announced, time)
             .HandleAsync(new StartLearningSession(learner, Version), TestContext.Current.CancellationToken);
 

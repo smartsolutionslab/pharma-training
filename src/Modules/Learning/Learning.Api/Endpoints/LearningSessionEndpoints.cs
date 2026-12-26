@@ -40,24 +40,41 @@ public sealed class LearningSessionEndpoints : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var learner = LearningCaller.PersonOf(user);
-        if (!learner.HasValue) return Refused(LearningSessionFailures.IdentityIncomplete());
+        if (LearningCaller.PersonOf(user) is not { } learner)
+        {
+            return LearningSessionFailures.IdentityIncomplete().ToProblem();
+        }
 
         // The empty Guid is no version Learning holds; it is not found like any other.
         if (request.CourseVersionId == Guid.Empty)
         {
-            return Refused(LearningSessionFailures.CourseVersionNotFound(request.CourseVersionId));
+            return LearningSessionFailures.CourseVersionNotFound(request.CourseVersionId).ToProblem();
         }
 
         var started = await dispatcher.SendAsync(
-            new StartLearningSession(learner.Value, request.ToCourseVersionId()),
+            new StartLearningSession(learner, request.ToCourseVersionId()),
             cancellationToken);
-        if (started.IsFailure) return Refused(started.Error);
+        return started switch
+        {
+            ApiError error => error.ToProblem(),
+            LearningSessionStart start => await ReadStartedAsync(start, learner.Value, dispatcher, cancellationToken),
+        };
+    }
 
-        return (await dispatcher.QueryAsync(
-            new GetLearningSession(started.Value.Id, learner.Value.Value),
-            cancellationToken))
-            .ToCreatedOrOkHttpResult(started.Value.Created, Location);
+    /// <summary>201 with the session's location when the call started it, 200 when it resumed one.</summary>
+    private static async Task<Results<Created<LearningSessionDto>, Ok<LearningSessionDto>, ProblemHttpResult>> ReadStartedAsync(
+        LearningSessionStart start,
+        Guid learner,
+        IDispatcher dispatcher,
+        CancellationToken cancellationToken)
+    {
+        var read = await dispatcher.QueryAsync(new GetLearningSession(start.Id, learner), cancellationToken);
+        return read switch
+        {
+            ApiError error => error.ToProblem(),
+            LearningSessionDto session when start.Created => TypedResults.Created(Location(session), session),
+            LearningSessionDto session => TypedResults.Ok(session),
+        };
     }
 
     private static async Task<Results<Ok<LearningSessionDto>, ProblemHttpResult>> ReadAsync(
@@ -66,14 +83,13 @@ public sealed class LearningSessionEndpoints : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var learner = LearningCaller.PersonOf(user);
-        if (!learner.HasValue)
+        if (LearningCaller.PersonOf(user) is not { } learner)
         {
-            return Result<LearningSessionDto, ApiError>.Failure(LearningSessionFailures.IdentityIncomplete()).ToHttpResult();
+            return LearningSessionFailures.IdentityIncomplete().ToProblem();
         }
 
         return (await dispatcher.QueryAsync(
-            new GetLearningSession(id, learner.Value.Value),
+            new GetLearningSession(id, learner.Value),
             cancellationToken)).ToHttpResult();
     }
 
@@ -84,17 +100,13 @@ public sealed class LearningSessionEndpoints : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var learner = LearningCaller.PersonOf(user);
-        if (!learner.HasValue)
+        if (LearningCaller.PersonOf(user) is not { } learner)
         {
-            return Result<LearningSessionDto, ApiError>.Failure(LearningSessionFailures.IdentityIncomplete()).ToHttpResult();
+            return LearningSessionFailures.IdentityIncomplete().ToProblem();
         }
 
         // The empty Guid is no session; it is not found like any other.
-        if (id == Guid.Empty)
-        {
-            return Result<LearningSessionDto, ApiError>.Failure(LearningSessionFailures.SessionNotFound(id)).ToHttpResult();
-        }
+        if (id == Guid.Empty) return LearningSessionFailures.SessionNotFound(id).ToProblem();
 
         // A missing percent is a failed precondition like one out of range: 400 invalid-argument, never a silent 0.
         Ensure.That(request.Percent.GetValueOrDefault(), "percent").Satisfies(
@@ -102,19 +114,16 @@ public sealed class LearningSessionEndpoints : IEndpoint
             "percent is required.");
         var report = new ReportProgress(
             id.ToLearningSessionId(),
-            learner.Value,
+            learner,
             request.ToChapterId(),
             request.ToProgressPercent());
         var reported = await dispatcher.SendAsync(report, cancellationToken);
-        if (reported.IsFailure) return Result<LearningSessionDto, ApiError>.Failure(reported.Error).ToHttpResult();
+        if (reported is ApiError error) return error.ToProblem();
 
         return (await dispatcher.QueryAsync(
-            new GetLearningSession(id, learner.Value.Value),
+            new GetLearningSession(id, learner.Value),
             cancellationToken)).ToHttpResult();
     }
-
-    private static Results<Created<LearningSessionDto>, Ok<LearningSessionDto>, ProblemHttpResult> Refused(ApiError error) =>
-        Result<LearningSessionDto, ApiError>.Failure(error).ToCreatedOrOkHttpResult(created: false, Location);
 
     private static string Location(LearningSessionDto session) => $"/learning/sessions/{session.Id}";
 }

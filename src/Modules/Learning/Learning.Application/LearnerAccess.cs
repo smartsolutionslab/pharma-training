@@ -10,7 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application;
 /// </summary>
 public static class LearnerAccess
 {
-    public static async Task<Result<Unit, ApiError>> RequireActiveMemberAsync(
+    public static async Task<Result<Unit>> RequireActiveMemberAsync(
         IMembershipCopies memberships,
         PersonId person,
         CancellationToken cancellationToken)
@@ -19,8 +19,8 @@ public static class LearnerAccess
         Ensure.That(person).IsNotNull();
 
         var held = await memberships.OfPersonAsync(person, cancellationToken);
-        if (!held.IsActive) return Failure(LearningSessionFailures.MembershipMissing());
+        if (!held.IsActive) return LearningSessionFailures.MembershipMissing();
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }

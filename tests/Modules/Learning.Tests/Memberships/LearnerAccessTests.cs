@@ -25,7 +25,7 @@ public class LearnerAccessTests
             Anna,
             TestContext.Current.CancellationToken);
 
-        access.IsSuccess.ShouldBeTrue();
+        (access is Unit).ShouldBeTrue();
         access.Value.ShouldBe(Unit.Value);
     }
 
@@ -39,11 +39,11 @@ public class LearnerAccessTests
             Anna,
             TestContext.Current.CancellationToken);
 
-        access.IsSuccess.ShouldBeFalse();
-        access.Error.ShouldBe(LearningSessionFailures.MembershipMissing());
-        access.Error.Code.ShouldBe("learning.membership-missing");
-        access.Error.Message.ShouldBe("You are not an active member of any pharmacy; a membership that just started may not have reached Learning yet.");
-        access.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        (access is ApiError).ShouldBeTrue();
+        access.Value.ShouldBeAssignableTo<ApiError>().ShouldBe(LearningSessionFailures.MembershipMissing());
+        access.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.membership-missing");
+        access.Value.ShouldBeAssignableTo<ApiError>().Message.ShouldBe("You are not an active member of any pharmacy; a membership that just started may not have reached Learning yet.");
+        access.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -58,9 +58,9 @@ public class LearnerAccessTests
             Anna,
             TestContext.Current.CancellationToken);
 
-        access.IsSuccess.ShouldBeFalse();
-        access.Error.Code.ShouldBe("learning.membership-missing");
-        access.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        (access is ApiError).ShouldBeTrue();
+        access.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.membership-missing");
+        access.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -76,6 +76,6 @@ public class LearnerAccessTests
             Anna,
             TestContext.Current.CancellationToken);
 
-        access.IsSuccess.ShouldBeTrue();
+        (access is Unit).ShouldBeTrue();
     }
 }

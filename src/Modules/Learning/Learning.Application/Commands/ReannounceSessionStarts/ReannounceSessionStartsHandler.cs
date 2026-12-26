@@ -39,7 +39,7 @@ public sealed class ReannounceSessionStartsHandler(
 
         var pass = new AnnouncementSweepPass(EventType, unitOfWork, announced.Mark, settings, time, logger);
         await pass.RunAsync(unannounced.FindAsync, AnnouncementOfAsync, cancellationToken);
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>The announcement of a stored session start: LearningSessionStartedV1, the start's own mapping.</summary>

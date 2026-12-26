@@ -8,4 +8,4 @@ public sealed record ReportProgress(
     LearningSessionId Session,
     PersonId Learner,
     ChapterId Chapter,
-    ProgressPercent Progress) : ICommand<Result<Unit, ApiError>>;
+    ProgressPercent Progress) : ICommand<Result<Unit>>;
