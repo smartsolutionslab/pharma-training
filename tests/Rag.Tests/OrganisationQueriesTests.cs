@@ -1,18 +1,24 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using SmartSolutionsLab.PharmaTraining.Integration.Tests;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Queries.ListMyPharmacies;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Queries.ListPharmacyInvitations;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Queries.ListPharmacyMembers;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure.Persistence;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests;
 
 namespace SmartSolutionsLab.PharmaTraining.Rag.Tests;
 
 /// <summary>
 /// Organisation's stores on the organisation service's own migrated database: every query that asks for a membership's
-/// person, name, address or expiry, and what each step of a membership's life leaves in its row (#701). Every test has
-/// a pharmacy and people of its own.
+/// person, name, address or expiry, and what each step of a membership's life leaves in its row (#701). The lists go
+/// through their handlers: what they answer is what the aggregates map to (#703).
+/// Every test has a pharmacy and people of its own.
 /// </summary>
 public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAsyncDisposable
 {
@@ -36,65 +42,146 @@ public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAs
     public async Task Active_members_are_listed_by_name_a_page_at_a_time()
     {
         var pharmacy = NewPharmacy();
-        AddMember(pharmacy, berta, "Berta Braun");
-        AddMember(pharmacy, anna, "Anna Arndt");
+        var bertas = AddMember(pharmacy, berta, "Berta Braun");
+        var annas = AddMember(pharmacy, anna, "Anna Arndt");
+        (pharmacy.ChangeMembership(bertas, JobFunction.Pka, MembershipRole.Manager) is Unit).ShouldBeTrue();
         Invite(pharmacy, AddressOf(PersonId.From(Guid.CreateVersion7())), Registered);
         await SaveAsync(pharmacy);
 
-        var first = await Pharmacies().ListActiveMembershipsAsync(pharmacy.Id, Page.First, Two, CancellationToken);
-        var second = await Pharmacies().ListActiveMembershipsAsync(pharmacy.Id, Second, Two, CancellationToken);
+        var first = await MembersAsync(pharmacy, Page.First);
+        var second = await MembersAsync(pharmacy, Second);
 
-        first.TotalCount.ShouldBe(3);
-        IReadOnlyList<PharmacyMemberDto> members = [.. first.Items.Concat(second.Items).Select(member => member.ToPharmacyMemberDto())];
+        (first.TotalCount, second.TotalCount).ShouldBe((3, 3));
+        first.Items.Count.ShouldBe(2);
+        IReadOnlyList<PharmacyMemberDto> members = [.. first.Items, .. second.Items];
         members.Select(member => (member.Name, member.PersonId, member.Since)).ShouldBe(
         [
             ("Anna Arndt", anna.Value, Registered.Value),
             ("Berta Braun", berta.Value, Registered.Value),
             ("Olaf Owner", founder.Value, Registered.Value),
         ]);
+        var founders = pharmacy.ActiveMembershipOf(founder).ShouldNotBeNull().Id;
+        IReadOnlyList<MembershipId> byName = [annas, bertas, founders];
+        members.ShouldBe(byName.Select(id => MembershipOf(pharmacy, id).ToPharmacyMemberDto()));
     }
 
     [Fact]
     public async Task Open_invitations_are_listed_by_expiry_a_page_at_a_time()
     {
         var pharmacy = NewPharmacy();
-        Invite(pharmacy, EmailAddress.From("third@example.org"), Registered.PlusDays(3));
-        Invite(pharmacy, EmailAddress.From("first@example.org"), Registered.PlusDays(1));
-        Invite(pharmacy, EmailAddress.From("second@example.org"), Registered.PlusDays(2));
+        var last = Invite(pharmacy, EmailAddress.From("third@example.org"), Registered.PlusDays(3));
+        var earliest = Invite(pharmacy, EmailAddress.From("first@example.org"), Registered.PlusDays(1));
+        var middle = Invite(pharmacy, EmailAddress.From("second@example.org"), Registered.PlusDays(2));
         await SaveAsync(pharmacy);
 
-        var first = await Pharmacies().ListInvitedMembershipsAsync(pharmacy.Id, Page.First, Two, CancellationToken);
-        var second = await Pharmacies().ListInvitedMembershipsAsync(pharmacy.Id, Second, Two, CancellationToken);
+        var first = await InvitationsAsync(pharmacy, Page.First);
+        var second = await InvitationsAsync(pharmacy, Second);
 
-        first.TotalCount.ShouldBe(3);
-        IReadOnlyList<PharmacyInvitationDto> invitations =
-            [.. first.Items.Concat(second.Items).Select(invitation => invitation.ToPharmacyInvitationDto())];
+        (first.TotalCount, second.TotalCount).ShouldBe((3, 3));
+        first.Items.Count.ShouldBe(2);
+        IReadOnlyList<PharmacyInvitationDto> invitations = [.. first.Items, .. second.Items];
         invitations.Select(invitation => (invitation.Email, invitation.ExpiresAt)).ShouldBe(
         [
             ("first@example.org", Registered.PlusDays(15).Value),
             ("second@example.org", Registered.PlusDays(16).Value),
             ("third@example.org", Registered.PlusDays(17).Value),
         ]);
+        IReadOnlyList<MembershipId> byExpiry = [earliest, middle, last];
+        invitations.ShouldBe(byExpiry.Select(id => MembershipOf(pharmacy, id).ToPharmacyInvitationDto()));
+    }
+
+    [Fact]
+    public async Task A_persons_pharmacies_are_listed_by_name_with_their_own_membership_in_each()
+    {
+        var cleo = NewPharmacy("Cleo-Apotheke");
+        AddMember(cleo, anna, "Anna Arndt");
+        AddMember(cleo, berta, "Berta Braun");
+        var adler = NewPharmacy("Adler-Apotheke");
+        var managing = AddMember(adler, anna, "Anna Arndt");
+        (adler.ChangeMembership(managing, JobFunction.Pharmacist, MembershipRole.Manager) is Unit).ShouldBeTrue();
+        var delta = NewPharmacy("Delta-Apotheke");
+        var former = AddMember(delta, anna, "Anna Arndt");
+        (delta.EndMembership(former, Registered.PlusDays(1)) is Unit).ShouldBeTrue();
+        AddMember(delta, anna, "Anna Arndt");
+        await SaveAsync(cleo, delta, adler);
+
+        var first = await PharmaciesOfAsync(anna, Page.First);
+        var second = await PharmaciesOfAsync(anna, Second);
+
+        first.Items.ShouldBe([AsSeenByAnna(adler), AsSeenByAnna(cleo)]);
+        second.Items.ShouldBe([AsSeenByAnna(delta)]);
+        first.Items.Select(pharmacy => pharmacy.CanManageMembers).ShouldBe([true, false]);
+        (first.TotalCount, second.TotalCount).ShouldBe((3, 3));
+
+        MyPharmacyDto AsSeenByAnna(Pharmacy pharmacy) =>
+            pharmacy.ToMyPharmacyDto(pharmacy.ActiveMembershipOf(anna).ShouldNotBeNull());
+    }
+
+    [Fact]
+    public async Task Only_a_manager_of_the_pharmacy_may_list_its_members_and_its_invitations()
+    {
+        var pharmacy = NewPharmacy();
+        AddMember(pharmacy, anna, "Anna Arndt");
+        var ended = AddMember(pharmacy, berta, "Berta Braun");
+        (pharmacy.ChangeMembership(ended, JobFunction.Pka, MembershipRole.Manager) is Unit).ShouldBeTrue();
+        (pharmacy.EndMembership(ended, Registered.PlusDays(1)) is Unit).ShouldBeTrue();
+        // Invited here and a manager elsewhere: an invitation holds no person, so here they are a stranger.
+        var invited = PersonId.From(Guid.CreateVersion7());
+        Invite(pharmacy, AddressOf(invited), Registered);
+        var elsewhere = NewPharmacy();
+        var managing = AddMember(elsewhere, invited, "Ida Illmann");
+        (elsewhere.ChangeMembership(managing, JobFunction.Pta, MembershipRole.Manager) is Unit).ShouldBeTrue();
+        await SaveAsync(pharmacy, elsewhere);
+        var outsider = PersonId.From(Guid.CreateVersion7());
+
+        await ShouldBeRefusedAsync(pharmacy.Id, anna, "organisation.capability-missing");
+        await ShouldBeRefusedAsync(pharmacy.Id, berta, "organisation.pharmacy-not-found");
+        await ShouldBeRefusedAsync(pharmacy.Id, invited, "organisation.pharmacy-not-found");
+        await ShouldBeRefusedAsync(pharmacy.Id, outsider, "organisation.pharmacy-not-found");
+        await ShouldBeRefusedAsync(PharmacyId.New(), founder, "organisation.pharmacy-not-found");
+    }
+
+    /// <summary>Rows the Domain never writes, as a hand edit leaves them: a list fails rather than showing a gap (#701).</summary>
+    [Fact]
+    public async Task A_membership_without_what_its_status_needs_fails_the_list_and_is_named()
+    {
+        var pharmacy = NewPharmacy();
+        var nameless = AddMember(pharmacy, anna, "Anna Arndt");
+        var endless = Invite(pharmacy, EmailAddress.From("invited@example.org"), Registered);
+        await SaveAsync(pharmacy);
+        await NewContext().Database.ExecuteSqlAsync(
+            $"""
+            UPDATE organisation.memberships SET name = NULL WHERE id = {nameless.Value};
+            UPDATE organisation.memberships SET invitation_expires_at = NULL WHERE id = {endless.Value};
+            """,
+            CancellationToken);
+
+        var members = await Should.ThrowAsync<UnreachableException>(() => MembersAsync(pharmacy, Page.First));
+        var invitations = await Should.ThrowAsync<UnreachableException>(() => InvitationsAsync(pharmacy, Page.First));
+
+        members.Message.ShouldBe($"Membership {nameless.Value} is Active but holds no Name.");
+        invitations.Message.ShouldBe($"Membership {endless.Value} is Invited but holds no InvitationExpiresAt.");
     }
 
     [Fact]
     public async Task A_person_finds_the_pharmacies_they_are_active_in_and_an_erasure_every_one_they_were_in()
     {
         var active = NewPharmacy();
-        AddMember(active, anna, "Anna Arndt");
+        var annas = AddMember(active, anna, "Anna Arndt");
         var left = NewPharmacy();
         (left.EndMembership(AddMember(left, anna, "Anna Arndt"), Registered.PlusDays(1)) is Unit).ShouldBeTrue();
         var strange = NewPharmacy();
         Invite(strange, AddressOf(anna), Registered);
         await SaveAsync(active, left, strange);
 
-        var listed = await Pharmacies().ListWithActiveMemberAsync(anna, Page.First, Two, CancellationToken);
+        var listed = await PharmaciesOfAsync(anna, Page.First);
         var loaded = await Pharmacies().LoadWithMemberAsync(anna, CancellationToken);
 
         listed.TotalCount.ShouldBe(1);
-        listed.Items.Select(pharmacy => pharmacy.Id).ShouldBe([active.Id]);
+        listed.Items.Select(pharmacy => pharmacy.Id).ShouldBe([active.Id.Value]);
         loaded.Select(pharmacy => pharmacy.Id).ShouldBe([active.Id, left.Id], ignoreOrder: true);
-        listed.Items[0].ActiveMembershipOf(anna).ShouldNotBeNull().ToPharmacyMemberDto().Name.ShouldBe("Anna Arndt");
+        listed.Items[0].MembershipId.ShouldBe(annas.Value);
+        MembershipOf(active, annas).ToPharmacyMemberDto().Name.ShouldBe("Anna Arndt");
     }
 
     [Fact]
@@ -202,10 +289,61 @@ public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAs
         return membership;
     }
 
-    private Pharmacy NewPharmacy() =>
+    private static Membership MembershipOf(
+        Pharmacy pharmacy,
+        MembershipId id) =>
+        pharmacy.Memberships.Single(membership => membership.Id == id);
+
+    /// <summary>Both lists refuse the person with the code.</summary>
+    private async Task ShouldBeRefusedAsync(
+        PharmacyId pharmacy,
+        PersonId by,
+        string code)
+    {
+        var members = new ListPharmacyMembers(pharmacy, by, Page.First, Two);
+        var invitations = new ListPharmacyInvitations(pharmacy, by, Page.First, Two);
+
+        var membersHandler = new ListPharmacyMembersHandler(Pharmacies());
+        var invitationsHandler = new ListPharmacyInvitationsHandler(Pharmacies());
+
+        var listed = await membersHandler.HandleAsync(members, CancellationToken);
+        var invited = await invitationsHandler.HandleAsync(invitations, CancellationToken);
+
+        listed.ShouldBeRefused().Code.ShouldBe(code);
+        invited.ShouldBeRefused().Code.ShouldBe(code);
+    }
+
+    private async Task<PagedResult<PharmacyMemberDto>> MembersAsync(
+        Pharmacy pharmacy,
+        Page page)
+    {
+        var query = new ListPharmacyMembers(pharmacy.Id, founder, page, Two);
+        var handler = new ListPharmacyMembersHandler(Pharmacies());
+        return (await handler.HandleAsync(query, CancellationToken)).ShouldSucceed();
+    }
+
+    private async Task<PagedResult<PharmacyInvitationDto>> InvitationsAsync(
+        Pharmacy pharmacy,
+        Page page)
+    {
+        var query = new ListPharmacyInvitations(pharmacy.Id, founder, page, Two);
+        var handler = new ListPharmacyInvitationsHandler(Pharmacies());
+        return (await handler.HandleAsync(query, CancellationToken)).ShouldSucceed();
+    }
+
+    private async Task<PagedResult<MyPharmacyDto>> PharmaciesOfAsync(
+        PersonId person,
+        Page page)
+    {
+        var query = new ListMyPharmacies(person, page, Two);
+        var handler = new ListMyPharmaciesHandler(Pharmacies());
+        return (await handler.HandleAsync(query, CancellationToken)).ShouldSucceed();
+    }
+
+    private Pharmacy NewPharmacy(string name = "Stadt-Apotheke") =>
         Pharmacy.Register(
             PharmacyId.New(),
-            PharmacyName.From("Stadt-Apotheke"),
+            PharmacyName.From(name),
             MembershipId.New(),
             founder,
             DisplayName.From("Olaf Owner"),
