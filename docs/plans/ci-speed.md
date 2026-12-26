@@ -141,6 +141,8 @@ and a path that makes the run full makes it full.
 - **A test fails a class that carries none.** It lives in `Integration.Tests` beside `IntegrationShardsTests`.
 - **Selecting and sharding.** `integration-shard.sh` takes the selection and lists the matching classes through the
   test host (`-list classes` with trait filters). It then balances shards over those classes, by the existing weights.
+  As built in #784 (ADR 0066), the `changes` job has no build, so its `select` command reads the traits in the sources
+  and a test holds them against the test host; a full run keeps its three shards.
 
 ### 4.4 End-to-end specs declare their modules
 
@@ -191,7 +193,7 @@ All are lane `infra`. P1 to P3 depend on no upstream issue and can start at once
 | # | Change | Depends on |
 | --- | --- | --- |
 | P1 | The `changes` job and `affected.sh` under the name and path F1 gives them (U6), with its table test. `unit`, `integration` and `web-image` take their scope; `backend` passes for a job that was not needed. The label `ci:full`. An ADR records D1 to D3. Done: #794, ADR 0066. | |
-| P2 | Traits on every integration test class, the test that fails a class without one, selection and the shard count in `integration-shard.sh` and the `integration` matrix (section 4.3). The integration classes of every `doc-tests` entry are selected too. | P1 |
+| P2 | Traits on every integration test class, the test that fails a class without one, selection and the shard count in `integration-shard.sh` and the `integration` matrix (section 4.3). The integration classes of every `doc-tests` entry are selected too. Built in #784, ADR 0066. | P1 |
 | P3 | `publish` only when the published model can change, both environments in one job. Done: #793. | |
 | P4 | Take F2 and F3 byte-identical (ADR ahead of the generator); `unit` runs only the affected test projects, side by side, with the gate per module and the format check per changed file. The test project of every `doc-tests` entry runs too; `Integration.Tests` never runs in `unit`. | P1, F2, F3 |
 | P5 | Take F1's gating of `frontend` and `e2e`, and F4, byte-identical. Tag every end-to-end spec. Measure 3 and 4 Playwright workers, and keep the faster one that stays green on three full runs. | P1, F1, F4 |

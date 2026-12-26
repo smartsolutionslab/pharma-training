@@ -3,7 +3,8 @@
 **Status:** Accepted (#782). `.github/scripts/affected.sh` is built here ahead of the generator, under the name and path
 smartsolutionslab/software-fabric#980 gives it (U6 of [docs/plans/fabric-alignment.md](../plans/fabric-alignment.md)).
 The release that carries software-fabric#980 replaces it, and this ADR's job wiring with it. Amended for #838: a pull
-request against another branch than the default one runs everything.
+request against another branch than the default one runs everything. Amended for #784: the integration tests run the
+classes a change needs; their traits have the names software-fabric#984 proposes, ahead of the generator.
 
 ## Context
 
@@ -122,6 +123,36 @@ doc-tests=["tests/Architecture.Tests/Rules/ReadmeRule.cs"]
 files a test reads, control characters and spaces in a path, names that start with `-`, bad arguments) and runs the
 script on a merge made as GitHub makes a pull request's merge ref.
 
+### The integration test classes a change needs (#784)
+
+- **Every class of `Integration.Tests` says which change can alter what it checks**, in a trait:
+  `[Trait("Module", "<Module>")]`, once per module whose change can alter it, the modules whose events it waits for
+  included; `[Trait("Module", "All")]` when any module's change can; or `[Trait("Scope", "Platform")]` when only shared
+  code can. In doubt, `All`. An event the test publishes itself counts for the module that consumes it, not for the one
+  that would have sent it: `src/Contracts` is shared, so a change to the event runs everything.
+  `IntegrationClassTraitsTests` fails a class that carries none, or names no module, and names the class.
+- **`integration-shard.sh select <affected.sh's output>` makes the selection** in the `changes` job:
+  - the classes of each of `modules` and, with any module, the `All` classes;
+  - `integration-classes`, whatever their trait, and alone when no module changed;
+  - each `doc-tests` entry under `tests/Integration.Tests/`: a class itself, or, for a helper that holds no test
+    (`ErrorCodeCatalog.cs`), every class that uses it, through other helpers too. One that no class uses is unknown, and
+    selects every class.
+
+  `Platform` classes run otherwise only in a full run, which selects every class, traits or not. `backend=false`, or a
+  change that reaches only other test projects, selects none, and `integration` is skipped.
+- **`select` reads the traits in the sources,** because `changes` has no build and a build would cost it minutes. `plan`
+  and `run` ask the test host (`-list classes` with trait filters). `IntegrationShardsTests` holds the two against each
+  other and against the assembly for every module. A class without a trait fails `select`, and with it `backend`: a run
+  that skipped it in silence would be wrong.
+- **One shard per 500 measured seconds** of the selected classes (`shard-weights.txt`), one to four: one for each module
+  but Organisation, two for Organisation, and three for a full run, whose plan is the one it had before. `changes` puts
+  them out as `integration-shards`, which the matrix reads.
+- **In a full run the last shard still runs whatever the others do not,** so a class the plan cannot see runs. With a
+  selection every shard names its own classes, the last one too.
+- **The outputs of `affected.sh` stay as they are.** `select` prints three more lines: `integration=true|false`,
+  `integration-shards=[1,2]` and `integration-selection=full|{"modules":["Learning"],"classes":[]}`. On stderr it names
+  every class it selects, with its seconds.
+
 ### The jobs
 
 - **`changes` runs first.** On a pull request it runs `affected.sh HEAD^1`: actions/checkout checks out the merge ref,
@@ -153,19 +184,24 @@ script on a merge made as GitHub makes a pull request's merge ref.
   triggers on `labeled`: with `cancel-in-progress`, adding any other label would cancel the running CI. To ask for a
   full run, add the label, then **Re-run all jobs** or push again; **Re-run failed jobs** reuses a succeeded `changes`
   job's outputs.
-- **`unit` and `integration` need `changes` and run only when `backend` is `true`.**
+- **`unit` and `integration` need `changes`.** `unit` runs only when `backend` is `true`, `integration` only when
+  `integration` is.
 - **`web-image` needs `changes` and always runs, but builds the image only when `web` is `true`.** Its first step, with
   no `if:`, fails unless `web` is exactly `true` or `false`, so an empty or odd output cannot skip the build and pass;
   the next says that nothing is built, on `false` only. `frontend` is generated and fails unless `web-image` succeeded,
   so skipping `web-image` as a job would fail every pull request that does not reach the web app.
 - **`backend`, the check to read, needs `changes`, `unit` and `integration`, and runs `always()`.** Its first step fails
-  unless `changes` succeeded; with `backend=true`, unless both test jobs succeeded; with `backend=false`, if either was
-  cancelled or failed (skipped or succeeded passes). Its coverage gate runs only when `backend=true`, since it needs the
-  test jobs' reports. `BackendFailsWithoutAScope` keeps this shape: a skipped required check counts as passed, so a
-  scope that could not be computed must fail `backend` rather than skip it. The step that reads `needs.changes.result`
-  has no `if:`, or exactly `always()`, and does not continue on error: under any other condition (`always() && …`
-  included), a failed or skipped `changes` could skip that step, and a step that continues on error cannot fail the
-  job; either way `backend` would pass.
+  unless `changes` succeeded; with `backend=true`, unless `unit` succeeded; with `backend=false`, if either test job was
+  cancelled or failed (skipped or succeeded passes). With `integration=true` it fails unless `integration` succeeded and
+  the matrix had shards. With `integration=false` it fails if `integration` was not skipped, or if the scope is full or
+  holds a module, a changed integration test class or an integration test that reads a changed file: it reads those from
+  `affected.sh`'s own outputs, so a selection that wrongly came out empty does not pass. A later step fails unless every
+  planned shard left its coverage report, so a matrix shorter than the plan does not pass either. Its coverage gate runs
+  only when `backend=true`, since it needs the test jobs' reports. `BackendFailsWithoutAScope` keeps this shape: a
+  skipped required check counts as passed, so a scope that could not be computed must fail `backend` rather than skip
+  it. The step that reads `needs.changes.result` has no `if:`, or exactly `always()`, and does not continue on error:
+  under any other condition (`always() && …` included), a failed or skipped `changes` could skip that step, and a step
+  that continues on error cannot fail the job; either way `backend` would pass.
 - **Fail-closed.** A failed label read, a failure of the script or any other failure fails `changes`. `unit` and
   `integration` are then skipped, `backend` fails, `web-image` is skipped and `frontend` fails. A `web` output other
   than `true` or `false` fails `web-image`, and with it `frontend`.
@@ -180,8 +216,11 @@ script on a merge made as GitHub makes a pull request's merge ref.
 - `unit` and `integration` start about 20 seconds later, after `changes`.
 - A stacked pull request runs every job on every push, a document-only one too, until it is retargeted to `main` and
   pushed to again.
-- Until #784 and #785 select tests, a partial run with `backend=true` (a `README.md` change included, through its
-  readers) still runs every unit test project and all three integration shards.
+- Until #785 selects them, a partial run with `backend=true` (a `README.md` change included, through its readers) still
+  runs every unit test project. The coverage gate over every module therefore holds with fewer integration classes: the
+  unit tests alone keep each module above its thresholds (measured for #784).
+- A new integration test class needs a trait, and one that comes to depend on another module needs that module's too.
+  Nothing finds a missing second module but review; the break shows in the full run on `main`.
 - **A file name quoted in a test counts, which errs towards running more.** A test that writes a file's whole name in
   quotes makes every change to that file run the test's job, even if it only mentions the name in a message: the quote
   rule cannot tell a read from a mention between quotes. The match is by file name alone, so a test that reads one file
@@ -195,17 +234,20 @@ script on a merge made as GitHub makes a pull request's merge ref.
 - `.claude/**` counts as full under row 10. A narrower row is possible later.
 - A red nightly run notifies whoever last edited the `cron` line, as GitHub does for scheduled workflows.
 - A new kind of path stays full until it has a row in `affected.sh` and a case in `AffectedScopeTests`.
-- What stays for later issues: integration selection and the shard count from `modules` and `integration-classes`
-  (#784); `unit` running only the affected test projects, side by side, with the coverage gate per module and the
-  format check per changed file (#785, after software-fabric#981 and software-fabric#982); `frontend` and `e2e` by
-  scope and tagged specs (#786, after software-fabric#980 and software-fabric#983); `publish` only when the published
-  model can change (#783); and measuring the result (#787).
+- What stays for later issues: `unit` running only the affected test projects, side by side, with the coverage gate per
+  module and the format check per changed file (#785, after software-fabric#981 and software-fabric#982); `frontend` and
+  `e2e` by scope and tagged specs (#786, after software-fabric#980 and software-fabric#983); `publish` only when the
+  published model can change (#783); and measuring the result (#787).
 
 ## Alternatives considered
 
 - **Reading the project graph instead of path prefixes:** the project files use globs and link shared source
   (`src/Modules/*/*.*/*.csproj`, `../../src/Host/**/*.cs`), which a script would have to evaluate as MSBuild does.
   Prefixes are predictable, and a table test checks every row.
+- **Building in `changes` to ask the test host for the classes:** the build takes minutes, and every run would wait for
+  it. Reading one attribute line per class takes a second, and a test holds it to the host's answer.
+- **Four shards in a full run:** the plan estimated it, but #784 keeps the full run as it was. #787 measures and may
+  change the seconds per shard.
 - **Diffing against `origin/<base>` or the event's `base.sha`:** see `changes` above.
 - **Running the pull request's own `affected.sh`:** a pull request that breaks the script, or changes a row, would
   decide its own scope with it, and could run less than it needs.
