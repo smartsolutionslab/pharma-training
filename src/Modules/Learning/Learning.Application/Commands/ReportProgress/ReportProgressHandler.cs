@@ -16,9 +16,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Commands
 /// processed while an ending is still on its way may land, the window ADR 0017 accepts, as for starting a session.
 /// For an active member another person's session is not found, like an unknown one. A report that adds nothing stores
 /// nothing. The session's events are committed together with the ContentCompletedV1 its ContentCompleted, raised once per
-/// cycle, is announced as, and with the announced completion's marker (#277), so the module's announcement sweep
-/// (ReannounceContentCompletions, docs/adr/0016) never announces it again. A report that lost the append race to another one answers
-/// learning.session-changed and publishes nothing; the server does not retry it. A video report faster than playback,
+/// cycle, is announced as, and with the announced completion's marker (#277), so the sweep of a release before #732,
+/// beside this one or after a rollback, never announces it again (docs/adr/0016). A report that lost the append race
+/// to another one answers learning.session-changed and publishes nothing; the server does not retry it. A video report faster than playback,
 /// judged against the duration in Learning's copy of the session's version, answers learning.progress-too-fast and
 /// stores nothing (ADR 0024).
 /// </summary>
@@ -68,7 +68,8 @@ public sealed class ReportProgressHandler(
         // announces nothing.
         await store.SaveAsync(session, cancellationToken);
 
-        // Each announcement and its marker are committed with the event they announce, so the sweep never announces it again.
+        // Each announcement and its marker are committed with the event they announce, so the sweep of an
+        // earlier release never announces it again.
         foreach (var (content, streamVersion) in completed)
         {
             await unitOfWork.PublishAsync(content.ToIntegrationEvent());

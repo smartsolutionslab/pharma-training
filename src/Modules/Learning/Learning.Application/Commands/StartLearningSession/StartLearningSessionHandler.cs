@@ -17,8 +17,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Commands
 /// retired just before its retirement was stored still starts: that session began before the retirement, and no lock
 /// is taken against it.
 /// A created session is committed together with its LearningSessionStartedV1 and the marker of its stored SessionStarted
-/// (the session's own stream, version 1; #679, docs/adr/0016), so the module's announcement sweep of starts
-/// (ReannounceSessionStarts) never announces it again. A resume announces nothing, and the losing concurrent start's
+/// (the session's own stream, version 1; #679, docs/adr/0016), so the sweep of a release before #732, beside
+/// this one or after a rollback, never announces it again. A resume announces nothing, and the losing concurrent start's
 /// commit is refused with its announcement.
 /// </summary>
 public sealed class StartLearningSessionHandler(
@@ -68,7 +68,8 @@ public sealed class StartLearningSessionHandler(
             .Single();
         await store.SaveAsync(session, cancellationToken);
 
-        // The announcement and its marker are committed with the start itself, so a sweep never announces it again.
+        // The announcement and its marker are committed with the start itself, so the sweep of an earlier
+        // release never announces it again.
         await unitOfWork.PublishAsync(started.ToIntegrationEvent());
         announced.Add(new AnnouncedEvent { StreamId = session.Id.Value, StreamVersion = streamVersion, AnnouncedAt = now });
         await unitOfWork.CommitAsync(cancellationToken);

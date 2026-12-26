@@ -8,8 +8,8 @@ using SmartSolutionsLab.PharmaTraining.Modules.Learning.Infrastructure.Persisten
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Infrastructure;
 
 /// <summary>
-/// The markers of the stored events Learning announced (#277), in their own table; the module's unit of work commits
-/// what is added in the transaction of its events and announcements.
+/// The markers of the stored events Learning announced (#277), in their own table, for the sweeps of a release before
+/// #732; the module's unit of work commits what is added in the transaction of its events and announcements.
 /// </summary>
 public sealed class AnnouncedEvents([FromKeyedServices(typeof(ILearningEventStore))] MartenStagedEvents staged) : IAnnouncedEvents
 {
