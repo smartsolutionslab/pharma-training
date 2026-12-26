@@ -204,7 +204,7 @@ public class CourseVersionFailuresTests
     }
 
     [Theory]
-    [InlineData(nameof(TooFewOptions), "editorial.too-few-options")]
+    [InlineData(nameof(TooFewAnswers), "editorial.too-few-options")]
     [InlineData(nameof(SingleChoiceNeedsOneCorrect), "editorial.single-choice-one-correct")]
     [InlineData(nameof(MultipleChoiceNeedsACorrect), "editorial.multiple-choice-a-correct")]
     public void A_question_whose_content_breaks_a_rule_of_its_shape_cannot_be_processed(
@@ -264,7 +264,7 @@ public class CourseVersionFailuresTests
             QuestionCount.From(3)),
         nameof(QuestionNotApproved) => CourseVersionErrors.QuestionNotApproved(Version, QuestionId.New()),
         nameof(FourEyesRequired) => CourseVersionErrors.FourEyesRequired(Version),
-        nameof(TooFewOptions) => CourseVersionErrors.TooFewOptions(QuestionId.New()),
+        nameof(TooFewAnswers) => CourseVersionErrors.TooFewAnswers(QuestionId.New()),
         nameof(SingleChoiceNeedsOneCorrect) => CourseVersionErrors.SingleChoiceNeedsOneCorrect(QuestionId.New()),
         nameof(MultipleChoiceNeedsACorrect) => CourseVersionErrors.MultipleChoiceNeedsACorrect(QuestionId.New()),
         _ => throw new System.Diagnostics.UnreachableException($"No rule of the version is named {rule}."),

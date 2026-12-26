@@ -38,6 +38,6 @@
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)build/guards/BannedSymbols.txt" />
   </ItemGroup>
   <ItemGroup Condition="'$(MSBuildProjectName)' != 'Kernel' And '$(MSBuildProjectName)' != 'AppHost'">
-    <Using Include="SmartSolutionsLab.PharmaTraining.Kernel.Outcome" Static="true" />
+    <Using Include="SmartSolutionsLab.PharmaTraining.Kernel.ResultTransition" Static="true" />
   </ItemGroup>
 </Project>

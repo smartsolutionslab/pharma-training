@@ -23,20 +23,20 @@ public class ListPharmacyMembersTests
         TestPharmacies.AddMember(pharmacy, Ben, MembershipRole.Employee, name: "Ben Baker");
         pharmacy.Stored(store);
 
-        var listed = await Handler(store).HandleAsync(
-            new ListPharmacyMembers(
-                pharmacy.Id,
-                Owner,
-                PageOf(2),
-                PageSizeOf(2)), TestContext.Current.CancellationToken);
+        var listPharmacyMembers = new ListPharmacyMembers(
+            pharmacy.Id,
+            Owner,
+            PageOf(2),
+            PageSizeOf(2));
+        var listed = await Handler(store).HandleAsync(listPharmacyMembers, TestContext.Current.CancellationToken);
 
-        listed.IsSuccess.ShouldBeTrue();
-        listed.Value.Items.Select(member => member.Name).ShouldBe(["Cleo Clerk", "Olaf Owner"]);
-        listed.Value.Items.Select(member => member.MembershipId)
+        (listed is PagedResult<PharmacyMemberDto>).ShouldBeTrue();
+        listed.ShouldSucceed().Items.Select(member => member.Name).ShouldBe(["Cleo Clerk", "Olaf Owner"]);
+        listed.ShouldSucceed().Items.Select(member => member.MembershipId)
             .ShouldBe([cleo.Value, TestPharmacies.FounderOf(pharmacy).Value]);
-        listed.Value.TotalCount.ShouldBe(4);
-        listed.Value.Page.ShouldBe(2);
-        listed.Value.PageSize.ShouldBe(2);
+        listed.ShouldSucceed().TotalCount.ShouldBe(4);
+        listed.ShouldSucceed().Page.ShouldBe(2);
+        listed.ShouldSucceed().PageSize.ShouldBe(2);
     }
 
     [Fact]
@@ -47,15 +47,16 @@ public class ListPharmacyMembersTests
         var anna = TestPharmacies.AddMember(pharmacy, Anna, MembershipRole.Employee, name: "Anna Berger");
         pharmacy.Stored(store);
 
-        var listed = await Handler(store).HandleAsync(
-            new ListPharmacyMembers(
-                pharmacy.Id,
-                Owner,
-                Page.First,
-                PageSize.Default), TestContext.Current.CancellationToken);
+        var listPharmacyMembers = new ListPharmacyMembers(
+            pharmacy.Id,
+            Owner,
+            Page.First,
+            PageSize.Default);
+        var listed = await Handler(store).HandleAsync(listPharmacyMembers, TestContext.Current.CancellationToken);
 
-        listed.IsSuccess.ShouldBeTrue();
-        listed.Value.Items.ShouldBe([
+        (listed is PagedResult<PharmacyMemberDto>).ShouldBeTrue();
+        IReadOnlyList<PharmacyMemberDto> expected =
+        [
             new PharmacyMemberDto(
                 anna.Value,
                 Anna.Value,
@@ -70,7 +71,8 @@ public class ListPharmacyMembersTests
                 OrganisationJobFunction.Pharmacist,
                 OrganisationMembershipRole.Manager,
                 TestPharmacies.RegisteredAt.Value),
-        ]);
+        ];
+        listed.ShouldSucceed().Items.ShouldBe(expected);
     }
 
     [Fact]
@@ -80,23 +82,23 @@ public class ListPharmacyMembersTests
         var pharmacy = TestPharmacies.Register(Owner);
         var anna = TestPharmacies.AddMember(pharmacy, Anna, MembershipRole.Employee, name: "Anna Berger");
         var ben = TestPharmacies.AddMember(pharmacy, Ben, MembershipRole.Employee, name: "Ben Baker");
-        pharmacy.EndMembership(ben, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        (pharmacy.EndMembership(ben, TestPharmacies.RegisteredAt.PlusDays(1)) is Unit).ShouldBeTrue();
         TestPharmacies.Invite(pharmacy, "invited@example.org");
         var revoked = TestPharmacies.Invite(pharmacy, "revoked@example.org");
-        pharmacy.RevokeInvitation(revoked).IsSuccess.ShouldBeTrue();
+        (pharmacy.RevokeInvitation(revoked) is Unit).ShouldBeTrue();
         pharmacy.Stored(store);
 
-        var listed = await Handler(store).HandleAsync(
-            new ListPharmacyMembers(
-                pharmacy.Id,
-                Owner,
-                Page.First,
-                PageSize.Default), TestContext.Current.CancellationToken);
+        var listPharmacyMembers = new ListPharmacyMembers(
+            pharmacy.Id,
+            Owner,
+            Page.First,
+            PageSize.Default);
+        var listed = await Handler(store).HandleAsync(listPharmacyMembers, TestContext.Current.CancellationToken);
 
-        listed.IsSuccess.ShouldBeTrue();
-        listed.Value.Items.Select(member => member.MembershipId)
+        (listed is PagedResult<PharmacyMemberDto>).ShouldBeTrue();
+        listed.ShouldSucceed().Items.Select(member => member.MembershipId)
             .ShouldBe([anna.Value, TestPharmacies.FounderOf(pharmacy).Value]);
-        listed.Value.TotalCount.ShouldBe(2);
+        listed.ShouldSucceed().TotalCount.ShouldBe(2);
     }
 
     [Fact]
@@ -107,16 +109,16 @@ public class ListPharmacyMembersTests
         TestPharmacies.AddMember(pharmacy, Anna, MembershipRole.Employee);
         pharmacy.Stored(store);
 
-        var refused = await Handler(store).HandleAsync(
-            new ListPharmacyMembers(
-                pharmacy.Id,
-                Anna,
-                Page.First,
-                PageSize.Default), TestContext.Current.CancellationToken);
+        var listPharmacyMembers = new ListPharmacyMembers(
+            pharmacy.Id,
+            Anna,
+            Page.First,
+            PageSize.Default);
+        var refused = await Handler(store).HandleAsync(listPharmacyMembers, TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse();
-        refused.Error.Code.ShouldBe("organisation.capability-missing");
-        refused.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        (refused is ApiError).ShouldBeTrue();
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.capability-missing");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -125,44 +127,45 @@ public class ListPharmacyMembersTests
         var store = new InMemoryPharmacyStore();
         var pharmacy = TestPharmacies.Register(Owner);
         var ben = TestPharmacies.AddMember(pharmacy, Ben, MembershipRole.Manager);
-        pharmacy.EndMembership(ben, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        (pharmacy.EndMembership(ben, TestPharmacies.RegisteredAt.PlusDays(1)) is Unit).ShouldBeTrue();
         pharmacy.Stored(store);
         var handler = Handler(store);
 
-        var stranger = await handler.HandleAsync(
-            new ListPharmacyMembers(
-                pharmacy.Id,
-                PersonId.From(Guid.CreateVersion7()),
-                Page.First,
-                PageSize.Default), TestContext.Current.CancellationToken);
-        var ended = await handler.HandleAsync(
-            new ListPharmacyMembers(
-                pharmacy.Id,
-                Ben,
-                Page.First,
-                PageSize.Default), TestContext.Current.CancellationToken);
+        var listPharmacyMembers = new ListPharmacyMembers(
+            pharmacy.Id,
+            PersonId.From(Guid.CreateVersion7()),
+            Page.First,
+            PageSize.Default);
+        var stranger = await handler.HandleAsync(listPharmacyMembers, TestContext.Current.CancellationToken);
+        var query = new ListPharmacyMembers(
+            pharmacy.Id,
+            Ben,
+            Page.First,
+            PageSize.Default);
+        var ended = await handler.HandleAsync(query, TestContext.Current.CancellationToken);
 
-        stranger.IsSuccess.ShouldBeFalse();
-        stranger.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        stranger.Error.Status.ShouldBe(HttpStatusCode.NotFound);
-        ended.IsSuccess.ShouldBeFalse();
-        ended.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        ended.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        (stranger is ApiError).ShouldBeTrue();
+        stranger.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        stranger.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
+        (ended is ApiError).ShouldBeTrue();
+        ended.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        ended.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
     public async Task An_unknown_pharmacy_is_not_found()
     {
+        var listPharmacyMembers = new ListPharmacyMembers(
+            PharmacyId.New(),
+            Owner,
+            Page.First,
+            PageSize.Default);
         var refused = await Handler(new InMemoryPharmacyStore()).HandleAsync(
-            new ListPharmacyMembers(
-                PharmacyId.New(),
-                Owner,
-                Page.First,
-                PageSize.Default), TestContext.Current.CancellationToken);
+            listPharmacyMembers, TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse();
-        refused.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        refused.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        (refused is ApiError).ShouldBeTrue();
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     private static ListPharmacyMembersHandler Handler(InMemoryPharmacyStore store) => new(store);

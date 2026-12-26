@@ -26,14 +26,14 @@ public class RecordErasureAccountDeletedTests
     public async Task An_account_that_is_gone_records_the_keycloak_step_at_now_and_forgets_the_person()
     {
         var erasure = LeftOpen();
-        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.None);
+        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns((Account?)null);
         time.Advance(TimeSpan.FromHours(3));
 
         var recorded = await Handler().HandleAsync(
             new RecordErasureAccountDeleted(erasure.Id),
             TestContext.Current.CancellationToken);
 
-        recorded.IsSuccess.ShouldBeTrue();
+        (recorded is Unit).ShouldBeTrue();
         erasure.Steps.Single(step => step.Module == ErasureModule.Keycloak).CompletedAt.ShouldBe(Timestamp.From(Start.AddHours(3)));
         erasure.Person.ShouldBeNull("recording the account's step forgets the person (#539)");
         store.Commits.ShouldBe(1);
@@ -44,15 +44,15 @@ public class RecordErasureAccountDeletedTests
     public async Task An_account_that_still_exists_is_refused_with_its_own_code_and_records_nothing()
     {
         var erasure = LeftOpen();
-        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(StaffAccount()));
+        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(StaffAccount());
 
         var refused = await Handler().HandleAsync(
             new RecordErasureAccountDeleted(erasure.Id),
             TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue();
-        refused.Error.Code.ShouldBe("organisation.erasure-account-exists");
-        refused.Error.Status.ShouldBe(System.Net.HttpStatusCode.Conflict);
+        (refused is ApiError).ShouldBeTrue();
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.erasure-account-exists");
+        refused.ShouldBeRefused().Status.ShouldBe(System.Net.HttpStatusCode.Conflict);
         erasure.HasCompleted(ErasureModule.Keycloak).ShouldBeFalse();
         erasure.Person.ShouldBe(person, "the person stays held while their account can still sign in");
         store.Commits.ShouldBe(0);
@@ -69,7 +69,7 @@ public class RecordErasureAccountDeletedTests
             new RecordErasureAccountDeleted(erasure.Id),
             TestContext.Current.CancellationToken);
 
-        recorded.IsSuccess.ShouldBeTrue();
+        (recorded is Unit).ShouldBeTrue();
         erasure.Steps.Single(step => step.Module == ErasureModule.Keycloak).CompletedAt.ShouldBe(Timestamp.From(Start));
         store.Commits.ShouldBe(0);
         await accounts.DidNotReceiveWithAnyArgs().FindAsync(default!, TestContext.Current.CancellationToken);
@@ -84,8 +84,8 @@ public class RecordErasureAccountDeletedTests
             new RecordErasureAccountDeleted(unknown),
             TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue();
-        refused.Error.ShouldBe(ErasureFailures.NotFound(unknown.Value));
+        (refused is ApiError).ShouldBeTrue();
+        refused.ShouldBeRefused().ShouldBe(ErasureFailures.NotFound(unknown.Value));
         store.Commits.ShouldBe(0);
     }
 
@@ -104,9 +104,9 @@ public class RecordErasureAccountDeletedTests
             new RecordErasureAccountDeleted(erasure.Id),
             TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue();
-        refused.Error.Code.ShouldBe("organisation.erasure-person-unknown");
-        refused.Error.Status.ShouldBe(System.Net.HttpStatusCode.Conflict);
+        (refused is ApiError).ShouldBeTrue();
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.erasure-person-unknown");
+        refused.ShouldBeRefused().Status.ShouldBe(System.Net.HttpStatusCode.Conflict);
         erasure.HasCompleted(ErasureModule.Keycloak).ShouldBeFalse();
         store.Commits.ShouldBe(0);
         await accounts.DidNotReceiveWithAnyArgs().FindAsync(default!, TestContext.Current.CancellationToken);
@@ -122,15 +122,15 @@ public class RecordErasureAccountDeletedTests
     {
         var erasure = Erasure.Request(ErasureId.New(), person, Support, Timestamp.From(Start));
         store.StoredErasures.Add(erasure);
-        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.None);
+        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns((Account?)null);
 
         var refused = await Handler().HandleAsync(
             new RecordErasureAccountDeleted(erasure.Id),
             TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue();
-        refused.Error.Code.ShouldBe("organisation.erasure-confirmation-pending");
-        refused.Error.Status.ShouldBe(System.Net.HttpStatusCode.Conflict);
+        (refused is ApiError).ShouldBeTrue();
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.erasure-confirmation-pending");
+        refused.ShouldBeRefused().Status.ShouldBe(System.Net.HttpStatusCode.Conflict);
         erasure.HasCompleted(ErasureModule.Keycloak).ShouldBeFalse();
         erasure.Person.ShouldBe(person);
         store.Commits.ShouldBe(0);
@@ -141,19 +141,19 @@ public class RecordErasureAccountDeletedTests
     public async Task A_save_that_lost_a_race_answers_concurrent_save()
     {
         var erasure = LeftOpen();
-        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.None);
+        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns((Account?)null);
         store.LoseNextCommit();
 
         var refused = await Handler().HandleAsync(
             new RecordErasureAccountDeleted(erasure.Id),
             TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue();
-        refused.Error.Code.ShouldBe("organisation.concurrent-save");
+        (refused is ApiError).ShouldBeTrue();
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.concurrent-save");
     }
 
     private static Account StaffAccount() => new(
-        Option<EmailAddress>.Some(EmailAddress.From("staff@example.org")),
+        EmailAddress.From("staff@example.org"),
         IsServiceAccount: false,
         HoldsStaffRole: true);
 

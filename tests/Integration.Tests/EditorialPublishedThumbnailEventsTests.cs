@@ -13,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// declared both exchanges, which no queue was bound to before.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialPublishedThumbnailEventsTests(AspireFixture aspire)
 {
     private const string CourseVersionPublishedV3Exchange = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV3";

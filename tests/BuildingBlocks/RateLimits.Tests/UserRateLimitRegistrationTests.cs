@@ -18,9 +18,8 @@ public class UserRateLimitRegistrationTests
 
         using var provider = services.BuildServiceProvider();
         var found = provider.GetRequiredService<UserRateLimits>().Find("test.ask");
-        found.HasValue.ShouldBeTrue();
-        found.Value.ShouldBeSameAs(limit);
-        provider.GetRequiredService<UserRateLimits>().Find("test.other").HasValue.ShouldBeFalse();
+        found.ShouldBeSameAs(limit);
+        provider.GetRequiredService<UserRateLimits>().Find("test.other").ShouldBeNull();
     }
 
     [Fact]
@@ -46,8 +45,33 @@ public class UserRateLimitRegistrationTests
         services.Count(service => service.ServiceType == typeof(UserRateLimits)).ShouldBe(1);
         using var provider = services.BuildServiceProvider();
         var limits = provider.GetRequiredService<UserRateLimits>();
-        limits.Find("test.ask").HasValue.ShouldBeTrue();
-        limits.Find("test.draft").HasValue.ShouldBeTrue();
+        limits.Find("test.ask").ShouldNotBeNull();
+        limits.Find("test.draft").ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void Several_limits_register_in_one_call_and_return_the_collection_to_chain_on()
+    {
+        var services = new ServiceCollection();
+
+        var returned = services.AddUserRateLimits([Limit("test.ask"), Limit("test.draft")]);
+
+        returned.ShouldBeSameAs(services);
+        services.Count(service => service.ServiceType == typeof(UserRateLimiter)).ShouldBe(1);
+        using var provider = services.BuildServiceProvider();
+        var limits = provider.GetRequiredService<UserRateLimits>();
+        limits.Find("test.ask").ShouldNotBeNull();
+        limits.Find("test.draft").ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void A_name_given_twice_in_one_call_stops_the_host_naming_it()
+    {
+        var services = new ServiceCollection();
+
+        var twice = () => services.AddUserRateLimits([Limit("test.ask"), Limit("test.ask")]);
+
+        Should.Throw<InvalidOperationException>(twice).Message.ShouldContain("test.ask");
     }
 
     private static UserRateLimit Limit(string name) =>

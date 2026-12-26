@@ -9,19 +9,17 @@ namespace SmartSolutionsLab.PharmaTraining.Agents.Tests;
 /// </summary>
 public sealed class AskAboutWordsHandler(
     IChatClient model,
-    IDispatcher dispatcher) : IQueryHandler<AskAboutWords, Result<string, ApiError>>
+    IDispatcher dispatcher) : IQueryHandler<AskAboutWords, Result<string>>
 {
-    public async Task<Result<string, ApiError>> HandleAsync(
+    public async Task<Result<string>> HandleAsync(
         AskAboutWords query,
         CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        var response = await WordsAgent.Create(
-            model,
-            dispatcher).RunAsync(
+        var response = await WordsAgent.Create(model, dispatcher).RunAsync(
             query.Question,
             cancellationToken: cancellationToken);
-        return Success(response.Text);
+        return response.Text;
     }
 }

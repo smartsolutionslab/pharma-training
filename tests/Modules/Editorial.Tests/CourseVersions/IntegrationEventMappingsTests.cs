@@ -122,11 +122,12 @@ public class IntegrationEventMappingsTests
         var released = version.ToChapterFileReleasesV1(readUrls).ShouldHaveSingleItem();
 
         released.CourseVersionId.ShouldBe(version.Id.Value);
-        released.Files.ShouldBe(
+        IReadOnlyList<ReleasedChapterFileV1> expected =
         [
             new ReleasedChapterFileV1(pdf.Value, ChapterKindV1.Pdf, pdfUrl.Url, pdfUrl.ExpiresAt),
             new ReleasedChapterFileV1(video.Value, ChapterKindV1.Video, videoUrl.Url, videoUrl.ExpiresAt),
-        ]);
+        ];
+        released.Files.ShouldBe(expected);
     }
 
     [Fact]
@@ -195,7 +196,7 @@ public class IntegrationEventMappingsTests
         Should.Throw<GuardException>(() => version.ToChapterFileReleasesV1(onlyThePdf));
     }
 
-    /// <summary>#547: the content document holds the chapters exactly as V1 and V2 carry them, in order, with their text.</summary>
+    /// <summary>#547: the content document holds the chapters exactly as V1 carries them, in order, with their text.</summary>
     [Fact]
     public void The_content_document_holds_every_chapter_in_order_with_its_text_kind_duration_and_file()
     {
@@ -211,25 +212,26 @@ public class IntegrationEventMappingsTests
         content.Chapters.Select(chapter => chapter.VideoDurationSeconds).ShouldBe([null, null, 754]);
         content.Chapters.Select(chapter => chapter.Text).ShouldBe(["# Grundlagen", null, null]);
         content.Chapters.Select(chapter => chapter.File).ShouldBe([null, "courses/kuehlkette/merkblatt.pdf", "courses/kuehlkette/praxis.mp4"]);
-        content.Chapters.ShouldBe(version.ToCourseVersionPublishedV2().Chapters);
+        content.Chapters.ShouldBe(version.ToCourseVersionPublishedV1().Chapters);
     }
 
-    /// <summary>#547: V3 is V2 without its chapters, plus the claim check it is given.</summary>
+    /// <summary>#547: V3 is V1 without its chapters, plus the description and the claim check it is given.</summary>
     [Fact]
-    public void V3_carries_v2s_fields_and_the_given_claim_check()
+    public void V3_carries_v1s_fields_the_description_and_the_given_claim_check()
     {
         var version = PublishedWithEveryKind(out _, out _, out _);
+        var uri = new Uri($"https://blobs.example/editorial-blobs/course-versions/{version.Id.Value:D}/published/content-{new string('a', 64)}.json?sp=r&sig=content");
         var release = new ContentReleaseV1(
             new string('a', 64),
-            new Uri($"https://blobs.example/editorial-blobs/course-versions/{version.Id.Value:D}/published/content-{new string('a', 64)}.json?sp=r&sig=content"),
+            uri,
             new DateTimeOffset(2027, 3, 1, 9, 15, 0, TimeSpan.Zero));
-        var second = version.ToCourseVersionPublishedV2();
+        var first = version.ToCourseVersionPublishedV1();
 
         var announced = version.ToCourseVersionPublishedV3(release);
 
-        announced.CourseId.ShouldBe(second.CourseId);
-        announced.CourseVersionId.ShouldBe(second.CourseVersionId);
-        announced.VersionNumber.ShouldBe(second.VersionNumber);
+        announced.CourseId.ShouldBe(first.CourseId);
+        announced.CourseVersionId.ShouldBe(first.CourseVersionId);
+        announced.VersionNumber.ShouldBe(first.VersionNumber);
         announced.Title.ShouldBe("Kühlkette 2027");
         announced.ValidityMonths.ShouldBe(24);
         announced.Description.ShouldBe(CourseVersionBuilder.DefaultDescription.Value);
@@ -288,9 +290,10 @@ public class IntegrationEventMappingsTests
     public void Test_definition_v2_carries_v1s_fields_and_the_given_claim_check()
     {
         var version = PublishedWithEveryKind(out _, out _, out _);
+        var uri = new Uri($"https://blobs.example/editorial-blobs/course-versions/{version.Id.Value:D}/published/test-definition-{new string('d', 64)}.json?sp=r&sig=test");
         var release = new ContentReleaseV1(
             new string('d', 64),
-            new Uri($"https://blobs.example/editorial-blobs/course-versions/{version.Id.Value:D}/published/test-definition-{new string('d', 64)}.json?sp=r&sig=test"),
+            uri,
             new DateTimeOffset(2027, 3, 1, 9, 15, 0, TimeSpan.Zero));
         var first = version.ToTestDefinitionPublishedV1();
 
@@ -347,21 +350,21 @@ public class IntegrationEventMappingsTests
             CourseId.New(),
             CourseTitle.From("Kühlkette 2027"),
             Author);
-        version.AddChapter(Chapter.OfText(
+        (version.AddChapter(Chapter.OfText(
             ChapterId.New(),
             ChapterTitle.From("Grundlagen"),
-            MarkdownText.From("# Grundlagen"))).IsSuccess.ShouldBeTrue();
+            MarkdownText.From("# Grundlagen"))) is ChapterId).ShouldBeTrue();
         pdfs = [];
         for (var index = 0; index < count; index++)
         {
             var pdf = ChapterId.New();
             pdfs.Add(pdf);
-            version.AddChapter(Chapter.OfPdf(
+            (version.AddChapter(Chapter.OfPdf(
                 pdf,
                 ChapterTitle.From($"Merkblatt {index + 1}"),
                 BlobReference.From($"course-versions/{version.Id.Value:D}/{pdf.Value:D}.pdf"),
                 PdfTextExtraction.NoText,
-                null)).IsSuccess.ShouldBeTrue();
+                null)) is ChapterId).ShouldBeTrue();
         }
 
         return version;
@@ -389,24 +392,24 @@ public class IntegrationEventMappingsTests
         text = ChapterId.New();
         pdf = ChapterId.New();
         video = ChapterId.New();
-        version.AddChapter(Chapter.OfText(
+        (version.AddChapter(Chapter.OfText(
             text,
             ChapterTitle.From("Grundlagen"),
-            MarkdownText.From("# Grundlagen"))).IsSuccess.ShouldBeTrue();
-        version.AddChapter(Chapter.OfPdf(
+            MarkdownText.From("# Grundlagen"))) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Merkblatt"),
             BlobReference.From("courses/kuehlkette/merkblatt.pdf"),
             PdfTextExtraction.NoText,
-            null)).IsSuccess.ShouldBeTrue();
-        version.AddChapter(Chapter.OfVideo(
+            null)) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(Chapter.OfVideo(
             video,
             ChapterTitle.From("Praxis"),
             BlobReference.From("courses/kuehlkette/praxis.mp4"),
-            VideoDuration.From(754))).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(
+            VideoDuration.From(754))) is ChapterId).ShouldBeTrue();
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(2), ScorePercent.From(70), RecurrenceInterval.From(24)),
-            Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
 
         var temperature = version.AddQuestion(
             QuestionId.New(),
@@ -416,7 +419,7 @@ public class IntegrationEventMappingsTests
                 QuestionType.SingleChoice,
                 ("2 bis 8 °C", true),
                 ("12 bis 15 °C", false)),
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
         var chain = version.AddQuestion(
             QuestionId.New(),
             Drafted(
@@ -426,12 +429,12 @@ public class IntegrationEventMappingsTests
                 ("Lieferung", true),
                 ("Lagerung", true),
                 ("Verkaufsraum", false)),
-            AnswerOptionId.New).Value;
-        version.ApproveQuestion(temperature, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.ApproveQuestion(chain, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
-        version.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
+            AnswerOptionId.New).ShouldSucceed();
+        (version.ApproveQuestion(temperature, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.ApproveQuestion(chain, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
+        (version.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
         return version;
     }
 

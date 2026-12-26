@@ -1,5 +1,5 @@
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
-import { cleanup, render, screen, within } from '@testing-library/vue';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/vue';
 import userEvent from '@testing-library/user-event';
 import { createPinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -185,7 +185,13 @@ describe.each(languages)('in %s', (language) => {
     const container = await renderPage();
     await userEvent.type(screen.getByRole('textbox', { name: t('agents.message') }), 'Was ist offen?');
     await userEvent.click(screen.getByRole('button', { name: t('agents.send') }));
-    expect(await screen.findByText(/vier Schulungen offen/)).toBeInTheDocument();
+    // Finished: the answer is announced to a screen reader, which puts its words on the page a second time.
+    const answer = 'Ihnen sind vier Schulungen offen; Hygiene in der Apotheke ist überfällig.';
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(t('agents.answered', { agent: 'assistant', answer })),
+    );
+    const messages = screen.getByRole('list', { name: t('agents.messages') });
+    expect(within(messages).getByText(answer)).toBeInTheDocument();
 
     expect(await axe(container)).toHaveNoViolations();
   });

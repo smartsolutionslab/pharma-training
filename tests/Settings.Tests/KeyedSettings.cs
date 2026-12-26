@@ -1,0 +1,7 @@
+namespace SmartSolutionsLab.PharmaTraining.Settings.Tests;
+
+/// <summary>Limits keyed by whole numbers, which the binder reads in the current culture.</summary>
+public sealed class KeyedSettings
+{
+    public Dictionary<int, int> Limits { get; set; } = [];
+}

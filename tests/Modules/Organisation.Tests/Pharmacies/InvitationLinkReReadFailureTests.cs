@@ -71,9 +71,17 @@ public class InvitationLinkReReadFailureTests
         Pharmacy pharmacy,
         MembershipId membership) => new(membership.Value, pharmacy.Id.Value);
 
-    private static FrontendLinks Links() => new(new ConfigurationBuilder()
-        .AddInMemoryCollection([new KeyValuePair<string, string?>("Frontend:BaseUrl", "https://app.example")])
-        .Build());
+    private static FrontendLinks Links()
+    {
+        IEnumerable<KeyValuePair<string, string?>> initialData =
+        [
+            new KeyValuePair<string, string?>("Frontend:BaseUrl", "https://app.example"),
+        ];
+
+        return new(new ConfigurationBuilder()
+            .AddInMemoryCollection(initialData)
+            .Build());
+    }
 
     private (Pharmacy Pharmacy, MembershipId Membership) Invited()
     {

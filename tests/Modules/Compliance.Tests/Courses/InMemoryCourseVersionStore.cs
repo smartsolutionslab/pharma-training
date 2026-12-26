@@ -32,13 +32,13 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IComplia
         CancellationToken cancellationToken) =>
         Task.FromResult(Versions.Any(stored => stored.Id == version));
 
-    public Task<Option<CourseVersionId>> FindByNumberAsync(
+    public Task<CourseVersionId?> FindByNumberAsync(
         CourseId course,
         VersionNumber number,
         CancellationToken cancellationToken) =>
         Task.FromResult(Versions.FirstOrDefault(stored => stored.Course == course && stored.Number == number) is { } version
-            ? Option<CourseVersionId>.Some(version.Id)
-            : Option<CourseVersionId>.None);
+            ? version.Id
+            : null);
 
     public void Add(CourseVersion version) => addedVersions.Add(version);
 
@@ -49,7 +49,7 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IComplia
 
     public void Add(CourseVersionRetirement retirement) => addedRetirements.Add(retirement);
 
-    public Task<Option<PublishedCourse>> FindCourseAsync(
+    public Task<PublishedCourse?> FindCourseAsync(
         CourseId course,
         CancellationToken cancellationToken)
     {
@@ -65,10 +65,9 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IComplia
         List<PublishedCourse> found = [];
         foreach (var course in courses)
         {
-            var published = await FindCourseAsync(course, cancellationToken);
-            if (published.HasValue)
+            if (await FindCourseAsync(course, cancellationToken) is { } published)
             {
-                found.Add(published.Value);
+                found.Add(published);
             }
         }
 

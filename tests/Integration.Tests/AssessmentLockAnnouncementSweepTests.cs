@@ -7,17 +7,17 @@ using static SmartSolutionsLab.PharmaTraining.Integration.Tests.AssessmentDataba
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>
-/// A failure and a lock that Assessment stored but whose announcement died after the append (#307) are announced by its
-/// sweeps of failures and locks, once each: the submit's outbox commit is killed in the running application (a trigger
-/// on <c>announced_events</c> that refuses the markers of one examination, so the commit that carries the markers and the
-/// envelopes rolls back after the append landed), and the learner would otherwise stay locked without anyone hearing of
-/// it. The sweeps announce each event with its marker in the same commit, so a later pass finds the marker and announces
-/// nothing again: Learning, which notes each lock by its EventIdentifier (docs/adr/0025), and Compliance hear of it once.
+/// A lock that Assessment stored without its announcement (#307), as a revision from before fabric 0.12.0 could leave
+/// it, is announced by its sweep of locks, once: the learner would otherwise stay locked without anyone hearing of it.
+/// The failure stored with it stays unannounced, since nothing consumes one (#709). A submit itself no longer leaves
+/// such a gap (#676): its events, markers and envelopes commit in one transaction, which a trigger on
+/// <c>announced_events</c> kills here in the running application. The sweep announces the lock with its marker in the
+/// same commit, so a later pass finds the marker and announces nothing again: Learning, which notes each lock by its
+/// EventIdentifier (docs/adr/0025), and Compliance hear of it once.
 /// </summary>
+[Trait("Module", "Assessment")]
 public class AssessmentLockAnnouncementSweepTests(AspireFixture aspire)
 {
-    private const string FailedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Assessment.TestFailedV1";
-
     private const string ExhaustedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Assessment.AttemptsExhaustedV1";
 
     /// <summary>How long a test watches for a second announcement after the first: several passes of every sweep.</summary>
@@ -26,35 +26,68 @@ public class AssessmentLockAnnouncementSweepTests(AspireFixture aspire)
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
 
     [Fact]
-    public async Task A_lock_whose_announcement_died_after_the_append_is_announced_once_by_the_sweeps()
+    public async Task A_submit_whose_announcement_is_refused_stores_nothing_and_a_second_submit_announces_it()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await aspire.CreateHostClientAsync("employee-a");
+        var opened = await OpenExaminationAsync(aspire, client, cancellationToken);
+        await AttemptAsync(client, opened, Wrong, cancellationToken);
+        await AttemptAsync(client, opened, Wrong, cancellationToken);
+        await StartAndAnswerAsync(client, opened, Wrong, cancellationToken);
+        var before = await EventTypesAsync(aspire, opened.ExaminationId, cancellationToken);
+
+        await using (await KilledAnnouncementsAsync(opened.ExaminationId, cancellationToken))
+        {
+            using var killed = await SubmitAsync(client, opened.ExaminationId, cancellationToken);
+            killed.StatusCode.ShouldBe(
+                HttpStatusCode.InternalServerError,
+                await killed.Content.ReadAsStringAsync(cancellationToken));
+        }
+
+        (await EventTypesAsync(aspire, opened.ExaminationId, cancellationToken)).ShouldBe(before);
+
+        using var submitted = await SubmitAsync(client, opened.ExaminationId, cancellationToken);
+        submitted.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            await submitted.Content.ReadAsStringAsync(cancellationToken));
+        (await EventTypesAsync(
+            aspire,
+            opened.ExaminationId,
+            cancellationToken))[^2..].ShouldBe(["attempt_submitted", "examination_exhausted"]);
+        var exhaustedVersion = await StoredVersionAsync(
+            aspire,
+            opened.ExaminationId,
+            "examination_exhausted",
+            cancellationToken);
+        (await CountAnnouncedAsync(aspire, opened.ExaminationId, exhaustedVersion - 1, cancellationToken)).ShouldBe(1);
+        (await CountAnnouncedAsync(aspire, opened.ExaminationId, exhaustedVersion, cancellationToken)).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_lock_stored_without_its_announcement_is_announced_once_by_the_sweep()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("employee-a");
         await using var connection = await Broker.ConnectAsync(aspire, cancellationToken);
 
-        // Nothing consumes TestFailedV1, so its exchange exists only once Assessment first sent to it.
-        var warmUp = await OpenExaminationAsync(aspire, client, cancellationToken);
-        await AttemptAsync(client, warmUp, Wrong, cancellationToken);
-        await Broker.WaitForExchangeAsync(connection, FailedExchange, cancellationToken);
         await Broker.WaitForExchangeAsync(connection, ExhaustedExchange, cancellationToken);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
-        var failedQueue = await Broker.BindQueueAsync(channel, FailedExchange, cancellationToken);
         var exhaustedQueue = await Broker.BindQueueAsync(channel, ExhaustedExchange, cancellationToken);
 
         var opened = await OpenExaminationAsync(aspire, client, cancellationToken);
         var session = opened.Completed.SessionId;
-        var first = await AttemptAsync(client, opened, Wrong, cancellationToken);
-        var second = await AttemptAsync(client, opened, Wrong, cancellationToken);
+        await AttemptAsync(client, opened, Wrong, cancellationToken);
+        await AttemptAsync(client, opened, Wrong, cancellationToken);
         var third = await StartAndAnswerAsync(client, opened, Wrong, cancellationToken);
 
-        // The append lands; the commit of the announcements and their markers is refused, so nothing is announced.
-        await using (await KilledAnnouncementsAsync(opened.ExaminationId, cancellationToken))
-        {
-            using var submitted = await SubmitAsync(client, opened.ExaminationId, cancellationToken);
-            submitted.StatusCode.ShouldBe(
-                HttpStatusCode.InternalServerError,
-                await submitted.Content.ReadAsStringAsync(cancellationToken));
-        }
+        // The events of the last submit, stored without their markers and announcements.
+        await PlantLockAsync(
+            aspire,
+            opened.ExaminationId,
+            opened.Completed,
+            third,
+            [.. opened.Definition.Questions.Select(question => question.ChapterId).Distinct()],
+            cancellationToken);
 
         (await EventTypesAsync(
             aspire,
@@ -70,22 +103,13 @@ public class AssessmentLockAnnouncementSweepTests(AspireFixture aspire)
             aspire,
             opened.ExaminationId,
             failedVersion,
-            cancellationToken)).ShouldBe(0, "the killed commit stored the failure's marker");
+            cancellationToken)).ShouldBe(0, "the failure was planted with a marker");
         (await CountAnnouncedAsync(
             aspire,
             opened.ExaminationId,
             exhaustedVersion,
-            cancellationToken)).ShouldBe(0, "the killed commit stored the lock's marker");
+            cancellationToken)).ShouldBe(0, "the lock was planted with a marker");
 
-        var failures = (await Broker.ReceiveUntilAsync<JsonElement>(
-            channel,
-            failedQueue,
-            received => AttemptOf(received) == third,
-            cancellationToken))
-            .Where(received => SessionOf(received) == session)
-            .ToList();
-        failures.Select(AttemptOf).ShouldBe([first.AttemptId, second.AttemptId, third]);
-        failures[^1].GetProperty("attemptNumber").GetInt32().ShouldBe(3);
         var exhausted = await Broker.ReceiveAsync<JsonElement>(
             channel,
             exhaustedQueue,
@@ -97,17 +121,17 @@ public class AssessmentLockAnnouncementSweepTests(AspireFixture aspire)
         exhausted.GetProperty("failedChapterIds").EnumerateArray().Select(chapter => chapter.GetGuid())
             .ShouldBe(opened.Definition.Questions.Select(question => question.ChapterId).Distinct(), ignoreOrder: true);
 
-        // Each announcement left with its marker, so no later pass of any replica's sweep announces it again.
-        (await CountAnnouncedAsync(aspire, opened.ExaminationId, failedVersion, cancellationToken)).ShouldBe(1);
+        // The announcement left with its marker, so no later pass of any replica's sweep announces it again.
         (await CountAnnouncedAsync(aspire, opened.ExaminationId, exhaustedVersion, cancellationToken)).ShouldBe(1);
-        (await ReceivedWhileWatchingAsync(
-            channel,
-            failedQueue,
-            cancellationToken)).Where(received => SessionOf(received) == session).ShouldBeEmpty();
         (await ReceivedWhileWatchingAsync(
             channel,
             exhaustedQueue,
             cancellationToken)).Where(received => SessionOf(received) == session).ShouldBeEmpty();
+        (await CountAnnouncedAsync(
+            aspire,
+            opened.ExaminationId,
+            failedVersion,
+            cancellationToken)).ShouldBe(0, "a sweep still reads failures");
         using var locked = await StartAsync(client, opened.ExaminationId, cancellationToken);
         locked.StatusCode.ShouldBe(HttpStatusCode.Conflict);
     }
@@ -141,8 +165,6 @@ public class AssessmentLockAnnouncementSweepTests(AspireFixture aspire)
     }
 
     private static Guid SessionOf(JsonElement received) => received.GetProperty("sessionId").GetGuid();
-
-    private static Guid AttemptOf(JsonElement received) => received.GetProperty("attemptId").GetGuid();
 
     /// <summary>Starts an attempt and answers each question as <paramref name="choose"/> picks, without submitting it; the attempt's id.</summary>
     private static async Task<Guid> StartAndAnswerAsync(
@@ -196,8 +218,7 @@ public class AssessmentLockAnnouncementSweepTests(AspireFixture aspire)
 
     /// <summary>
     /// Refuses every marker of the examination's stream in <c>assessment.announced_events</c> until disposed: the commit that
-    /// carries them, with the announcements' envelopes, rolls back, as a crash between the append and the outbox commit
-    /// leaves it. Only that stream is refused, so the other tests of the run go on as before.
+    /// carries them, with the submit's events and the announcements' envelopes, rolls back. Only that stream is refused, so the other tests of the run go on as before.
     /// </summary>
     private async Task<IAsyncDisposable> KilledAnnouncementsAsync(
         Guid examination,
@@ -209,7 +230,7 @@ public class AssessmentLockAnnouncementSweepTests(AspireFixture aspire)
             create function assessment.{name}() returns trigger language plpgsql as $$
             begin
               if new.stream_id = '{examination}' then
-                raise exception 'The announcement of stream % was killed after its append (#307).', new.stream_id;
+                raise exception 'The announcement of stream % was killed (#307).', new.stream_id;
               end if;
               return new;
             end $$;

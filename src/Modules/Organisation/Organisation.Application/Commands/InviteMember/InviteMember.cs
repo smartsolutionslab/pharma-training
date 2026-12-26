@@ -10,4 +10,4 @@ public sealed record InviteMember(
     EmailAddress Email,
     JobFunction JobFunction,
     MembershipRole Role)
-    : ICommand<Result<Guid, ApiError>>;
+    : ICommand<Result<Guid>>;

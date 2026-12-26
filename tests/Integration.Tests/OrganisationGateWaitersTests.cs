@@ -14,6 +14,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// at the same table gate. Nothing the sessions do is committed.
 /// </summary>
 [Collection(InvitationSenders.Name)]
+[Trait("Module", "Organisation")]
 public class OrganisationGateWaitersTests(AspireFixture aspire)
 {
     private const string ShareMigrationHistory = "LOCK TABLE organisation.\"__EFMigrationsHistory\" IN SHARE MODE";

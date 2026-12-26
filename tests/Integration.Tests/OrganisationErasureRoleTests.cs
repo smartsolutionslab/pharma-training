@@ -9,6 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// support holds: support may, a manager (developer) and a signed-in user without the role (visitor) are forbidden, and an
 /// anonymous caller is unauthorized.
 /// </summary>
+[Trait("Module", "Organisation")]
 public class OrganisationErasureRoleTests(AspireFixture aspire)
 {
     private static readonly Uri Erasures = new("/organisation/erasures", UriKind.Relative);

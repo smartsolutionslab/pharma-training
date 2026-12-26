@@ -113,6 +113,30 @@ describe('the pager', () => {
     await waitFor(() => expect(router.currentRoute.value.path).toBe('/'));
   });
 
+  test('paging keeps the rest of the address', async () => {
+    const user = userEvent.setup();
+    const { router } = await renderCatalogPage({ address: '/catalog?from=mail' });
+
+    await screen.findByText('Einträge 1–20 von 45');
+    await user.click(screen.getByRole('button', { name: 'Nächste Seite' }));
+
+    await waitFor(() => expect(router.currentRoute.value.query).toEqual({ from: 'mail', page: '2' }));
+  });
+
+  test('a page past the last one is replaced and keeps the rest of the address', async () => {
+    const { router } = await renderCatalogPage({ address: '/catalog?from=mail&page=9' });
+
+    await screen.findByText('Einträge 41–45 von 45');
+    expect(router.currentRoute.value.query).toEqual({ from: 'mail', page: '3' });
+  });
+
+  test('a page size in the address changes nothing', async () => {
+    await renderCatalogPage({ address: '/catalog?pageSize=50' });
+
+    await screen.findByText('Einträge 1–20 von 45');
+    expect(readsOf(fetch, coursesPath)).toEqual([readOf(1)]);
+  });
+
   test('while the next page loads, the cards shown stay and the list is busy', async () => {
     const user = userEvent.setup();
     await renderCatalogPage();

@@ -14,12 +14,13 @@ import DataTable from '@/components/ui/DataTable.vue';
 import { columnsOf, translatedHeader } from '@/components/ui/data-table-columns';
 import { EmptyState } from '@/components/ui/empty-state';
 import { t as translate } from '@/i18n';
+import { personName } from '@/i18n/personName';
 import { maximumLearners } from './assignSchema';
 
 // The wizard's second step: the pharmacy's active members (GET /compliance/pharmacies/{id}/members), a page at a time,
 // each with a checkbox; or everyone with a job function, read page after page. The selection is the page's: it holds
-// each person's name by their id, so the review and the result can name them.
-const props = defineProps<{ pharmacyId: string; selected: ReadonlyMap<string, string> }>();
+// each person's name by their id (null for an erased person), so the review and the result can name them.
+const props = defineProps<{ pharmacyId: string; selected: ReadonlyMap<string, string | null> }>();
 const emit = defineEmits<{
   toggle: [member: ComplianceMemberDto];
   add: [members: ComplianceMemberDto[]];
@@ -37,11 +38,14 @@ const columns = members.columns([
         type: 'checkbox',
         class: 'size-4 accent-primary',
         checked: props.selected.has(row.original.personId),
-        'aria-label': translate('compliance.assign.learners.select', { name: row.original.name }),
+        'aria-label': translate('compliance.assign.learners.select', { name: personName(row.original.name) }),
         onChange: () => emit('toggle', row.original),
       }),
   }),
-  members.accessor('name', translatedHeader('compliance.assign.learners.columns.name')),
+  members.accessor('name', {
+    ...translatedHeader('compliance.assign.learners.columns.name'),
+    cell: ({ row }) => personName(row.original.name),
+  }),
   members.accessor('jobFunction', {
     ...translatedHeader('compliance.assign.learners.columns.jobFunction'),
     cell: ({ row }) => translate(`glossary.jobFunction.${row.original.jobFunction}`),

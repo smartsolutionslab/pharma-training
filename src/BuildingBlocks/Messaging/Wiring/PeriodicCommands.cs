@@ -16,7 +16,7 @@ public static class PeriodicCommands
         /// command never runs there.
         /// </summary>
         public IServiceCollection AddPeriodicCommand<TCommand>(TimeSpan interval)
-            where TCommand : ICommand<Result<Unit, ApiError>>, new()
+            where TCommand : ICommand<Result<Unit>>, new()
         {
             Ensure.That(services).IsNotNull();
 

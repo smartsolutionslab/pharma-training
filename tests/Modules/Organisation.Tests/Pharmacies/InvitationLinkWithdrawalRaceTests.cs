@@ -63,24 +63,32 @@ public class InvitationLinkWithdrawalRaceTests
             founder.Id,
             Owner,
             DisplayName.From("Olaf Owner"),
-            founder.Email!,
+            founder.Active().Email,
             JobFunction.Pharmacist,
             TestPharmacies.RegisteredAt);
-        revoked.Invite(
+        (revoked.Invite(
             membership,
             Anna,
             JobFunction.Pta,
             MembershipRole.Employee,
             TestPharmacies.RegisteredAt,
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
-        revoked.RevokeInvitation(membership).IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+        (revoked.RevokeInvitation(membership) is Unit).ShouldBeTrue();
         revoked.ClearDomainEvents();
         store.Stored[store.Stored.IndexOf(pharmacy)] = revoked;
     }
 
-    private static FrontendLinks Links() => new(new ConfigurationBuilder()
-        .AddInMemoryCollection([new KeyValuePair<string, string?>("Frontend:BaseUrl", "https://app.example")])
-        .Build());
+    private static FrontendLinks Links()
+    {
+        IEnumerable<KeyValuePair<string, string?>> initialData =
+        [
+            new KeyValuePair<string, string?>("Frontend:BaseUrl", "https://app.example"),
+        ];
+
+        return new(new ConfigurationBuilder()
+            .AddInMemoryCollection(initialData)
+            .Build());
+    }
 
     private InvitationMailRequestedV1Consumer Consumer() => BothClocks.Consumer(store, mails, Links(), time, logger);
 }

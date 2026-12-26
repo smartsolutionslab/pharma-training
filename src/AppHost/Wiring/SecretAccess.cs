@@ -249,18 +249,24 @@ public static class SecretAccess
                 }
 
                 // The writer's name, which only its deployment outputs, orders this assignment after the secret exists.
-                grant.Description = new InterpolatedStringExpression(
-                    [new StringLiteralExpression($"{reader} reads {name}, which "), new IdentifierExpression(writerName.BicepIdentifier), new StringLiteralExpression(" writes")]);
+                BicepExpression[] description =
+                [
+                    new StringLiteralExpression($"{reader} reads {name}, which "),
+                    new IdentifierExpression(writerName.BicepIdentifier),
+                    new StringLiteralExpression(" writes"),
+                ];
+                grant.Description = new InterpolatedStringExpression(description);
             }
 
             infrastructure.Add(grant);
         }
 
         // Read by the app's own deployment, which therefore waits for this module.
-        infrastructure.Add(new ProvisioningOutput(
+        var grants = new ProvisioningOutput(
             GrantsOutput,
             typeof(string))
-        { Value = names.Count.ToString(CultureInfo.InvariantCulture) });
+        { Value = names.Count.ToString(CultureInfo.InvariantCulture) };
+        infrastructure.Add(grants);
     }
 
     private static string WriterName(IResource writer) => Infrastructure.NormalizeBicepIdentifier($"{writer.Name}_outputs_name");

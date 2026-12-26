@@ -55,16 +55,7 @@ public sealed class PullRequestChecksDiffAgainstTheCurrentBase : IArchitectureRu
     /// <summary>Every workflow file, so a new one is checked without being listed here.</summary>
     private static IEnumerable<string> WorkflowNames()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
-        {
-            directory = directory.Parent;
-        }
-
-        var workflows = Path.Combine(
-            directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory."),
-            ".github",
-            "workflows");
+        var workflows = Path.Combine(Repository.Root, ".github", "workflows");
         return Directory.Exists(workflows)
             ? Directory.EnumerateFiles(workflows)
                 .Where(path => path.EndsWith(".yml", StringComparison.Ordinal) || path.EndsWith(

@@ -122,11 +122,15 @@ internal sealed class ScenarioSeeding(
         poller.UntilAsync($"The members of {pharmacy.Name} in Compliance", async token =>
         {
             var members = await edge.AllAsync(pharmacy.Manager, $"/compliance/pharmacies/{pharmacyId}/members", token);
-            var byName = members.GroupBy(member => Json.Text(member, "name") ?? string.Empty, StringComparer.Ordinal)
-                .ToDictionary(
-                    group => group.Key,
-                    group => Json.Text(group.First(), "personId"),
-                    StringComparer.Ordinal);
+            Dictionary<string, string?> byName = [with(StringComparer.Ordinal)];
+            foreach (var member in members)
+            {
+                if (Json.Text(member, "name") is { } name)
+                {
+                    byName.TryAdd(name, Json.Text(member, "personId"));
+                }
+            }
+
             Dictionary<string, string> persons = [with(StringComparer.Ordinal)];
             foreach (var learner in learners)
             {
@@ -338,7 +342,7 @@ internal sealed class ScenarioSeeding(
         var wanted = planned.Options.Where(option => option.Correct == pass).Select(option => option.Text).ToHashSet(StringComparer.Ordinal);
         var option = Json.Items(
             question,
-            "options").FirstOrDefault(each => wanted.Contains(Json.Text(each, "text") ?? string.Empty))
+            "options").FirstOrDefault(each => Json.Text(each, "text") is { } shown && wanted.Contains(shown))
             ?? throw new SeedingException($"The attempt shows no option of '{text}' the plan names.");
         return Json.Required(option, "id", "The attempt");
     }

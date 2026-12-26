@@ -1,4 +1,5 @@
 using Aspire.Hosting.Testing;
+using System.Text.Json;
 using JasperFx;
 using Marten;
 using Microsoft.Extensions.Configuration;
@@ -23,42 +24,37 @@ internal static class AssessmentDatabase
     private static readonly TimeSpan ResourceTimeout = TimeSpan.FromMinutes(2);
 
     /// <summary>The test of a new course version: a single choice question, then a multiple choice one, in the order Editorial lists them.</summary>
-    public static SentDefinition Definition(Guid courseVersionId) =>
-        new(
-            Guid.CreateVersion7(),
-            courseVersionId,
-            80,
-            3,
-            [
-                new SentQuestion(
-                    Guid.CreateVersion7(),
-                    Guid.CreateVersion7(),
-                    "SingleChoice",
-                    "Ist Händewaschen vor dem Herstellen Pflicht?",
-                    [new SentOption(
-                        Guid.CreateVersion7(),
-                        "Ja",
-                        true), new SentOption(
-                        Guid.CreateVersion7(),
-                        "Nein",
-                        false)]),
-                new SentQuestion(
-                    Guid.CreateVersion7(),
-                    Guid.CreateVersion7(),
-                    "MultipleChoice",
-                    "Was gehört zur Schutzkleidung?",
-                    [new SentOption(
-                        Guid.CreateVersion7(),
-                        "Handschuhe",
-                        true), new SentOption(
-                        Guid.CreateVersion7(),
-                        "Kittel",
-                        true), new SentOption(
-                        Guid.CreateVersion7(),
-                        "Schmuck",
-                        false)]),
-            ],
-            NewMetadata());
+    public static SentDefinition Definition(Guid courseVersionId)
+    {
+        IReadOnlyList<SentOption> options =
+        [
+            new SentOption(Guid.CreateVersion7(), "Ja", true),
+            new SentOption(Guid.CreateVersion7(), "Nein", false),
+        ];
+
+        IReadOnlyList<SentOption> sentOptions =
+        [
+            new SentOption(Guid.CreateVersion7(), "Handschuhe", true),
+            new SentOption(Guid.CreateVersion7(), "Kittel", true),
+            new SentOption(Guid.CreateVersion7(), "Schmuck", false),
+        ];
+        IReadOnlyList<SentQuestion> questions =
+        [
+            new SentQuestion(
+                Guid.CreateVersion7(),
+                Guid.CreateVersion7(),
+                "SingleChoice",
+                "Ist Händewaschen vor dem Herstellen Pflicht?",
+                options),
+            new SentQuestion(
+                Guid.CreateVersion7(),
+                Guid.CreateVersion7(),
+                "MultipleChoice",
+                "Was gehört zur Schutzkleidung?",
+                sentOptions),
+        ];
+        return new(Guid.CreateVersion7(), courseVersionId, 80, 3, questions, NewMetadata());
+    }
 
     /// <summary>A learner completed the content of a new session of a course version.</summary>
     public static SentCompletion Completed(Guid courseVersionId) =>
@@ -96,17 +92,14 @@ internal static class AssessmentDatabase
         Ensure.That(definition).IsNotNull();
 
         var questions = await ReleaseAsync(aspire, definition, cancellationToken);
-        await DeliverAsync(
-            aspire,
-            DefinitionType,
-            new SentDefinitionV2(
-                definition.CourseId,
-                definition.CourseVersionId,
-                definition.PassingScorePercent,
-                definition.MaxAttempts,
-                questions,
-                definition.Metadata),
-            cancellationToken);
+        var sentDefinition = new SentDefinitionV2(
+            definition.CourseId,
+            definition.CourseVersionId,
+            definition.PassingScorePercent,
+            definition.MaxAttempts,
+            questions,
+            definition.Metadata);
+        await DeliverAsync(aspire, DefinitionType, sentDefinition, cancellationToken);
     }
 
     /// <summary>
@@ -142,15 +135,65 @@ internal static class AssessmentDatabase
             options.Events.MapEventType<PlantedExaminationExhausted>("examination_exhausted");
         });
         await using var session = store.LightweightSession();
+        var plantedExaminationExhausted = new PlantedExaminationExhausted(
+            stream,
+            completed.SessionId,
+            completed.PersonId,
+            completed.CourseVersionId,
+            [Guid.CreateVersion7()],
+            exhaustedAt);
+        session.Events.Append(stream, plantedExaminationExhausted);
+        await session.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Appends the <c>AttemptSubmitted</c> of <paramref name="attempt"/>, failed as the examination's attempt before it, and
+    /// the <c>ExaminationExhausted</c> it leads to, with no markers and no announcements (#307), as a revision whose submit
+    /// announced in a second transaction could leave them.
+    /// </summary>
+    public static async Task PlantLockAsync(
+        AspireFixture aspire,
+        Guid stream,
+        SentCompletion completed,
+        Guid attempt,
+        IReadOnlyList<Guid> failedChapters,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(aspire, cancellationToken);
+        await using var command = new NpgsqlCommand(
+            "select data::text from assessment.mt_events where stream_id = @stream and type = 'attempt_submitted' order by version desc limit 1",
+            connection);
+        command.Parameters.AddWithValue("stream", stream);
+        var stored = (string)(await command.ExecuteScalarAsync(cancellationToken) ?? throw new InvalidOperationException($"Stream {stream} holds no submitted attempt to plant another like."));
+        var failed = JsonSerializer.Deserialize<PlantedAttemptSubmitted>(
+            stored,
+            JsonSerializerOptions.Web).ShouldNotBeNull();
+
+        var connectionString = await aspire.App.GetConnectionStringAsync("assessment-database", cancellationToken)
+            ?? throw new InvalidOperationException("Assessment's database has no connection string.");
+        await using var store = DocumentStore.For(options =>
+        {
+            options.Connection(connectionString);
+            options.DatabaseSchemaName = "assessment";
+            options.Events.DatabaseSchemaName = "assessment";
+            options.AutoCreateSchemaObjects = AutoCreate.None;
+            options.UseSystemTextJsonForSerialization();
+            options.Events.MapEventType<PlantedAttemptSubmitted>("attempt_submitted");
+            options.Events.MapEventType<PlantedExaminationExhausted>("examination_exhausted");
+        });
+        await using var session = store.LightweightSession();
+        var now = TimeProvider.System.GetUtcNow();
+        var plantedExaminationExhausted = new PlantedExaminationExhausted(
+            stream,
+            completed.SessionId,
+            completed.PersonId,
+            completed.CourseVersionId,
+            failedChapters,
+            now);
         session.Events.Append(
             stream,
-            new PlantedExaminationExhausted(
-                stream,
-                completed.SessionId,
-                completed.PersonId,
-                completed.CourseVersionId,
-                [Guid.CreateVersion7()],
-                exhaustedAt));
+            failed with { Attempt = attempt, SubmittedAt = now },
+            plantedExaminationExhausted);
         await session.SaveChangesAsync(cancellationToken);
     }
 

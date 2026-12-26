@@ -3,6 +3,7 @@ import { useForm } from 'vee-validate';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { toTypedSchema } from '@/forms/toTypedSchema';
 import type { MessageKey } from '@/i18n';
@@ -71,12 +72,17 @@ const submit = handleSubmit(
 
 <template>
   <form novalidate class="flex flex-col gap-4" @submit="submit">
-    <div v-for="field in fields" :key="field.name" class="flex flex-col gap-2">
-      <label :for="field.id" class="text-body font-medium">{{ t(field.label) }}</label>
+    <FormField
+      v-for="field in fields"
+      :id="field.id"
+      :key="field.name"
+      v-slot="{ control }"
+      :label="t(field.label)"
+      :error="message(field.name)"
+    >
       <Input
-        :id="field.id"
         v-model="models[field.name].value"
-        v-bind="attributes[field.name].value"
+        v-bind="{ ...control, ...attributes[field.name].value }"
         type="number"
         inputmode="numeric"
         step="1"
@@ -84,13 +90,8 @@ const submit = handleSubmit(
         :max="blueprintBounds[field.name].max"
         aria-required="true"
         class="max-w-40 tabular-nums"
-        :aria-invalid="message(field.name) ? true : undefined"
-        :aria-describedby="message(field.name) ? `${field.id}-error` : undefined"
       />
-      <p v-if="message(field.name)" :id="`${field.id}-error`" role="alert" class="text-caption text-destructive">
-        {{ message(field.name) }}
-      </p>
-    </div>
+    </FormField>
     <div class="flex justify-end gap-2">
       <Button type="button" variant="outline" @click="emit('cancel')">{{ t('editorial.cancel') }}</Button>
       <Button type="submit" :disabled="saving">{{ t('editorial.test.blueprint.submit') }}</Button>

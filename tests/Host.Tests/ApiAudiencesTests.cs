@@ -70,7 +70,8 @@ public sealed class ApiAudiencesTests
     {
         using var services = Services();
 
-        var result = await AuthorizeAsync(services, new ClaimsPrincipal(new ClaimsIdentity()), ListAgentsPolicy);
+        var claimsPrincipal = new ClaimsPrincipal(new ClaimsIdentity());
+        var result = await AuthorizeAsync(services, claimsPrincipal, ListAgentsPolicy);
 
         result.Succeeded.ShouldBeFalse();
     }
@@ -90,22 +91,29 @@ public sealed class ApiAudiencesTests
             await policy(services.GetRequiredService<IAuthorizationPolicyProvider>()));
 
     /// <summary>A bearer token's principal, as the JWT handler builds it, with an <c>aud</c> claim per audience.</summary>
-    private static ClaimsPrincipal Principal(params string[] audiences) =>
-        new(new ClaimsIdentity(
-            [new Claim(
-                "sub",
-                Guid.CreateVersion7().ToString()), .. audiences.Select(audience => new Claim(
-                "aud",
-                audience))],
-            JwtBearerDefaults.AuthenticationScheme));
+    private static ClaimsPrincipal Principal(params string[] audiences)
+    {
+        IEnumerable<Claim> claims =
+        [
+            new Claim("sub", Guid.CreateVersion7().ToString()),
+            .. audiences.Select(audience => new Claim("aud", audience)),
+        ];
 
-    private static ServiceProvider Services() =>
-        new ServiceCollection()
+        return new(new ClaimsIdentity(claims, JwtBearerDefaults.AuthenticationScheme));
+    }
+
+    private static ServiceProvider Services()
+    {
+        IEnumerable<KeyValuePair<string, string?>> initialData =
+        [
+            new("Authentication:Authority", "http://localhost/realms/unused"),
+        ];
+
+        return new ServiceCollection()
             .AddLogging()
             .AddKeycloakAuthentication(
-                new ConfigurationBuilder().AddInMemoryCollection([new(
-                    "Authentication:Authority",
-                    "http://localhost/realms/unused")]).Build(),
+                new ConfigurationBuilder().AddInMemoryCollection(initialData).Build(),
                 new HostingEnvironment { EnvironmentName = "Development" })
             .BuildServiceProvider();
+    }
 }

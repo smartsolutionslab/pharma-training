@@ -23,7 +23,7 @@ public static class ValueObjectConventions
             Ensure.That(configurationBuilder).IsNotNull();
             Ensure.That(contextAssembly).IsNotNull();
 
-            var infrastructure = contextAssembly.GetName().Name!;
+            var infrastructure = contextAssembly.GetName().Name ?? throw new InvalidOperationException($"{contextAssembly} has no name.");
             var domainName = string.Concat(infrastructure.AsSpan(0, infrastructure.LastIndexOf('.')), ".Domain");
             var reference = contextAssembly.GetReferencedAssemblies().FirstOrDefault(name => name.Name == domainName);
             if (reference is null) return configurationBuilder;
@@ -85,9 +85,9 @@ public static class ValueObjectConventions
 
             if (visited.Add(type))
             {
-                if (type.HasElementType)
+                if (type.GetElementType() is { } element)
                 {
-                    Collect(type.GetElementType()!);
+                    Collect(element);
                 }
 
                 foreach (var argument in type.IsGenericType ? type.GetGenericArguments() : [])

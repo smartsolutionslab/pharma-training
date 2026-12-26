@@ -12,12 +12,13 @@ public class AnnouncementSweepsTests
     [Fact]
     public void Each_sweep_resolves_the_settings_of_its_own_module()
     {
+        IEnumerable<KeyValuePair<string, string?>> initialData =
+        [
+            new KeyValuePair<string, string?>("Learning:AnnouncementSweep:BatchSize", "7"),
+            new KeyValuePair<string, string?>("Assessment:AnnouncementSweep:BatchSize", "11"),
+        ];
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(
-            [
-                new KeyValuePair<string, string?>("Learning:AnnouncementSweep:BatchSize", "7"),
-                new KeyValuePair<string, string?>("Assessment:AnnouncementSweep:BatchSize", "11"),
-            ])
+            .AddInMemoryCollection(initialData)
             .Build();
         var services = new ServiceCollection();
         services.AddLogging();
@@ -30,8 +31,8 @@ public class AnnouncementSweepsTests
     }
 
     /// <summary>A sweep's command as one module would declare it.</summary>
-    public sealed record LearningSweep : ICommand<Result<Unit, ApiError>>;
+    public sealed record LearningSweep : ICommand<Result<Unit>>;
 
     /// <summary>A sweep's command as another module would declare it.</summary>
-    public sealed record AssessmentSweep : ICommand<Result<Unit, ApiError>>;
+    public sealed record AssessmentSweep : ICommand<Result<Unit>>;
 }

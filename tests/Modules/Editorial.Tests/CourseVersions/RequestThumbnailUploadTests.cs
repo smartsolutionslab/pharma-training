@@ -39,19 +39,20 @@ public class RequestThumbnailUploadTests
             new RequestThumbnailUpload(version.Id.Value, type),
             TestContext.Current.CancellationToken);
 
-        answered.IsSuccess.ShouldBeTrue(answered.IsFailure ? answered.Error.Code : string.Empty);
-        var upload = answered.Value;
+        answered.ShouldSucceed();
+        var upload = answered.ShouldSucceed();
         upload.BlobName.ShouldStartWith($"course-versions/{version.Id.Value:D}/thumbnails/");
         upload.BlobName.ShouldEndWith(extension);
-        var signed = urls.Uploads.ShouldHaveSingleItem();
-        signed.Name.Value.ShouldBe(upload.BlobName);
-        signed.Lifetime.ShouldBe(BlobUrlLifetime.From(BlobUrlLifetime.Maximum));
-        upload.ShouldBe(new EditorialThumbnailUploadDto(
+        var (name, lifetime) = urls.Uploads.ShouldHaveSingleItem();
+        name.Value.ShouldBe(upload.BlobName);
+        lifetime.ShouldBe(BlobUrlLifetime.From(BlobUrlLifetime.Maximum));
+        var expected = new EditorialThumbnailUploadDto(
             upload.BlobName,
-            urls.UrlFor(signed.Name, signed.Lifetime, "c").Url,
+            urls.UrlFor(name, lifetime, "c").Url,
             Noon.AddMinutes(15),
             contentType,
-            2_097_152L));
+            2_097_152L);
+        upload.ShouldBe(expected);
         urls.Reads.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
     }
@@ -69,7 +70,7 @@ public class RequestThumbnailUploadTests
             new RequestThumbnailUpload(version.Id.Value, ThumbnailType.Png),
             TestContext.Current.CancellationToken);
 
-        second.Value.BlobName.ShouldNotBe(first.Value.BlobName);
+        second.ShouldSucceed().BlobName.ShouldNotBe(first.ShouldSucceed().BlobName);
     }
 
     [Theory]
@@ -86,7 +87,7 @@ public class RequestThumbnailUploadTests
             TestContext.Current.CancellationToken);
 
         AddFileChapterTests.ShouldBeRefused(
-            answered.IsFailure ? answered.Error : null,
+            answered.ShouldBeRefused(),
             "editorial.invalid-thumbnail-type",
             HttpStatusCode.BadRequest);
         urls.Uploads.ShouldBeEmpty();
@@ -103,11 +104,11 @@ public class RequestThumbnailUploadTests
             TestContext.Current.CancellationToken);
 
         AddFileChapterTests.ShouldBeRefused(
-            unknown.IsFailure ? unknown.Error : null,
+            unknown.ShouldBeRefused(),
             "editorial.course-version-not-found",
             HttpStatusCode.NotFound);
         AddFileChapterTests.ShouldBeRefused(
-            empty.IsFailure ? empty.Error : null,
+            empty.ShouldBeRefused(),
             "editorial.course-version-not-found",
             HttpStatusCode.NotFound);
         urls.Uploads.ShouldBeEmpty();
@@ -127,7 +128,7 @@ public class RequestThumbnailUploadTests
                 TestContext.Current.CancellationToken);
 
             AddFileChapterTests.ShouldBeRefused(
-                answered.IsFailure ? answered.Error : null,
+                answered.ShouldBeRefused(),
                 "editorial.not-a-draft",
                 HttpStatusCode.Conflict,
                 $"a version {version.Status} gets no upload url");

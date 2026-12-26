@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// reaches Learning through the broker and is stored in its own table, once, however often it arrives and whether or
 /// not Learning holds the version yet; once Learning holds the version, its retirement refuses a new session on it.
 /// </summary>
+[Trait("Module", "Learning")]
 public class LearningCourseVersionRetirementsTests(AspireFixture aspire)
 {
     private const string VersionsById = "select count(*) from learning.course_versions where id = @id";

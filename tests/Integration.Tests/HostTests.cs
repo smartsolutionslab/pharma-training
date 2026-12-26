@@ -1,11 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.Dotnet;
 using Aspire.Hosting.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
+[Trait("Module", "All")]
 public class HostTests(AspireFixture aspire)
 {
     private static readonly TimeSpan ResourceTimeout = TimeSpan.FromMinutes(2);
@@ -37,6 +39,24 @@ public class HostTests(AspireFixture aspire)
         }
 
         string.Join(", ", unhealthy).ShouldBe(string.Empty);
+    }
+
+    [Fact]
+    public async Task Every_project_is_added_with_AddDotnetProject()
+    {
+        await aspire.App.ResourceNotifications.WaitForResourceHealthyAsync(
+            "host",
+            TestContext.Current.CancellationToken);
+
+        // Aspire 17 adds a .NET project by path with AddDotnetProject and builds every one in a single build at start;
+        // AddProject, which it makes obsolete, adds a project resource of the old kind instead.
+        var model = aspire.App.Services.GetRequiredService<DistributedApplicationModel>();
+        var legacy = model.GetProjectResources()
+            .Select(project => project.Name)
+            .ToList();
+
+        model.Resources.OfType<DotnetProjectResource>().ShouldNotBeEmpty();
+        string.Join(", ", legacy).ShouldBe(string.Empty);
     }
 
     [Fact]
@@ -84,7 +104,7 @@ public class HostTests(AspireFixture aspire)
             new Uri("/me", UriKind.Relative),
             TestContext.Current.CancellationToken);
 
-        me?.Name.ShouldBe("developer");
+        me.ShouldNotBeNull().Name.ShouldBe("developer");
     }
 
     [Fact]

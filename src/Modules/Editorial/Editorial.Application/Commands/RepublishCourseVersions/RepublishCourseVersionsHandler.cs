@@ -51,22 +51,22 @@ public sealed partial class RepublishCourseVersionsHandler(
     IBlobWrites writes,
     IRepublishLock runLock,
     ILogger<RepublishCourseVersionsHandler> logger)
-    : ICommandHandler<RepublishCourseVersions, Result<EditorialRepublishedEventsDto, ApiError>>
+    : ICommandHandler<RepublishCourseVersions, Result<EditorialRepublishedEventsDto>>
 {
-    public async Task<Result<EditorialRepublishedEventsDto, ApiError>> HandleAsync(
+    public async Task<Result<EditorialRepublishedEventsDto>> HandleAsync(
         RepublishCourseVersions command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
         var taken = await runLock.TryTakeAsync(cancellationToken);
-        if (!taken.HasValue)
+        if (taken is null)
         {
             Refused(logger, command.Editor.Value);
-            return Failure(CourseVersionFailures.RepublishRunning());
+            return CourseVersionFailures.RepublishRunning();
         }
 
-        await using var held = taken.Value;
+        await using var held = taken;
         var courseVersions = 0;
         var testDefinitions = 0;
         var fileReleases = 0;
@@ -91,27 +91,15 @@ public sealed partial class RepublishCourseVersionsHandler(
                 var thumbnailRelease = false;
                 if (version.PublishedAt is not null)
                 {
-                    var readUrls = await urls.SignReadUrlsAsync(version, cancellationToken);
-                    var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(version, logger, cancellationToken);
-                    var (content, questions) = await new PublishedContent(writes, urls).ReleaseAsync(
+                    var announcement = await CourseVersionAnnouncement.SignAsync(
                         version,
+                        writes,
+                        urls,
+                        logger,
                         cancellationToken);
-                    await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV3(content));
-                    await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV2(questions));
-                    if (readUrls.Count > 0)
-                    {
-                        foreach (var release in version.ToChapterFileReleasesV1(readUrls))
-                        {
-                            await unitOfWork.PublishAsync(release);
-                        }
-                        fileRelease = true;
-                    }
-
-                    if (thumbnailUrl.HasValue)
-                    {
-                        await unitOfWork.PublishAsync(version.ToCourseThumbnailReleasedV1(thumbnailUrl.Value));
-                        thumbnailRelease = true;
-                    }
+                    await announcement.PublishAsync(unitOfWork);
+                    fileRelease = announcement.ReleasesFiles;
+                    thumbnailRelease = announcement.ReleasesThumbnail;
                 }
 
                 if (version.RetiredAt is not null)
@@ -164,12 +152,12 @@ public sealed partial class RepublishCourseVersionsHandler(
                 completed);
         }
 
-        return Success(new RepublishedEvents(
+        return new RepublishedEvents(
             courseVersions,
             testDefinitions,
             fileReleases,
             retirements,
-            thumbnailReleases).ToDto());
+            thumbnailReleases).ToDto();
     }
 
     /// <summary>The announced versions the store still finds, in the order listed, each loaded when asked for.</summary>
@@ -179,10 +167,9 @@ public sealed partial class RepublishCourseVersionsHandler(
     {
         foreach (var id in announced)
         {
-            var found = await versions.FindAsync(id, cancellationToken);
-            if (!found.HasValue) continue;
+            if (await versions.FindAsync(id, cancellationToken) is not { } version) continue;
 
-            yield return found.Value;
+            yield return version;
         }
     }
 

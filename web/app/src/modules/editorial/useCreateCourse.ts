@@ -1,4 +1,6 @@
 import { getGetEditorialCourseVersionsQueryKey, usePostEditorialCourses } from '@/api/generated';
+import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
+import { settle } from '@/lib/settle';
 
 /** What starting a course came to: its first version's id, or a failure carrying what the call rejected with. */
 export type CreateCourseResult = { ok: true; id: string } | { ok: false; error: unknown };
@@ -10,16 +12,14 @@ export type CreateCourseResult = { ok: true; id: string } | { ok: false; error: 
 export function useCreateCourse() {
   const { mutateAsync, isPending } = usePostEditorialCourses({
     mutation: {
+      onError: reportedByTheScreen,
       onSuccess: (_id, _variables, _result, { client }) =>
         client.invalidateQueries({ queryKey: getGetEditorialCourseVersionsQueryKey() }),
     },
   });
   const create = async (title: string): Promise<CreateCourseResult> => {
-    try {
-      return { ok: true, id: await mutateAsync({ data: { title } }) };
-    } catch (error) {
-      return { ok: false, error };
-    }
+    const started = await settle(mutateAsync({ data: { title } }));
+    return started.ok ? { ok: true, id: started.value } : started;
   };
   return { create, isSaving: isPending };
 }

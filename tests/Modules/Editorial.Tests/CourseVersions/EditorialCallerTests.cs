@@ -15,11 +15,11 @@ public class EditorialCallerTests
 
     [Fact]
     public void The_person_is_read_from_the_tokens_subject() =>
-        EditorialCaller.PersonOf(User(("sub", Subject.ToString()))).Value.ShouldBe(PersonId.From(Subject));
+        EditorialCaller.PersonOf(User(("sub", Subject.ToString()))).ShouldBe(PersonId.From(Subject));
 
     [Fact]
     public void The_person_is_read_from_the_subject_the_handler_mapped() =>
-        EditorialCaller.PersonOf(User((ClaimTypes.NameIdentifier, Subject.ToString()))).Value.ShouldBe(PersonId.From(Subject));
+        EditorialCaller.PersonOf(User((ClaimTypes.NameIdentifier, Subject.ToString()))).ShouldBe(PersonId.From(Subject));
 
     [Theory]
     [InlineData(null)]
@@ -33,24 +33,24 @@ public class EditorialCallerTests
             claims.Add(("sub", subject));
         }
 
-        EditorialCaller.PersonOf(User([.. claims])).HasValue.ShouldBeFalse();
+        EditorialCaller.PersonOf(User([.. claims])).ShouldBeNull();
     }
 
     [Fact]
     public void The_reviewers_name_is_read_from_the_tokens_name_claim() =>
         EditorialCaller.NameOf(User(
             ("sub", Subject.ToString()),
-            ("name", "Emma Editor"))).Value.ShouldBe(ReviewerName.From("Emma Editor"));
+            ("name", "Emma Editor"))).ShouldBe(ReviewerName.From("Emma Editor"));
 
     [Fact]
     public void The_reviewers_name_is_read_from_the_name_the_handler_mapped() =>
         EditorialCaller.NameOf(User(
             ("sub", Subject.ToString()),
-            (ClaimTypes.Name, "Emma Editor"))).Value.ShouldBe(ReviewerName.From("Emma Editor"));
+            (ClaimTypes.Name, "Emma Editor"))).ShouldBe(ReviewerName.From("Emma Editor"));
 
     [Fact]
     public void The_reviewers_name_is_read_trimmed() =>
-        EditorialCaller.NameOf(User(("name", "  Emma Editor "))).Value.Value.ShouldBe("Emma Editor");
+        EditorialCaller.NameOf(User(("name", "  Emma Editor "))).ShouldNotBeNull().Value.ShouldBe("Emma Editor");
 
     [Theory]
     [MemberData(nameof(UnfitNames))]
@@ -62,7 +62,7 @@ public class EditorialCallerTests
             claims.Add(("name", name));
         }
 
-        EditorialCaller.NameOf(User([.. claims])).HasValue.ShouldBeFalse();
+        EditorialCaller.NameOf(User([.. claims])).ShouldBeNull();
     }
 
     /// <summary>A blank <c>name</c> claim does not hide a fitting name the handler mapped to <see cref="ClaimTypes.Name"/>.</summary>
@@ -71,14 +71,14 @@ public class EditorialCallerTests
         EditorialCaller.NameOf(User(
             ("sub", Subject.ToString()),
             ("name", "  "),
-            (ClaimTypes.Name, "Emma Editor"))).Value.ShouldBe(ReviewerName.From("Emma Editor"));
+            (ClaimTypes.Name, "Emma Editor"))).ShouldBe(ReviewerName.From("Emma Editor"));
 
     /// <summary>The issue refuses a missing name rather than replacing it: the user name is no display name (#205).</summary>
     [Fact]
     public void A_user_name_alone_is_no_reviewers_name() =>
         EditorialCaller.NameOf(User(
             ("sub", Subject.ToString()),
-            ("preferred_username", "editor"))).HasValue.ShouldBeFalse();
+            ("preferred_username", "editor"))).ShouldBeNull();
 
     private static ClaimsPrincipal User(params (string Type, string Value)[] claims) =>
         new(new ClaimsIdentity(

@@ -1,9 +1,5 @@
 using System.Reflection;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Modules;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
@@ -16,8 +12,8 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// reference: an endpoint streaming an agent anywhere else fails it, naming its assembly.
 /// With services (ADR-0017, amended) every service host is such a host, at <c>POST /&lt;module&gt;/agents/{name}</c>,
 /// and the edge, which forwards <c>POST /agents/{name}</c> to the owning service, runs no agent: it references no Agent
-/// Framework package and, started without its hosted services, registers no agent to speak AG-UI for. It compiles
-/// src/Host as every service host does, so the AG-UI SDK is among its references; what it registers is what counts.
+/// Framework package and no AG-UI SDK, and, started without its hosted services, registers no agent to speak AG-UI for.
+/// It compiles only src/Host/Shared, where no pack puts the AG-UI server.
 /// </summary>
 public sealed class AgentUiGoesThroughAQuery : IArchitectureRule
 {
@@ -52,9 +48,7 @@ public sealed class AgentUiGoesThroughAQuery : IArchitectureRule
 
         foreach (var host in hosts)
         {
-            foreach (var reference in References(host).Where(reference => Is(
-                reference,
-                AgentFramework) && !Is(
+            foreach (var reference in References(host).Where(reference => Is(reference, AgentFramework) && !Is(
                 reference,
                 AgentFrameworkHosting)))
             {
@@ -63,13 +57,16 @@ public sealed class AgentUiGoesThroughAQuery : IArchitectureRule
         }
 
         var edge = Assembly.LoadFrom(Path.Combine(AppContext.BaseDirectory, EdgeAssembly));
-        foreach (var reference in References(edge).Where(reference => Is(
-            reference,
-            AgentFramework) && !Is(
+        foreach (var reference in References(edge).Where(reference => Is(reference, AgentFramework) && !Is(
             reference,
             AgentFrameworkHosting)))
         {
             yield return $"The edge (src/Edge) references {reference}, but it runs no agent: it forwards {Endpoint} to the service that owns the agent.";
+        }
+
+        foreach (var reference in References(edge).Where(reference => Is(reference, Sdk)))
+        {
+            yield return $"The edge (src/Edge) references {reference}, but it never speaks AG-UI: it forwards {Endpoint} to the service that owns the agent, which speaks it itself.";
         }
 
         if (RegistersAgents(edge))
@@ -98,30 +95,8 @@ public sealed class AgentUiGoesThroughAQuery : IArchitectureRule
     private static bool RegistersAgents(Assembly edge)
     {
         var entryPoint = edge.GetType("Program", throwOnError: true)!;
-        var conversations = edge.GetType(Conversations, throwOnError: true)!;
-        using var host = (IBuiltHost)Activator.CreateInstance(typeof(BuiltEdge<>).MakeGenericType(entryPoint))!;
-        return host.Services.GetService(conversations) is not null;
-    }
+        if (edge.GetType(Conversations, throwOnError: false) is not { } conversations) return false;
 
-    private interface IBuiltHost : IDisposable
-    {
-        IServiceProvider Services { get; }
-    }
-
-    /// <summary>
-    /// The edge with its services registered but nothing started: no hosted service runs, so it reads no service's
-    /// agents and the configuration Aspire would provide only has to be present, never reachable.
-    /// </summary>
-    private sealed class BuiltEdge<TEntryPoint> : WebApplicationFactory<TEntryPoint>, IBuiltHost
-        where TEntryPoint : class
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.UseEnvironment(Environments.Development);
-            builder.UseSetting("ConnectionStrings:messaging", "amqp://localhost");
-            builder.UseSetting("Messaging:Queue", "unused");
-            builder.UseSetting("Authentication:Authority", "http://localhost/realms/unused");
-            builder.ConfigureServices(services => services.RemoveAll<IHostedService>());
-        }
+        return MappedHosts.Of(entryPoint, Environments.Development).GetService(conversations) is not null;
     }
 }

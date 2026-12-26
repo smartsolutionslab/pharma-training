@@ -16,8 +16,8 @@ public class TestBlueprintTests
             ScorePercent.From(80),
             RecurrenceInterval.Yearly);
 
-        created.IsFailure.ShouldBeTrue();
-        created.Error.Code.ShouldBe("editorial.invalid-question-count");
+        (created is DomainError).ShouldBeTrue();
+        created.ShouldBeRefused().Code.ShouldBe("editorial.invalid-question-count");
     }
 
     [Theory]
@@ -34,9 +34,9 @@ public class TestBlueprintTests
             ScorePercent.From(passingScore),
             RecurrenceInterval.From(validityMonths));
 
-        created.IsSuccess.ShouldBeTrue();
-        created.Value.Questions.ShouldBe(QuestionCount.From(questions));
-        created.Value.PassingScore.ShouldBe(ScorePercent.From(passingScore));
-        created.Value.Validity.ShouldBe(RecurrenceInterval.From(validityMonths));
+        (created is TestBlueprint).ShouldBeTrue();
+        created.ShouldSucceed().Questions.ShouldBe(QuestionCount.From(questions));
+        created.ShouldSucceed().PassingScore.ShouldBe(ScorePercent.From(passingScore));
+        created.ShouldSucceed().Validity.ShouldBe(RecurrenceInterval.From(validityMonths));
     }
 }

@@ -18,13 +18,14 @@ public class MembershipMappingsTests
 
         var member = pharmacy.Membership(anna).ToPharmacyMemberDto();
 
-        member.ShouldBe(new PharmacyMemberDto(
+        var expected = new PharmacyMemberDto(
             anna.Value,
             Anna.Value,
             "Anna Berger",
             OrganisationJobFunction.Trainee,
             OrganisationMembershipRole.Manager,
-            TestPharmacies.RegisteredAt.Value));
+            TestPharmacies.RegisteredAt.Value);
+        member.ShouldBe(expected);
     }
 
     [Fact]
@@ -36,12 +37,13 @@ public class MembershipMappingsTests
 
         var invitation = pharmacy.Membership(invited).ToPharmacyInvitationDto();
 
-        invitation.ShouldBe(new PharmacyInvitationDto(
+        var expected = new PharmacyInvitationDto(
             invited.Value,
             "invitee@example.org",
             OrganisationJobFunction.Pta,
             OrganisationMembershipRole.Employee,
-            at.PlusDays(14).Value));
+            at.PlusDays(14).Value);
+        invitation.ShouldBe(expected);
     }
 
     [Fact]

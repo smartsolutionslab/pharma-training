@@ -36,9 +36,8 @@ public static class ErasedCertificates
         var keptFor = new Dictionary<PharmacyId, RetentionPeriod>();
         foreach (var pharmacy in persons.Select(membership => membership.Pharmacy).Distinct())
         {
-            keptFor[pharmacy] = (await retention.FindAsync(pharmacy, cancellationToken)).Match(
-                stored => stored.Period,
-                () => RetentionPeriod.Default);
+            var stored = await retention.FindAsync(pharmacy, cancellationToken);
+            keptFor[pharmacy] = stored?.Period ?? RetentionPeriod.Default;
         }
 
         return [.. held.Where(certificate => !IsKept(certificate, persons, endings, keptFor, now))];

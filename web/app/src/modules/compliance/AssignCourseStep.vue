@@ -7,6 +7,7 @@ import CourseCard from '@/components/course/CourseCard.vue';
 import CourseCardGrid from '@/components/course/CourseCardGrid.vue';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { LoadFailure } from '@/components/ui/load-failure';
 import { cn } from '@/lib/utils';
 
 // The wizard's first step: the published courses of the catalog as cards (ADR 0052), a page at a time, one of them
@@ -44,10 +45,7 @@ const isChosen = (course: CatalogCourseDto) => props.chosen?.courseId === course
         t('compliance.assign.course.chosen', { title: chosen.title })
       }}</template>
     </p>
-    <div v-if="isError" role="alert" class="flex flex-col items-start gap-2">
-      <p class="text-body">{{ t('compliance.assign.course.loadFailed') }}</p>
-      <Button type="button" variant="outline" @click="refetch()">{{ t('compliance.assign.retry') }}</Button>
-    </div>
+    <LoadFailure v-if="isError" @retry="refetch()">{{ t('compliance.assign.course.loadFailed') }}</LoadFailure>
     <CourseCardGrid
       v-else
       :items="items"

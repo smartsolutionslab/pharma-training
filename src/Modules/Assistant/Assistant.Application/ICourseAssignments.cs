@@ -7,7 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 public interface ICourseAssignments
 {
     /// <summary>Assigns the course to the people, due on the date and recurring every so many months if given.</summary>
-    Task<Result<CourseAssignmentOutcome, ApiError>> AssignAsync(
+    Task<Result<CourseAssignmentOutcome>> AssignAsync(
         Guid pharmacy,
         Guid course,
         IReadOnlyList<Guid> personIds,

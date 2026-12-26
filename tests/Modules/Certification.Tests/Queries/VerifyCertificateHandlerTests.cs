@@ -22,20 +22,21 @@ public class VerifyCertificateHandlerTests
     public async Task A_stored_code_shows_the_holder_the_course_both_days_and_valid_through_the_last_german_day()
     {
         var certificate = Stored();
-        var time = new FakeTimeProvider(new DateTimeOffset(
+        var dateTimeOffset = new DateTimeOffset(
             2028,
             3,
             2,
             22,
             59,
             0,
-            TimeSpan.Zero)); // 23:59 on 2 March in Germany
+            TimeSpan.Zero);
+        var time = new FakeTimeProvider(dateTimeOffset); // 23:59 on 2 March in Germany
 
         var result = await new VerifyCertificateHandler(store, time).HandleAsync(
             new VerifyCertificate(certificate.VerificationCode.Value),
             TestContext.Current.CancellationToken);
 
-        var verified = result.Value;
+        var verified = result.Value.ShouldBeOfType<CertificateVerificationDto>();
         verified.HolderName.ShouldBe("Anna Berger");
         verified.CourseTitle.ShouldBe("Hygiene 2027");
         verified.IssuedOn.ShouldBe(new DateOnly(2027, 3, 2));
@@ -47,21 +48,22 @@ public class VerifyCertificateHandlerTests
     public async Task A_stored_code_is_expired_from_the_next_german_day()
     {
         var certificate = Stored();
-        var time = new FakeTimeProvider(new DateTimeOffset(
+        var dateTimeOffset = new DateTimeOffset(
             2028,
             3,
             2,
             23,
             0,
             0,
-            TimeSpan.Zero)); // 00:00 on 3 March in Germany
+            TimeSpan.Zero);
+        var time = new FakeTimeProvider(dateTimeOffset); // 00:00 on 3 March in Germany
 
         var result = await new VerifyCertificateHandler(store, time).HandleAsync(
             new VerifyCertificate(certificate.VerificationCode.Value),
             TestContext.Current.CancellationToken);
 
-        result.Value.Validity.ShouldBe(CertificateValidity.Expired);
-        result.Value.ValidUntil.ShouldBe(new DateOnly(2028, 3, 2));
+        result.Value.ShouldBeOfType<CertificateVerificationDto>().Validity.ShouldBe(CertificateValidity.Expired);
+        result.Value.ShouldBeOfType<CertificateVerificationDto>().ValidUntil.ShouldBe(new DateOnly(2028, 3, 2));
     }
 
     [Fact]
@@ -73,12 +75,12 @@ public class VerifyCertificateHandlerTests
         var query = new VerifyCertificate(certificate.VerificationCode.Value);
         (await handler.HandleAsync(
             query,
-            TestContext.Current.CancellationToken)).Value.Validity.ShouldBe(CertificateValidity.Valid);
+            TestContext.Current.CancellationToken)).Value.ShouldBeOfType<CertificateVerificationDto>().Validity.ShouldBe(CertificateValidity.Valid);
         time.Advance(TimeSpan.FromMinutes(1));
 
         var later = await handler.HandleAsync(query, TestContext.Current.CancellationToken);
 
-        later.Value.Validity.ShouldBe(CertificateValidity.Expired);
+        later.Value.ShouldBeOfType<CertificateVerificationDto>().Validity.ShouldBe(CertificateValidity.Expired);
     }
 
     [Theory]
@@ -97,12 +99,12 @@ public class VerifyCertificateHandlerTests
 
         var result = await Handler().HandleAsync(new VerifyCertificate(code), TestContext.Current.CancellationToken);
 
-        result.Error.ShouldBe(VerificationFailures.NotVerifiable());
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
-        result.Error.Code.ShouldBe("certification.certificate-not-verifiable");
+        result.Value.ShouldBe(VerificationFailures.NotVerifiable());
+        result.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.NotFound);
+        result.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("certification.certificate-not-verifiable");
         if (!string.IsNullOrWhiteSpace(code))
         {
-            result.Error.Message.ShouldNotContain(code);
+            result.Value.ShouldBeAssignableTo<ApiError>().Message.ShouldNotContain(code);
         }
     }
 
@@ -115,8 +117,8 @@ public class VerifyCertificateHandlerTests
             new VerifyCertificate(certificate.Id.Value.ToString()),
             TestContext.Current.CancellationToken);
 
-        result.Error.ShouldBe(VerificationFailures.NotVerifiable());
-        result.Error.Message.ShouldNotContain(certificate.Id.Value.ToString());
+        result.Value.ShouldBe(VerificationFailures.NotVerifiable());
+        result.Value.ShouldBeAssignableTo<ApiError>().Message.ShouldNotContain(certificate.Id.Value.ToString());
     }
 
     [Theory]
@@ -132,7 +134,7 @@ public class VerifyCertificateHandlerTests
             new VerifyCertificate(string.Concat(Enumerable.Repeat(value, repeat))),
             TestContext.Current.CancellationToken);
 
-        result.Error.ShouldBe(VerificationFailures.NotVerifiable());
+        result.Value.ShouldBe(VerificationFailures.NotVerifiable());
         store.VerificationLookups.ShouldBe(0);
     }
 
@@ -146,8 +148,12 @@ public class VerifyCertificateHandlerTests
         store.VerificationLookups.ShouldBe(1);
     }
 
-    private VerifyCertificateHandler Handler() =>
-        new(store, new FakeTimeProvider(new DateTimeOffset(2027, 6, 1, 9, 0, 0, TimeSpan.Zero)));
+    private VerifyCertificateHandler Handler()
+    {
+        var fakeTimeProvider = new FakeTimeProvider(new DateTimeOffset(2027, 6, 1, 9, 0, 0, TimeSpan.Zero));
+
+        return new(store, fakeTimeProvider);
+    }
 
     private Certificate Stored()
     {

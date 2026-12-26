@@ -16,6 +16,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// does when it erases a person. Organisation's own reader, <see cref="KeycloakAccounts"/>, recognises the client's
 /// service account as one, whatever shape Keycloak's admin API answers it in, so an erasure never deletes it.
 /// </summary>
+[Trait("Module", "Organisation")]
 public class KeycloakErasureClientTests(AspireFixture aspire)
 {
     private const string ClientId = "pharma-training-erasure";
@@ -101,8 +102,8 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
 
         var found = await accounts.FindAsync(PersonId.From(subject), cancellationToken);
 
-        found.HasValue.ShouldBeTrue("the token's subject is a user of the realm, the client's service account");
-        found.Value.IsServiceAccount.ShouldBeTrue("an erasure naming the client's service account must not delete it");
+        found.ShouldNotBeNull("the token's subject is a user of the realm, the client's service account");
+        found.IsServiceAccount.ShouldBeTrue("an erasure naming the client's service account must not delete it");
         (await keycloak.UserStatusAsync(subject, cancellationToken)).ShouldBe(HttpStatusCode.OK);
     }
 
@@ -134,11 +135,11 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
 
             var found = await accounts.FindAsync(PersonId.From(user), cancellationToken);
 
-            found.HasValue.ShouldBeTrue("the user exists in the realm");
-            found.Value.HoldsStaffRole.ShouldBe(
+            found.ShouldNotBeNull("the user exists in the realm");
+            found.HoldsStaffRole.ShouldBe(
                 delegated,
                 "a realm-management client role, and only one, marks a delegated realm administrator");
-            found.Value.IsServiceAccount.ShouldBeFalse();
+            found.IsServiceAccount.ShouldBeFalse();
         }
         finally
         {
@@ -151,14 +152,15 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var identity = keycloak.Identity();
-        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        var entries = new Dictionary<string, string>
         {
             ["grant_type"] = "password",
             ["client_id"] = ClientId,
             ["client_secret"] = await keycloak.ParameterAsync(SecretParameter, cancellationToken),
             ["username"] = "developer",
             ["password"] = "developer",
-        });
+        };
+        using var form = new FormUrlEncodedContent(entries);
 
         using var response = await identity.PostAsync(TokenEndpoint, form, cancellationToken);
 
@@ -214,28 +216,33 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
     /// <summary>Organisation's own reader over Keycloak's admin API, as the erasure client, at Keycloak's internal address.</summary>
     private async Task<KeycloakAccounts> AccountsAsync(
         HttpClient http,
-        CancellationToken cancellationToken) =>
-        new(
+        CancellationToken cancellationToken)
+    {
+        var keycloakAccountsSettings = new KeycloakAccountsSettings
+        {
+            Address = http.BaseAddress.ShouldNotBeNull().AbsoluteUri,
+            Realm = KeycloakAdmin.Realm,
+            ClientId = ClientId,
+            ClientSecret = await keycloak.ParameterAsync(SecretParameter, cancellationToken),
+        };
+
+        return new(
             http,
-            Options.Create(new KeycloakAccountsSettings
-            {
-                Address = http.BaseAddress.ShouldNotBeNull().AbsoluteUri,
-                Realm = KeycloakAdmin.Realm,
-                ClientId = ClientId,
-                ClientSecret = await keycloak.ParameterAsync(SecretParameter, cancellationToken),
-            }));
+            Options.Create(keycloakAccountsSettings));
+    }
 
     private static async Task<HttpResponseMessage> MintAsync(
         HttpClient identity,
         string secret,
         CancellationToken cancellationToken)
     {
-        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        var entries = new Dictionary<string, string>
         {
             ["grant_type"] = "client_credentials",
             ["client_id"] = ClientId,
             ["client_secret"] = secret,
-        });
+        };
+        using var form = new FormUrlEncodedContent(entries);
         return await identity.PostAsync(TokenEndpoint, form, cancellationToken);
     }
 

@@ -29,7 +29,7 @@ public class ErrorCodesExportTests
     {
         var expected = ErrorCatalog.Export(Entries);
 
-        var path = Path.Combine(RepositoryRoot(), "web", "app", "src", "i18n", "error-codes.json");
+        var path = Path.Combine(Repository.Root, "web", "app", "src", "i18n", "error-codes.json");
         var actual = File.Exists(path) ? File.ReadAllText(path).ReplaceLineEndings("\n") : string.Empty;
         if (actual != expected)
         {
@@ -60,11 +60,34 @@ public class ErrorCodesExportTests
         var entries = Entries;
 
         entries.ShouldContain(new ErrorCatalogEntry("invalid-argument", 400, "The request is invalid."));
-        entries.ShouldContain(new ErrorCatalogEntry(
+        var expected = new ErrorCatalogEntry(
             "already-exists",
             409,
-            "Something with that name or key already exists."));
+            "Something with that name or key already exists.");
+        entries.ShouldContain(expected);
+        var expectedErrorCatalogEntry = new ErrorCatalogEntry(
+            "concurrency-conflict",
+            409,
+            "Another request changed the same data at the same time.");
+        entries.ShouldContain(expectedErrorCatalogEntry);
         entries.ShouldContain(new ErrorCatalogEntry("model-not-configured", 503, "The AI model is not configured."));
+    }
+
+    /// <summary>
+    /// The agent panel's refusals of a run that is not one, and of an agent no service has, are exported like the other
+    /// agent codes (#750), each with one message whatever the caller sent.
+    /// </summary>
+    [Fact]
+    public void The_agent_runs_invalid_input_and_unknown_agent_are_exported()
+    {
+        var entries = Entries;
+
+        var expected = new ErrorCatalogEntry(
+            "agents.invalid-input",
+            400,
+            "The request is not a conversation the assistant can take.");
+        entries.ShouldContain(expected);
+        entries.ShouldContain(new ErrorCatalogEntry("agents.not-found", 404, "There is no agent of that name."));
     }
 
     [Fact]
@@ -86,15 +109,5 @@ public class ErrorCodesExportTests
             entry.Message.ShouldStartWith("Under four eyes, ", Case.Sensitive, code);
             entry.Status.ShouldBe(403, code);
         }
-    }
-
-    private static string RepositoryRoot()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "build.proj"))) return directory.FullName;
-        }
-
-        throw new InvalidOperationException("No build.proj above " + AppContext.BaseDirectory);
     }
 }

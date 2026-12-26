@@ -59,8 +59,15 @@ public class IndexLockTimeoutTests
         refused.Message.ShouldContain($"'{value}'", Case.Sensitive);
     }
 
-    private static IConfiguration Settings(string? value) =>
-        new ConfigurationBuilder()
-            .AddInMemoryCollection([new KeyValuePair<string, string?>(IndexLockTimeout.Setting, value)])
+    private static IConfiguration Settings(string? value)
+    {
+        IEnumerable<KeyValuePair<string, string?>> initialData =
+        [
+            new KeyValuePair<string, string?>(IndexLockTimeout.Setting, value),
+        ];
+
+        return new ConfigurationBuilder()
+            .AddInMemoryCollection(initialData)
             .Build();
+    }
 }

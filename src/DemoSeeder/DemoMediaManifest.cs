@@ -82,7 +82,7 @@ public sealed class DemoMediaManifest(IReadOnlyList<DemoMedia> items)
     {
         var kind = Json.Text(node, "kind");
         return new DemoMedia(
-            Id: Json.Text(node, "id") ?? string.Empty,
+            Id: Json.Text(node, "id") ?? throw new JsonException("A media item has no id."),
             Kind: Enum.TryParse<DemoMediaKind>(
                 kind,
                 ignoreCase: false,

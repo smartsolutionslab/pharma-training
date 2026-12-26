@@ -1,4 +1,3 @@
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
@@ -13,6 +12,8 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// and a host started without the endpoint or the key says which parameter is missing. The generator is resolved and
 /// inspected, never called. The host's <c>Program.cs</c> is parsed, not run, to find the registration: tests stand in
 /// for the generator, so without it code that takes one would pass its tests and fail in the host.
+/// The project's chat model is in the same resource, and the two share one OpenAI client, so a host holds one
+/// connection pipeline to it, not one each.
 /// </summary>
 public sealed class AzureOpenAIGeneratesTheProjectsEmbeddings : IArchitectureRule
 {
@@ -54,6 +55,16 @@ public sealed class AzureOpenAIGeneratesTheProjectsEmbeddings : IArchitectureRul
             }
         }
 
+        using (var both = Services(Settings(), withChat: true))
+        {
+            var chat = both.GetRequiredService<IChatClient>().GetService<OpenAI.Chat.ChatClient>();
+            var embeddings = both.GetRequiredService<IEmbeddingGenerator<string, Embedding<float>>>().GetService<OpenAI.Embeddings.EmbeddingClient>();
+            if (chat is null || embeddings is null || !ReferenceEquals(chat.Pipeline, embeddings.Pipeline))
+            {
+                violations.Add("The IChatClient and the IEmbeddingGenerator do not share one OpenAI client: each holds a pipeline of its own to the same Azure OpenAI resource.");
+            }
+        }
+
         foreach (var (missing, parameter) in new[] { ("AzureOpenAI:Endpoint", "azure-openai-endpoint"), ("AzureOpenAI:ApiKey", "azure-openai-api-key") })
         {
             var settings = Settings();
@@ -75,44 +86,38 @@ public sealed class AzureOpenAIGeneratesTheProjectsEmbeddings : IArchitectureRul
     }
 
     private static Dictionary<string, string?> Settings() =>
-        new() { ["AzureOpenAI:Endpoint"] = Endpoint, ["AzureOpenAI:EmbeddingDeployment"] = Deployment, ["AzureOpenAI:ApiKey"] = "not-a-real-key" };
+        new() { ["AzureOpenAI:Endpoint"] = Endpoint, ["AzureOpenAI:EmbeddingDeployment"] = Deployment, ["AzureOpenAI:Deployment"] = "gpt-5-mini", ["AzureOpenAI:ApiKey"] = "not-a-real-key" };
 
     /// <summary>The Program.cs of every service host, src/Services/&lt;Module&gt;/Host, that never calls the registration.</summary>
     private static List<string> ServiceHostsWithoutTheGenerator()
     {
-        var root = RepositoryRoot();
-        var services = Path.Combine(root, ServiceHosts);
+        var services = Path.Combine(Repository.Root, ServiceHosts);
         if (!Directory.Exists(services)) return [];
 
         return [.. Directory.EnumerateDirectories(services)
             .Where(service => File.Exists(Path.Combine(service, "Host", "Host.csproj")))
             .Select(service => $"{ServiceHosts}{Path.GetFileName(service)}/Host/Program.cs")
-            .Where(program => !Registers(Path.Combine(root, program)))
+            .Where(program => !Registers(program))
             .Order(StringComparer.Ordinal)];
     }
 
     private static bool Registers(string program) =>
-        File.Exists(program)
-        && CSharpSyntaxTree.ParseText(File.ReadAllText(program)).GetRoot().DescendantNodes()
-            .OfType<InvocationExpressionSyntax>()
+        Sources.All
+            .Where(tree => tree.FilePath == program)
+            .SelectMany(tree => tree.GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>())
             .Any(call => call.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: Registration });
 
-    /// <summary>The project root: the directory above the test output that holds build.proj.</summary>
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory.");
-    }
-
-    private static ServiceProvider Services(Dictionary<string, string?> settings)
+    private static ServiceProvider Services(
+        Dictionary<string, string?> settings,
+        bool withChat = false)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         var services = new ServiceCollection().AddLogging();
+        if (withChat)
+        {
+            services.AddAzureOpenAIChatClient(configuration);
+        }
+
         services.AddAzureOpenAIEmbeddingGenerator(configuration);
         return services.BuildServiceProvider();
     }

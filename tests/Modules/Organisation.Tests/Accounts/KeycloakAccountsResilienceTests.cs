@@ -62,13 +62,14 @@ public sealed class KeycloakAccountsResilienceTests
         try
         {
             var builder = Microsoft.Extensions.Hosting.Host.CreateEmptyApplicationBuilder(settings: null);
-            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            var initialData = new Dictionary<string, string?>
             {
                 ["Keycloak:Accounts:Address"] = Address,
                 ["Keycloak:Accounts:Realm"] = Realm,
                 ["Keycloak:Accounts:ClientId"] = "pharma-training-erasure",
                 ["Keycloak:Accounts:ClientSecret"] = "erasure-client-secret-0123456789abcdef",
-            });
+            };
+            builder.Configuration.AddInMemoryCollection(initialData);
             builder.AddServiceDefaults();
             builder.Services.AddKeycloakAccounts(builder.Configuration);
             builder.Services.ConfigureHttpClientDefaults(http => http.ConfigurePrimaryHttpMessageHandler(() => keycloak));

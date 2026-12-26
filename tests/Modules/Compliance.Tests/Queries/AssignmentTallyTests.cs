@@ -30,12 +30,12 @@ public class AssignmentTallyTests
     [Fact]
     public void A_completed_cell_is_compliant_on_its_last_valid_day_and_not_the_day_after()
     {
-        var tally = AssignmentTally.Of(
-            [
-                Cell(AssignmentState.Completed, validUntil: new DateOnly(2026, 11, 23)),
-                Cell(AssignmentState.CompletedLate, validUntil: new DateOnly(2026, 11, 22)),
-            ],
-            Today);
+        IEnumerable<ComplianceMatrixCell> cells =
+        [
+            Cell(AssignmentState.Completed, validUntil: new DateOnly(2026, 11, 23)),
+            Cell(AssignmentState.CompletedLate, validUntil: new DateOnly(2026, 11, 22)),
+        ];
+        var tally = AssignmentTally.Of(cells, Today);
 
         tally.Assignments.ShouldBe(2);
         tally.Compliant.ShouldBe(1);
@@ -46,13 +46,13 @@ public class AssignmentTallyTests
     [Fact]
     public void A_fully_trained_team_is_entirely_compliant()
     {
-        var tally = AssignmentTally.Of(
-            [
-                Cell(AssignmentState.Completed, validUntil: new DateOnly(2027, 11, 10)),
-                Cell(AssignmentState.CompletedLate, validUntil: new DateOnly(2027, 1, 5)),
-                Cell(AssignmentState.Completed, validUntil: new DateOnly(2026, 11, 23)),
-            ],
-            Today);
+        IEnumerable<ComplianceMatrixCell> cells =
+        [
+            Cell(AssignmentState.Completed, validUntil: new DateOnly(2027, 11, 10)),
+            Cell(AssignmentState.CompletedLate, validUntil: new DateOnly(2027, 1, 5)),
+            Cell(AssignmentState.Completed, validUntil: new DateOnly(2026, 11, 23)),
+        ];
+        var tally = AssignmentTally.Of(cells, Today);
 
         tally.Assignments.ShouldBe(3);
         tally.Compliant.ShouldBe(3);
@@ -63,16 +63,16 @@ public class AssignmentTallyTests
     [Fact]
     public void Every_cell_not_yet_completed_is_open_an_overdue_one_included()
     {
-        var tally = AssignmentTally.Of(
-            [
-                Cell(AssignmentState.Open),
-                Cell(AssignmentState.InProgress),
-                Cell(AssignmentState.Locked),
-                Cell(AssignmentState.Overdue),
-                Cell(AssignmentState.Completed, validUntil: new DateOnly(2027, 11, 10)),
-                Cell(AssignmentState.CompletedLate, validUntil: new DateOnly(2026, 11, 22)),
-            ],
-            Today);
+        IEnumerable<ComplianceMatrixCell> cells =
+        [
+            Cell(AssignmentState.Open),
+            Cell(AssignmentState.InProgress),
+            Cell(AssignmentState.Locked),
+            Cell(AssignmentState.Overdue),
+            Cell(AssignmentState.Completed, validUntil: new DateOnly(2027, 11, 10)),
+            Cell(AssignmentState.CompletedLate, validUntil: new DateOnly(2026, 11, 22)),
+        ];
+        var tally = AssignmentTally.Of(cells, Today);
 
         tally.Open.ShouldBe(4);
         tally.Overdue.ShouldBe(1);

@@ -17,11 +17,13 @@ public static class ModuleAssemblies
         return Of(module.GetType(), layer);
     }
 
-    private static Assembly Of(
+    /// <summary>The assembly of one layer of the module a type of any of its layers belongs to (ADR-0023).</summary>
+    public static Assembly Of(
         Type module,
         string layer)
     {
-        var api = module.Assembly.GetName().Name!;
+        Ensure.That(module).IsNotNull();
+        var api = module.Assembly.GetName().Name ?? throw new InvalidOperationException($"{module.Assembly} has no name.");
         return Assembly.Load(api[..api.LastIndexOf('.')] + "." + layer);
     }
 }

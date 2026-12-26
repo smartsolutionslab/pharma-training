@@ -8,7 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 public interface IPharmacyMembers
 {
     /// <summary>A page of the pharmacy's active members, as Compliance pages them.</summary>
-    Task<Result<PagedResult<PharmacyMember>, ApiError>> ListMembersAsync(
+    Task<Result<PagedResult<PharmacyMember>>> ListMembersAsync(
         Guid pharmacy,
         Page page,
         PageSize pageSize,

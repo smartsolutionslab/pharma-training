@@ -30,8 +30,6 @@ public sealed class EdgeModules(
 
     private const int PassageCount = 5;
 
-    private const string Overdue = "Overdue";
-
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         RespectNullableAnnotations = true,
@@ -42,21 +40,13 @@ public sealed class EdgeModules(
     private static readonly Dictionary<string, AssistantAssignmentState> States =
         Enum.GetValues<AssistantAssignmentState>().ToDictionary(state => state.ToString(), StringComparer.Ordinal);
 
-    /// <summary>
-    /// The states Compliance's matrix names for a cell (its <c>ComplianceAssignmentState</c>), by exact name; any other
-    /// means the contract broke, and the assistant never takes it for not overdue.
-    /// </summary>
-    private static readonly HashSet<string> MatrixStates = new(
-        ["Open", "InProgress", "Locked", Overdue, "Completed", "CompletedLate"],
-        StringComparer.Ordinal);
-
     private readonly HttpClient http = http;
     private readonly IHttpContextAccessor accessor = accessor;
 
     /// <summary>The edge, as service discovery names it.</summary>
     public static Uri Address { get; } = new("http://host");
 
-    public async Task<Result<AssistantCourseContentDto, ApiError>> SearchAsync(
+    public async Task<Result<AssistantCourseContentDto>> SearchAsync(
         string question,
         CancellationToken cancellationToken)
     {
@@ -65,13 +55,14 @@ public sealed class EdgeModules(
         var path = string.Create(
             CultureInfo.InvariantCulture,
             $"/editorial/course-content/search?question={Uri.EscapeDataString(question)}&count={PassageCount}");
-        var answer = await GetAsync<SearchAnswer>(path, cancellationToken);
-        if (answer.IsFailure) return Failure(answer.Error);
-
-        return Success(answer.Value.ToDto());
+        return await GetAsync<SearchAnswer>(path, cancellationToken) switch
+        {
+            ApiError error => error,
+            SearchAnswer found => found.ToAssistantCourseContentDto(),
+        };
     }
 
-    public async Task<Result<PagedResult<AssistantOpenCourseDto>, ApiError>> ListOpenCoursesAsync(
+    public async Task<Result<PagedResult<AssistantOpenCourseDto>>> ListOpenCoursesAsync(
         Guid pharmacy,
         Page page,
         PageSize pageSize,
@@ -83,28 +74,14 @@ public sealed class EdgeModules(
         var path = string.Create(
             CultureInfo.InvariantCulture,
             $"/compliance/me/assignments?pharmacyId={pharmacy:D}&page={page.Value}&pageSize={pageSize.Value}");
-        var answer = await GetAsync<AssignmentsAnswer>(path, cancellationToken);
-        if (answer.IsFailure) return Failure(answer.Error);
-
-        List<AssistantOpenCourseDto> courses = [];
-        foreach (var assignment in answer.Value.Items)
+        return await GetAsync<AssignmentsAnswer>(path, cancellationToken) switch
         {
-            if (!States.TryGetValue(assignment.State, out var state))
-            {
-                return Failure(AssistantFailures.ModuleUnavailable());
-            }
-
-            courses.Add(assignment.ToDto(state));
-        }
-
-        return Success(new PagedResult<AssistantOpenCourseDto>(
-            courses,
-            answer.Value.TotalCount,
-            answer.Value.Page,
-            answer.Value.PageSize));
+            ApiError error => error,
+            AssignmentsAnswer assignments => OpenCourses(assignments),
+        };
     }
 
-    public async Task<Result<AssistantTeamOverdueDto, ApiError>> ListOverdueCoursesAsync(
+    public async Task<Result<AssistantTeamOverdueDto>> ListOverdueCoursesAsync(
         Guid pharmacy,
         Page page,
         PageSize pageSize,
@@ -116,53 +93,14 @@ public sealed class EdgeModules(
         var path = string.Create(
             CultureInfo.InvariantCulture,
             $"/compliance/pharmacies/{pharmacy:D}/matrix?page={page.Value}&pageSize={pageSize.Value}");
-        var answer = await GetAsync<MatrixAnswer>(path, cancellationToken);
-        if (answer.IsFailure) return Failure(answer.Error);
-
-        var matrix = answer.Value;
-        var titles = new Dictionary<Guid, string>();
-        foreach (var course in matrix.Courses)
+        return await GetAsync<MatrixAnswer>(path, cancellationToken) switch
         {
-            titles[course.CourseId] = course.Title;
-        }
-
-        // A cell in a state Compliance does not name: the contract broke, before anything is taken for not overdue.
-        var cells = matrix.Members.Items.SelectMany(member => member.Cells);
-        if (!cells.All(cell => cell.IsKnown)) return Failure(AssistantFailures.ModuleUnavailable());
-
-        List<AssistantOverdueMemberDto> members = [];
-        foreach (var member in matrix.Members.Items)
-        {
-            List<AssistantOverdueCourseDto> overdue = [];
-            foreach (var cell in member.Cells.Where(cell => cell.IsOverdue))
-            {
-                if (!titles.TryGetValue(cell.CourseId, out var title))
-                {
-                    // A course the matrix has no column for: the contract broke.
-                    return Failure(AssistantFailures.ModuleUnavailable());
-                }
-
-                overdue.Add(cell.ToDto(title));
-            }
-
-            // Only a member with an overdue course is named to the model; the page stays the matrix's.
-            if (overdue.Count > 0)
-            {
-                members.Add(new AssistantOverdueMemberDto(member.Name, overdue));
-            }
-        }
-
-        return Success(new AssistantTeamOverdueDto(
-            matrix.OverdueAssignments,
-            matrix.Assignments,
-            new PagedResult<AssistantOverdueMemberDto>(
-                members,
-                matrix.Members.TotalCount,
-                matrix.Members.Page,
-                matrix.Members.PageSize)));
+            ApiError error => error,
+            MatrixAnswer matrix => TeamOverdue(matrix),
+        };
     }
 
-    public async Task<Result<PagedResult<AssistantCourseDto>, ApiError>> ListCoursesAsync(
+    public async Task<Result<PagedResult<AssistantCourseDto>>> ListCoursesAsync(
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken)
@@ -173,17 +111,18 @@ public sealed class EdgeModules(
         var path = string.Create(
             CultureInfo.InvariantCulture,
             $"/catalog/courses?page={page.Value}&pageSize={pageSize.Value}");
-        var answer = await GetAsync<CoursesAnswer>(path, cancellationToken);
-        if (answer.IsFailure) return Failure(answer.Error);
-
-        return Success(new PagedResult<AssistantCourseDto>(
-            [.. answer.Value.Items.Select(course => course.ToDto())],
-            answer.Value.TotalCount,
-            answer.Value.Page,
-            answer.Value.PageSize));
+        return await GetAsync<CoursesAnswer>(path, cancellationToken) switch
+        {
+            ApiError error => error,
+            CoursesAnswer courses => new PagedResult<AssistantCourseDto>(
+                [.. courses.Items.Select(course => course.ToAssistantCourseDto())],
+                courses.TotalCount,
+                courses.Page,
+                courses.PageSize),
+        };
     }
 
-    public async Task<Result<PagedResult<PharmacyMember>, ApiError>> ListMembersAsync(
+    public async Task<Result<PagedResult<PharmacyMember>>> ListMembersAsync(
         Guid pharmacy,
         Page page,
         PageSize pageSize,
@@ -195,17 +134,18 @@ public sealed class EdgeModules(
         var path = string.Create(
             CultureInfo.InvariantCulture,
             $"/compliance/pharmacies/{pharmacy:D}/members?page={page.Value}&pageSize={pageSize.Value}");
-        var answer = await GetAsync<MembersAnswer>(path, cancellationToken);
-        if (answer.IsFailure) return Failure(answer.Error);
-
-        return Success(new PagedResult<PharmacyMember>(
-            [.. answer.Value.Items.Select(member => member.ToMember())],
-            answer.Value.TotalCount,
-            answer.Value.Page,
-            answer.Value.PageSize));
+        return await GetAsync<MembersAnswer>(path, cancellationToken) switch
+        {
+            ApiError error => error,
+            MembersAnswer members => new PagedResult<PharmacyMember>(
+                [.. members.Items.Select(member => member.ToMember())],
+                members.TotalCount,
+                members.Page,
+                members.PageSize),
+        };
     }
 
-    public async Task<Result<CourseAssignmentOutcome, ApiError>> AssignAsync(
+    public async Task<Result<CourseAssignmentOutcome>> AssignAsync(
         Guid pharmacy,
         Guid course,
         IReadOnlyList<Guid> personIds,
@@ -220,9 +160,67 @@ public sealed class EdgeModules(
         var answer = await SendAsync<AssignAnswer>(
             token => http.PostAsJsonAsync(new Uri(path, UriKind.Relative), request, Json, token),
             cancellationToken);
-        if (answer.IsFailure) return Failure(answer.Error);
+        return answer switch
+        {
+            ApiError error => error,
+            AssignAnswer assigned => assigned.ToOutcome(),
+        };
+    }
 
-        return Success(answer.Value.ToOutcome());
+    /// <summary>The page of open courses as it came, unless one is in a state the assistant does not know.</summary>
+    private static Result<PagedResult<AssistantOpenCourseDto>> OpenCourses(AssignmentsAnswer assignments)
+    {
+        List<AssistantOpenCourseDto> courses = [];
+        foreach (var assignment in assignments.Items)
+        {
+            if (!States.TryGetValue(assignment.State, out var state)) return AssistantFailures.ModuleUnavailable();
+
+            courses.Add(assignment.ToAssistantOpenCourseDto(state));
+        }
+
+        return new PagedResult<AssistantOpenCourseDto>(
+            courses,
+            assignments.TotalCount,
+            assignments.Page,
+            assignments.PageSize);
+    }
+
+    /// <summary>The matrix's page, keeping only the members' overdue courses, unless the matrix broke its contract.</summary>
+    private static Result<AssistantTeamOverdueDto> TeamOverdue(MatrixAnswer matrix)
+    {
+        var titles = new Dictionary<Guid, string>();
+        foreach (var course in matrix.Courses)
+        {
+            titles[course.CourseId] = course.Title;
+        }
+
+        // A cell in a state Compliance does not name: the contract broke, before anything is taken for not overdue.
+        var cells = matrix.Members.Items.SelectMany(member => member.Cells);
+        if (!cells.All(cell => cell.IsKnown)) return AssistantFailures.ModuleUnavailable();
+
+        List<AssistantOverdueMemberDto> members = [];
+        foreach (var member in matrix.Members.Items)
+        {
+            List<AssistantOverdueCourseDto> overdue = [];
+            foreach (var cell in member.Cells.Where(cell => cell.IsOverdue))
+            {
+                if (!titles.TryGetValue(cell.CourseId, out var title))
+                {
+                    // A course the matrix has no column for: the contract broke.
+                    return AssistantFailures.ModuleUnavailable();
+                }
+
+                overdue.Add(cell.ToAssistantOverdueCourseDto(title));
+            }
+
+            // Only a member with an overdue course is named to the model; the page stays the matrix's.
+            if (overdue.Count > 0)
+            {
+                members.Add(member.ToAssistantOverdueMemberDto(overdue));
+            }
+        }
+
+        return matrix.ToAssistantTeamOverdueDto(members);
     }
 
     /// <summary>One fixed code per answer of the owning module (ADR 0027); its own problem details are never read.</summary>
@@ -238,82 +236,49 @@ public sealed class EdgeModules(
         _ => AssistantFailures.ModuleUnavailable(),
     };
 
-    private Task<Result<TAnswer, ApiError>> GetAsync<TAnswer>(
+    private Task<Result<TAnswer>> GetAsync<TAnswer>(
         string path,
         CancellationToken cancellationToken)
         where TAnswer : class, IAnswer =>
         SendAsync<TAnswer>(token => http.GetAsync(new Uri(path, UriKind.Relative), token), cancellationToken);
 
     /// <summary>Sends a request as the caller and reads the owning module's answer, or the failure it maps to.</summary>
-    private async Task<Result<TAnswer, ApiError>> SendAsync<TAnswer>(
+    private async Task<Result<TAnswer>> SendAsync<TAnswer>(
         Func<CancellationToken, Task<HttpResponseMessage>> send,
         CancellationToken cancellationToken)
         where TAnswer : class, IAnswer
     {
-        if (!CallerBearer.Of(accessor).HasValue) return Failure(AssistantFailures.NoCaller());
+        if (CallerBearer.Of(accessor) is null) return AssistantFailures.NoCaller();
 
         try
         {
             using var response = await send(cancellationToken);
-            if (!response.IsSuccessStatusCode) return Failure(Refusal(response.StatusCode));
+            if (!response.IsSuccessStatusCode) return Refusal(response.StatusCode);
 
             var answer = await response.Content.ReadFromJsonAsync<TAnswer>(Json, cancellationToken);
             // A null answer, or a null element of a list (the serializer lets one through): the contract broke.
-            if (answer is null || !answer.IsWhole) return Failure(AssistantFailures.ModuleUnavailable());
+            if (answer is null || !answer.IsWhole) return AssistantFailures.ModuleUnavailable();
 
-            return Success(answer);
+            return answer;
         }
         catch (HttpRequestException)
         {
-            return Failure(AssistantFailures.ModuleUnavailable());
+            return AssistantFailures.ModuleUnavailable();
         }
         catch (TaskCanceledException exception) when (exception.InnerException is TimeoutException)
         {
-            return Failure(AssistantFailures.ModuleUnavailable());
+            return AssistantFailures.ModuleUnavailable();
         }
         catch (ExecutionRejectedException)
         {
             // The host's resilience pipeline gave up: a timeout (attempt or total) or an open circuit. The caller's own
             // cancellation is an OperationCanceledException, not one of these, and is never caught.
-            return Failure(AssistantFailures.ModuleUnavailable());
+            return AssistantFailures.ModuleUnavailable();
         }
         catch (JsonException)
         {
-            return Failure(AssistantFailures.ModuleUnavailable());
+            return AssistantFailures.ModuleUnavailable();
         }
-    }
-
-    /// <summary>
-    /// An answer of an owning module. The serializer refuses a missing or null property, but not a null element of a
-    /// list, so each answer says whether it has none.
-    /// </summary>
-    private interface IAnswer
-    {
-        bool IsWhole { get; }
-    }
-
-    /// <summary>Editorial's search answer, as far as the assistant reads it.</summary>
-    private sealed record SearchAnswer(IReadOnlyList<PassageAnswer> Passages) : IAnswer
-    {
-        public bool IsWhole => Passages.All(passage => passage is not null);
-
-        public AssistantCourseContentDto ToDto() => new([.. Passages.Select(passage => passage.ToDto())]);
-    }
-
-    /// <summary>A passage Editorial found; its course version is not read.</summary>
-    private sealed record PassageAnswer(
-        Guid CourseId,
-        Guid ChapterId,
-        string CourseTitle,
-        string ChapterTitle,
-        string Text)
-    {
-        public AssistantCoursePassageDto ToDto() => new(
-            CourseId,
-            ChapterId,
-            CourseTitle,
-            ChapterTitle,
-            Text);
     }
 
     /// <summary>A page of the caller's assignments from Compliance.</summary>
@@ -326,62 +291,6 @@ public sealed class EdgeModules(
         public bool IsWhole => Items.All(assignment => assignment is not null);
     }
 
-    /// <summary>An assignment of the caller; its thumbnail's signed URL and its description are not read.</summary>
-    private sealed record AssignmentAnswer(
-        Guid CourseId,
-        string CourseTitle,
-        string State,
-        DateOnly DueDate)
-    {
-        public AssistantOpenCourseDto ToDto(AssistantAssignmentState state) => new(
-            CourseId,
-            CourseTitle,
-            state,
-            DueDate);
-    }
-
-    /// <summary>Compliance's team matrix, as far as the assistant reads it.</summary>
-    private sealed record MatrixAnswer(
-        IReadOnlyList<MatrixCourseAnswer> Courses,
-        MatrixMembersAnswer Members,
-        int Assignments,
-        int OverdueAssignments) : IAnswer
-    {
-        public bool IsWhole =>
-            Courses.All(course => course is not null)
-            && Members.Items.All(member => member is not null && member.Cells.All(cell => cell is not null));
-    }
-
-    /// <summary>A column of the matrix: the course and its title.</summary>
-    private sealed record MatrixCourseAnswer(
-        Guid CourseId,
-        string Title);
-
-    /// <summary>The matrix's page of members.</summary>
-    private sealed record MatrixMembersAnswer(
-        IReadOnlyList<MatrixMemberAnswer> Items,
-        int TotalCount,
-        int Page,
-        int PageSize);
-
-    /// <summary>A member's row; the member's id is not read.</summary>
-    private sealed record MatrixMemberAnswer(
-        string Name,
-        IReadOnlyList<MatrixCellAnswer> Cells);
-
-    /// <summary>A cell of a member's row: the course, its state and its due date.</summary>
-    private sealed record MatrixCellAnswer(
-        Guid CourseId,
-        string State,
-        DateOnly DueDate)
-    {
-        public bool IsKnown => MatrixStates.Contains(State);
-
-        public bool IsOverdue => string.Equals(State, Overdue, StringComparison.Ordinal);
-
-        public AssistantOverdueCourseDto ToDto(string courseTitle) => new(CourseId, courseTitle, DueDate);
-    }
-
     /// <summary>A page of Catalog's courses.</summary>
     private sealed record CoursesAnswer(
         IReadOnlyList<CourseAnswer> Items,
@@ -390,14 +299,6 @@ public sealed class EdgeModules(
         int PageSize) : IAnswer
     {
         public bool IsWhole => Items.All(course => course is not null);
-    }
-
-    /// <summary>A course of the catalog; its version, description and thumbnail's signed URL are not read.</summary>
-    private sealed record CourseAnswer(
-        Guid CourseId,
-        string Title)
-    {
-        public AssistantCourseDto ToDto() => new(CourseId, Title);
     }
 
     /// <summary>A page of a pharmacy's active members from Compliance.</summary>
@@ -410,10 +311,10 @@ public sealed class EdgeModules(
         public bool IsWhole => Items.All(member => member is not null);
     }
 
-    /// <summary>A member of the pharmacy; the job function is not read.</summary>
+    /// <summary>A member of the pharmacy, without a name once erased (#115); the job function is not read.</summary>
     private sealed record MemberAnswer(
         Guid PersonId,
-        string Name)
+        string? Name)
     {
         public PharmacyMember ToMember() => new(PersonId, Name);
     }

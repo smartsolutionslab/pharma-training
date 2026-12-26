@@ -18,13 +18,7 @@ public sealed partial class WorkflowsRunTheAspireCliNatively : IArchitectureRule
     {
         Ensure.That(model).IsNotNull();
 
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
-        {
-            directory = directory.Parent;
-        }
-
-        var workflows = directory is null ? string.Empty : Path.Combine(directory.FullName, ".github", "workflows");
+        var workflows = Path.Combine(Repository.Root, ".github", "workflows");
         if (!Directory.Exists(workflows)) return [];
 
         List<string> violations = [];

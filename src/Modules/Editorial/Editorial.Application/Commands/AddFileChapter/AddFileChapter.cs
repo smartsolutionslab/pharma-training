@@ -13,4 +13,4 @@ public sealed record AddFileChapter(
     ChapterKind Kind,
     BlobReference File,
     VideoDuration? Duration)
-    : ICommand<Result<Guid, ApiError>>;
+    : ICommand<Result<Guid>>;

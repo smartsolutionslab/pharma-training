@@ -14,6 +14,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// refused second publish announces nothing more, and Catalog accepts the real announcement as it accepts a hand-built one.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Catalog")]
+[Trait("Module", "Editorial")]
 public class EditorialPublishedEventsTests(AspireFixture aspire)
 {
     private const string CourseVersionPublishedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV3";

@@ -10,7 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Probes;
 public sealed record ProbeToolQueryTakingTheActorFromTheCaller(
     string Text,
     [ActingPerson] ProbePersonId By,
-    [ChosenPerson("ProbeToolQueryTakingTheActorFromTheCallerHandler checks the caller may ask about the colleague")] ProbePersonId Colleague) : IQuery<Result<string, ApiError>>
+    [ChosenPerson("ProbeToolQueryTakingTheActorFromTheCallerHandler checks the caller may ask about the colleague")] ProbePersonId Colleague) : IQuery<Result<string>>
 {
     [ActingPerson]
     public required ProbePersonId RequestedBy { get; init; }

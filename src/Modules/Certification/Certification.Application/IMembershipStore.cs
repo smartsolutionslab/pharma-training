@@ -42,7 +42,7 @@ public interface IMembershipStore
     /// The name of the person's membership that started last, ended or not, and of the one with the highest id where two
     /// started at once; none while no membership of the person has arrived.
     /// </summary>
-    Task<Option<HolderName>> FindHolderNameAsync(
+    Task<HolderName?> FindHolderNameAsync(
         PersonId person,
         CancellationToken cancellationToken);
 

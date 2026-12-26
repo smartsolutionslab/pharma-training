@@ -254,25 +254,6 @@
         }
       }
     },
-    "/assistant/permissions/manage": {
-      "get": {
-        "tags": [
-          "Host"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PermissionDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/assistant/course-content": {
       "get": {
         "tags": [
@@ -3441,7 +3422,10 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "courses": {
             "type": "array",
@@ -4158,7 +4142,10 @@
             "format": "uuid"
           },
           "name": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "jobFunction": {
             "$ref": "#/components/schemas/ComplianceJobFunction"
@@ -4184,7 +4171,10 @@
             "format": "uuid"
           },
           "name": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "jobFunction": {
             "$ref": "#/components/schemas/ComplianceJobFunction"

@@ -5,7 +5,6 @@ import {
   type ChangeOrganisationMembershipRequest,
   getGetOrganisationPharmaciesIdInvitationsQueryKey,
   getGetOrganisationPharmaciesIdMembersQueryKey,
-  getGetOrganisationPharmaciesMineQueryKey,
   type InviteOrganisationMemberRequest,
   type MyPharmacyDto,
   type PharmacyInvitationDto,
@@ -19,6 +18,8 @@ import {
 import { t } from '@/i18n';
 import type { ErrorMessage } from '@/i18n/errorText';
 import { notify } from '@/lib/notify';
+import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
+import { useReadMembershipsAgain } from '@/shell/useReadMembershipsAgain';
 import { refusesMembership, type TeamAction, teamFailureMessage, teamFailureText } from './teamErrors';
 
 /** A section of the page, whose heading a refusal of revoke or end shows under. */
@@ -35,11 +36,12 @@ const startPage = '/';
 export function useTeamActions(pharmacy: MaybeRefOrGetter<MyPharmacyDto | undefined>) {
   const queryClient = useQueryClient();
   const router = useRouter();
-  const inviting = usePostOrganisationPharmaciesIdInvitations();
-  const renewing = usePostOrganisationPharmaciesIdInvitationsMembershipIdRenew();
-  const revoking = useDeleteOrganisationPharmaciesIdInvitationsMembershipId();
-  const changing = usePatchOrganisationPharmaciesIdMembersMembershipId();
-  const ending = useDeleteOrganisationPharmaciesIdMembersMembershipId();
+  const own = { mutation: { onError: reportedByTheScreen } };
+  const inviting = usePostOrganisationPharmaciesIdInvitations(own);
+  const renewing = usePostOrganisationPharmaciesIdInvitationsMembershipIdRenew(own);
+  const revoking = useDeleteOrganisationPharmaciesIdInvitationsMembershipId(own);
+  const changing = usePatchOrganisationPharmaciesIdMembersMembershipId(own);
+  const ending = useDeleteOrganisationPharmaciesIdMembersMembershipId(own);
 
   /**
    * The last refused revoke or end, under its section's heading until the next action or another pharmacy. It keeps
@@ -68,7 +70,7 @@ export function useTeamActions(pharmacy: MaybeRefOrGetter<MyPharmacyDto | undefi
     queryClient.invalidateQueries({ queryKey: getGetOrganisationPharmaciesIdMembersQueryKey(id) });
   const readInvitations = (id: string) =>
     queryClient.invalidateQueries({ queryKey: getGetOrganisationPharmaciesIdInvitationsQueryKey(id) });
-  const readMine = () => queryClient.invalidateQueries({ queryKey: getGetOrganisationPharmaciesMineQueryKey() });
+  const readMine = useReadMembershipsAgain();
 
   /**
    * Runs an action: refused, it says why and reads both lists again (and the memberships, when the membership may be

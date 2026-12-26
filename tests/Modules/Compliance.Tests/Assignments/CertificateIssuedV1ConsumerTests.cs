@@ -39,8 +39,8 @@ public class CertificateIssuedV1ConsumerTests
         foreach (var assignment in new[] { inA, inB })
         {
             assignment.Status.ShouldBe(AssignmentStatus.Completed);
-            assignment.Certificate.ShouldBe(CertificateId.From(certificateId));
-            assignment.CompletedAt.ShouldBe(Timestamp.From(IssuedAt));
+            var completion = new CompletedWith(CertificateId.From(certificateId), Timestamp.From(IssuedAt));
+            assignment.Completion.ShouldBe(completion);
         }
 
         var announced = Completions(store);
@@ -74,7 +74,7 @@ public class CertificateIssuedV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         assignment.Status.ShouldBe(AssignmentStatus.Completed);
-        assignment.Certificate.ShouldBe(CertificateId.From(certificateId));
+        assignment.Completion.ShouldBeOfType<CompletedWith>().Certificate.ShouldBe(CertificateId.From(certificateId));
         Completions(store).ShouldHaveSingleItem().AssignmentId.ShouldBe(assignment.Id.Value);
         store.Commits.ShouldBe(1);
     }
@@ -92,7 +92,7 @@ public class CertificateIssuedV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         assignment.Status.ShouldBe(AssignmentStatus.Open);
-        assignment.Certificate.ShouldBeNull();
+        assignment.Completion.ShouldBeOfType<NotCompleted>();
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(1);
     }
@@ -112,7 +112,7 @@ public class CertificateIssuedV1ConsumerTests
 
         before.Status.ShouldBe(AssignmentStatus.Completed);
         after.Status.ShouldBe(AssignmentStatus.Open);
-        after.Certificate.ShouldBeNull();
+        after.Completion.ShouldBeOfType<NotCompleted>();
         var completed = Completions(store).ShouldHaveSingleItem();
         completed.AssignmentId.ShouldBe(before.Id.Value);
         completed.PharmacyId.ShouldBe(before.Pharmacy.Value);
@@ -178,7 +178,7 @@ public class CertificateIssuedV1ConsumerTests
             issued with { Metadata = new EventMetadata(Guid.CreateVersion7(), IssuedAt) },
             TestContext.Current.CancellationToken);
 
-        assignment.Certificate.ShouldBe(CertificateId.From(issued.CertificateId));
+        assignment.Completion.ShouldBeOfType<CompletedWith>().Certificate.ShouldBe(CertificateId.From(issued.CertificateId));
         Completions(store).ShouldHaveSingleItem().AssignmentId.ShouldBe(assignment.Id.Value);
         store.Commits.ShouldBe(1);
     }
@@ -202,8 +202,7 @@ public class CertificateIssuedV1ConsumerTests
             CertificateEvents.Issued(second, learner.Value, course.Value, IssuedAt.AddDays(1)),
             TestContext.Current.CancellationToken);
 
-        assignment.Certificate.ShouldBe(CertificateId.From(first));
-        assignment.CompletedAt.ShouldBe(Timestamp.From(IssuedAt));
+        assignment.Completion.ShouldBe(new CompletedWith(CertificateId.From(first), Timestamp.From(IssuedAt)));
         Completions(store).ShouldHaveSingleItem().CertificateId.ShouldBe(first);
         progress.Certificates.Select(certificate => certificate.Id.Value).ShouldBe([first, second], ignoreOrder: true);
         store.Commits.ShouldBe(2);
@@ -219,10 +218,10 @@ public class CertificateIssuedV1ConsumerTests
         var otherCourse = Stored(store, learner, pharmacy, CourseId.From(Guid.CreateVersion7()), AssignedAt);
         var otherPerson = Stored(store, PersonId.From(Guid.CreateVersion7()), pharmacy, course, AssignedAt);
         var cancelled = Stored(store, learner, PharmacyId.From(Guid.CreateVersion7()), course, AssignedAt);
-        cancelled.Cancel(
+        (cancelled.Cancel(
             Manager,
             ChangeReason.From("Versehen"),
-            Timestamp.From(AssignedAt.AddDays(1))).IsSuccess.ShouldBeTrue();
+            Timestamp.From(AssignedAt.AddDays(1))) is Unit).ShouldBeTrue();
         var completedHere = Stored(store, learner, pharmacy, course, AssignedAt);
 
         await Consumer(store).HandleAsync(
@@ -230,11 +229,11 @@ public class CertificateIssuedV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         otherCourse.Status.ShouldBe(AssignmentStatus.Open);
-        otherCourse.Certificate.ShouldBeNull();
+        otherCourse.Completion.ShouldBeOfType<NotCompleted>();
         otherPerson.Status.ShouldBe(AssignmentStatus.Open);
-        otherPerson.Certificate.ShouldBeNull();
+        otherPerson.Completion.ShouldBeOfType<NotCompleted>();
         cancelled.Status.ShouldBe(AssignmentStatus.Cancelled);
-        cancelled.Certificate.ShouldBeNull();
+        cancelled.Completion.ShouldBeOfType<NotCompleted>();
         completedHere.Status.ShouldBe(AssignmentStatus.Completed);
         Completions(store).ShouldHaveSingleItem().AssignmentId.ShouldBe(completedHere.Id.Value);
         store.Commits.ShouldBe(1);

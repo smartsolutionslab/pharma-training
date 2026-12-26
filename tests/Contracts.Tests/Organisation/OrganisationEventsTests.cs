@@ -50,11 +50,12 @@ public class OrganisationEventsTests
     [Fact]
     public void MembershipEndedV1_survives_the_wire()
     {
-        Wire.ShouldSurviveTheWire(new MembershipEndedV1(
+        var membershipEnded = new MembershipEndedV1(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
-            new DateTimeOffset(2026, 11, 30, 17, 0, 0, TimeSpan.FromHours(1))));
+            new DateTimeOffset(2026, 11, 30, 17, 0, 0, TimeSpan.FromHours(1)));
+        Wire.ShouldSurviveTheWire(membershipEnded);
     }
 
     [Fact]
@@ -94,5 +95,33 @@ public class OrganisationEventsTests
 
         json.ShouldNotContain("email", Case.Insensitive);
         json.ShouldNotContain("person", Case.Insensitive);
+    }
+
+    /// <summary>#695: the request to mail an erasure's confirmation carries ids only, never the address it goes to.</summary>
+    [Fact]
+    public void ErasureConfirmationMailRequestedV1_survives_the_wire()
+    {
+        var erasure = Guid.CreateVersion7();
+        var person = Guid.CreateVersion7();
+
+        var json = Wire.ShouldSurviveTheWire(new ErasureConfirmationMailRequestedV1(erasure, person));
+
+        json.ShouldContain($"\"erasureId\":\"{erasure}\"");
+        json.ShouldContain($"\"personId\":\"{person}\"");
+        json.ShouldNotContain("email", Case.Insensitive);
+    }
+
+    /// <summary>#695: the announced erasure carries the erasure's and the person's ids only.</summary>
+    [Fact]
+    public void PersonErasureRequestedV1_survives_the_wire()
+    {
+        var erasure = Guid.CreateVersion7();
+        var person = Guid.CreateVersion7();
+
+        var json = Wire.ShouldSurviveTheWire(new PersonErasureRequestedV1(erasure, person));
+
+        json.ShouldContain($"\"erasureId\":\"{erasure}\"");
+        json.ShouldContain($"\"personId\":\"{person}\"");
+        json.ShouldNotContain("email", Case.Insensitive);
     }
 }
