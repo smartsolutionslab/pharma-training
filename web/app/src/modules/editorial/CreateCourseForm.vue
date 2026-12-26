@@ -3,6 +3,7 @@ import { useForm } from 'vee-validate';
 import { useI18n } from 'vue-i18n';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { toTypedSchema } from '@/forms/toTypedSchema';
 import type { MessageKey } from '@/i18n';
@@ -50,21 +51,14 @@ const submit = handleSubmit(
 
 <template>
   <form novalidate :aria-label="t('editorial.course.form.label')" class="flex flex-col gap-4" @submit="submit">
-    <div class="flex flex-col gap-2">
-      <label :for="titleField" class="text-body font-medium">{{ t('editorial.course.form.title') }}</label>
-      <Input
-        :id="titleField"
-        v-model="title"
-        v-bind="titleAttributes"
-        autocomplete="off"
-        aria-required="true"
-        :aria-invalid="errors.title ? true : undefined"
-        :aria-describedby="errors.title ? `${titleField}-error` : undefined"
-      />
-      <p v-if="errors.title" :id="`${titleField}-error`" role="alert" class="text-caption text-destructive">
-        {{ t(errors.title) }}
-      </p>
-    </div>
+    <FormField
+      v-slot="{ control }"
+      :id="titleField"
+      :label="t('editorial.course.form.title')"
+      :error="errors.title && t(errors.title)"
+    >
+      <Input v-model="title" v-bind="{ ...control, ...titleAttributes }" autocomplete="off" aria-required="true" />
+    </FormField>
     <div class="flex justify-end gap-2">
       <slot name="actions" />
       <Button type="submit" :disabled="saving">{{ t('editorial.course.form.submit') }}</Button>
