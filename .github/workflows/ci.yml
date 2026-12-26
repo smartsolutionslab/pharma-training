@@ -27,9 +27,9 @@ jobs:
   # HEAD^1, the base branch as GitHub merged it into the merge ref actions/checkout checks out (fetch-depth: 2 fetches
   # it), so commits the base branch gained meanwhile are not the pull request's. The base branch's copy of the script
   # decides, so a pull request cannot narrow its own scope; where the base has none, the run is full. Any other event (a
-  # push to main, the nightly run, a run by hand) runs everything, and so does a pull request labelled ci:full. The
-  # label is read here when the run starts; never trigger on labeled: with cancel-in-progress, adding any other label
-  # would cancel the run.
+  # push to main, the nightly run, a run by hand) runs everything, and so does a pull request labelled ci:full or one
+  # against another branch than the default one. The label is read here when the run starts; never trigger on labeled or
+  # edited: with cancel-in-progress, adding any other label, or editing the title, would cancel the run.
   changes:
     runs-on: ubuntu-latest
     # A checkout of two commits and a git diff take seconds.
@@ -74,14 +74,21 @@ jobs:
             echo "full=false" >> "$GITHUB_OUTPUT"
           fi
       # A pull request is scoped by the base branch's affected.sh, run on the merge ref: a change to the script takes
-      # effect for the pull requests after it is merged. Only full=false, exactly, lets a pull request go partial.
+      # effect for the pull requests after it is merged. Only full=false, exactly, lets a pull request go partial, and
+      # only against the default branch: CI does not run again when a pull request stacked on another one is given a new
+      # base, and only the default branch's script was reviewed.
       - id: affected
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
           FULL: ${{ steps.labels.outputs.full }}
+          BASE_REF: ${{ github.base_ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           if [ "$EVENT" != pull_request ] || [ "$FULL" != false ]; then
+            bash .github/scripts/affected.sh --full > "$RUNNER_TEMP/affected"
+          elif [ -z "$BASE_REF" ] || [ "$BASE_REF" != "$DEFAULT_BRANCH" ]; then
+            echo "::notice title=changes::Everything runs: the pull request's base is not the default branch."
             bash .github/scripts/affected.sh --full > "$RUNNER_TEMP/affected"
           elif git cat-file -e HEAD^1:.github/scripts/affected.sh 2> /dev/null; then
             git show HEAD^1:.github/scripts/affected.sh > "$RUNNER_TEMP/affected-base.sh"

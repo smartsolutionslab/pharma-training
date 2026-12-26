@@ -2,7 +2,8 @@
 
 **Status:** Accepted (#782). `.github/scripts/affected.sh` is built here ahead of the generator, under the name and path
 smartsolutionslab/software-fabric#980 gives it (U6 of [docs/plans/fabric-alignment.md](../plans/fabric-alignment.md)).
-The release that carries software-fabric#980 replaces it, and this ADR's job wiring with it.
+The release that carries software-fabric#980 replaces it, and this ADR's job wiring with it. Amended for #838: a pull
+request against another branch than the default one runs everything.
 
 ## Context
 
@@ -26,8 +27,9 @@ The release that carries software-fabric#980 replaces it, and this ADR's job wir
 ### D1 to D3
 
 - **D1. A pull request runs what it affects.** A push to `main`, the nightly run, a run by hand (`workflow_dispatch`)
-  and a pull request labelled `ci:full` run everything. A shared path, or one the scope table does not know, makes the
-  run full. An indirect break that a pull request's scope misses shows on `main` at the latest.
+  and a pull request labelled `ci:full` run everything, and so does a pull request against another branch than the
+  default one (#838). A shared path, or one the scope table does not know, makes the run full. An indirect break that a
+  pull request's scope misses shows on `main` at the latest.
 - **D2. The project's own files change at once; generated files change in the template first.** The project's own
   files are its jobs (`unit`, `integration`, `web-image`, `backend`), `publish.yml`, `integration-shard.sh` and new
   scripts. A generated file (`frontend`, `e2e`, `test.sh`, `format.sh`, `e2e.sh`, the fixture) changes here only once
@@ -136,6 +138,14 @@ script on a merge made as GitHub makes a pull request's merge ref.
   head's `affected.sh --full`: full is full, whichever copy says it. Its outputs, though, are those of the copy that
   ran: a pull request that adds an output, and a job gated on it, runs the base's copy, which lacks it, so the new
   job is skipped there; label such a pull request `ci:full`.
+- **A pull request against another branch than the default one runs everything (#838).** Checks belong to the head
+  commit, and `ci` does not run again when a pull request's base changes. A pull request stacked on another one, scoped
+  against that one's branch, could pass `backend` without a build (it changes only a document, say), then be retargeted
+  to `main` with that green check and bring the other branch's untested code along. On a stack, the base branch's
+  `affected.sh` would decide too, a script nobody has reviewed yet. So the step narrows a run only when
+  `github.base_ref` equals `github.event.repository.default_branch`, both read through `env`; an empty value is a full
+  run. After retargeting, the green checks are those of a full run, which built the stacked branch with the code below
+  it. `BackendFailsWithoutAScopeTests` runs the step of `ci.yml` itself with each pair of branches.
 - **The label `ci:full` is read when the run starts**, from the REST `pulls/{number}` endpoint, with
   `pull-requests: read` given to `changes` alone. The event's own labels would be stale on a re-run, which reuses the
   event. The token is given to the step that reads the labels alone, never to the one that runs the script, and the
@@ -168,6 +178,8 @@ script on a merge made as GitHub makes a pull request's merge ref.
   (in seconds), `frontend` and `e2e`; `unit` and `integration` are skipped. Once #786 lands, `frontend` and `e2e`
   follow the scope too.
 - `unit` and `integration` start about 20 seconds later, after `changes`.
+- A stacked pull request runs every job on every push, a document-only one too, until it is retargeted to `main` and
+  pushed to again.
 - Until #784 and #785 select tests, a partial run with `backend=true` (a `README.md` change included, through its
   readers) still runs every unit test project and all three integration shards.
 - **A file name quoted in a test counts, which errs towards running more.** A test that writes a file's whole name in
@@ -200,6 +212,8 @@ script on a merge made as GitHub makes a pull request's merge ref.
 - **Searching for readers of Markdown alone:** a change to `web/Dockerfile`, `web/.dockerignore`, the error codes'
   export or `web/app/openapi.json` would leave the .NET tests that read it unrun.
 - **A `labeled` trigger for `ci:full`:** every other label added to a pull request would cancel its running CI.
+- **An `edited` trigger, to run again when the base changes:** GitHub sends `edited` for every change of the title or
+  the description too, and with `cancel-in-progress` each would cancel the pull request's running CI.
 - **Skipping `web-image` as a job:** it would fail `frontend`, a generated job this project does not change ahead of
   software-fabric#980.
 - **Letting the script write `$GITHUB_OUTPUT` itself:** a test that runs the script inside a CI job would write into
