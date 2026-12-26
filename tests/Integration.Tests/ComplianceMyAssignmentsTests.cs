@@ -14,6 +14,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// through the edge, and Learning's and Certification's events are delivered to Compliance as their services send them,
 /// each with an instant in the past.
 /// </summary>
+[Trait("Module", "Compliance")]
 public class ComplianceMyAssignmentsTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";

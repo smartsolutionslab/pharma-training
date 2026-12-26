@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// forward limit of one and any proxy. Aspire 13.6.5 sets it on every project it publishes, and the AppHost names it on
 /// the edge and the services itself; this pins it, so an Aspire that stopped setting it fails here, not in production.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class AppHostForwardedHeadersTests
 {
     private const string Variable = "ASPNETCORE_FORWARDEDHEADERS_ENABLED";

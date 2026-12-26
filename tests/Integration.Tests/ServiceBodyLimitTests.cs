@@ -10,6 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// route read up to 30 000 000 bytes and answer it itself. Editorial's course creation has no cap of its own and refuses
 /// a title this long only once it has read the body.
 /// </summary>
+[Trait("Module", "Editorial")]
 public class ServiceBodyLimitTests(AspireFixture aspire)
 {
     private const int Limit = 1_048_576;

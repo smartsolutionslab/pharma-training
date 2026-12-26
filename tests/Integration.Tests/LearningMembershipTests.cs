@@ -15,6 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// so ends that membership before it asserts the refusal, so she is never an active member when another test runs.
 /// The tests of a class run one after another.
 /// </summary>
+[Trait("Module", "Learning")]
 public class LearningMembershipTests(AspireFixture aspire)
 {
     private const string MembershipMissing = "learning.membership-missing";

@@ -5,6 +5,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// with BCP024 before anything is created (#183, where Aspire named a Key Vault module's parameter after a whole
 /// definitions document). Aspire names parameters after the expressions it is handed, so any expression can do it again.
 /// </summary>
+[Trait("Module", "All")]
 public class AppHostBicepIdentifiersTests
 {
     /// <summary>Bicep's limit on an identifier's length (BCP024).</summary>

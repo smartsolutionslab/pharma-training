@@ -13,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// container, with the module's administrator connection string resolved by a second identity that no container can use,
 /// so the service's own code never holds it.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class AppHostMigrationsTests
 {
     private const string Migrations = "migrations";

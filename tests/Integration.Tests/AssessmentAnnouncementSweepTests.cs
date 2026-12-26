@@ -10,6 +10,9 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// simulated by its outcome: an <c>ExaminationPassed</c> in the examination's stream, with no marker and no envelope. A
 /// submit that announces its pass records the marker in the same commit, so the sweep never announces it again.
 /// </summary>
+[Trait("Module", "Assessment")]
+[Trait("Module", "Certification")]
+[Trait("Module", "Learning")]
 public class AssessmentAnnouncementSweepTests(AspireFixture aspire)
 {
     [Fact]

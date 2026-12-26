@@ -13,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// sessions do is committed.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialGateWaitersTests(AspireFixture aspire)
 {
     private const string ShareMigrationHistory = "LOCK TABLE editorial.\"__EFMigrationsHistory\" IN SHARE MODE";

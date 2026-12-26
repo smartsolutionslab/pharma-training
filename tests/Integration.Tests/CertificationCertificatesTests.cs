@@ -15,6 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// Certification's host, and stored at <c>certificates/{id}.pdf</c> in Certification's own container (#50). Its tables
 /// are read directly.
 /// </summary>
+[Trait("Module", "Certification")]
 public class CertificationCertificatesTests(AspireFixture aspire)
 {
     private const string CertificateIssuedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Certification.CertificateIssuedV1";

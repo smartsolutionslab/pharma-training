@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// <c>application/pdf</c>. Until the document is stored it answers 409; to anyone but the holder, and for an id nobody
 /// holds, 404, so nobody learns which certificates exist.
 /// </summary>
+[Trait("Module", "Certification")]
 public class CertificationCertificateDocumentTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";

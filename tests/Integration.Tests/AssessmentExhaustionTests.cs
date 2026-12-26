@@ -10,6 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// <c>TestFailedV1</c>, the third also as <c>AttemptsExhaustedV1</c> with the chapters of every wrong answer since
 /// the last unlock, and Learning's next <c>ContentCompletedV1</c> grants three new attempts.
 /// </summary>
+[Trait("Module", "Assessment")]
 public class AssessmentExhaustionTests(AspireFixture aspire)
 {
     private const string FailedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Assessment.TestFailedV1";

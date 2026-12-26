@@ -7,6 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// Registering a pharmacy through the running application: the founder reads it back as its manager and finds it among
 /// their pharmacies, nobody else sees it, and the outbox announces it to the other services through the broker.
 /// </summary>
+[Trait("Module", "Organisation")]
 public class OrganisationPharmaciesTests(AspireFixture aspire)
 {
     private const string PharmacyRegisteredExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.PharmacyRegisteredV1";

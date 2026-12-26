@@ -7,6 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// The emulator's log goes beside the traces. Without the variable nothing is traced. Read from values alone; no app is
 /// started.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class ServiceBusTraceTests
 {
     private const string TraceDirectory = "/tmp/service-bus-trace";

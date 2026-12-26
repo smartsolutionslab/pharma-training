@@ -15,6 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// developer's decision on #561 Q1 (B): no production change for a test's sake.
 /// </summary>
 [Collection(EditorialTableGates.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialSnapshotRacesTests(AspireFixture aspire)
 {
     private static readonly Uri Courses = new("/editorial/courses", UriKind.Relative);

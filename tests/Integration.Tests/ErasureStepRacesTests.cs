@@ -14,6 +14,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// still guarded by its row version, so of two saves that change it the second loses. The same module's step saved twice
 /// at once is refused by the key (erasure_id, module), and recorded once.
 /// </summary>
+[Trait("Module", "Organisation")]
 public class ErasureStepRacesTests(AspireFixture aspire)
 {
     private static readonly string[] Modules = ["organisation", "compliance", "editorial", "learning", "certification"];

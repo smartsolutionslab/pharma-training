@@ -10,6 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// only a manager may, the last manager is never removed, and an ended membership is announced through the broker.
 /// The second member is seeded in the database until invitations can be accepted (#10).
 /// </summary>
+[Trait("Module", "Organisation")]
 public class OrganisationMembersTests(AspireFixture aspire)
 {
     private const string MembershipEndedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipEndedV1";

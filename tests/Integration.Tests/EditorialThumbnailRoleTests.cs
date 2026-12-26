@@ -9,6 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// reaches each of them, a signed-in user without the role is forbidden, and a caller without a token is unauthorized.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialThumbnailRoleTests(AspireFixture aspire)
 {
     [Fact]

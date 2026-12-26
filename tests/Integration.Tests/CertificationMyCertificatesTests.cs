@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// validity today and whether its PDF is ready. Nobody else's certificate is ever in it, and one stays in it after the
 /// membership it was earned in has ended: certificates outlive memberships.
 /// </summary>
+[Trait("Module", "Certification")]
 public class CertificationMyCertificatesTests(AspireFixture aspire)
 {
     private static readonly TimeZoneInfo GermanTime = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");

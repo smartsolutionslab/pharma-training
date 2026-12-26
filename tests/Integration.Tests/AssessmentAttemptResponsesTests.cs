@@ -10,6 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// answers on the attempt routes, through a failed and a passed attempt, is walked: no key names correctness, an
 /// option is its id and text only, and a question is its id, type, text, options and the learner's chosen options.
 /// </summary>
+[Trait("Module", "Assessment")]
 public partial class AssessmentAttemptResponsesTests(AspireFixture aspire)
 {
     private static readonly string[] OptionKeys = ["id", "text"];

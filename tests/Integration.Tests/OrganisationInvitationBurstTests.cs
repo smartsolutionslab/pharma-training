@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// dead-lettered depends on timing, so it is written to the test's output rather than asserted.
 /// </summary>
 [Collection(InvitationSenders.Name)]
+[Trait("Module", "Organisation")]
 public class OrganisationInvitationBurstTests(AspireFixture aspire)
 {
     private const int Invitations = 10;

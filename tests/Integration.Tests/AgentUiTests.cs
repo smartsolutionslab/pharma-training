@@ -11,6 +11,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// first tool is <c>search_course_content</c>, which the stand-in calls with the user's message as the question: its
 /// result is Editorial's search through the edge, whatever passages the run's other tests have published.
 /// </summary>
+[Trait("Module", "Assistant")]
+[Trait("Module", "Editorial")]
 public class AgentUiTests(AspireFixture aspire)
 {
     private const string Run = """

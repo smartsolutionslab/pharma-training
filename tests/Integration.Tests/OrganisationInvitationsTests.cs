@@ -14,6 +14,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// and the database backs the rules the aggregate checks: one invited-or-active row per address, one row per token hash.
 /// </summary>
 [Collection(InvitationSenders.Name)]
+[Trait("Module", "Organisation")]
 public partial class OrganisationInvitationsTests(AspireFixture aspire)
 {
     private const string UniqueViolation = "23505";

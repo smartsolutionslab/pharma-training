@@ -20,6 +20,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// that gate those tables, its requests queue behind their gates and add to the backends they count.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "All")]
 public class DemoSeederTests(AspireFixture aspire)
 {
     private const string Markt = "Demo-Apotheke am Markt";

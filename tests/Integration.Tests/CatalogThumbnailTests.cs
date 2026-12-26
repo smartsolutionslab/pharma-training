@@ -14,6 +14,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// docs/adr/0002); the storage emulator serves that copy, not Editorial's blob.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Catalog")]
+[Trait("Module", "Editorial")]
 public class CatalogThumbnailTests(AspireFixture aspire)
 {
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(60);

@@ -15,6 +15,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// test has a pharmacy of its own, where developer is the manager and employee-a an employee.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Compliance")]
+[Trait("Module", "Editorial")]
 public class ComplianceMyAssignmentThumbnailTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";

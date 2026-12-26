@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// pharmacy of its own, where developer is the manager "Mara Manager", employee-a the Pta "Anna Arndt" and employee-b
 /// the Pka "Berta Braun".
 /// </summary>
+[Trait("Module", "Compliance")]
 public class ComplianceMembersTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";

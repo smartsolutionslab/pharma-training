@@ -23,6 +23,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// by its words, keys or ids, never by its place at the top.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialCourseContentSearchTests(AspireFixture aspire)
 {
     /// <summary>How many words <see cref="TwinOfAsync"/> tries, where one in a dimension's count is a twin.</summary>

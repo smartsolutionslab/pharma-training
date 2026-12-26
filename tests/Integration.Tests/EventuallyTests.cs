@@ -6,6 +6,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// reads again until the state is the one expected, within a bound, and answers the last state it read, so the test's
 /// own assertion names what was there. Read from values alone; no app is started.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class EventuallyTests
 {
     private static readonly TimeSpan Bound = TimeSpan.FromSeconds(5);

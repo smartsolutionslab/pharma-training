@@ -15,6 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// employee-a the Pta "Anna Arndt" and employee-b the Pka "Berta Braun"; assignments are made through the edge and moved
 /// on in Compliance's table, since the events that complete them belong to other issues.
 /// </summary>
+[Trait("Module", "Compliance")]
 public class ComplianceMatrixTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";

@@ -5,6 +5,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// reason <c>ServiceBusy</c>), with the first and last time seen, so a timed-out inbox wait can say whether the broker held
 /// deliveries back. Read from lines alone; no app is started.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class ServiceLogsThrottlingTests
 {
     private static readonly DateTimeOffset First = new(2026, 12, 3, 9, 0, 0, TimeSpan.Zero);

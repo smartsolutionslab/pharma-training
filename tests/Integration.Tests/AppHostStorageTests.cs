@@ -8,6 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// container alone and ask for delegation keys, nothing more; and the browser may use the signed URLs from the edge's
 /// origin alone, with the same CORS rule as run mode's (BrowserUploads).
 /// </summary>
+[Trait("Scope", "Platform")]
 public class AppHostStorageTests
 {
     private const string StorageBlobDataContributor = "ba92f5b4-2d11-453d-a403-e96b0029c9fe";

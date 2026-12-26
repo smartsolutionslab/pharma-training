@@ -6,6 +6,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// The OpenAPI check of Assessment's schemas, on a document made for it: a property that names a solution, an answer
 /// key or correctness is found, however deep, whatever its casing.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class OpenApiSolutionNamesTests
 {
     [Fact]

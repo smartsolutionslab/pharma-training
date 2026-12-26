@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// The blob containers in the AppHost's application model, which is built and never started: one per service, named after
 /// its module, on the one storage emulator, and each service reads its own as the connection string <c>blobs</c>.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class AppHostBlobContainersTests
 {
     private const string ConnectionString = "ConnectionStrings__blobs";

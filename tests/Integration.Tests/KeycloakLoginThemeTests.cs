@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// address into every link and form action; a browser behind the proxy would see the proxy's, so each is sent to the
 /// proxy by its path and query.
 /// </summary>
+[Trait("Scope", "Platform")]
 public partial class KeycloakLoginThemeTests(AspireFixture aspire)
 {
     private const string Theme = "pharma-training";

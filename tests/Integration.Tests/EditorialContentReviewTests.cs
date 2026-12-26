@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// proven with a stand-in model in ReviewContentTests. Whatever the review answers, the version stays as it was.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialContentReviewTests(AspireFixture aspire)
 {
     private const string ModelNotConfigured = "model-not-configured";

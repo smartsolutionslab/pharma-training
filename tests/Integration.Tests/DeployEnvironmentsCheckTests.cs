@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// but its bypass list: whoever can create such a tag could otherwise point it at a <c>deploy.yml</c> of their own.
 /// It reads the repository with <c>gh api</c>, here a stub that answers from files as GitHub's REST API would.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class DeployEnvironmentsCheckTests
 {
     private const string Repository = "owner/repository";

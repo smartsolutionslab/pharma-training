@@ -8,6 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// and any other value stops the AppHost naming the project and the value (docs/adr/0004). The projects here are
 /// temporary files; nothing is built or started.
 /// </summary>
+[Trait("Scope", "Platform")]
 public sealed class ServiceHostSendsMailTests : IDisposable
 {
     private readonly string directory = Path.Combine(

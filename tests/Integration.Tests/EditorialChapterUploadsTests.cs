@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// version and that the blob is what the kind asks for before it records the chapter.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialChapterUploadsTests(AspireFixture aspire)
 {
     /// <summary>The most bytes the upload-request route reads of a body: 4 KiB.</summary>

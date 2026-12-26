@@ -16,6 +16,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// knows them; and the database backs the rule the aggregate checks: a person is active at most once per pharmacy.
 /// </summary>
 [Collection(InvitationSenders.Name)]
+[Trait("Module", "Compliance")]
+[Trait("Module", "Organisation")]
 public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
 {
     private const string UniqueViolation = "23505";

@@ -32,6 +32,11 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// calls the public verification, so it runs in that endpoint's collection (one per-address limit, docs/adr/0029).
 /// </summary>
 [Collection(CertificationVerification.Name)]
+[Trait("Module", "Certification")]
+[Trait("Module", "Compliance")]
+[Trait("Module", "Editorial")]
+[Trait("Module", "Learning")]
+[Trait("Module", "Organisation")]
 public class PersonErasureTests(AspireFixture aspire)
 {
     private const string LastManager = "organisation.erasure-refused-last-manager";

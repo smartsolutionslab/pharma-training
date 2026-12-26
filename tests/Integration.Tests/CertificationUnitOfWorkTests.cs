@@ -17,6 +17,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// with the next person in a transaction of their own. A COMMIT is made to fail by a unique constraint checked only at
 /// the commit (<c>DEFERRABLE INITIALLY DEFERRED</c>) on a temporary table holding duplicates in the same transaction.
 /// </summary>
+[Trait("Module", "Certification")]
 public class CertificationUnitOfWorkTests(AspireFixture aspire)
 {
     private const string DuplicatesCheckedAtCommit =

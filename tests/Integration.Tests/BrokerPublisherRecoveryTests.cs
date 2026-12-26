@@ -10,6 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// while Compliance is stopped.
 /// </summary>
 [Collection(nameof(ComplianceRestart))]
+[Trait("Module", "Compliance")]
 public class BrokerPublisherRecoveryTests(AspireFixture aspire)
 {
     private const string ComplianceResource = "compliance";
