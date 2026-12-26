@@ -295,7 +295,10 @@ public partial class BackendFailsWithoutAScopeTests
 
         var planned = shards.Count(char.IsAsciiDigit);
         (exitCode == 0).ShouldBe(reports == planned, output);
-        if (reports < planned) output.ShouldContain($"shard {reports + 1} ", Case.Sensitive);
+        if (reports < planned)
+        {
+            output.ShouldContain($"shard {reports + 1} ", Case.Sensitive);
+        }
     }
 
     /// <summary>
