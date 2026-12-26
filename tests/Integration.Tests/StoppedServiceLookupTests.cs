@@ -5,6 +5,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// through the edge, also behind the edge's <c>/api</c> prefix, in any letter case as the edge matches both; and, while the edge itself is stopped, the edge's stop for
 /// any request through it. Nothing for a request elsewhere, or for a service that runs again.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class StoppedServiceLookupTests
 {
     private const string Edge = "host";

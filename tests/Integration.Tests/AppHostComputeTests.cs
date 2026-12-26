@@ -8,6 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// broker, each a Container App with one replica always running; only the edge and the auth proxy are reachable from
 /// outside. Staging has the Aspire dashboard, behind Azure's sign-in; production has none.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class AppHostComputeTests
 {
     // Staging's Mailpit answers outside too: its inbox, behind basic auth, is what the staging end-to-end run reads (#130).

@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// announcement and waits until Learning handled it, and makes the learners who start a session members of a pharmacy
 /// first, since only an active member may start one (#194).
 /// </summary>
+[Trait("Module", "Learning")]
 public class LearningSessionsTests(AspireFixture aspire)
 {
     private const int ConcurrentReports = 20;

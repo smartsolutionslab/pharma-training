@@ -13,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// the job's own <c>Parameters__*</c> instead, since the job's token may not list an environment's secrets: an empty one
 /// is a secret or variable the environment lacks. It never prints a value.
 /// </summary>
+[Trait("Scope", "Platform")]
 public partial class DeployParametersCheckTests
 {
     private const string Repository = "owner/repository";

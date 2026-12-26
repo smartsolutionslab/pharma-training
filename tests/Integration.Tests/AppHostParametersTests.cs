@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// without a value makes Aspire's run mode hold back every resource that references it until someone sets it, so the
 /// model's endpoint and key default to empty: the application starts without a model and says so when one is needed.
 /// </summary>
+[Trait("Module", "All")]
 public class AppHostParametersTests
 {
     private const string Endpoint = "azure-openai-endpoint";

@@ -14,6 +14,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// is delivered while the test looks. The sweep's purge (#439) does the same for every person tombstoned in the module's
 /// <c>erased_persons</c>.
 /// </summary>
+[Trait("Module", "Compliance")]
 public class PersonalMessagePurgeTests(AspireFixture aspire)
 {
     private const string Service = "compliance";

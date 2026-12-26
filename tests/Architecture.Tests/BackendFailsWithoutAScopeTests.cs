@@ -9,12 +9,29 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests;
 /// <see cref="BackendFailsWithoutAScope"/> on workflows written here, each a variant of ci.yml's shape (#782,
 /// docs/adr/0066): changes runs affected.sh, unit and integration run only on its backend output, and backend needs all
 /// three, runs always() and fails in its first step unless changes succeeded. And ci.yml's own step that computes the
-/// scope, run as the runner runs it: when it narrows a run, and when everything runs.
+/// scope, run as the runner runs it: when it narrows a run, and when everything runs; and backend's own steps that say
+/// whether the test jobs did what the scope asked for (#784).
 /// </summary>
 public partial class BackendFailsWithoutAScopeTests
 {
     /// <summary>backend's step that reads changes' result; a variant gives it an <c>if:</c>.</summary>
     private const string ScopeStep = "      - name: The scope was computed";
+
+    /// <summary>The condition unit and integration run on in <see cref="Current"/>.</summary>
+    private const string IntegrationGate = """
+          integration:
+            runs-on: ubuntu-latest
+            needs: changes
+            if: ${{ needs.changes.outputs.backend == 'true' }}
+        """;
+
+    private const string None = "[]";
+
+    private const string Learning = """["Learning"]""";
+
+    private const string UnitReader = """["tests/Architecture.Tests/Rules/ReadmeRule.cs"]""";
+
+    private const string IntegrationReader = """["tests/Integration.Tests/ErrorCodeCatalog.cs"]""";
 
     private const string Current = """
         on: pull_request
@@ -179,6 +196,112 @@ public partial class BackendFailsWithoutAScopeTests
     }
 
     /// <summary>
+    /// The integration tests' own output gates their job (#784): a failure of it must fail backend too, as one of a job
+    /// gated on the backend output does.
+    /// </summary>
+    [Fact]
+    public void A_job_gated_on_the_integration_output_that_backend_does_not_need_fails_the_rule()
+    {
+        var gated = Current.Replace(
+            IntegrationGate,
+            IntegrationGate.Replace("outputs.backend", "outputs.integration", StringComparison.Ordinal),
+            StringComparison.Ordinal);
+        gated.ShouldNotBe(Current);
+        var unneeded = gated.Replace(
+            "needs: [changes, unit, integration]",
+            "needs: [changes, unit]",
+            StringComparison.Ordinal);
+
+        Violations(gated).ShouldBeEmpty();
+        Violations(unneeded).ShouldHaveSingleItem().ShouldContain(
+            "ci.yml: integration runs only when needs.changes.outputs.integration says so",
+            Case.Sensitive);
+    }
+
+    /// <summary>
+    /// backend passes only when each test job did what the change asked for: with integration classes selected, the job
+    /// succeeded and had shards to run; without, it was skipped, and the scope itself holds nothing it should have run.
+    /// </summary>
+    [Theory]
+    [InlineData(true, "full", "true", Learning, None, None, "success", "true", "[1,2,3]", "success")]
+    [InlineData(true, "partial", "true", Learning, None, None, "success", "true", "[1]", "success")]
+    [InlineData(true, "partial", "true", None, None, UnitReader, "success", "false", "[]", "skipped")]
+    [InlineData(true, "none", "false", None, None, None, "skipped", "false", "[]", "skipped")]
+    [InlineData(true, "partial", "false", Learning, None, None, "skipped", "false", "[]", "skipped")]
+    [InlineData(false, "partial", "true", Learning, None, None, "success", "true", "[1]", "skipped")]
+    [InlineData(false, "partial", "true", Learning, None, None, "success", "true", "[1]", "failure")]
+    [InlineData(false, "partial", "true", Learning, None, None, "success", "true", "[]", "success")]
+    [InlineData(false, "partial", "true", Learning, None, None, "success", "true", "", "success")]
+    [InlineData(false, "partial", "true", Learning, None, None, "success", "false", "[]", "skipped")]
+    [InlineData(false, "partial", "true", None, """["HostTests"]""", None, "success", "false", "[]", "skipped")]
+    [InlineData(false, "partial", "true", None, None, IntegrationReader, "success", "false", "[]", "skipped")]
+    [InlineData(false, "partial", "true", "", "", "", "success", "false", "[]", "skipped")]
+    [InlineData(false, "full", "true", None, None, None, "success", "false", "[]", "skipped")]
+    [InlineData(false, "partial", "true", None, None, UnitReader, "success", "false", "[]", "failure")]
+    [InlineData(false, "partial", "true", Learning, None, None, "success", "", "", "skipped")]
+    [InlineData(false, "partial", "true", Learning, None, None, "failure", "true", "[1]", "success")]
+    [InlineData(false, "none", "false", None, None, None, "skipped", "true", "[1]", "skipped")]
+    [InlineData(false, "none", "false", None, None, None, "skipped", "false", "[]", "cancelled")]
+    public async Task Backend_passes_only_when_the_test_jobs_ran_what_the_change_needs(
+        bool passes,
+        string scope,
+        string backend,
+        string modules,
+        string classes,
+        string docTests,
+        string unit,
+        string integration,
+        string shards,
+        string integrationResult)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["needs.changes.result"] = "success",
+            ["needs.changes.outputs.scope"] = scope,
+            ["needs.changes.outputs.backend"] = backend,
+            ["needs.changes.outputs.modules"] = modules,
+            ["needs.changes.outputs.integration-classes"] = classes,
+            ["needs.changes.outputs.doc-tests"] = docTests,
+            ["needs.changes.outputs.integration"] = integration,
+            ["needs.changes.outputs.integration-shards"] = shards,
+            ["needs.unit.result"] = unit,
+            ["needs.integration.result"] = integrationResult,
+        };
+
+        var (exitCode, output) = await StepOfBackendAsync("The scope was computed", values, []);
+
+        (exitCode == 0).ShouldBe(passes, output);
+    }
+
+    /// <summary>
+    /// A shard that never ran leaves no coverage report, whatever its job's result said, and backend names it.
+    /// </summary>
+    [Theory]
+    [InlineData("[1]", 1)]
+    [InlineData("[1,2]", 2)]
+    [InlineData("[1,2]", 1)]
+    [InlineData("[1]", 0)]
+    public async Task Backend_fails_when_a_planned_shard_left_no_report(
+        string shards,
+        int reports)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["needs.changes.outputs.integration-shards"] = shards,
+        };
+        var files = Enumerable.Range(1, reports).Select(shard => $"coverage/Integration.Tests-{shard}.cobertura.xml");
+
+        var (exitCode, output) = await StepOfBackendAsync("Every planned shard left its report", values, [.. files]);
+
+        var planned = shards.Count(char.IsAsciiDigit);
+        (exitCode == 0).ShouldBe(reports == planned, output);
+        if (reports < planned)
+        {
+            output.ShouldContain($"shard {reports + 1} ", Case.Sensitive);
+        }
+    }
+
+    /// <summary>
     /// Only a pull request against the default branch, not labelled ci:full, runs less than everything (#838). Checks
     /// belong to the head commit and CI does not run again when the base changes, so a pull request stacked on another
     /// one keeps its green backend when it is retargeted: it has to have earned it with a full run. A value GitHub
@@ -216,6 +339,48 @@ public partial class BackendFailsWithoutAScopeTests
     }
 
     /// <summary>
+    /// Runs the step of ci.yml's backend job whose name starts with <paramref name="name"/>, its env filled from
+    /// <paramref name="values"/> by expression, in an empty directory that holds <paramref name="files"/>.
+    /// </summary>
+    private static async Task<(int ExitCode, string Output)> StepOfBackendAsync(
+        string name,
+        Dictionary<string, string> values,
+        string[] files)
+    {
+        var (workflow, problem) = Workflows.Load("ci.yml");
+        workflow.ShouldNotBeNull(problem);
+        var backend = Workflows.Jobs(workflow).Single(job => job.Id == "backend").Job;
+        var step = Workflows.Steps(backend).SingleOrDefault(candidate =>
+            Workflows.Scalar(candidate, "name")?.StartsWith(name, StringComparison.Ordinal) == true);
+        step.ShouldNotBeNull($"ci.yml's backend has no step named {name}");
+
+        var directory = Directory.CreateTempSubdirectory("backend-").FullName;
+        try
+        {
+            foreach (var file in files.Select(file => Path.Combine(directory, file)))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                await File.WriteAllTextAsync(file, "<coverage />");
+            }
+
+            return await RunBashAsync(directory, Workflows.Scalar(step, "run")!, Filled(step, values));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>A step's env with each expression replaced by its value.</summary>
+    private static Dictionary<string, string> Filled(
+        YamlNode step,
+        Dictionary<string, string> values) =>
+        Workflows.Env(step).ToDictionary(
+            entry => entry.Name,
+            entry => Expression().Replace(entry.Value, expression => values[expression.Groups["name"].Value]),
+            StringComparer.Ordinal);
+
+    /// <summary>
     /// What ci.yml's step <c>affected</c> writes to <c>$GITHUB_OUTPUT</c>, its env filled from
     /// <paramref name="values"/> by expression, run in <see cref="TwoCommits"/>.
     /// </summary>
@@ -231,10 +396,7 @@ public partial class BackendFailsWithoutAScopeTests
         {
             var repository = Directory.CreateDirectory(Path.Combine(sandbox, "repository")).FullName;
             var output = Path.Combine(sandbox, "output");
-            var environment = Workflows.Env(step).ToDictionary(
-                entry => entry.Name,
-                entry => Expression().Replace(entry.Value, expression => values[expression.Groups["name"].Value]),
-                StringComparer.Ordinal);
+            var environment = Filled(step, values);
             environment["RUNNER_TEMP"] = sandbox;
             environment["GITHUB_OUTPUT"] = output;
 
@@ -248,8 +410,17 @@ public partial class BackendFailsWithoutAScopeTests
         }
     }
 
-    /// <summary>Runs a script as a step with <c>shell: bash</c> runs, without the developer's git configuration.</summary>
     private static async Task BashAsync(
+        string directory,
+        string script,
+        Dictionary<string, string> environment)
+    {
+        var (exitCode, output) = await RunBashAsync(directory, script, environment);
+        exitCode.ShouldBe(0, output);
+    }
+
+    /// <summary>Runs a script as a step with <c>shell: bash</c> runs, without the developer's git configuration.</summary>
+    private static async Task<(int ExitCode, string Output)> RunBashAsync(
         string directory,
         string script,
         Dictionary<string, string> environment)
@@ -278,7 +449,7 @@ public partial class BackendFailsWithoutAScopeTests
         var output = process.StandardOutput.ReadToEndAsync(limit.Token);
         var error = process.StandardError.ReadToEndAsync(limit.Token);
         await process.WaitForExitAsync(limit.Token);
-        process.ExitCode.ShouldBe(0, $"{await output}{await error}");
+        return (process.ExitCode, $"{await output}{await error}");
     }
 
     /// <summary>An expression in a step's env, <c>${{ name }}</c>.</summary>

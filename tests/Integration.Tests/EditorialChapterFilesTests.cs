@@ -16,6 +16,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// was extracted (#157).
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialChapterFilesTests(AspireFixture aspire)
 {
     private const string BlockedByGate = "SELECT count(*) FROM pg_stat_activity WHERE @gate = ANY(pg_blocking_pids(pid))";

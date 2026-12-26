@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// erasure), and recording it again changes nothing. A manager or a user without the role is forbidden, an anonymous
 /// caller unauthorized.
 /// </summary>
+[Trait("Module", "Organisation")]
 public class OrganisationErasureAccountStepTests(AspireFixture aspire)
 {
     private static readonly Uri Erasures = new("/organisation/erasures", UriKind.Relative);

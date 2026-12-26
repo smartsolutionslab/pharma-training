@@ -9,6 +9,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// the same save and announces nothing, and Catalog reads the older version as superseded and lists only the newer.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Catalog")]
+[Trait("Module", "Editorial")]
 public class CatalogSupersededVersionsTests(AspireFixture aspire)
 {
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);

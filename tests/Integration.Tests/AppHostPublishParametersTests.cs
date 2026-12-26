@@ -13,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// as a plain value. The model's endpoint and deployment reach every service as they do today, and the key is one of
 /// those secrets (docs/adr/0005, docs/adr/0006).
 /// </summary>
+[Trait("Module", "All")]
 public class AppHostPublishParametersTests
 {
     private const string KeyVault = "secrets";

@@ -10,6 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// their chapter or the test's settings change. One successor per version; only a published version has one.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialNextVersionTests(AspireFixture aspire)
 {
     [Fact]

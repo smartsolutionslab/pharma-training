@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// travel in time by moving the stored instants back, never by waiting.
 /// </summary>
 [Collection(InvitationSenders.Name)]
+[Trait("Module", "Organisation")]
 public class OrganisationInvitationLimitsTests(AspireFixture aspire)
 {
     private static readonly Uri Pharmacies = new("/organisation/pharmacies", UriKind.Relative);

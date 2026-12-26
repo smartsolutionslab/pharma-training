@@ -5,7 +5,8 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 
 /// <summary>
 /// A pull request's CI runs only what its change affects (#782, docs/adr/0066): a job of <c>ci.yml</c> runs
-/// <c>.github/scripts/affected.sh</c>, and the backend's test jobs run only when its <c>backend</c> output is true.
+/// <c>.github/scripts/affected.sh</c>, and the backend's test jobs run only when its <c>backend</c> output is true,
+/// <c>integration</c> only when its <c>integration</c> output is (#784).
 /// <c>backend</c> is the check the board and the review step watch, and a job whose need failed is skipped, which a
 /// required check counts as passed. So <c>backend</c> needs the job that computes the scope, runs under exactly
 /// <c>always()</c>, and has a step that reads that job's result, so it fails when the scope could not be computed.
@@ -13,7 +14,7 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// <c>if:</c> or exactly <c>always()</c>, and no <c>continue-on-error</c> but false: under any other condition, which a
 /// failed or skipped scope job can make false (<c>always() &amp;&amp; …</c> included), the step may be skipped, and a
 /// step that continues on error cannot fail; either way <c>backend</c> passes. And <c>backend</c> needs every job the
-/// scope's <c>backend</c> output gates, so a failure of one fails it too. Jobs gated on <c>web</c> are not this rule's:
+/// scope's <c>backend</c> or <c>integration</c> output gates, so a failure of one fails it too. Jobs gated on <c>web</c> are not this rule's:
 /// <c>frontend</c> is the generated workflow's, and follows it (#786).
 /// </summary>
 public sealed partial class BackendFailsWithoutAScope : IArchitectureRule
@@ -24,7 +25,7 @@ public sealed partial class BackendFailsWithoutAScope : IArchitectureRule
 
     private const string Backend = "backend";
 
-    public string Description => "ci.yml's backend job needs the job that runs affected.sh, runs under always() alone, fails unless that job succeeded in a step with no if: but always() and no continue-on-error, and needs every job gated on its backend output.";
+    public string Description => "ci.yml's backend job needs the job that runs affected.sh, runs under always() alone, fails unless that job succeeded in a step with no if: but always() and no continue-on-error, and needs every job gated on its backend or integration output.";
 
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
@@ -79,11 +80,11 @@ public sealed partial class BackendFailsWithoutAScope : IArchitectureRule
 
         foreach (var (id, job) in jobs.Where(candidate => candidate.Id != Backend && !needs.Contains(candidate.Id)))
         {
-            var gates = Workflows.Scalar(job, "if") is { } gate
-                && BackendOutput().Matches(gate).Any(output => scopeJobs.Contains(output.Groups["job"].Value));
-            if (gates)
+            var gate = Workflows.Scalar(job, "if") ?? string.Empty;
+            var output = TestJobsOutput().Matches(gate).FirstOrDefault(match => scopeJobs.Contains(match.Groups["job"].Value));
+            if (output is not null)
             {
-                violations.Add($"{Workflow}: {id} runs only when needs.{scope}.outputs.backend says so, but {Backend} does not need it, so a failed {id} passes {Backend}. Add {id} to {Backend}'s needs.");
+                violations.Add($"{Workflow}: {id} runs only when {output.Value} says so, but {Backend} does not need it, so a failed {id} passes {Backend}. Add {id} to {Backend}'s needs.");
             }
         }
 
@@ -155,7 +156,7 @@ public sealed partial class BackendFailsWithoutAScope : IArchitectureRule
         _ => [with(StringComparer.Ordinal)],
     };
 
-    /// <summary><c>needs.&lt;job&gt;.outputs.backend</c>, and not an output whose name only starts with it.</summary>
-    [GeneratedRegex(@"\bneeds\.(?<job>[A-Za-z0-9_-]+)\.outputs\.backend(?![A-Za-z0-9_-])")]
-    private static partial Regex BackendOutput();
+    /// <summary><c>needs.&lt;job&gt;.outputs.backend</c> or <c>.integration</c>, and not an output whose name only starts so.</summary>
+    [GeneratedRegex(@"\bneeds\.(?<job>[A-Za-z0-9_-]+)\.outputs\.(backend|integration)(?![A-Za-z0-9_-])")]
+    private static partial Regex TestJobsOutput();
 }

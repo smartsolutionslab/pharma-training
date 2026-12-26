@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// partial credit, and a pass announced once as <c>TestPassedV1</c> for Learning's session. Only the examination's
 /// own learner reaches it; examination ids are derivable, so anyone else is answered as if it did not exist.
 /// </summary>
+[Trait("Module", "Assessment")]
 public class AssessmentAttemptsTests(AspireFixture aspire)
 {
     private const int ConcurrentStarts = 10;

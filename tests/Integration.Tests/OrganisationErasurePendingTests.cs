@@ -15,6 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// planted in Organisation's tables by hand. The class invites as <c>owner</c>, so it runs in that sender's collection.
 /// </summary>
 [Collection(InvitationSenders.Name)]
+[Trait("Module", "Organisation")]
 public class OrganisationErasurePendingTests(AspireFixture aspire)
 {
     private const string ErasurePending = "organisation.erasure-pending";

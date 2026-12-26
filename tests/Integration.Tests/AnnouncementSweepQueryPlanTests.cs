@@ -15,6 +15,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// sequential scans switched off: the question is whether an index can answer the query at all, not which the planner
 /// prefers on a nearly empty table.
 /// </summary>
+[Trait("Module", "Assessment")]
+[Trait("Module", "Learning")]
 public class AnnouncementSweepQueryPlanTests(AspireFixture aspire)
 {
     private static readonly string[] IndexScans = ["Index Scan", "Index Only Scan", "Bitmap Index Scan"];

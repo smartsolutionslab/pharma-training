@@ -23,6 +23,11 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// The database is shared with the other tests, so every queue is read for the test's own versions only.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Catalog")]
+[Trait("Module", "Certification")]
+[Trait("Module", "Compliance")]
+[Trait("Module", "Editorial")]
+[Trait("Module", "Learning")]
 public class EditorialRepublishTests(AspireFixture aspire)
 {
     // #547: Catalog, Learning, Certification and Compliance take the version from V3, Assessment's test definition goes by claim check in V2.

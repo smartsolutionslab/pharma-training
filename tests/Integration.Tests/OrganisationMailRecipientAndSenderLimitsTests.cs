@@ -15,6 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// other test's invitations.
 /// </summary>
 [Collection(InvitationSenders.Name)]
+[Trait("Module", "Organisation")]
 public class OrganisationMailRecipientAndSenderLimitsTests(AspireFixture aspire)
 {
     private const string RecipientMailedRecently = "organisation.recipient-mailed-recently";

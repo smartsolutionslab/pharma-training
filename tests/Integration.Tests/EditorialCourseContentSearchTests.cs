@@ -22,6 +22,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// by its words, keys or ids, never by its place at the top.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialCourseContentSearchTests(AspireFixture aspire)
 {
     /// <summary>

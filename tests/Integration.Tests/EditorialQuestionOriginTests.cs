@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// model in ApplyAiTestDraftTests and QuestionOriginTests.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialQuestionOriginTests(AspireFixture aspire)
 {
     [Fact]

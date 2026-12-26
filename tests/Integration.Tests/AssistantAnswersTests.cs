@@ -24,6 +24,9 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// visitor, whose whole run budget AgentUiTests spends; <c>POST /assistant/answers</c> has a budget of its own.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Assistant")]
+[Trait("Module", "Compliance")]
+[Trait("Module", "Editorial")]
 public class AssistantAnswersTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";

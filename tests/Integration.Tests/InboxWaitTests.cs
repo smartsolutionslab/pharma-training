@@ -5,6 +5,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// the service received it, where it sits in the module's subscriptions, and the service's last log line. An envelope never
 /// sent is in none of them and was never received.
 /// </summary>
+[Trait("Module", "Learning")]
 public class InboxWaitTests(AspireFixture aspire)
 {
     private static readonly TimeSpan ShortWait = TimeSpan.FromSeconds(3);

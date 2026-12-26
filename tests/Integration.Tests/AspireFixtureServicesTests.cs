@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// These tests stop Compliance, so they run alone, after every parallel test, and start it again whatever happened.
 /// </summary>
 [Collection(nameof(ComplianceRestart))]
+[Trait("Module", "All")]
 public class AspireFixtureServicesTests(AspireFixture aspire)
 {
     private const string ComplianceResource = "compliance";

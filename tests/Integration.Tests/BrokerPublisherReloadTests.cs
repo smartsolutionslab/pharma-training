@@ -8,6 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// legitimate event again is a course version whose number its course already has under another id: the consumer
 /// throws until the stored version is gone.
 /// </summary>
+[Trait("Module", "Compliance")]
 public class BrokerPublisherReloadTests(AspireFixture aspire)
 {
     private const string CourseVersionPublished = CourseVersionClaimChecks.PublishedType;

@@ -20,6 +20,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// app's origin, alone, may use them from a browser. AzureStoredBlobs reads what was uploaded, and AzureBlobWrites
 /// creates a blob once and never overwrites it.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class BlobStorageTests(AspireFixture aspire)
 {
     private const string Storage = "storage";

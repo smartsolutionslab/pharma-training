@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// Each event is sent as Assessment's Wolverine sends it, with Assessment's broker user (docs/adr/0011), and the test
 /// waits until Learning's inbox has handled it.
 /// </summary>
+[Trait("Module", "Learning")]
 public class LearningTestOutcomesTests(AspireFixture aspire)
 {
     private const string ExhaustedType = "SmartSolutionsLab.PharmaTraining.Contracts.Assessment.AttemptsExhaustedV1";

@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// back (the emulator accepts the 10 s). Each lasts at most that lock plus 20 s. The predictions of E1a and E1b failed on
 /// their first run; they now pin what the emulator was seen to do.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class ServiceBusReceiveLinkTests(AspireFixture aspire)
 {
     private const string PharmacyRegistered = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.PharmacyRegisteredV1";

@@ -18,6 +18,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// storage included, which the runner builds as the administrator, never changing the module's schema or creating a schema
 /// of its own. Run against the Aspire PostgreSQL, in databases and under roles each test makes and drops again.
 /// </summary>
+[Trait("Module", "All")]
 public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDisposable
 {
     private const string InvalidPassword = "28P01";

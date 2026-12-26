@@ -13,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// accepts as, with well-formed tokens no invitation holds, which each answer something other than 429 until the limit
 /// takes its place.
 /// </summary>
+[Trait("Module", "Organisation")]
 public class OrganisationAcceptLimitTests(AspireFixture aspire)
 {
     private static readonly Uri Accept = new("/organisation/invitations/accept", UriKind.Relative);

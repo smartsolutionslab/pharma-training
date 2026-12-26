@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// them, so the marker's comes after any the counted steps would have sent. The learner is made a member of a pharmacy
 /// first, since only an active member may start a session (#194).
 /// </summary>
+[Trait("Module", "Learning")]
 public class LearningSessionEventsTests(AspireFixture aspire)
 {
     private const string StartedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Learning.LearningSessionStartedV1";

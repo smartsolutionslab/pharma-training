@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// group in parallel with one restore. A legacy <see cref="ProjectResource"/> (<c>AddProject</c>) is started with its own
 /// <c>dotnet run</c> instead, which builds it again at every start unless the AppHost's build has built it.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class AppHostProjectLaunchTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(1);

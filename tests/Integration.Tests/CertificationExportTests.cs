@@ -16,6 +16,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// (docs/adr/0003): a non-member gets 404, an employee 403. A certificate is exported when its holder was a member of the
 /// pharmacy when it was issued and its issue day in Germany lies within the period.
 /// </summary>
+[Trait("Module", "Certification")]
 public class CertificationExportTests(AspireFixture aspire)
 {
     private const string StoredOfHolder = "select count(*) from certification.certificates where holder_id = @id and document_state = 'Stored'";

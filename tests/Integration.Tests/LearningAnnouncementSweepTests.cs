@@ -11,6 +11,9 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// A report that announces its completion, and a start that announces its session, records the marker in the same
 /// commit, so the sweep never announces it again.
 /// </summary>
+[Trait("Module", "Assessment")]
+[Trait("Module", "Compliance")]
+[Trait("Module", "Learning")]
 public class LearningAnnouncementSweepTests(AspireFixture aspire)
 {
     [Fact]

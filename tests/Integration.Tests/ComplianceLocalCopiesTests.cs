@@ -8,6 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// once each, whatever order they arrive in and however often. Compliance answers none of it yet, so its tables are
 /// read directly.
 /// </summary>
+[Trait("Module", "Compliance")]
 public class ComplianceLocalCopiesTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";
