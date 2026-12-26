@@ -143,6 +143,30 @@ test('Next asks for the page after, Previous for the page before', async () => {
   expect(emitted()['update:page']).toEqual([[3], [1]]);
 });
 
+test('between Previous and Next stands which page it is of how many', () => {
+  renderGrid({ items: twenty, paging: pagingOf(twenty, 2, 20, 45) });
+
+  expect(within(screen.getByRole('navigation', { name: 'Seiten' })).getByText('Seite 2 von 3')).toBeInTheDocument();
+});
+
+test('a page past the end of a single page keeps the way back to it', async () => {
+  const user = userEvent.setup();
+  const { emitted } = renderGrid({ items: [], paging: pagingOf([], 2, 20, 3) });
+
+  await user.click(screen.getByRole('button', { name: 'Vorherige Seite' }));
+
+  expect(emitted()['update:page']).toEqual([[1]]);
+});
+
+test('Previous on a page past the end asks for the last page', async () => {
+  const user = userEvent.setup();
+  const { emitted } = renderGrid({ items: [], paging: pagingOf([], 9, 20, 45) });
+
+  await user.click(screen.getByRole('button', { name: 'Vorherige Seite' }));
+
+  expect(emitted()['update:page']).toEqual([[3]]);
+});
+
 test('while another page loads the list is busy, and its cards stay', () => {
   renderGrid({ items: twenty, paging: pagingOf(twenty, 2, 20, 45), busy: true });
 
