@@ -7,9 +7,8 @@ import {
   usePutCertificationPharmaciesIdRetentionPeriod,
 } from '@/api/generated';
 import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
-
-/** What saving the period came to: ok, or a failure carrying what the call rejected with (shown by retentionRefusal). */
-export type RetentionChange = { ok: true } | { ok: false; error: unknown };
+import type { Settled } from '@/lib/settle';
+import { settleChange } from '@/lib/settleChange';
 
 /** A refusal (4xx) is final: asking again gets the same answer. Anything else is asked up to three times more. */
 const retry = (count: number, error: unknown) => !(error instanceof ApiError && error.status < 500) && count < 3;
@@ -33,13 +32,8 @@ export function useRetentionPeriod(pharmacyId: MaybeRefOrGetter<string | undefin
   });
 
   /** Stores the period for the pharmacy. */
-  async function save(id: string, years: number): Promise<RetentionChange> {
-    try {
-      await saving.mutateAsync({ id, data: { years } });
-      return { ok: true };
-    } catch (error) {
-      return { ok: false, error };
-    }
+  function save(id: string, years: number): Promise<Settled<undefined>> {
+    return settleChange(saving.mutateAsync({ id, data: { years } }));
   }
 
   return { period, save, isSaving: saving.isPending };

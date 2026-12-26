@@ -8,9 +8,7 @@ import {
   usePutEditorialCourseVersionsIdChaptersChapterId,
 } from '@/api/generated';
 import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
-
-/** What changing a chapter came to: ok, or a failure carrying what the call rejected with (shown by errorText). */
-export type ChapterChange = { ok: true } | { ok: false; error: unknown };
+import { settleChange } from '@/lib/settleChange';
 
 /**
  * Adds, replaces and deletes a chapter of the version. Afterwards the version is stale, also after a refusal: a 409
@@ -28,20 +26,12 @@ export function useChapterMutations(versionId: MaybeRefOrGetter<string>) {
   const replacing = usePutEditorialCourseVersionsIdChaptersChapterId({ mutation });
   const removing = useDeleteEditorialCourseVersionsIdChaptersChapterId({ mutation });
 
-  const settle = async (change: Promise<unknown>): Promise<ChapterChange> => {
-    try {
-      await change;
-      return { ok: true };
-    } catch (error) {
-      return { ok: false, error };
-    }
-  };
-
   return {
-    add: (request: EditorialChapterRequest) => settle(adding.mutateAsync({ id: toValue(versionId), data: request })),
+    add: (request: EditorialChapterRequest) =>
+      settleChange(adding.mutateAsync({ id: toValue(versionId), data: request })),
     replace: (chapterId: string, request: EditorialChapterRequest) =>
-      settle(replacing.mutateAsync({ id: toValue(versionId), chapterId, data: request })),
-    remove: (chapterId: string) => settle(removing.mutateAsync({ id: toValue(versionId), chapterId })),
+      settleChange(replacing.mutateAsync({ id: toValue(versionId), chapterId, data: request })),
+    remove: (chapterId: string) => settleChange(removing.mutateAsync({ id: toValue(versionId), chapterId })),
     isSaving: computed(() => adding.isPending.value || replacing.isPending.value),
   };
 }
