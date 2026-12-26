@@ -198,7 +198,6 @@ export const de = {
       title: 'Veröffentlichte Schulungen',
       empty: 'Es ist noch keine Schulung veröffentlicht.',
       loadFailed: 'Die Schulungen konnten nicht geladen werden.',
-      retry: 'Erneut versuchen',
       version: 'Version {number}',
       validity: 'Gültig einen Monat | Gültig {count} Monate',
       assign: 'Zuweisen',

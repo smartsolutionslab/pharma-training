@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, useId, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Button } from '@/components/ui/button';
+import { LoadFailure } from '@/components/ui/load-failure';
 import { formatDuration } from '@/lib/formatDuration';
 import { useChapterMedia } from './useChapterMedia';
 import { useSeekLimit } from './useSeekLimit';
@@ -171,12 +171,9 @@ function retry() {
 
 <template>
   <div class="flex flex-col gap-3">
-    <div v-if="playFailed || failure !== undefined" role="alert" class="flex flex-col items-start gap-3">
-      <p class="text-body">
-        {{ failure === 'notReady' ? t('learning.player.media.notReady') : t('learning.player.video.failed') }}
-      </p>
-      <Button variant="outline" @click="retry">{{ t('shell.retry') }}</Button>
-    </div>
+    <LoadFailure v-if="playFailed || failure !== undefined" class="gap-3" @retry="retry">
+      {{ failure === 'notReady' ? t('learning.player.media.notReady') : t('learning.player.video.failed') }}
+    </LoadFailure>
     <video
       v-if="url !== undefined"
       ref="video"

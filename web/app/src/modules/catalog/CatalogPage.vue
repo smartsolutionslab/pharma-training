@@ -8,6 +8,7 @@ import CourseCard from '@/components/course/CourseCard.vue';
 import CourseCardGrid from '@/components/course/CourseCardGrid.vue';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { LoadFailure } from '@/components/ui/load-failure';
 import { useCurrentPharmacy } from '@/shell/useCurrentPharmacy';
 import { parseCatalogQuery, toLocationQuery } from './catalogQuery';
 import { titleKey } from './titleKey';
@@ -70,10 +71,7 @@ const months = (course: CatalogCourseDto) => Number(course.validityMonths);
     <CourseCardGrid v-if="isPending" :items="none" :paging="undefined" pending busy :item-key="keyOf">
       <template #card />
     </CourseCardGrid>
-    <div v-else-if="failed" role="alert" class="flex flex-col items-start gap-2">
-      <p class="text-body">{{ t('catalog.courses.loadFailed') }}</p>
-      <Button type="button" variant="outline" @click="refetch()">{{ t('catalog.courses.retry') }}</Button>
-    </div>
+    <LoadFailure v-else-if="failed" @retry="refetch()">{{ t('catalog.courses.loadFailed') }}</LoadFailure>
     <section v-else :aria-labelledby="headingId" class="flex min-w-0 flex-col gap-4">
       <h2 :id="headingId" ref="heading" tabindex="-1" class="text-body font-semibold outline-none">
         {{ t('catalog.courses.title') }}
