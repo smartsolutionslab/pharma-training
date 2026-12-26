@@ -38,6 +38,6 @@ public sealed class ListCoursesHandler(
             page.TotalCount,
             page.Page,
             page.PageSize);
-        return Success(dtos);
+        return dtos;
     }
 }

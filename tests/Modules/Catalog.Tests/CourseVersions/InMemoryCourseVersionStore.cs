@@ -44,10 +44,10 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, ICatalog
 
     public void Add(CourseVersionRetirement retirement) => addedRetirements.Add(retirement);
 
-    public Task<Option<CourseVersion>> FindAsync(
+    public Task<CourseVersion?> FindAsync(
         CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Stored.SingleOrDefault(version => version.Id == courseVersionId) is { } version ? Option<CourseVersion>.Some(version) : Option<CourseVersion>.None);
+        Task.FromResult(Stored.SingleOrDefault(version => version.Id == courseVersionId) is { } version ? (CourseVersion?)version : (CourseVersion?)null);
 
     public Task<bool> HasNewerVersionAsync(
         CourseIdentifier courseId,
@@ -76,12 +76,12 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, ICatalog
 
     public void Add(CourseVersionThumbnail thumbnail) => addedThumbnails.Add(thumbnail);
 
-    public Task<Option<CourseVersionThumbnail>> FindThumbnailAsync(
+    public Task<CourseVersionThumbnail?> FindThumbnailAsync(
         CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken) =>
         Task.FromResult(Thumbnails.SingleOrDefault(thumbnail => thumbnail.Id == courseVersionId) is { } thumbnail
-            ? Option<CourseVersionThumbnail>.Some(thumbnail)
-            : Option<CourseVersionThumbnail>.None);
+            ? (CourseVersionThumbnail?)thumbnail
+            : (CourseVersionThumbnail?)null);
 
     public Task<IReadOnlyList<CourseVersionThumbnail>> FindThumbnailsAsync(
         IReadOnlyCollection<CourseVersionIdentifier> courseVersionIds,

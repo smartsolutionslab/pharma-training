@@ -1,4 +1,5 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
+using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Consumers;
 using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Queries.GetCourseVersion;
 
@@ -76,8 +77,8 @@ public class CourseVersionRetiredV1ConsumerTests
         var version = await new GetCourseVersionHandler(store, Substitute.For<IBlobUrls>()).HandleAsync(
             new GetCourseVersion(courseVersionId),
             TestContext.Current.CancellationToken);
-        version.Value.IsRetired.ShouldBeTrue();
-        version.Value.Title.ShouldBe("Hygiene");
+        version.Value.ShouldBeOfType<CatalogCourseVersionDto>().IsRetired.ShouldBeTrue();
+        version.Value.ShouldBeOfType<CatalogCourseVersionDto>().Title.ShouldBe("Hygiene");
     }
 
     [Theory]

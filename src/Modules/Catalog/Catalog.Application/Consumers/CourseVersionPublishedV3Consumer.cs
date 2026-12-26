@@ -82,12 +82,15 @@ public sealed partial class CourseVersionPublishedV3Consumer(
 
     private static void EnsureNoNul(
         string? value,
-        string name) =>
-        Ensure.That(
-            value ?? string.Empty,
-            name).Satisfies(
+        string name)
+    {
+        // An absent value holds no NUL; whether it may be absent is checked where it is required.
+        if (value is null) return;
+
+        Ensure.That(value, name).Satisfies(
             text => !text.Contains('\0', StringComparison.Ordinal),
             NoNul);
+    }
 
     private static void EnsureChapters(
         CourseVersionPublishedV3 message,
