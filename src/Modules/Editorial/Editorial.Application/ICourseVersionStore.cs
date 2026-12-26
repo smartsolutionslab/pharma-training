@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
@@ -16,13 +17,26 @@ public interface ICourseVersionStore
     /// <summary>
     /// One page of the version's returns, newest first, then by id, newest first; none when no such version exists.
     /// </summary>
-    Task<PagedResult<CourseVersionReturn>?> ListReturnsAsync(
+    Task<PagedResult<EditorialCourseVersionReturnDto>?> ListReturnsAsync(
         CourseVersionId version,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken);
 
-    /// <summary>The version with its chapters in order, as it is stored, for a query: nothing that changes it is saved.</summary>
+    /// <summary>
+    /// The version as its query answers it, with its chapters, questions and options in order, and the thumbnail to sign.
+    /// Read in a transaction of its own, like the two finds below.
+    /// </summary>
+    Task<CourseVersionWithThumbnail?> FindDtoAsync(
+        CourseVersionId id,
+        CancellationToken cancellationToken);
+
+    /// <summary>The version alone, its chapters and questions not read, to ask it what depends on neither; nothing that changes it is saved.</summary>
+    Task<CourseVersion?> FindWithoutContentAsync(
+        CourseVersionId id,
+        CancellationToken cancellationToken);
+
+    /// <summary>The version with its chapters in order, as it is stored: nothing that changes it is saved.</summary>
     Task<CourseVersion?> FindAsync(
         CourseVersionId id,
         CancellationToken cancellationToken);
@@ -43,7 +57,7 @@ public interface ICourseVersionStore
         CancellationToken cancellationToken);
 
     /// <summary>One page of the versions, of one status or of all, by title, then newest number first; without their chapters.</summary>
-    Task<PagedResult<CourseVersion>> ListAsync(
+    Task<PagedResult<EditorialCourseVersionSummaryDto>> ListAsync(
         CourseVersionStatus? status,
         Page page,
         PageSize pageSize,

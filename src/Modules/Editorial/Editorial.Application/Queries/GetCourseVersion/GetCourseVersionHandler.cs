@@ -24,10 +24,13 @@ public sealed class GetCourseVersionHandler(
 
         if (query.Id == Guid.Empty) return CourseVersionFailures.NotFound(query.Id);
 
-        var version = await versions.FindAsync(CourseVersionId.From(query.Id), cancellationToken);
-        if (version is null) return CourseVersionFailures.NotFound(query.Id);
+        var id = CourseVersionId.From(query.Id);
+        if (await versions.FindDtoAsync(id, cancellationToken) is not var (version, thumbnail))
+        {
+            return CourseVersionFailures.NotFound(query.Id);
+        }
 
-        var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(version, logger, cancellationToken);
-        return version.ToDto(thumbnailUrl?.Url);
+        var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(id, thumbnail, logger, cancellationToken);
+        return version.WithThumbnailUrl(thumbnailUrl?.Url);
     }
 }
