@@ -55,11 +55,16 @@ public sealed class MembershipModelTests : IDisposable
     public void An_address_and_a_person_are_unique_among_the_open_and_the_active_ones() =>
         Memberships.GetIndexes()
             .Where(index => index.IsUnique)
-            .Select(index => $"{string.Join(", ", index.Properties.OfType<IReadOnlyProperty>().Select(property => property.GetColumnName()))}: {index.GetFilter()}")
-            .ShouldBe(["pharmacy_id, email: status IN ('Invited', 'Active')", "pharmacy_id, person_id: status = 'Active'"], ignoreOrder: true);
+            .Select(index => $"{ColumnsOf(index)}: {index.GetFilter()}")
+            .ShouldBe(
+                ["pharmacy_id, email: status IN ('Invited', 'Active')", "pharmacy_id, person_id: status = 'Active'"],
+                ignoreOrder: true);
 
     [Fact]
     public void The_model_needs_no_migration() => context.Database.HasPendingModelChanges().ShouldBeFalse();
 
     public void Dispose() => context.Dispose();
+
+    private static string ColumnsOf(IIndex index) =>
+        string.Join(", ", index.Properties.OfType<IReadOnlyProperty>().Select(property => property.GetColumnName()));
 }

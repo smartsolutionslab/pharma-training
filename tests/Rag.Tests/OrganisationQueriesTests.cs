@@ -16,7 +16,8 @@ namespace SmartSolutionsLab.PharmaTraining.Rag.Tests;
 /// </summary>
 public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAsyncDisposable
 {
-    private static readonly Timestamp Registered = Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
+    private static readonly Timestamp Registered =
+        Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
 
     private readonly List<OrganisationDbContext> contexts = [];
     private readonly PersonId founder = PersonId.From(Guid.CreateVersion7());
