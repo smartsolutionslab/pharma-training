@@ -156,15 +156,15 @@ public class AgentConfirmationsTests
 
         var verified = AgentConfirmations.Verify(Input(OneOpenCall, $"[{Approval(true)}]"), context);
 
-        (verified is ConfirmedRun).ShouldBeTrue();
-        var passed = PassedOn(verified.Value.Input);
+        var confirmed = verified.Value.ShouldBeOfType<ConfirmedRun>();
+        var passed = PassedOn(confirmed.Input);
         MessageIds(passed).ShouldBe(["message-1"]);
         CallIds(passed).ShouldBeEmpty();
         var entry = Resume(passed).ShouldHaveSingleItem().ShouldNotBeNull();
         entry["status"]!.GetValue<string>().ShouldBe("resolved");
         entry["payload"]!["approved"]!.GetValue<bool>().ShouldBeTrue();
         entry["payload"]!["toolCall"]!["callId"]!.GetValue<string>().ShouldBe("call-1");
-        var history = History(verified.Value.Input, verified.Value.Results);
+        var history = History(confirmed.Input, confirmed.Results);
         history.SelectMany(message => message.Contents).OfType<FunctionCallContent>().ShouldBeEmpty();
         var approval = history
             .SelectMany(message => message.Contents)
@@ -202,8 +202,8 @@ public class AgentConfirmationsTests
 
         var verified = AgentConfirmations.Verify(Input(OneOpenCall, $"[{Approval(false)}]"), context);
 
-        (verified is ConfirmedRun).ShouldBeTrue();
-        var passed = PassedOn(verified.Value.Input);
+        var confirmed = verified.Value.ShouldBeOfType<ConfirmedRun>();
+        var passed = PassedOn(confirmed.Input);
         CallIds(passed).ShouldBeEmpty();
         var entry = Resume(passed).ShouldHaveSingleItem().ShouldNotBeNull();
         entry["payload"]!["approved"]!.GetValue<bool>().ShouldBeFalse();
@@ -218,9 +218,9 @@ public class AgentConfirmationsTests
 
         var verified = AgentConfirmations.Verify(Input(OneOpenCall, $"[{approval}]"), context);
 
-        (verified is ApiError).ShouldBeTrue();
-        verified.Error.Code.ShouldBe("agents.confirmation-mismatch");
-        verified.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        var error = verified.Value.ShouldBeAssignableTo<ApiError>().ShouldNotBeNull();
+        error.Code.ShouldBe("agents.confirmation-mismatch");
+        error.Status.ShouldBe(HttpStatusCode.Conflict);
         context.Items.ShouldBeEmpty();
     }
 
@@ -232,7 +232,7 @@ public class AgentConfirmationsTests
 
         var verified = AgentConfirmations.Verify(Input(OneOpenCall, $"[{decline}]"), context);
 
-        (verified is ConfirmedRun).ShouldBeTrue("a decline runs nothing, so after a mismatch the user can still decline");
+        verified.Value.ShouldBeOfType<ConfirmedRun>("a decline runs nothing, so after a mismatch the user can still decline");
         context.Items.ShouldBeEmpty();
     }
 
@@ -258,9 +258,9 @@ public class AgentConfirmationsTests
 
         var verified = AgentConfirmations.Verify(Input(OneOpenCall, $"[{decline}]"), context);
 
-        (verified is ApiError).ShouldBeTrue();
-        verified.Error.Code.ShouldBe("agents.invalid-confirmation");
-        verified.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        var error = verified.Value.ShouldBeAssignableTo<ApiError>().ShouldNotBeNull();
+        error.Code.ShouldBe("agents.invalid-confirmation");
+        error.Status.ShouldBe(HttpStatusCode.BadRequest);
         context.Items.ShouldBeEmpty();
     }
 
@@ -272,7 +272,7 @@ public class AgentConfirmationsTests
 
         var verified = AgentConfirmations.Verify(Input(OneOpenCall, $"[{approval}]"), context);
 
-        (verified is ConfirmedRun).ShouldBeTrue();
+        verified.Value.ShouldBeOfType<ConfirmedRun>();
         context.Items.ShouldNotBeEmpty();
     }
 
@@ -286,9 +286,9 @@ public class AgentConfirmationsTests
 
         var verified = AgentConfirmations.Verify(Input(messages, resume), context);
 
-        (verified is ApiError).ShouldBeTrue();
-        verified.Error.Code.ShouldBe("agents.invalid-confirmation");
-        verified.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        var error = verified.Value.ShouldBeAssignableTo<ApiError>().ShouldNotBeNull();
+        error.Code.ShouldBe("agents.invalid-confirmation");
+        error.Status.ShouldBe(HttpStatusCode.BadRequest);
         context.Items.ShouldBeEmpty();
     }
 
@@ -343,12 +343,12 @@ public class AgentConfirmationsTests
             Input(OneOpenCallThenAnotherMessage, $"[{Cancelled("call-1")}]"),
             context);
 
-        (verified is ConfirmedRun).ShouldBeTrue();
-        var passed = PassedOn(verified.Value.Input);
+        var confirmed = verified.Value.ShouldBeOfType<ConfirmedRun>();
+        var passed = PassedOn(confirmed.Input);
         MessageIds(passed).ShouldBe(["message-1", "message-2", "message-3"]);
         CallIds(passed).ShouldBe(["call-1"]);
         Resume(passed).ShouldBeEmpty();
-        var history = History(verified.Value.Input, verified.Value.Results);
+        var history = History(confirmed.Input, confirmed.Results);
         history.Count.ShouldBe(4);
         history[1].Contents.OfType<FunctionCallContent>().ShouldHaveSingleItem().CallId.ShouldBe("call-1");
         history[2].Role.ShouldBe(ChatRole.Tool);
@@ -366,10 +366,10 @@ public class AgentConfirmationsTests
 
         var verified = AgentConfirmations.Verify(Input(OneOpenCallThenAnotherMessage), context);
 
-        (verified is ConfirmedRun).ShouldBeTrue();
-        var passed = PassedOn(verified.Value.Input);
+        var confirmed = verified.Value.ShouldBeOfType<ConfirmedRun>();
+        var passed = PassedOn(confirmed.Input);
         MessageIds(passed).ShouldBe(["message-1", "message-2", "message-3"]);
-        var history = History(verified.Value.Input, verified.Value.Results);
+        var history = History(confirmed.Input, confirmed.Results);
         history.Count.ShouldBe(4);
         var answer = history[2].Contents.OfType<FunctionResultContent>().ShouldHaveSingleItem();
         answer.CallId.ShouldBe("call-1");
@@ -386,8 +386,8 @@ public class AgentConfirmationsTests
             Input(OneOpenCall, $"[{Approval(true)}]", BrowserTools),
             context);
 
-        (verified is ConfirmedRun).ShouldBeTrue();
-        var tools = PassedOn(verified.Value.Input)["tools"] as JsonArray ?? [];
+        var confirmed = verified.Value.ShouldBeOfType<ConfirmedRun>();
+        var tools = PassedOn(confirmed.Input)["tools"] as JsonArray ?? [];
         tools.ShouldBeEmpty();
     }
 
@@ -480,7 +480,7 @@ public class AgentConfirmationsTests
         await using var services = new ServiceCollection()
             .AddLogging()
             .AddSingleton<EndpointDataSource>(new DefaultEndpointDataSource(endpoint.Build()))
-            .AddSingleton<ICommandHandler<RecordWords, Result<int, ApiError>>>(handler)
+            .AddSingleton<ICommandHandler<RecordWords, Result<int>>>(handler)
             .BuildServiceProvider();
         var tool = DispatcherTool.ForConfirmedCommand<RecordWords>(
             new Dispatcher(services.GetRequiredService),

@@ -62,7 +62,7 @@ public static class AgentRunLimits
     /// The refusal of a conversation the host does not run, or none when it may be run: content the host does not take,
     /// anywhere in it, is refused as unsupported whatever its size; then a conversation beyond the bounds as too large.
     /// </summary>
-    public static Option<ApiError> Refusal(IReadOnlyList<ChatMessage> messages)
+    public static ApiError? Refusal(IReadOnlyList<ChatMessage> messages)
     {
         Ensure.That(messages).IsNotNull();
 
@@ -70,15 +70,15 @@ public static class AgentRunLimits
         foreach (var content in messages.SelectMany(message => message.Contents))
         {
             var counted = Characters(content);
-            if (counted is not { } countedValue) return Option<ApiError>.Some(new AgentRunContentUnsupported());
+            if (counted is not { } countedValue) return new AgentRunContentUnsupported();
 
             characters += countedValue;
         }
 
-        if (messages.Count > MaxMessages) return Option<ApiError>.Some(new AgentRunTooLarge());
-        if (characters > MaxCharacters) return Option<ApiError>.Some(new AgentRunTooLarge());
+        if (messages.Count > MaxMessages) return new AgentRunTooLarge();
+        if (characters > MaxCharacters) return new AgentRunTooLarge();
 
-        return Option<ApiError>.None;
+        return null;
     }
 
     /// <summary>

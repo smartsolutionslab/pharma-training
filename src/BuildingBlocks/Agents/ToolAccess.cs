@@ -19,17 +19,17 @@ internal static class ToolAccess
     /// token's <c>sub</c>, or <see cref="ClaimTypes.NameIdentifier"/> where the handler mapped it, a Guid other than the
     /// empty one. None outside an HTTP request, for a caller not signed in, or for a subject that is no such Guid.
     /// </summary>
-    public static Option<Guid> Subject()
+    public static Guid? Subject()
     {
         var user = new HttpContextAccessor().HttpContext?.User;
-        if (user?.Identity?.IsAuthenticated != true) return Option<Guid>.None;
+        if (user?.Identity?.IsAuthenticated != true) return null;
 
         var subject = new[] { "sub", ClaimTypes.NameIdentifier }
             .Select(type => user.FindFirst(type)?.Value)
             .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
-        if (Guid.TryParse(subject, out var person) && person != Guid.Empty) return Option<Guid>.Some(person);
+        if (Guid.TryParse(subject, out var person) && person != Guid.Empty) return person;
 
-        return Option<Guid>.None;
+        return null;
     }
 
     /// <summary>Why the request may not be sent for this caller, or null when it may.</summary>

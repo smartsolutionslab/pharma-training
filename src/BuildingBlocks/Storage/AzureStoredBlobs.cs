@@ -26,7 +26,7 @@ public sealed class AzureStoredBlobs : IStoredBlobs
         container = new Lazy<BlobContainerClient>(() => ModuleBlobContainer.From(configuration));
     }
 
-    public async Task<Option<StoredBlob>> FindAsync(
+    public async Task<StoredBlob?> FindAsync(
         BlobName name,
         CancellationToken cancellationToken)
     {
@@ -39,18 +39,18 @@ public sealed class AzureStoredBlobs : IStoredBlobs
             var isCopy = properties.CopySource is not null || !string.IsNullOrEmpty(properties.CopyId);
             var storedBlob = new StoredBlob(
                 name,
-                properties.ContentType ?? string.Empty,
+                properties.ContentType,
                 properties.ContentLength,
                 IsBlockBlob: properties.BlobType == BlobType.Block,
                 ETag: properties.ETag.ToString(),
                 IsCopy: isCopy,
                 ContentDisposition: NullIfBlank(properties.ContentDisposition),
                 ContentEncoding: NullIfBlank(properties.ContentEncoding));
-            return Option<StoredBlob>.Some(storedBlob);
+            return storedBlob;
         }
         catch (RequestFailedException failed) when (failed.ErrorCode == BlobErrorCode.BlobNotFound)
         {
-            return Option<StoredBlob>.None;
+            return null;
         }
     }
 

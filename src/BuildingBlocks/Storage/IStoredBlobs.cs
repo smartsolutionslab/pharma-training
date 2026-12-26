@@ -7,7 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 public interface IStoredBlobs
 {
     /// <summary>The blob's properties, or none when nothing was uploaded under <paramref name="name"/>.</summary>
-    Task<Option<StoredBlob>> FindAsync(
+    Task<StoredBlob?> FindAsync(
         BlobName name,
         CancellationToken cancellationToken);
 

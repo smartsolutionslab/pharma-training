@@ -39,7 +39,7 @@ public sealed class AzureStoredBlobsTests : IAsyncLifetime
             BlobName.From("course-versions/handout.pdf"),
             TestContext.Current.CancellationToken);
 
-        found.HasValue.ShouldBeFalse();
+        found.ShouldBeNull();
         service.Requests.ShouldBe(
             1,
             "the storage service was asked, so absence is its answer, not the reader's blindness");
@@ -113,8 +113,8 @@ public sealed class AzureStoredBlobsTests : IAsyncLifetime
         var found = await blobs.FindAsync(
             BlobName.From("course-versions/handout.pdf"),
             TestContext.Current.CancellationToken);
-        found.HasValue.ShouldBeTrue("the service holds the blob");
-        var start = await blobs.ReadStartAsync(found.Value, 8, TestContext.Current.CancellationToken);
+        var blob = found.ShouldNotBeNull("the service holds the blob");
+        var start = await blobs.ReadStartAsync(blob, 8, TestContext.Current.CancellationToken);
 
         start.ToArray().ShouldBe("%PDF-1.7"u8.ToArray());
         service.IfMatchOfReads.ShouldBe(
@@ -131,10 +131,10 @@ public sealed class AzureStoredBlobsTests : IAsyncLifetime
         var found = await blobs.FindAsync(
             BlobName.From("course-versions/handout.pdf"),
             TestContext.Current.CancellationToken);
-        found.HasValue.ShouldBeTrue("the service holds the blob");
+        var blob = found.ShouldNotBeNull("the service holds the blob");
         // Another PUT under the name between the lookup and the read: the service refuses the read for the old ETag.
         service.AnswerReadsWith(HttpStatusCode.PreconditionFailed, "ConditionNotMet");
-        var start = await blobs.ReadStartAsync(found.Value, 8, TestContext.Current.CancellationToken);
+        var start = await blobs.ReadStartAsync(blob, 8, TestContext.Current.CancellationToken);
 
         start.Length.ShouldBe(
             0,
@@ -155,11 +155,11 @@ public sealed class AzureStoredBlobsTests : IAsyncLifetime
             BlobName.From("course-versions/handout.pdf"),
             TestContext.Current.CancellationToken);
 
-        found.HasValue.ShouldBeTrue("the service holds the blob");
-        found.Value.ContentDisposition.ShouldBe(
+        var blob = found.ShouldNotBeNull("the service holds the blob");
+        blob.ContentDisposition.ShouldBe(
             "attachment; filename=handout.html",
             "a read URL serves it back, so the module must see it to refuse it");
-        found.Value.ContentEncoding.ShouldBe(
+        blob.ContentEncoding.ShouldBe(
             "gzip",
             "a read URL serves it back, so the module must see it to refuse it");
     }
@@ -173,9 +173,9 @@ public sealed class AzureStoredBlobsTests : IAsyncLifetime
             BlobName.From("course-versions/handout.pdf"),
             TestContext.Current.CancellationToken);
 
-        found.HasValue.ShouldBeTrue("the service holds the blob");
-        found.Value.ContentDisposition.ShouldBeNull();
-        found.Value.ContentEncoding.ShouldBeNull();
+        var blob = found.ShouldNotBeNull("the service holds the blob");
+        blob.ContentDisposition.ShouldBeNull();
+        blob.ContentEncoding.ShouldBeNull();
     }
 
     [Fact]

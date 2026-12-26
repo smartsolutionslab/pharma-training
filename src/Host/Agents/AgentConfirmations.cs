@@ -25,7 +25,7 @@ public static class AgentConfirmations
     /// <summary>The result a call the user did not confirm gets, for the model to read.</summary>
     public const string NotConfirmed = "Not confirmed: the user did not confirm this call, so nothing was sent.";
 
-    public static Result<ConfirmedRun, ApiError> Verify(
+    public static Result<ConfirmedRun> Verify(
         RunAgentInput input,
         HttpContext context)
     {
@@ -37,9 +37,12 @@ public static class AgentConfirmations
         Dictionary<string, Answer> answers = [with(StringComparer.Ordinal)];
         foreach (var entry in entries)
         {
-            var answer = Read(entry);
-            if (!answer.HasValue || !open.ContainsKey(answer.Value.CallId)) return new AgentConfirmationInvalid();
-            if (!answers.TryAdd(answer.Value.CallId, answer.Value)) return new AgentConfirmationInvalid();
+            if (Read(entry) is not { } answer || !open.ContainsKey(answer.CallId))
+            {
+                return new AgentConfirmationInvalid();
+            }
+
+            if (!answers.TryAdd(answer.CallId, answer)) return new AgentConfirmationInvalid();
         }
 
         if (entries.Count > 0 && answers.Count != open.Count) return new AgentConfirmationInvalid();

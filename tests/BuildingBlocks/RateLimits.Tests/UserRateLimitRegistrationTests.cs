@@ -18,9 +18,8 @@ public class UserRateLimitRegistrationTests
 
         using var provider = services.BuildServiceProvider();
         var found = provider.GetRequiredService<UserRateLimits>().Find("test.ask");
-        found.HasValue.ShouldBeTrue();
-        found.Value.ShouldBeSameAs(limit);
-        provider.GetRequiredService<UserRateLimits>().Find("test.other").HasValue.ShouldBeFalse();
+        found.ShouldBeSameAs(limit);
+        provider.GetRequiredService<UserRateLimits>().Find("test.other").ShouldBeNull();
     }
 
     [Fact]
@@ -46,8 +45,8 @@ public class UserRateLimitRegistrationTests
         services.Count(service => service.ServiceType == typeof(UserRateLimits)).ShouldBe(1);
         using var provider = services.BuildServiceProvider();
         var limits = provider.GetRequiredService<UserRateLimits>();
-        limits.Find("test.ask").HasValue.ShouldBeTrue();
-        limits.Find("test.draft").HasValue.ShouldBeTrue();
+        limits.Find("test.ask").ShouldNotBeNull();
+        limits.Find("test.draft").ShouldNotBeNull();
     }
 
     [Fact]
@@ -61,8 +60,8 @@ public class UserRateLimitRegistrationTests
         services.Count(service => service.ServiceType == typeof(UserRateLimiter)).ShouldBe(1);
         using var provider = services.BuildServiceProvider();
         var limits = provider.GetRequiredService<UserRateLimits>();
-        limits.Find("test.ask").HasValue.ShouldBeTrue();
-        limits.Find("test.draft").HasValue.ShouldBeTrue();
+        limits.Find("test.ask").ShouldNotBeNull();
+        limits.Find("test.draft").ShouldNotBeNull();
     }
 
     [Fact]

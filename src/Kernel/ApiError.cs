@@ -26,7 +26,7 @@ public abstract record ApiError(
         DateTimeOffset retryAt)
     {
         Ensure.That(error).IsNotNull();
-        return new RetryLaterFailure(error, retryAt, Option<DateTimeOffset>.None);
+        return new RetryLaterFailure(error, retryAt, refusedAt: null);
     }
 
     /// <summary>
@@ -39,6 +39,6 @@ public abstract record ApiError(
         DateTimeOffset refusedAt)
     {
         Ensure.That(error).IsNotNull();
-        return new RetryLaterFailure(error, retryAt, Option<DateTimeOffset>.Some(refusedAt));
+        return new RetryLaterFailure(error, retryAt, refusedAt);
     }
 }

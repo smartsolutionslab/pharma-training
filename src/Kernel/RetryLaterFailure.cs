@@ -12,7 +12,7 @@ public sealed record RetryLaterFailure : ApiError
     internal RetryLaterFailure(
         DomainError error,
         DateTimeOffset retryAt,
-        Option<DateTimeOffset> refusedAt)
+        DateTimeOffset? refusedAt)
         : base(error.Code, error.Message, HttpStatusCode.TooManyRequests)
     {
         Error = error;
@@ -29,5 +29,5 @@ public sealed record RetryLaterFailure : ApiError
     /// The instant the request was refused at, on the clock <see cref="RetryAt"/> was computed on, so the wait is
     /// counted from it rather than from the host's clock; none when the rule did not give it.
     /// </summary>
-    public Option<DateTimeOffset> RefusedAt { get; }
+    public DateTimeOffset? RefusedAt { get; }
 }
