@@ -4,6 +4,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { RouterLink, useRoute } from 'vue-router';
 import { Button } from '@/components/ui/button';
+import { LoadFailure } from '@/components/ui/load-failure';
 import { Skeleton } from '@/components/ui/skeleton';
 import { assessmentFailureText } from './assessmentErrors';
 import { useExamination } from './useExamination';
@@ -146,10 +147,9 @@ const headingId = 'examination-result-title';
           <p class="text-body">
             {{ t(locked ? 'assessment.result.locked' : 'assessment.result.repeatRecommended') }}
           </p>
-          <div v-if="catalogFailed" role="alert" class="flex flex-col items-start gap-3">
-            <p class="text-body">{{ t('assessment.result.chaptersFailed') }}</p>
-            <Button variant="outline" @click="retryCatalog">{{ t('shell.retry') }}</Button>
-          </div>
+          <LoadFailure v-if="catalogFailed" class="gap-3" @retry="retryCatalog">
+            {{ t('assessment.result.chaptersFailed') }}
+          </LoadFailure>
           <div v-else-if="version === undefined" class="flex w-full flex-col gap-2">
             <Skeleton v-for="row in chaptersToRepeat.length" :key="row" class="h-6 w-1/2" />
           </div>

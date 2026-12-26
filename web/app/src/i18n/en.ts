@@ -184,7 +184,6 @@ export const en: MessageSchema = {
       title: 'Published courses',
       empty: 'No course has been published yet.',
       loadFailed: 'The courses could not be loaded.',
-      retry: 'Try again',
       version: 'Version {number}',
       validity: 'Valid for one month | Valid for {count} months',
       assign: 'Assign',
