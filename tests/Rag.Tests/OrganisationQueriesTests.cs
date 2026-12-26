@@ -17,7 +17,7 @@ namespace SmartSolutionsLab.PharmaTraining.Rag.Tests;
 /// <summary>
 /// Organisation's stores on the organisation service's own migrated database: every query that asks for a membership's
 /// person, name, address or expiry, and what each step of a membership's life leaves in its row (#701). The lists go
-/// through their handlers: what they answer is what the aggregates map to (#703).
+/// through their handlers: what they answer is what the aggregates map to, and what they read to answer it (#703).
 /// Every test has a pharmacy and people of its own.
 /// </summary>
 public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAsyncDisposable
@@ -25,6 +25,7 @@ public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAs
     private static readonly Timestamp Registered =
         Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
 
+    private readonly CommandWatch watch = new();
     private readonly List<OrganisationDbContext> contexts = [];
     private readonly PersonId founder = PersonId.From(Guid.CreateVersion7());
     private readonly PersonId anna = PersonId.From(Guid.CreateVersion7());
@@ -164,6 +165,41 @@ public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAs
     }
 
     [Fact]
+    public async Task The_list_of_members_reads_no_address_and_no_link_but_the_callers()
+    {
+        var pharmacy = await SavedWithAMemberAndAnInvitationAsync();
+
+        (await MembersAsync(pharmacy, Page.First)).Items.Count.ShouldBe(2);
+
+        ShouldReadOnlyTheCallers("email");
+        ShouldReadOnlyTheCallers("token_hash");
+    }
+
+    [Fact]
+    public async Task The_list_of_invitations_reads_no_member_and_no_link_but_the_callers()
+    {
+        var pharmacy = await SavedWithAMemberAndAnInvitationAsync();
+
+        (await InvitationsAsync(pharmacy, Page.First)).Items.ShouldHaveSingleItem();
+
+        ShouldReadOnlyTheCallers("started_at");
+        ShouldReadOnlyTheCallers("token_hash");
+    }
+
+    [Fact]
+    public async Task A_persons_pharmacies_are_listed_without_any_address_or_link()
+    {
+        var pharmacy = await SavedWithAMemberAndAnInvitationAsync();
+
+        (await PharmaciesOfAsync(founder, Page.First)).Items.ShouldHaveSingleItem().Id.ShouldBe(pharmacy.Id.Value);
+
+        Reading("job_function").ShouldNotBeEmpty();
+        Reading("email").ShouldBeEmpty();
+        Reading("started_at").ShouldBeEmpty();
+        Reading("token_hash").ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task A_person_finds_the_pharmacies_they_are_active_in_and_an_erasure_every_one_they_were_in()
     {
         var active = NewPharmacy();
@@ -294,6 +330,17 @@ public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAs
         MembershipId id) =>
         pharmacy.Memberships.Single(membership => membership.Id == id);
 
+    /// <summary>The commands that name the column, on its own and not as a part of another name.</summary>
+    private List<string> Reading(string column) =>
+        [.. watch.Commands.Where(command => command.Split(' ', ',', '.', '(', ')', '\n', '\r').Contains(column))];
+
+    /// <summary>Every command that names the column asks for one person's memberships, and at least one was sent at all.</summary>
+    private void ShouldReadOnlyTheCallers(string column)
+    {
+        watch.Commands.ShouldNotBeEmpty();
+        Reading(column).ShouldAllBe(command => command.Contains("person_id = ", StringComparison.Ordinal));
+    }
+
     /// <summary>Both lists refuse the person with the code.</summary>
     private async Task ShouldBeRefusedAsync(
         PharmacyId pharmacy,
@@ -338,6 +385,19 @@ public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAs
         var query = new ListMyPharmacies(person, page, Two);
         var handler = new ListMyPharmaciesHandler(Pharmacies());
         return (await handler.HandleAsync(query, CancellationToken)).ShouldSucceed();
+    }
+
+    /// <summary>A pharmacy with its founder, Anna and an open invitation with a link; what is read from here on is watched.</summary>
+    private async Task<Pharmacy> SavedWithAMemberAndAnInvitationAsync()
+    {
+        var pharmacy = NewPharmacy();
+        AddMember(pharmacy, anna, "Anna Arndt");
+        var invited = Invite(pharmacy, EmailAddress.From("invited@example.org"), Registered);
+        var token = InvitationToken.From(RandomNumberGenerator.GetHexString(64));
+        (pharmacy.IssueInvitationLink(invited, token, Registered) is Timestamp).ShouldBeTrue();
+        await SaveAsync(pharmacy);
+        watch.Commands.Clear();
+        return pharmacy;
     }
 
     private Pharmacy NewPharmacy(string name = "Stadt-Apotheke") =>
@@ -395,6 +455,7 @@ public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAs
     {
         var options = new DbContextOptionsBuilder<OrganisationDbContext>()
             .UseNpgsql(database.ServiceDatabases["organisation"])
+            .AddInterceptors(watch)
             .Options;
         var context = new OrganisationDbContext(options, NoReactions.Dependencies());
         contexts.Add(context);
