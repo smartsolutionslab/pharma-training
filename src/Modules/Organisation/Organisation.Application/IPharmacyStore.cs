@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
@@ -16,6 +17,15 @@ public interface IPharmacyStore
     /// </summary>
     Task<Pharmacy?> FindAsync(
         PharmacyId id,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The pharmacy with the person's own memberships alone, to ask it what the person may do there; nobody else's are
+    /// read, and nothing that changes it is saved.
+    /// </summary>
+    Task<Pharmacy?> FindWithoutOtherMembersAsync(
+        PharmacyId id,
+        PersonId person,
         CancellationToken cancellationToken);
 
     /// <summary>The pharmacy with its memberships, for a command: what it changes is saved when the unit of work commits.</summary>
@@ -45,22 +55,22 @@ public interface IPharmacyStore
         PersonId person,
         CancellationToken cancellationToken);
 
-    /// <summary>One page of the pharmacies where the person is an active member, by name, with their memberships.</summary>
-    Task<PagedResult<Pharmacy>> ListWithActiveMemberAsync(
+    /// <summary>One page of the pharmacies where the person is an active member, by name, as that member sees them.</summary>
+    Task<PagedResult<MyPharmacyDto>> ListWithActiveMemberAsync(
         PersonId person,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken);
 
-    /// <summary>One page of the pharmacy's Active memberships, by name, then id, with how many it has; as stored, for a query.</summary>
-    Task<PagedResult<Membership>> ListActiveMembershipsAsync(
+    /// <summary>One page of the pharmacy's Active memberships, by name, then id, with how many it has.</summary>
+    Task<PagedResult<PharmacyMemberDto>> ListActiveMembershipsAsync(
         PharmacyId pharmacy,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken);
 
-    /// <summary>One page of the pharmacy's Invited memberships, open or run out, by expiry, then id, with how many it has; as stored, for a query.</summary>
-    Task<PagedResult<Membership>> ListInvitedMembershipsAsync(
+    /// <summary>One page of the pharmacy's Invited memberships, open or run out, by expiry, then id, with how many it has.</summary>
+    Task<PagedResult<PharmacyInvitationDto>> ListInvitedMembershipsAsync(
         PharmacyId pharmacy,
         Page page,
         PageSize pageSize,
