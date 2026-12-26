@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Rag;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.ContentIndexing;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.SearchCourseContent;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.ContentIndexing;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.Persistence;
@@ -16,12 +17,16 @@ namespace SmartSolutionsLab.PharmaTraining.Rag.Tests;
 /// #677: Editorial's index of published course content, in the editorial service's own database, serves a text
 /// chapter's passage and never one of a chapter of any other kind, not even a passage stored before the change: a PDF
 /// chapter's extracted text indexed beside the text chapter's, or a video chapter's passage, standing in for a kind
-/// added later. Each test first finds the stored passage through the raw index, so it cannot pass for want of one. The
-/// version is saved through the module's DbContext, built through the Domain as the host builds it; no test calls a
-/// real model.
+/// added later. Each test first finds the stored passage through the raw index, so it cannot pass for want of one, among
+/// the nearest rather than at the top: another course's passage that holds a twin of the word lies nearer (#789), and
+/// each test indexes such a rival on purpose. The version is saved through the module's DbContext, built through the
+/// Domain as the host builds it; no test calls a real model.
 /// </summary>
 public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
 {
+    /// <summary>How many passages every search here asks for: the most Editorial's search answers.</summary>
+    private const int Breadth = SearchCourseContent.MaximumCount;
+
     private static readonly Timestamp Now = Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
     private static readonly PersonId Author = PersonId.From(Guid.CreateVersion7());
     private static readonly PersonId Reviewer = PersonId.From(Guid.CreateVersion7());
@@ -33,6 +38,7 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
     private readonly EditorialDbContext context;
     private readonly ModuleVectorIndex<EditorialDbContext> raw;
     private readonly CourseContentIndex index;
+    private readonly List<string> rivals = [];
 
     public EditorialCourseContentIndexTests(ApplicationDatabase database)
     {
@@ -66,14 +72,15 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
         var version = PublishedWith($"Hygiene {Guid.CreateVersion7()}", text, pdf);
         await SaveAsync(version, cancellationToken);
         // The index as the publish left it before #677: the PDF chapter's extracted text beside the text chapter's.
+        await IndexRivalAsync(pdfWord, cancellationToken);
         await index.ReplaceCourseAsync(
             version.Course,
             [Passage(version, text, textBody), Passage(version, pdf, pdfBody)],
             cancellationToken);
-        await NearestShouldBeAsync(pdfWord, KeyOf(version, pdf), cancellationToken);
+        await ShouldHoldAmongTheNearestAsync(pdfWord, KeyOf(version, pdf), cancellationToken);
 
-        var pdfHits = await index.SearchPublishedAsync(pdfWord, 8, cancellationToken);
-        var textHits = await index.SearchPublishedAsync(textWord, 8, cancellationToken);
+        var pdfHits = await index.SearchPublishedAsync(pdfWord, Breadth, cancellationToken);
+        var textHits = await index.SearchPublishedAsync(textWord, Breadth, cancellationToken);
 
         pdfHits.ShouldNotContain(
             hit => hit.Chapter == pdf.Id,
@@ -106,14 +113,15 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
             VideoDuration.From(90));
         var version = PublishedWith($"Hygiene {Guid.CreateVersion7()}", text, video);
         await SaveAsync(version, cancellationToken);
+        await IndexRivalAsync(videoWord, cancellationToken);
         await index.ReplaceCourseAsync(
             version.Course,
             [Passage(version, text, textBody), Passage(version, video, videoBody)],
             cancellationToken);
-        await NearestShouldBeAsync(videoWord, KeyOf(version, video), cancellationToken);
+        await ShouldHoldAmongTheNearestAsync(videoWord, KeyOf(version, video), cancellationToken);
 
-        var videoHits = await index.SearchPublishedAsync(videoWord, 8, cancellationToken);
-        var textHits = await index.SearchPublishedAsync(textWord, 8, cancellationToken);
+        var videoHits = await index.SearchPublishedAsync(videoWord, Breadth, cancellationToken);
+        var textHits = await index.SearchPublishedAsync(textWord, Breadth, cancellationToken);
 
         videoHits.ShouldNotContain(
             hit => hit.Chapter == video.Id,
@@ -125,6 +133,11 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        foreach (var rival in rivals)
+        {
+            await raw.RemoveAsync(rival, CancellationToken.None);
+        }
+
         await context.DisposeAsync();
         await dataSource.DisposeAsync();
         generator.Dispose();
@@ -176,6 +189,22 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
                 (AnswerText.From("Einmal am Tag"), Correctness.Incorrect),
             ]);
 
+    /// <summary>
+    /// #789: another course's passage in the raw index, nearer to <paramref name="word"/> than a passage that merely
+    /// holds the word: a twin of the word, three times, under a key of a course nobody published. Disposing removes it.
+    /// </summary>
+    private async Task IndexRivalAsync(
+        string word,
+        CancellationToken cancellationToken)
+    {
+        var twin = generator.TwinOf(word);
+        var (course, version, chapter) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        var key = $"course/{course:N}/version/{version:N}/chapter/{chapter:N}/1";
+        rivals.Add(key);
+        var text = $"Hygiene {Guid.CreateVersion7()} — Aushang\n\n{twin} {twin} {twin}";
+        await raw.IndexAsync(key, text, cancellationToken);
+    }
+
     private async Task SaveAsync(
         CourseVersion version,
         CancellationToken cancellationToken)
@@ -185,18 +214,20 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
     }
 
     /// <summary>
-    /// The raw index, beneath the module's, finds exactly the passage stored under <paramref name="key"/> nearest to
-    /// <paramref name="word"/>, which only it holds: the search the test asks has that passage to drop.
+    /// The raw index, beneath the module's, finds the passage stored under <paramref name="key"/>, which alone of the
+    /// course's holds <paramref name="word"/>, among the <see cref="Breadth"/> nearest to it: the search the test asks
+    /// has that passage to drop. It looks among them, not at the top, since another course's passage may lie nearer
+    /// (#789), as each test's rival does.
     /// </summary>
-    private async Task NearestShouldBeAsync(
+    private async Task ShouldHoldAmongTheNearestAsync(
         string word,
         string key,
         CancellationToken cancellationToken)
     {
-        var nearest = await raw.SearchAsync(word, 1, cancellationToken);
+        var nearest = await raw.SearchAsync(word, Breadth, cancellationToken);
 
-        nearest.Select(passage => passage.Key).ShouldBe(
-            [key],
+        nearest.Select(passage => passage.Key).ShouldContain(
+            key,
             "the index holds the passage the search is asked to drop");
     }
 }
