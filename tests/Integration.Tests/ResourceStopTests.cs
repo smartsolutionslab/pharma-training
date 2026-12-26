@@ -1,6 +1,5 @@
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
-using Aspire.Hosting.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
@@ -23,7 +22,7 @@ public class ResourceStopTests
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var givingUp = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var app = await BuildAsync(givingUp, cancellationToken);
+        await using var app = await BuildAsync(givingUp);
 
         var stopping = app.StopResourceAsync(Service, ResourceStop.Limit, cancellationToken);
         await Task.WhenAny(givingUp.Task, stopping);
@@ -36,7 +35,7 @@ public class ResourceStopTests
     public async Task A_service_that_never_ends_fails_naming_the_commands_answer_and_its_last_state()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var app = await BuildAsync(new TaskCompletionSource(), cancellationToken);
+        await using var app = await BuildAsync(new TaskCompletionSource());
 
         var thrown = await Should.ThrowAsync<TimeoutException>(() => app.StopResourceAsync(
             Service,
@@ -49,11 +48,10 @@ public class ResourceStopTests
     }
 
     /// <summary>An application whose one service runs and answers a stop as Aspire does when it gives up: a failure, the service still stopping.</summary>
-    private static async Task<DistributedApplication> BuildAsync(
-        TaskCompletionSource givingUp,
-        CancellationToken cancellationToken)
+    private static async Task<DistributedApplication> BuildAsync(TaskCompletionSource givingUp)
     {
-        var builder = DistributedApplicationTestingBuilder.Create();
+        var options = new DistributedApplicationOptions { DisableDashboard = true };
+        var builder = DistributedApplication.CreateBuilder(options);
         builder.AddExecutable(Service, "never-started", ".").WithCommand(
             KnownResourceCommands.StopCommand,
             "Stop",
@@ -67,7 +65,7 @@ public class ResourceStopTests
                 return new ExecuteCommandResult { Success = false, Message = GaveUp };
             });
 
-        var app = await builder.BuildAsync(cancellationToken);
+        var app = builder.Build();
         await PublishAsync(app.ResourceNotifications, Resource(app.Services), KnownResourceStates.Running);
         return app;
     }
