@@ -31,8 +31,8 @@ public class AnnouncementSweepsTests
     }
 
     /// <summary>A sweep's command as one module would declare it.</summary>
-    public sealed record LearningSweep : ICommand<Result<Unit, ApiError>>;
+    public sealed record LearningSweep : ICommand<Result<Unit>>;
 
     /// <summary>A sweep's command as another module would declare it.</summary>
-    public sealed record AssessmentSweep : ICommand<Result<Unit, ApiError>>;
+    public sealed record AssessmentSweep : ICommand<Result<Unit>>;
 }

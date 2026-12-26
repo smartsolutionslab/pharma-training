@@ -36,7 +36,7 @@ public sealed class PeriodicCommandsTests
         dispatcher.SendAsync(Arg.Any<Purge>(), Arg.Any<CancellationToken>()).Returns(_ =>
         {
             sent.TrySetResult(time.GetUtcNow());
-            return Task.FromResult<Result<Unit, ApiError>>(Unit.Value);
+            return Task.FromResult<Result<Unit>>(Unit.Value);
         });
         var services = new ServiceCollection();
         services.AddLogging();
@@ -65,5 +65,5 @@ public sealed class PeriodicCommandsTests
     }
 
     /// <summary>A command a module would run every interval.</summary>
-    public sealed record Purge : ICommand<Result<Unit, ApiError>>;
+    public sealed record Purge : ICommand<Result<Unit>>;
 }

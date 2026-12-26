@@ -131,7 +131,7 @@ public class ReannounceExhaustionsTests
         return new PlantedExaminationEvent<ExaminationExhausted>(exhausted, loaded, stream.Count, Now.AddMinutes(-10));
     }
 
-    private Task<Result<Unit, ApiError>> PassAsync(AnnouncementSweepSettings? settings = null) =>
+    private Task<Result<Unit>> PassAsync(AnnouncementSweepSettings? settings = null) =>
         new ReannounceExhaustionsHandler(unannounced, announced, unitOfWork, settings ?? Settings(), time, logger)
             .HandleAsync(new ReannounceExhaustions(), TestContext.Current.CancellationToken);
 }
