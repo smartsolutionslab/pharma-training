@@ -6,4 +6,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Queries.
 /// <summary>The learner's own session with its chapters in reading order; another person's is not found.</summary>
 public sealed record GetLearningSession(
     Guid Id,
-    Guid Learner) : IQuery<Result<LearningSessionDto, ApiError>>;
+    Guid Learner) : IQuery<Result<LearningSessionDto>>;

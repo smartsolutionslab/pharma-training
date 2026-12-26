@@ -21,4 +21,4 @@ public sealed record ProbeToolQueryNamingPeopleByGuid(
     Guid Manager,
     Guid Editor,
     Guid Author,
-    Guid Founder) : IQuery<Result<string, ApiError>>;
+    Guid Founder) : IQuery<Result<string>>;

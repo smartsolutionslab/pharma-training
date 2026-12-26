@@ -119,7 +119,7 @@ async function renderPage() {
   return container;
 }
 
-/** The assignment's answer: Anna assigned; Ben refused in the UI's own words, Carla in the host's. */
+/** The assignment's answer: Anna assigned; Ben and an erased person refused in the UI's own words, Carla in the host's. */
 const assignment = {
   assigned: [
     { personId: '0198c1a0-0000-7000-8000-0000000000e1', assignmentId: '0198c1a0-0000-7000-8000-0000000000f1' },
@@ -131,6 +131,11 @@ const assignment = {
       message: 'Die Schulung ist bereits aktiv zugewiesen.',
     },
     {
+      personId: '0198c1a0-0000-7000-8000-0000000000e5',
+      code: 'compliance.learner-not-a-member',
+      message: 'Die Person ist kein Mitglied der Apotheke.',
+    },
+    {
       personId: '0198c1a0-0000-7000-8000-0000000000e3',
       code: 'compliance.something-new',
       message: 'Etwas Neues ist geschehen.',
@@ -138,14 +143,14 @@ const assignment = {
   ],
 };
 
-/** With the example data, the course chosen and Anna, Ben and Carla selected: on to the due date step. */
+/** With the example data, the course chosen and Anna, Ben, Carla and an erased person selected: on to the due date step. */
 async function toDueStep(user: ReturnType<typeof userEvent.setup>) {
   await user.click(
     screen.getByRole('button', { name: t('compliance.assign.course.choose', { title: 'Hygiene in der Apotheke' }) }),
   );
   await user.click(screen.getByRole('button', { name: t('compliance.assign.next') }));
   await screen.findByRole('heading', { level: 2, name: t('compliance.assign.learners.title') });
-  for (const name of ['Anna Albers', 'Ben Becker', 'Carla Claasen']) {
+  for (const name of ['Anna Albers', 'Ben Becker', 'Carla Claasen', t('glossary.erasedPerson')]) {
     await user.click(await screen.findByRole('checkbox', { name: t('compliance.assign.learners.select', { name }) }));
   }
   await user.click(screen.getByRole('button', { name: t('compliance.assign.next') }));

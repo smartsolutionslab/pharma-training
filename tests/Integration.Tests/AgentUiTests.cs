@@ -11,6 +11,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// first tool is <c>search_course_content</c>, which the stand-in calls with the user's message as the question: its
 /// result is Editorial's search through the edge, whatever passages the run's other tests have published.
 /// </summary>
+[Trait("Module", "Assistant")]
+[Trait("Module", "Editorial")]
 public class AgentUiTests(AspireFixture aspire)
 {
     private const string Run = """
@@ -60,9 +62,10 @@ public class AgentUiTests(AspireFixture aspire)
 
         using var response = await PostAsync(caller, "/agents/assistant", Run, cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(cancellationToken));
-        response.Content.Headers.ContentType?.MediaType.ShouldBe("text/event-stream");
-        var events = Events(await response.Content.ReadAsStringAsync(cancellationToken));
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
+        response.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe("text/event-stream");
+        var events = Events(body);
         Types(events).First().ShouldBe("RUN_STARTED");
         Types(events).Last().ShouldBe("RUN_FINISHED");
 
@@ -119,7 +122,7 @@ public class AgentUiTests(AspireFixture aspire)
         using var refused = await PostAsync(visitor, "/agents/assistant", Run, cancellationToken);
         var body = await refused.Content.ReadAsStringAsync(cancellationToken);
         refused.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests, body);
-        refused.Headers.RetryAfter?.Delta.ShouldNotBeNull("Retry-After in seconds").ShouldBeGreaterThan(TimeSpan.Zero);
+        refused.Headers.RetryAfter.ShouldNotBeNull("Retry-After").Delta.ShouldNotBeNull("Retry-After in seconds").ShouldBeGreaterThan(TimeSpan.Zero);
         body.ShouldContain("agents.limit-reached");
 
         using var developer = await aspire.CreateHostClientAsync("developer");
@@ -173,7 +176,32 @@ public class AgentUiTests(AspireFixture aspire)
 
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
-        response.Content.Headers.ContentType?.MediaType.ShouldBe("text/event-stream");
+        response.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe("text/event-stream");
+    }
+
+    /// <summary>
+    /// #775: a run whose messages, a message, a tool call or its function is null is refused through the edge with the
+    /// code of a run that is not a conversation, never a 500 and before the model sees it. Only these runs use
+    /// editor-b, whom no other test runs an agent as, so four of the caller's budget (AspireFixture.AgentRunLimit) are
+    /// theirs.
+    /// </summary>
+    [Theory]
+    [InlineData("""null""")]
+    [InlineData("""[null]""")]
+    [InlineData("""[{ "id": "message-1", "role": "user", "content": "Find my courses." }, { "id": "message-2", "role": "assistant", "toolCalls": [null] }]""")]
+    [InlineData("""[{ "id": "message-1", "role": "user", "content": "Find my courses." }, { "id": "message-2", "role": "assistant", "toolCalls": [{ "id": "call-1", "type": "function", "function": null }] }]""")]
+    public async Task A_run_holding_a_null_is_refused_as_invalid_input(string messages)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var caller = await aspire.CreateHostClientAsync("editor-b");
+        var run = JsonNode.Parse(Run)!.AsObject();
+        run["messages"] = JsonNode.Parse(messages);
+
+        using var response = await PostAsync(caller, "/agents/assistant", run.ToJsonString(), cancellationToken);
+
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, body);
+        body.ShouldContain("agents.invalid-input");
     }
 
     [Fact]

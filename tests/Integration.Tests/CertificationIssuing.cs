@@ -117,15 +117,22 @@ internal static class CertificationIssuing
             version,
             NewMetadata());
 
-    public static PublishedEvent Published(int validityMonths = 12) =>
-        new(
+    public static PublishedEvent Published(int validityMonths = 12)
+    {
+        IReadOnlyList<SentChapter> chapters =
+        [
+            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+        ];
+
+        return new(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             3,
             $"Hygiene {Guid.CreateVersion7()}",
             validityMonths,
-            [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
+            chapters,
             NewMetadata());
+    }
 
     public static PassedEvent Passed(
         StartedEvent started,
@@ -188,7 +195,7 @@ internal static class CertificationIssuing
         List<CertificateRow> rows = [];
         while (await reader.ReadAsync(cancellationToken))
         {
-            rows.Add(new CertificateRow(
+            var certificateRow = new CertificateRow(
                 reader.GetGuid(0),
                 reader.GetGuid(1),
                 reader.GetString(2),
@@ -201,7 +208,8 @@ internal static class CertificationIssuing
                 reader.GetFieldValue<DateOnly>(9),
                 reader.GetString(10),
                 reader.GetString(11),
-                reader.IsDBNull(12) ? null : reader.GetString(12)));
+                reader.IsDBNull(12) ? null : reader.GetString(12));
+            rows.Add(certificateRow);
         }
 
         return rows;

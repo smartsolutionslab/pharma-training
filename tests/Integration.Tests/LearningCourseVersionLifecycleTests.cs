@@ -16,6 +16,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// Every learner is made a member of a pharmacy first, since only an active member may learn (#194).
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
+[Trait("Module", "Learning")]
 public class LearningCourseVersionLifecycleTests(AspireFixture aspire)
 {
     [Fact]

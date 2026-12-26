@@ -220,19 +220,27 @@ public static class ModuleDatabaseRole
 
         var server = new NpgsqlConnectionStringBuilder(administrator);
         var role = new NpgsqlConnectionStringBuilder(application);
-        Ensure.That(role.Username ?? string.Empty, nameof(application)).IsNotNullOrWhiteSpace();
-        Ensure.That(role.Password ?? string.Empty, nameof(application)).IsNotNullOrWhiteSpace();
-        Ensure.That(role.Database ?? string.Empty, nameof(application))
+        Ensure.That(application)
             .Satisfies(
-                database => string.Equals(database, server.Database, StringComparison.Ordinal),
-                "The application connection string names another database than the administrator's.");
-        Ensure.That(role.Username!, nameof(application))
+                _ => !string.IsNullOrWhiteSpace(role.Username),
+                "The application connection string names no user.")
             .Satisfies(
-                name => !string.Equals(name, server.Username, StringComparison.Ordinal),
+                _ => !string.IsNullOrWhiteSpace(role.Password),
+                "The application connection string holds no password.")
+            .Satisfies(
+                _ => role.Database is { } database && string.Equals(
+                    database,
+                    server.Database,
+                    StringComparison.Ordinal),
+                "The application connection string names another database than the administrator's.")
+            .Satisfies(
+                _ => !string.Equals(role.Username, server.Username, StringComparison.Ordinal),
                 "The application connection string logs in as the administrator.");
+        var username = role.Username ?? throw new InvalidOperationException("The guard above refuses a role without a user.");
+        var password = role.Password ?? throw new InvalidOperationException("The guard above refuses a role without a password.");
 
         // A new salt each run, so pg_authid changes on every run while what the role may do does not.
-        var verifier = ScramSha256Verifier.Of(role.Password!);
+        var verifier = ScramSha256Verifier.Of(password);
 
         await using var connection = new NpgsqlConnection(AdministratorSession.Pinned(administrator));
         await connection.OpenAsync(cancellationToken);
@@ -240,7 +248,7 @@ public static class ModuleDatabaseRole
 
         await using (var settings = new NpgsqlCommand(Settings, connection, transaction))
         {
-            settings.Parameters.AddWithValue("role", role.Username!);
+            settings.Parameters.AddWithValue("role", username);
             settings.Parameters.AddWithValue("verifier", verifier);
             await settings.ExecuteNonQueryAsync(cancellationToken);
         }
@@ -251,7 +259,7 @@ public static class ModuleDatabaseRole
         {
             // However long the other run takes: the connection's command timeout must not end the wait, cancellation may.
             gate.CommandTimeout = 0;
-            gate.Parameters.AddWithValue("role", role.Username!);
+            gate.Parameters.AddWithValue("role", username);
             await gate.ExecuteNonQueryAsync(cancellationToken);
         }
 

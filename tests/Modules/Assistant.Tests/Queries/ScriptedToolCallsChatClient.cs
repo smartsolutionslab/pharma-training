@@ -20,10 +20,12 @@ public sealed class ScriptedToolCallsChatClient(
 
         if (messages.SelectMany(message => message.Contents).OfType<FunctionResultContent>().Any())
         {
-            return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, answer)));
+            var chatResponse = new ChatResponse(new ChatMessage(ChatRole.Assistant, answer));
+            return Task.FromResult(chatResponse);
         }
 
-        return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, [.. calls])));
+        var otherChatResponse = new ChatResponse(new ChatMessage(ChatRole.Assistant, [.. calls]));
+        return Task.FromResult(otherChatResponse);
     }
 
     public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(

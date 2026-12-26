@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
@@ -27,13 +28,10 @@ public sealed class TestDraftEndpoints : IEndpoint
             "/course-versions/{id:guid}/test-draft",
             async (Guid id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (id == Guid.Empty)
-                {
-                    return Result<EditorialTestDraftDto, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToHttpResult();
-                }
+                if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
 
                 return (await dispatcher.SendAsync(
-                    new ApplyAiTestDraft(CourseVersionId.From(id)),
+                    new ApplyAiTestDraft(id.ToCourseVersionId()),
                     cancellationToken)).ToHttpResult();
             })
         .RequireAuthorization(EditorialPolicyNames.Edit)

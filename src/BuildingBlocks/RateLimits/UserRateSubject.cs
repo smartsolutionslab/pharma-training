@@ -14,6 +14,9 @@ public static class UserRateSubject
     {
         Ensure.That(user).IsNotNull();
 
-        return user.FindFirst(Sub)?.Value ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
+        if ((user.FindFirst(Sub) ?? user.FindFirst(ClaimTypes.NameIdentifier)) is { } subject) return subject.Value;
+
+        // Not an absence: the one subject every principal without its own shares, so none escapes the limit.
+        return string.Empty;
     }
 }

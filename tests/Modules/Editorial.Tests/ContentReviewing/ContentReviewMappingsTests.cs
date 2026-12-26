@@ -37,23 +37,25 @@ public class ContentReviewMappingsTests
         var first = ChapterId.New();
         var second = ChapterId.New();
         var video = ChapterId.New();
-        var review = new ContentReview(
-            [first, second],
-            [new ContentHint(first, ContentHintKind.Gap, "Schritt 3 fehlt."), new ContentHint(
+        IReadOnlyList<ContentHint> hints =
+        [
+            new ContentHint(first, ContentHintKind.Gap, "Schritt 3 fehlt."),
+            new ContentHint(
                 second,
                 ContentHintKind.Readability,
-                "Der Satz ist zu lang.")],
-            [video],
-            [second]);
+                "Der Satz ist zu lang."),
+        ];
+        var review = new ContentReview([first, second], hints, [video], [second]);
 
         var dto = review.ToDto();
 
         dto.ReviewedChapterIds.ShouldBe([first.Value, second.Value]);
-        dto.Hints.ShouldBe(
+        IReadOnlyList<EditorialContentHintDto> expected =
         [
             new EditorialContentHintDto(first.Value, EditorialContentHintKind.Gap, "Schritt 3 fehlt."),
             new EditorialContentHintDto(second.Value, EditorialContentHintKind.Readability, "Der Satz ist zu lang."),
-        ]);
+        ];
+        dto.Hints.ShouldBe(expected);
         dto.LeftOutChapterIds.ShouldBe([video.Value]);
         dto.TruncatedChapterIds.ShouldBe([second.Value]);
     }

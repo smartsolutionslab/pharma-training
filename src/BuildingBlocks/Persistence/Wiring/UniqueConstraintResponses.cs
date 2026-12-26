@@ -1,9 +1,8 @@
-using Microsoft.AspNetCore.Diagnostics;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Http;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Npgsql;
-using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Http;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -27,51 +26,30 @@ public static partial class UniqueConstraintResponses
     /// </summary>
     private sealed partial class UniqueConstraintExceptionHandler(
         IProblemDetailsService problemDetails,
-        ILogger<UniqueConstraintExceptionHandler> logger) : IExceptionHandler
+        ILogger<UniqueConstraintExceptionHandler> logger) : ProblemExceptionHandler(problemDetails)
     {
         /// <summary>The code, title and status of every problem a unique-index violation answers.</summary>
         private static readonly AlreadyExists Refusal = new();
 
-        public async ValueTask<bool> TryHandleAsync(
-            HttpContext httpContext,
-            Exception exception,
-            CancellationToken cancellationToken)
+        protected override bool Recognises(Exception exception) => IsUniqueViolation(exception);
+
+        /// <summary>Nothing from the exception reaches the caller: its message names the index and quotes the colliding values.</summary>
+        protected override Problem Describe(Exception exception)
         {
-            Ensure.That(httpContext).IsNotNull();
-
-            if (!IsUniqueViolation(exception)) return false;
-
             LogRefused(logger);
-
-            httpContext.Response.StatusCode = (int)Refusal.Status;
-
-            // Nothing from the exception reaches the caller: its message names the index and quotes the colliding values.
-            await problemDetails.TryWriteAsync(new ProblemDetailsContext
-            {
-                HttpContext = httpContext,
-                ProblemDetails =
-                {
-                    Status = (int)Refusal.Status,
-                    Title = Refusal.Message,
-                    Detail = "Choose a different one; retrying this request unchanged is refused again.",
-                    Extensions = { ["code"] = Refusal.Code },
-                },
-            });
-
-            return true;
+            return new Problem(
+                (int)Refusal.Status,
+                Refusal.Code,
+                Refusal.Message,
+                "Choose a different one; retrying this request unchanged is refused again.");
         }
 
         /// <summary>
-        /// Matched on the database's error code, never on the exception type alone: <see cref="DbUpdateConcurrencyException"/>
-        /// is a <see cref="DbUpdateException"/> too, and a lost update is not a duplicate key. EF Core wraps the
-        /// provider's exception on SaveChanges; raw SQL throws it unwrapped.
+        /// Matched on the database's error code anywhere among the inner exceptions, never on the exception type alone:
+        /// <see cref="DbUpdateConcurrencyException"/> is a <see cref="DbUpdateException"/> too, and a lost update is not a
+        /// duplicate key. EF Core wraps the provider's exception on SaveChanges; raw SQL throws it unwrapped.
         /// </summary>
-        private static bool IsUniqueViolation(Exception exception) => exception switch
-        {
-            PostgresException postgres => postgres.SqlState == PostgresErrorCodes.UniqueViolation,
-            DbUpdateException { InnerException: PostgresException inner } => inner.SqlState == PostgresErrorCodes.UniqueViolation,
-            _ => false,
-        };
+        private static bool IsUniqueViolation(Exception exception) => PostgresErrors.IsUniqueViolation(exception);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "A unique index refused the write; answered 409")]
         private static partial void LogRefused(ILogger logger);

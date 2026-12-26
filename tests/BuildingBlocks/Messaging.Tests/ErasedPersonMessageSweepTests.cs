@@ -34,10 +34,13 @@ public sealed partial class ErasedPersonMessageSweepTests : IAsyncDisposable
 
     public ErasedPersonMessageSweepTests()
     {
+        IEnumerable<KeyValuePair<string, string?>> initialData =
+        [
+            new KeyValuePair<string,
+            string?>("Learning:ErasedPersonMessageSweep:Interval", "00:00:10"),
+        ];
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection([new KeyValuePair<string, string?>(
-                "Learning:ErasedPersonMessageSweep:Interval",
-                "00:00:10")])
+            .AddInMemoryCollection(initialData)
             .Build();
         purge.PurgeErasedAsync(Arg.Any<string>(), Arg.Any<IReadOnlyCollection<Type>>(), Arg.Any<CancellationToken>())
             .Returns(call => Run(
@@ -191,7 +194,7 @@ public sealed partial class ErasedPersonMessageSweepTests : IAsyncDisposable
         return pass.Task.WaitAsync(PassTimeout, Token);
     }
 
-    private async Task<Option<int>> Run(
+    private async Task<int?> Run(
         string schema,
         IReadOnlyCollection<Type> types,
         CancellationToken cancellationToken)
@@ -211,7 +214,7 @@ public sealed partial class ErasedPersonMessageSweepTests : IAsyncDisposable
         }
 
         pass.TrySetResult(new Pass(time.GetUtcNow(), schema, types));
-        return Option<int>.Some(await behaviour(cancellationToken));
+        return await behaviour(cancellationToken);
     }
 
     /// <summary>A pass as the purge saw it: when, over which schema and which message types.</summary>

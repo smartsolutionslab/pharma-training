@@ -26,7 +26,7 @@ public class CourseVersionDescriptionTests
 
         var described = version.Describe(Teaser);
 
-        described.IsSuccess.ShouldBeTrue();
+        (described is Unit).ShouldBeTrue();
         version.Description.ShouldBe(Teaser);
     }
 
@@ -34,10 +34,10 @@ public class CourseVersionDescriptionTests
     public void Describing_a_draft_again_replaces_its_description()
     {
         var version = Draft();
-        version.Describe(Teaser).IsSuccess.ShouldBeTrue();
+        (version.Describe(Teaser) is Unit).ShouldBeTrue();
         var replacement = CourseDescription.From("Händehygiene, kurz erklärt.");
 
-        version.Describe(replacement).IsSuccess.ShouldBeTrue();
+        (version.Describe(replacement) is Unit).ShouldBeTrue();
 
         version.Description.ShouldBe(replacement);
     }
@@ -49,7 +49,7 @@ public class CourseVersionDescriptionTests
         var version = ReadyToSubmit();
         var blueprintChangedBy = version.BlueprintChangedBy;
 
-        version.Describe(Teaser).IsSuccess.ShouldBeTrue();
+        (version.Describe(Teaser) is Unit).ShouldBeTrue();
 
         version.Questions.ShouldAllBe(question => question.Review == ReviewState.Approved);
         version.BlueprintChangedBy.ShouldBe(blueprintChangedBy);
@@ -64,9 +64,9 @@ public class CourseVersionDescriptionTests
 
         var described = version.Describe(CourseDescription.From("Eine neue Beschreibung."));
 
-        described.IsFailure.ShouldBeTrue();
-        described.Error.ShouldBeOfType<NotADraft>();
-        described.Error.Code.ShouldBe("editorial.not-a-draft");
+        (described is DomainError).ShouldBeTrue();
+        described.ShouldBeRefused().ShouldBeOfType<NotADraft>();
+        described.ShouldBeRefused().Code.ShouldBe("editorial.not-a-draft");
         version.Description.ShouldBe(before);
     }
 
@@ -74,16 +74,16 @@ public class CourseVersionDescriptionTests
     public void The_next_version_starts_with_the_description_of_the_published_one()
     {
         var published = ReadyToSubmit();
-        published.Describe(Teaser).IsSuccess.ShouldBeTrue();
-        published.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
-        published.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
+        (published.Describe(Teaser) is Unit).ShouldBeTrue();
+        (published.SubmitForReview(Author) is Unit).ShouldBeTrue();
+        (published.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
 
         var next = published.DraftNext(
             CourseVersionId.New(),
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
 
         next.Description.ShouldBe(Teaser);
     }
@@ -103,7 +103,7 @@ public class CourseVersionDescriptionTests
                 return superseded;
             case "retired":
                 var retired = Published();
-                retired.Retire(Author, Now).IsSuccess.ShouldBeTrue();
+                (retired.Retire(Author, Now) is Unit).ShouldBeTrue();
                 return retired;
             default:
                 throw new InvalidOperationException($"No version in the state '{state}'.");

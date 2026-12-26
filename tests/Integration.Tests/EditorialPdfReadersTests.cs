@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// deadline, and <see cref="EditorialPdfs.SlowToRead"/> keeps a reader busy for well over the one-second wait for one.
 /// </summary>
 [Collection(nameof(PdfReaders))]
+[Trait("Module", "Editorial")]
 public class EditorialPdfReadersTests(AspireFixture aspire)
 {
     private const string Busy = "editorial.pdf-readers-busy";

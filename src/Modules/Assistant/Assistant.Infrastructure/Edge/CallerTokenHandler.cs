@@ -18,10 +18,12 @@ public sealed class CallerTokenHandler(IHttpContextAccessor accessor) : Delegati
     {
         Ensure.That(request).IsNotNull();
 
-        var token = CallerBearer.Of(accessor);
-        if (!token.HasValue) throw new InvalidOperationException("A call to the edge needs the caller's bearer token.");
+        if (CallerBearer.Of(accessor) is not { } token)
+        {
+            throw new InvalidOperationException("A call to the edge needs the caller's bearer token.");
+        }
 
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Value);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return base.SendAsync(request, cancellationToken);
     }
 }

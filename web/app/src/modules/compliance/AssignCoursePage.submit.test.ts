@@ -13,6 +13,7 @@ import {
   david,
   dom,
   dueDateField,
+  erased,
   type Fetch,
   hostFrom,
   hostState,
@@ -178,6 +179,28 @@ describe('the result', () => {
     const refused = screen.getByRole('list', { name: t('compliance.assign.result.refused') });
     expect(refused).toHaveTextContent(`${ben.name}: One of the chosen people is not valid. Reload the page.`);
     expect(refused).not.toHaveTextContent('SERVER WORDS');
+  });
+
+  test('an erased person is named in the app’s own words on the review and when refused', async () => {
+    const user = userEvent.setup();
+    state.members = { ...state.members, [markt.id]: [erased, anna] };
+    state.assignment = async () =>
+      Response.json({
+        assigned: [],
+        refused: [{ personId: erased.personId, code: 'compliance.learner-not-a-member', message: 'SERVER WORDS' }],
+      });
+    await renderAssignPage();
+    await toReview(user, { members: [erased, anna] });
+
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent.trim())).toEqual(
+      expect.arrayContaining(['Gelöschte Person', anna.name]),
+    );
+    await user.click(submitButton());
+
+    await stepHeading('compliance.assign.result.title');
+    expect(screen.getByRole('list', { name: t('compliance.assign.result.refused') })).toHaveTextContent(
+      'Gelöschte Person: nicht mehr Mitglied der Apotheke.',
+    );
   });
 
   test('names each person refused, in its own words for the refusals it knows and the host’s for others', async () => {

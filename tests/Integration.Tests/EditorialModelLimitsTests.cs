@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// model (ADR 0001), so each counted call answers 503 model-not-configured until the limit takes its place.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialModelLimitsTests(AspireFixture aspire)
 {
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);

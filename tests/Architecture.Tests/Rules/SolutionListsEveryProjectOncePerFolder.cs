@@ -24,7 +24,7 @@ public sealed class SolutionListsEveryProjectOncePerFolder : IArchitectureRule
     {
         Ensure.That(model).IsNotNull();
 
-        var root = RepositoryRoot();
+        var root = Repository.Root;
         var path = Path.Combine(root, Solution);
         if (!File.Exists(path)) return [$"{Solution} is missing; it is what an IDE opens."];
 
@@ -67,16 +67,5 @@ public sealed class SolutionListsEveryProjectOncePerFolder : IArchitectureRule
             .Select(project => $"{Solution} does not list {project}; add it with dotnet sln Solution.slnx add --solution-folder <its directory's parent> {project}."));
 
         return violations;
-    }
-
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory.");
     }
 }

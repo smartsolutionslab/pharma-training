@@ -49,14 +49,13 @@ public sealed partial class CourseContentIndex(
         List<(PassageKey Key, RetrievedPassage Passage)> retrieved = [];
         foreach (var passage in await index.SearchAsync(question, count, cancellationToken))
         {
-            var key = PassageKey.Parse(passage.Key);
-            if (!key.HasValue)
+            if (PassageKey.Parse(passage.Key) is not { } key)
             {
                 UnreadableKey(logger, passage.Key);
                 continue;
             }
 
-            retrieved.Add((key.Value, passage));
+            retrieved.Add((key, passage));
         }
 
         if (retrieved.Count == 0) return [];
@@ -83,14 +82,15 @@ public sealed partial class CourseContentIndex(
             if (!titles.TryGetValue((key.Version, key.Chapter), out var chapter)) continue;
             if (chapter.Course != key.Course) continue;
 
-            found.Add(new FoundCourseContent(
+            var foundCourseContent = new FoundCourseContent(
                 chapter.Course,
                 chapter.Version,
                 chapter.Chapter,
                 chapter.CourseTitle,
                 chapter.ChapterTitle,
                 passage.Text,
-                passage.Distance));
+                passage.Distance);
+            found.Add(foundCourseContent);
         }
 
         return found;
@@ -120,7 +120,7 @@ public sealed partial class CourseContentIndex(
         CourseVersionId Version,
         ChapterId Chapter)
     {
-        public static Option<PassageKey> Parse(string key)
+        public static PassageKey? Parse(string key)
         {
             var parts = key.Split(Separator);
             if (parts is not ["course", var course, "version", var version, "chapter", var chapter, var number]
@@ -130,13 +130,13 @@ public sealed partial class CourseContentIndex(
                 || !TryParseId(version, out var versionId)
                 || !TryParseId(chapter, out var chapterId))
             {
-                return Option<PassageKey>.None;
+                return null;
             }
 
-            return Option<PassageKey>.Some(new PassageKey(
+            return new PassageKey(
                 CourseId.From(courseId),
                 CourseVersionId.From(versionId),
-                ChapterId.From(chapterId)));
+                ChapterId.From(chapterId));
         }
 
         private static bool TryParseId(

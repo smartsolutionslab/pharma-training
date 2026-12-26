@@ -1,8 +1,9 @@
 # 0057: Extension blocks, and one parameter per line
 
-**Status:** Accepted. Adds two sentences to AGENTS.md ("Project structure (base)", code style) ahead of the generator,
-which is asked for the same rules in smartsolutionslab/software-fabric; once a `fabric upgrade` brings them, the
-generated sentences replace these.
+**Status:** Superseded by the generator's own decision, [base-core](fabric/base-core.md) ("Four style rules the analyzers
+cannot express are architecture rules"), with fabric 0.12.0 (#676). The generated sentences in AGENTS.md and the
+generated rules `ExtensionMembersAreDeclaredInExtensionBlocks` and `DeclaredParametersAreOnePerLine` replaced the
+project's; where the text below differs from that ADR, that ADR holds. What follows is the history of the decision.
 
 ## Context
 

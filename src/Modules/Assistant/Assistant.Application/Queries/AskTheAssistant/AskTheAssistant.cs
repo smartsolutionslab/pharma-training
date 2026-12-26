@@ -12,7 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries
 /// </summary>
 public sealed record AskTheAssistant(
     string Question,
-    Guid? Pharmacy) : IQuery<Result<AssistantAnswerDto, ApiError>>
+    Guid? Pharmacy) : IQuery<Result<AssistantAnswerDto>>
 {
     public const int MaximumQuestionLength = 4000;
 }

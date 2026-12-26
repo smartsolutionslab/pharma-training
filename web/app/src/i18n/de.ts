@@ -23,6 +23,8 @@ export const de = {
     en: 'English',
   },
   glossary: {
+    /** Stands in for the name of a person whose data was erased (src/i18n/personName.ts). */
+    erasedPerson: 'Gelöschte Person',
     membershipRole: {
       Manager: 'Apothekenleiter',
       Employee: 'Mitarbeiter',
@@ -187,8 +189,6 @@ export const de = {
     unavailable: 'Der Assistent ist nicht verfügbar.',
   },
   assistant: {
-    manage: 'Verwalten',
-    permissionsFailed: 'Die Berechtigungen für den Assistenten konnten nicht geladen werden.',
     notTheSelectedPharmacy:
       '{pharmacy} ist nicht die ausgewählte Apotheke. Lehnen Sie ab, wählen Sie die Apotheke aus und fragen Sie erneut.',
   },
@@ -1072,6 +1072,8 @@ export const de = {
     },
   },
   toasts: {
+    staleData: 'Die neuesten Daten konnten nicht geladen werden; die Anzeige ist möglicherweise veraltet.',
+    notSaved: 'Die Änderung konnte nicht gespeichert werden.',
     region: 'Benachrichtigungen',
     close: 'Benachrichtigung schließen',
   },
@@ -1089,6 +1091,13 @@ export const de = {
     next: 'Nächste Seite',
   },
   ui: {
+    loadFailure: {
+      failed: 'Das konnte nicht geladen werden.',
+      retry: 'Erneut versuchen',
+    },
+    pager: {
+      position: 'Seite {page} von {pages}',
+    },
     close: 'Schließen',
     sidebar: {
       toggle: 'Seitenleiste ein- oder ausblenden',
@@ -1109,11 +1118,16 @@ export const de = {
   errors: {
     'invalid-argument': 'Eine Angabe ist ungültig. Prüfen Sie Ihre Eingaben und versuchen Sie es erneut.',
     'already-exists': 'Das wurde gerade schon angelegt. Laden Sie die Seite neu und prüfen Sie den aktuellen Stand.',
+    'concurrency-conflict':
+      'Eine andere Änderung wurde im selben Moment gespeichert; es wurde nichts geändert. Versuchen Sie es erneut.',
     'model-not-configured':
       'Es ist kein Sprachmodell eingerichtet; KI-Funktionen stehen nicht zur Verfügung. Wenden Sie sich an den Betrieb der Plattform.',
     agents: {
       'limit-reached': 'Sie haben Ihr Limit für Anfragen an den Assistenten erreicht. Versuchen Sie es später erneut.',
       'run-too-large': 'Das Gespräch ist zu lang für den Assistenten. Beginnen Sie ein neues.',
+      'invalid-input':
+        'Der Assistent konnte dieses Gespräch nicht lesen; es wurde nichts gesendet. Beginnen Sie ein neues Gespräch.',
+      'not-found': 'Diesen Assistenten gibt es nicht. Laden Sie die Seite neu.',
       'unsupported-content':
         'Der Assistent versteht nur Text. Dieses Gespräch enthält etwas anderes, etwa ein Bild oder eine Datei.',
       'invalid-confirmation':
@@ -1126,6 +1140,8 @@ export const de = {
         'Ihr Test wurde inzwischen geändert; es wurde nichts gespeichert. Versuchen Sie es erneut.',
       'concurrent-save':
         'Gleichzeitig wurde eine andere Änderung an Ihrem Test gespeichert; es wurde nichts gespeichert. Versuchen Sie es erneut.',
+      'completion-predates-exhaustion':
+        'Sie haben die Inhalte abgeschlossen, bevor der Test gesperrt wurde; das schaltet keine neuen Versuche frei. Arbeiten Sie die Kapitel erneut durch.',
       'examination-not-found': 'Diesen Test gibt es für Sie nicht.',
       'examination-not-unlocked':
         'Der Test ist gerade nicht freigeschaltet. Laden Sie die Seite neu, um Ihren aktuellen Stand zu sehen.',
@@ -1139,6 +1155,7 @@ export const de = {
         'Der Test dieser Schulungsversion ist noch nicht bereit. Versuchen Sie es später erneut.',
     },
     assistant: {
+      'identity-incomplete': 'Ihre Anmeldung nennt keine Person. Melden Sie sich erneut an.',
       'answer-limit-reached': 'Sie haben dem Assistenten zu viele Fragen gestellt. Versuchen Sie es später erneut.',
       'course-ambiguous': 'Mehrere Schulungen tragen diesen Titel. Nennen Sie die Schulung genau.',
       'course-not-found': 'Keine Schulung trägt diesen Titel.',
@@ -1160,6 +1177,7 @@ export const de = {
         'Die Apotheke hat mehr Mitglieder oder der Katalog mehr Schulungen, als der Assistent liest. Weisen Sie die Schulung auf der Compliance-Seite zu.',
     },
     catalog: {
+      'identity-incomplete': 'Ihre Anmeldung nennt keine Person. Melden Sie sich erneut an.',
       'course-version-not-found': 'Diese Schulungsversion gibt es nicht.',
     },
     certification: {

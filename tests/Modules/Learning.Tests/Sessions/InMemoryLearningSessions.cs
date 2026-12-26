@@ -10,11 +10,16 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Tests.Sessions;
 
 /// <summary>
 /// Learning's session streams in memory, and their views as the inline projection keeps them: a view is the stream
-/// folded through the projection, so it follows every save at once, as Marten's inline projection does. It is also the
-/// module's unit of work: what is published is sent only once committed. <see cref="Steps"/> records saves, publishes
-/// and commits in the order they happened. <see cref="LoseNextSave"/> makes the next save lose a race on its stream, as
-/// an append does when another one landed since the session was loaded, or as a deadlock when given one:
-/// <see cref="TrySaveAsync"/> answers how it lost, and <see cref="SaveAsync"/> throws, as Marten's expected-version check does.
+/// folded through the projection, so it follows every commit at once, as Marten's inline projection does. It is also the
+/// module's unit of work, and commits as the real one does: a save only stages the aggregate's events, and a commit
+/// stores them, sends what was published and keeps the enlisted markers
+/// (<see cref="InMemoryAnnouncedEvents(InMemoryLearningSessions)"/>), all of it or none. <see cref="Steps"/> records what
+/// commits stored, in the order it happened: saves, publishes, markers, and <see cref="Committed"/> for a commit that
+/// announced something; the steps of a commit that lost its race or failed are dropped with it.
+/// <see cref="LoseNextCommit"/> makes the next commit lose a race on a stream, as it does when another append landed
+/// since the session was loaded, or as a deadlock when given one: <see cref="TryCommitAsync"/> answers how it lost, and
+/// <see cref="CommitAsync"/> throws, as Marten's expected-version check does. <see cref="FailNextCommit"/> makes it fail
+/// as the database does under it (#679), with <see cref="DatabaseUnavailable"/>.
 /// </summary>
 internal sealed class InMemoryLearningSessions : ILearningAggregateStore, ILearningSessions, ILearningUnitOfWork
 {
@@ -23,13 +28,21 @@ internal sealed class InMemoryLearningSessions : ILearningAggregateStore, ILearn
     public const string Committed = "commit";
 
     private readonly Dictionary<Guid, List<IDomainEvent>> streams = [];
+    private readonly List<StagedAppend> staged = [];
     private readonly List<IntegrationEvent> queued = [];
-    private bool loseNextSave;
+    private readonly List<AppendedEvent> appended = [];
+    private readonly List<InMemoryAnnouncedEvents> enlisted = [];
+    private int stepsBefore = -1;
+    private bool loseNextCommit;
+    private bool failNextCommit;
 
     private LostRace how = LostRaces.VersionMovedOn();
-    private CancellationTokenSource? cancelledAfterNextSave;
+    private CancellationTokenSource? cancelledBeforeNextCommit;
 
     public IReadOnlyDictionary<Guid, List<IDomainEvent>> Streams => streams;
+
+    /// <summary>Every event the store appended, in the order it appended them: an event's place here, counted from 1, is its sequence in the event store.</summary>
+    public IReadOnlyList<AppendedEvent> Appended => appended;
 
     public int Saves { get; private set; }
 
@@ -38,61 +51,64 @@ internal sealed class InMemoryLearningSessions : ILearningAggregateStore, ILearn
 
     public List<IntegrationEvent> Published { get; } = [];
 
+    /// <summary>The commits that announced something; one that only stored a session counts among <see cref="Saves"/> alone.</summary>
     public int Commits { get; private set; }
 
     public List<string> Steps { get; } = [];
 
-    public Task<Option<TAggregate>> LoadAsync<TAggregate>(
+    public Task<TAggregate?> LoadAsync<TAggregate>(
         IAggregateId id,
         CancellationToken cancellationToken)
         where TAggregate : class, IEventSourced
     {
         Loads++;
-        if (!streams.TryGetValue(id.Value, out var history)) return Task.FromResult(Option<TAggregate>.None);
+        if (!streams.TryGetValue(id.Value, out var history)) return Task.FromResult<TAggregate?>(null);
 
         var aggregate = (TAggregate)Activator.CreateInstance(typeof(TAggregate), nonPublic: true)!;
         aggregate.Replay(history);
-        return Task.FromResult(Option<TAggregate>.Some(aggregate));
+        return Task.FromResult<TAggregate?>(aggregate);
     }
 
+    /// <summary>Stages the aggregate's pending events; the next commit stores them.</summary>
     public Task SaveAsync(
         IEventSourced aggregate,
         CancellationToken cancellationToken)
     {
-        if (loseNextSave)
+        Begin();
+        staged.Add(new StagedAppend(aggregate.Id.Value, aggregate.Version, [.. aggregate.PendingEvents]));
+        aggregate.MarkStored();
+        Steps.Add(Saved);
+        if (cancelledBeforeNextCommit is { } caller)
         {
-            loseNextSave = false;
-            throw new InvalidOperationException($"The stream {aggregate.Id.Value} moved on since it was loaded.");
+            cancelledBeforeNextCommit = null;
+            caller.Cancel();
         }
 
-        Append(aggregate);
         return Task.CompletedTask;
     }
 
-    /// <summary>What the module's store answers once it opts in to lost races: how the race was lost, with nothing stored and the aggregate left unmarked.</summary>
-    public Task<Result<Unit, LostRace>> TrySaveAsync(
-        IEventSourced aggregate,
-        CancellationToken cancellationToken)
+    /// <summary>Stores what an earlier request or another use case committed to the stream, before the use case under test runs.</summary>
+    public async Task StoreAsync(IEventSourced aggregate)
     {
-        if (loseNextSave)
-        {
-            loseNextSave = false;
-            return Task.FromResult<Result<Unit, LostRace>>(Failure(how));
-        }
-
-        Append(aggregate);
-        return Task.FromResult<Result<Unit, LostRace>>(Success(Unit.Value));
+        await SaveAsync(aggregate, CancellationToken.None);
+        Append();
     }
 
-    /// <summary>The next save, whichever way it is made, loses the race on its stream and stores nothing.</summary>
-    public void LoseNextSave(LostRace? how = null)
+    /// <summary>The next commit, whichever way it is made, loses the race on its stream and stores nothing.</summary>
+    public void LoseNextCommit(LostRace? how = null)
     {
-        loseNextSave = true;
+        loseNextCommit = true;
         this.how = how ?? LostRaces.VersionMovedOn();
     }
 
-    /// <summary>The caller goes away (the request is aborted) just after the next save has stored its events.</summary>
-    public void CancelAfterNextSave(CancellationTokenSource caller) => cancelledAfterNextSave = caller;
+    /// <summary>The caller goes away (the request is aborted) once the next save has staged its events, before the commit.</summary>
+    public void CancelBeforeNextCommit(CancellationTokenSource caller) => cancelledBeforeNextCommit = caller;
+
+    /// <summary>The next commit fails as the database does under it (#679): it throws <see cref="DatabaseUnavailable"/>, stores and sends nothing.</summary>
+    public void FailNextCommit() => failNextCommit = true;
+
+    /// <summary>Commits the markers with every commit of this unit of work, and drops them with a failed one.</summary>
+    public void Enlist(InMemoryAnnouncedEvents markers) => enlisted.Add(markers);
 
     public Task<IReadOnlyList<LearningSessionView>> ListAsync(
         PersonId learner,
@@ -105,47 +121,126 @@ internal sealed class InMemoryLearningSessions : ILearningAggregateStore, ILearn
         return Task.FromResult(views);
     }
 
-    public Task<Option<LearningSessionView>> FindAsync(
+    public Task<LearningSessionView?> FindAsync(
         LearningSessionId id,
         CancellationToken cancellationToken) =>
         Task.FromResult(streams.TryGetValue(id.Value, out var stream)
-            ? Option<LearningSessionView>.Some(LearningSessionViews.Project(stream))
-            : Option<LearningSessionView>.None);
+            ? (LearningSessionView?)LearningSessionViews.Project(stream)
+            : (LearningSessionView?)null);
 
     public Task PublishAsync(IntegrationEvent integrationEvent)
     {
+        Begin();
         queued.Add(integrationEvent);
         Steps.Add(Queued);
         return Task.CompletedTask;
     }
 
-    /// <summary>Like the outbox's own commit, a cancelled token commits nothing.</summary>
+    /// <summary>What the module's unit of work answers for a commit that may lose a race: how it was lost, with nothing stored or sent.</summary>
+    public async Task<Result<Unit, LostRace>> TryCommitAsync(CancellationToken cancellationToken)
+    {
+        if (loseNextCommit)
+        {
+            loseNextCommit = false;
+            RollBack();
+            return how;
+        }
+
+        await CommitAsync(cancellationToken);
+        return Unit.Value;
+    }
+
+    /// <summary>Like the module's own commit, a cancelled token commits nothing.</summary>
     public Task CommitAsync(CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
+        if (cancellationToken.IsCancellationRequested)
+        {
+            RollBack();
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        if (loseNextCommit)
+        {
+            loseNextCommit = false;
+            RollBack();
+            throw new InvalidOperationException("The stream moved on since it was loaded.");
+        }
+
+        if (failNextCommit)
+        {
+            failNextCommit = false;
+            RollBack();
+            return Task.FromException(new DatabaseUnavailable());
+        }
+
+        var onlyStores = staged.Count > 0 && queued.Count == 0;
+        Append();
         Published.AddRange(queued);
         queued.Clear();
-        Commits++;
-        Steps.Add(Committed);
+        foreach (var markers in enlisted)
+        {
+            markers.Commit();
+        }
+
+        if (!onlyStores)
+        {
+            Commits++;
+            Steps.Add(Committed);
+        }
+
         return Task.CompletedTask;
     }
 
-    private void Append(IEventSourced aggregate)
+    /// <summary>Remembers where this commit's steps start, to drop them if it stores nothing.</summary>
+    private void Begin()
     {
-        var history = streams.GetValueOrDefault(aggregate.Id.Value) ?? [];
-        if (history.Count != aggregate.Version)
+        if (stepsBefore < 0)
         {
-            throw new InvalidOperationException($"The stream {aggregate.Id.Value} moved on since it was loaded.");
-        }
-
-        streams[aggregate.Id.Value] = [.. history, .. aggregate.PendingEvents];
-        aggregate.MarkStored();
-        Saves++;
-        Steps.Add(Saved);
-        if (cancelledAfterNextSave is { } caller)
-        {
-            cancelledAfterNextSave = null;
-            caller.Cancel();
+            stepsBefore = Steps.Count;
         }
     }
+
+    private void RollBack()
+    {
+        staged.Clear();
+        queued.Clear();
+        foreach (var markers in enlisted)
+        {
+            markers.RollBack();
+        }
+
+        if (stepsBefore >= 0)
+        {
+            Steps.RemoveRange(stepsBefore, Steps.Count - stepsBefore);
+            stepsBefore = -1;
+        }
+    }
+
+    private void Append()
+    {
+        foreach (var (stream, version, events) in staged)
+        {
+            var history = streams.GetValueOrDefault(stream) ?? [];
+            if (history.Count != version)
+            {
+                throw new InvalidOperationException($"The stream {stream} moved on since it was loaded.");
+            }
+
+            streams[stream] = [.. history, .. events];
+            appended.AddRange(events.Select((stored, index) => new AppendedEvent(
+                stream,
+                history.Count + index + 1L,
+                stored)));
+            Saves++;
+        }
+
+        staged.Clear();
+        stepsBefore = -1;
+    }
+
+    /// <summary>One save's events, appended to their stream at the version it was loaded at.</summary>
+    private sealed record StagedAppend(
+        Guid Stream,
+        long Version,
+        IReadOnlyList<IDomainEvent> Events);
 }

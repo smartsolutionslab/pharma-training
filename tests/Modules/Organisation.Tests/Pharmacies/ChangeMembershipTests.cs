@@ -25,19 +25,20 @@ public class ChangeMembershipTests
             new ChangeMembership(pharmacy.Id, anna, Owner, JobFunction.Pka, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        changed.IsSuccess.ShouldBeTrue();
-        changed.Value.ShouldBe(Unit.Value);
+        (changed is Unit).ShouldBeTrue();
+        changed.ShouldSucceed().ShouldBe(Unit.Value);
         pharmacy.Membership(anna).JobFunction.ShouldBe(JobFunction.Pka);
         pharmacy.Membership(anna).Role.ShouldBe(MembershipRole.Employee);
+        var expected = new MembershipChanged(
+            pharmacy.Id,
+            anna,
+            Anna,
+            DisplayName.From("Anna Berger"),
+            JobFunction.Pka,
+            MembershipRole.Employee,
+            MembershipVersion.From(2));
         pharmacy.DomainEvents.OfType<MembershipChanged>().ShouldHaveSingleItem()
-            .ShouldBe(new MembershipChanged(
-                pharmacy.Id,
-                anna,
-                Anna,
-                DisplayName.From("Anna Berger"),
-                JobFunction.Pka,
-                MembershipRole.Employee,
-                MembershipVersion.From(2)));
+            .ShouldBe(expected);
         var announced = store.Published.ShouldHaveSingleItem().ShouldBeOfType<MembershipChangedV1>();
         announced.MembershipId.ShouldBe(anna.Value);
         announced.PersonId.ShouldBe(Anna.Value);
@@ -61,7 +62,7 @@ public class ChangeMembershipTests
             new ChangeMembership(pharmacy.Id, anna, Owner, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        same.IsSuccess.ShouldBeTrue();
+        (same is Unit).ShouldBeTrue();
         pharmacy.Membership(anna).Version.ShouldBe(MembershipVersion.First);
         store.Published.ShouldBeEmpty();
     }
@@ -77,8 +78,8 @@ public class ChangeMembershipTests
             new ChangeMembership(pharmacy.Id, founder, Owner, JobFunction.Pharmacist, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse();
-        refused.Error.Code.ShouldBe("organisation.last-manager");
+        (refused is ApiError).ShouldBeTrue();
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.last-manager");
         pharmacy.Membership(founder).Version.ShouldBe(MembershipVersion.First);
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
@@ -97,9 +98,9 @@ public class ChangeMembershipTests
             new ChangeMembership(pharmacy.Id, anna, Owner, JobFunction.Pka, MembershipRole.Manager),
             TestContext.Current.CancellationToken);
 
-        lost.IsSuccess.ShouldBeFalse();
-        lost.Error.Code.ShouldBe("organisation.pharmacy-changed");
-        lost.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (lost is ApiError).ShouldBeTrue();
+        lost.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-changed");
+        lost.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
     }
@@ -116,7 +117,7 @@ public class ChangeMembershipTests
             new ChangeMembership(pharmacy.Id, anna, Owner, JobFunction.Pta, MembershipRole.Manager),
             TestContext.Current.CancellationToken);
 
-        promoted.IsSuccess.ShouldBeTrue();
+        (promoted is Unit).ShouldBeTrue();
         pharmacy.Membership(anna).Role.ShouldBe(MembershipRole.Manager);
         store.Commits.ShouldBe(1);
     }
@@ -132,9 +133,9 @@ public class ChangeMembershipTests
             new ChangeMembership(pharmacy.Id, founder, Owner, JobFunction.Pharmacist, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse();
-        refused.Error.Code.ShouldBe("organisation.last-manager");
-        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (refused is ApiError).ShouldBeTrue();
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.last-manager");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         pharmacy.Membership(founder).Role.ShouldBe(MembershipRole.Manager);
         pharmacy.DomainEvents.OfType<MembershipChanged>().ShouldBeEmpty();
         store.Commits.ShouldBe(0);
@@ -153,7 +154,7 @@ public class ChangeMembershipTests
             new ChangeMembership(pharmacy.Id, founder, Owner, JobFunction.Pharmacist, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        stepped.IsSuccess.ShouldBeTrue();
+        (stepped is Unit).ShouldBeTrue();
         pharmacy.Membership(founder).Role.ShouldBe(MembershipRole.Employee);
         store.Commits.ShouldBe(1);
     }
@@ -175,8 +176,8 @@ public class ChangeMembershipTests
             new ChangeMembership(pharmacy.Id, founder, Owner, JobFunction.Pharmacist, MembershipRole.Manager),
             TestContext.Current.CancellationToken);
 
-        same.IsSuccess.ShouldBeTrue();
-        stillManager.IsSuccess.ShouldBeTrue();
+        (same is Unit).ShouldBeTrue();
+        (stillManager is Unit).ShouldBeTrue();
         pharmacy.DomainEvents.OfType<MembershipChanged>().ShouldBeEmpty();
         store.Published.ShouldBeEmpty();
     }
@@ -193,19 +194,18 @@ public class ChangeMembershipTests
         var own = await handler.HandleAsync(
             new ChangeMembership(pharmacy.Id, anna, Anna, JobFunction.Pta, MembershipRole.Manager),
             TestContext.Current.CancellationToken);
-        var others = await handler.HandleAsync(
-            new ChangeMembership(
-                pharmacy.Id,
-                TestPharmacies.FounderOf(pharmacy),
-                Anna,
-                JobFunction.Pka,
-                MembershipRole.Manager),
-            TestContext.Current.CancellationToken);
+        var changeMembership = new ChangeMembership(
+            pharmacy.Id,
+            TestPharmacies.FounderOf(pharmacy),
+            Anna,
+            JobFunction.Pka,
+            MembershipRole.Manager);
+        var others = await handler.HandleAsync(changeMembership, TestContext.Current.CancellationToken);
 
-        own.Error.Code.ShouldBe("organisation.capability-missing");
-        own.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
-        others.Error.Code.ShouldBe("organisation.capability-missing");
-        others.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        own.ShouldBeRefused().Code.ShouldBe("organisation.capability-missing");
+        own.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
+        others.ShouldBeRefused().Code.ShouldBe("organisation.capability-missing");
+        others.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         pharmacy.Membership(anna).Role.ShouldBe(MembershipRole.Employee);
         store.Commits.ShouldBe(0);
     }
@@ -226,10 +226,10 @@ public class ChangeMembershipTests
             new ChangeMembership(PharmacyId.New(), anna, Owner, JobFunction.Pka, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        stranger.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        stranger.Error.Status.ShouldBe(HttpStatusCode.NotFound);
-        unknown.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        unknown.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        stranger.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        stranger.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
+        unknown.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        unknown.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         pharmacy.Membership(anna).JobFunction.ShouldBe(JobFunction.Pta);
         store.Commits.ShouldBe(0);
     }
@@ -250,10 +250,10 @@ public class ChangeMembershipTests
             new ChangeMembership(pharmacy.Id, MembershipId.New(), Owner, JobFunction.Pka, MembershipRole.Manager),
             TestContext.Current.CancellationToken);
 
-        refusedInvited.Error.Code.ShouldBe("organisation.no-active-membership");
-        refusedInvited.Error.Status.ShouldBe(HttpStatusCode.NotFound);
-        refusedUnknown.Error.Code.ShouldBe("organisation.no-active-membership");
-        refusedUnknown.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        refusedInvited.ShouldBeRefused().Code.ShouldBe("organisation.no-active-membership");
+        refusedInvited.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
+        refusedUnknown.ShouldBeRefused().Code.ShouldBe("organisation.no-active-membership");
+        refusedUnknown.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         pharmacy.Membership(invited).Role.ShouldBe(MembershipRole.Employee);
         store.Commits.ShouldBe(0);
     }

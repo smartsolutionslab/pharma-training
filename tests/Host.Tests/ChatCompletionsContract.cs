@@ -81,18 +81,25 @@ public sealed class ChatCompletionsContract(string answer) : HttpMessageHandler
     /// <summary>The answer as the provider streams it: one chunk with the text, one that ends it, then <c>[DONE]</c>.</summary>
     private static string Stream(string text)
     {
+        var json = new JsonObject
+        {
+            ["index"] = 0,
+            ["delta"] = new JsonObject { ["role"] = "assistant", ["content"] = text },
+            ["finish_reason"] = null,
+        };
         var content = new JsonObject
         {
             ["id"] = "chatcmpl-1",
             ["object"] = "chat.completion.chunk",
             ["created"] = 0,
             ["model"] = "gpt-5-mini",
-            ["choices"] = new JsonArray(new JsonObject
-            {
-                ["index"] = 0,
-                ["delta"] = new JsonObject { ["role"] = "assistant", ["content"] = text },
-                ["finish_reason"] = null,
-            }),
+            ["choices"] = new JsonArray(json),
+        };
+        var otherJson = new JsonObject
+        {
+            ["index"] = 0,
+            ["delta"] = new JsonObject(),
+            ["finish_reason"] = "stop",
         };
         var end = new JsonObject
         {
@@ -100,12 +107,7 @@ public sealed class ChatCompletionsContract(string answer) : HttpMessageHandler
             ["object"] = "chat.completion.chunk",
             ["created"] = 0,
             ["model"] = "gpt-5-mini",
-            ["choices"] = new JsonArray(new JsonObject
-            {
-                ["index"] = 0,
-                ["delta"] = new JsonObject(),
-                ["finish_reason"] = "stop",
-            }),
+            ["choices"] = new JsonArray(otherJson),
         };
         return $"data: {content.ToJsonString()}\n\ndata: {end.ToJsonString()}\n\ndata: [DONE]\n\n";
     }

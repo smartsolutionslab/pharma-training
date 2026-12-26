@@ -51,20 +51,25 @@ public sealed class AssignCourseInAnAgentRunTests
     {
         foreach (var pharmacy in new[] { Selected, Other })
         {
+            IReadOnlyList<PharmacyMember> pharmacyMembers = [new PharmacyMember(person, "Anna Schmidt")];
+            var pagedResult = new PagedResult<PharmacyMember>(
+                pharmacyMembers,
+                1,
+                1,
+                PageSize.Maximum);
             members.ListMembersAsync(pharmacy, Arg.Any<Page>(), Arg.Any<PageSize>(), Arg.Any<CancellationToken>())
-                .Returns(Result<PagedResult<PharmacyMember>, ApiError>.Success(new(
-                    [new PharmacyMember(person, "Anna Schmidt")],
-                    1,
-                    1,
-                    PageSize.Maximum)));
+                .Returns(new Result<PagedResult<PharmacyMember>>(pagedResult));
         }
 
+        IReadOnlyList<AssistantCourseDto> assistantCourseDtos = [new AssistantCourseDto(course, "Hygiene")];
+        var otherPagedResult = new PagedResult<AssistantCourseDto>(
+            assistantCourseDtos,
+            1,
+            1,
+            PageSize.Maximum);
         catalog.ListCoursesAsync(Arg.Any<Page>(), Arg.Any<PageSize>(), Arg.Any<CancellationToken>())
-            .Returns(Result<PagedResult<AssistantCourseDto>, ApiError>.Success(new(
-                [new AssistantCourseDto(course, "Hygiene")],
-                1,
-                1,
-                PageSize.Maximum)));
+            .Returns(new Result<PagedResult<AssistantCourseDto>>(otherPagedResult));
+        Result<CourseAssignmentOutcome> assigned = new CourseAssignmentOutcome([person], []);
         assignments.AssignAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<Guid>(),
@@ -72,7 +77,7 @@ public sealed class AssignCourseInAnAgentRunTests
                 Arg.Any<DateOnly>(),
                 Arg.Any<int?>(),
                 Arg.Any<CancellationToken>())
-            .Returns(Result<CourseAssignmentOutcome, ApiError>.Success(new CourseAssignmentOutcome([person], [])));
+            .Returns(assigned);
     }
 
     [Fact]
@@ -133,7 +138,7 @@ public sealed class AssignCourseInAnAgentRunTests
             new AssignCourse(Other, "Hygiene", ["Anna Schmidt"], DueDate, null),
             cancellationToken);
 
-        result.IsSuccess.ShouldBeTrue("the endpoint's caller names the pharmacy in the route");
+        result.ShouldSucceed("the endpoint's caller names the pharmacy in the route");
         await assignments.Received(1).AssignAsync(
             Other,
             course,
@@ -213,9 +218,9 @@ public sealed class AssignCourseInAnAgentRunTests
             TalkToTheAssistant.Start(Approved(pharmacy), State(state)),
             cancellationToken);
 
-        run.IsSuccess.ShouldBeTrue();
+        var stream = run.ShouldSucceed();
         List<ChatResponseUpdate> updates = [];
-        await foreach (var update in run.Value.WithCancellation(cancellationToken))
+        await foreach (var update in stream.WithCancellation(cancellationToken))
         {
             updates.Add(update);
         }

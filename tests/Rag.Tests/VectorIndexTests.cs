@@ -32,7 +32,7 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
     public async Task A_search_returns_the_nearest_records_first_with_their_text()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var notes = new ModuleVectorIndex<SampleNotesDbContext>(DataSource, generator);
+        var notes = new ModuleVectorIndex<SampleNotesDbContext>(() => DataSource, generator);
         await notes.IndexAsync("note-3", "team lunch on friday", cancellationToken);
         await notes.IndexAsync("invoice-1", "unpaid invoice for office chairs", cancellationToken);
         await notes.IndexAsync("invoice-2", "paid invoice for office desks", cancellationToken);
@@ -52,7 +52,7 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
     public async Task Indexing_a_key_again_replaces_its_record_and_removing_it_leaves_none()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var drafts = new ModuleVectorIndex<SampleDraftsDbContext>(DataSource, generator);
+        var drafts = new ModuleVectorIndex<SampleDraftsDbContext>(() => DataSource, generator);
         await drafts.IndexAsync("draft-1", "first draft about chairs", cancellationToken);
 
         await drafts.IndexAsync("draft-1", "second draft about desks", cancellationToken);
@@ -71,7 +71,7 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
         var cancellationToken = TestContext.Current.CancellationToken;
         var indexOnly = new Npgsql.NpgsqlConnectionStringBuilder(database.ConnectionString) { Options = "-c enable_seqscan=off" };
         await using var indexed = VectorTables.DataSource(indexOnly.ConnectionString);
-        var shelf = new ModuleVectorIndex<SampleShelfDbContext>(indexed, generator);
+        var shelf = new ModuleVectorIndex<SampleShelfDbContext>(() => indexed, generator);
         // Each record shares a word with the next. Records that shared only "book" would all lie at the same distance
         // from one another; HNSW keeps a neighbour of a record only when it lies nearer to the record than to the
         // neighbours already kept, so it would link each record to one other and, at random, leave some unreachable:
@@ -93,7 +93,7 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
         var cancellationToken = TestContext.Current.CancellationToken;
         var indexOnly = new Npgsql.NpgsqlConnectionStringBuilder(database.ConnectionString) { Options = "-c enable_seqscan=off" };
         await using var indexed = VectorTables.DataSource(indexOnly.ConnectionString);
-        var library = new ModuleVectorIndex<SampleLibraryDbContext>(indexed, generator);
+        var library = new ModuleVectorIndex<SampleLibraryDbContext>(() => indexed, generator);
         await library.IndexAsync("novel", "a book of stories", cancellationToken);
         await library.IndexAsync("atlas", "a book of maps", cancellationToken);
         await library.IndexAsync("lunch", "team lunch on friday", cancellationToken);
@@ -102,7 +102,9 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
         // some unreachable at random; a vector of no length is the certain case, as pgvector's cosine index leaves it out.
         await using (var unreachable = indexed.CreateCommand($"INSERT INTO {VectorTables.Table(SampleLibraryDbContext.Schema)} (key, content, embedding) SELECT 'blank-' || number, 'blank', $1 FROM generate_series(1, 2) number"))
         {
-            unreachable.Parameters.Add(new Npgsql.NpgsqlParameter { Value = new Pgvector.Vector(new float[VectorTables.Dimensions]) });
+            var noLength = new float[VectorTables.Dimensions];
+            var embedding = new Npgsql.NpgsqlParameter { Value = new Pgvector.Vector(noLength) };
+            unreachable.Parameters.Add(embedding);
             await unreachable.ExecuteNonQueryAsync(cancellationToken);
         }
 
@@ -115,16 +117,15 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
     public async Task Replacing_the_records_under_a_prefix_leaves_the_records_of_other_prefixes()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(DataSource, generator);
+        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(() => DataSource, generator);
         await courses.IndexAsync("others/b/1", "a passage about storage", cancellationToken);
 
-        await courses.ReplaceAsync(
-            "others/a/",
-            [
-                new IndexedText("others/a/1", "a passage about labels"),
-                new IndexedText("others/a/2", "a passage about doses"),
-            ],
-            cancellationToken);
+        IReadOnlyList<IndexedText> records =
+        [
+            new IndexedText("others/a/1", "a passage about labels"),
+            new IndexedText("others/a/2", "a passage about doses"),
+        ];
+        await courses.ReplaceAsync("others/a/", records, cancellationToken);
 
         (await RecordsUnderAsync("others/", cancellationToken)).ShouldBe(
         [
@@ -138,22 +139,20 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
     public async Task Replacing_the_records_under_a_prefix_again_leaves_only_the_new_records()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(DataSource, generator);
-        await courses.ReplaceAsync(
-            "again/",
-            [
-                new IndexedText("again/1", "the first passage"),
-                new IndexedText("again/2", "the second passage"),
-            ],
-            cancellationToken);
+        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(() => DataSource, generator);
+        IReadOnlyList<IndexedText> records =
+        [
+            new IndexedText("again/1", "the first passage"),
+            new IndexedText("again/2", "the second passage"),
+        ];
+        await courses.ReplaceAsync("again/", records, cancellationToken);
 
-        await courses.ReplaceAsync(
-            "again/",
-            [
-                new IndexedText("again/2", "the second passage rewritten"),
-                new IndexedText("again/3", "the third passage"),
-            ],
-            cancellationToken);
+        IReadOnlyList<IndexedText> indexedTexts =
+        [
+            new IndexedText("again/2", "the second passage rewritten"),
+            new IndexedText("again/3", "the third passage"),
+        ];
+        await courses.ReplaceAsync("again/", indexedTexts, cancellationToken);
 
         (await RecordsUnderAsync("again/", cancellationToken)).ShouldBe(
         [
@@ -169,14 +168,13 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
     public async Task Replacing_the_records_under_a_prefix_with_none_removes_them()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(DataSource, generator);
-        await courses.ReplaceAsync(
-            "emptied/",
-            [
-                new IndexedText("emptied/1", "a passage to remove"),
-                new IndexedText("emptied/2", "another passage to remove"),
-            ],
-            cancellationToken);
+        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(() => DataSource, generator);
+        IReadOnlyList<IndexedText> records =
+        [
+            new IndexedText("emptied/1", "a passage to remove"),
+            new IndexedText("emptied/2", "another passage to remove"),
+        ];
+        await courses.ReplaceAsync("emptied/", records, cancellationToken);
 
         await courses.ReplaceAsync("emptied/", [], cancellationToken);
 
@@ -188,7 +186,7 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var model = Substitute.For<IEmbeddingGenerator<string, Embedding<float>>>();
-        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(DataSource, model);
+        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(() => DataSource, model);
 
         await Should.ThrowAsync<GuardException>(() => courses.ReplaceAsync(
             "inside/",
@@ -209,11 +207,9 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var prefix = $"miscounted/{difference}/";
-        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(DataSource, generator);
-        await courses.ReplaceAsync(
-            prefix,
-            [new IndexedText($"{prefix}kept", "a passage that stays")],
-            cancellationToken);
+        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(() => DataSource, generator);
+        IReadOnlyList<IndexedText> records = [new IndexedText($"{prefix}kept", "a passage that stays")];
+        await courses.ReplaceAsync(prefix, records, cancellationToken);
         var model = Substitute.For<IEmbeddingGenerator<string, Embedding<float>>>();
         model.GenerateAsync(
             Arg.Any<IEnumerable<string>>(),
@@ -226,7 +222,7 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
                 GeneratedEmbeddings<Embedding<float>> miscounted = [.. embeddings.Concat(embeddings).Take(texts.Count + difference)];
                 return miscounted;
             });
-        var miscounting = new ModuleVectorIndex<SampleCoursesDbContext>(DataSource, model);
+        var miscounting = new ModuleVectorIndex<SampleCoursesDbContext>(() => DataSource, model);
 
         var failure = await Should.ThrowAsync<InvalidOperationException>(() => miscounting.ReplaceAsync(
             prefix,
@@ -246,7 +242,7 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
     public async Task Replacing_under_a_prefix_holding_an_underscore_or_a_percent_sign_matches_them_literally()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(DataSource, generator);
+        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(() => DataSource, generator);
         await courses.IndexAsync("literal/under_/1", "a passage under an underscore", cancellationToken);
         await courses.IndexAsync("literal/underX/1", "a passage under a letter", cancellationToken);
         await courses.IndexAsync("literal/percent%/1", "a passage under a percent sign", cancellationToken);
@@ -268,7 +264,7 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
         var cancellationToken = TestContext.Current.CancellationToken;
         var racing = new Npgsql.NpgsqlConnectionStringBuilder(database.ConnectionString) { ApplicationName = RacingReplacements };
         await using var racingSource = VectorTables.DataSource(racing.ConnectionString);
-        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(racingSource, generator);
+        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(() => racingSource, generator);
         IReadOnlyList<IndexedText> first =
         [
             new IndexedText("race/a/1", "the first replacement's first passage"),
@@ -291,7 +287,8 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
             holder,
             hold))
         {
-            held.Parameters.Add(new Npgsql.NpgsqlParameter { Value = new Pgvector.Vector(new float[VectorTables.Dimensions]) });
+            var npgsqlParameter = new Npgsql.NpgsqlParameter { Value = new Pgvector.Vector(new float[VectorTables.Dimensions]) };
+            held.Parameters.Add(npgsqlParameter);
             await held.ExecuteNonQueryAsync(cancellationToken);
         }
 

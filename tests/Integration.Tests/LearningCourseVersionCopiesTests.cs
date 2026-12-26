@@ -7,6 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// Learning's local copy of Editorial's published course versions through the running application: the announcement
 /// reaches Learning through the broker and is stored in its own tables with its chapters, once, however often it arrives.
 /// </summary>
+[Trait("Module", "Learning")]
 public class LearningCourseVersionCopiesTests(AspireFixture aspire)
 {
     [Fact]
@@ -81,11 +82,12 @@ public class LearningCourseVersionCopiesTests(AspireFixture aspire)
         List<ChapterRow> rows = [];
         while (await reader.ReadAsync(cancellationToken))
         {
-            rows.Add(new ChapterRow(
+            var chapterRow = new ChapterRow(
                 reader.GetGuid(0),
                 reader.GetInt32(1),
                 reader.GetString(2),
-                reader.IsDBNull(3) ? null : reader.GetInt32(3)));
+                reader.IsDBNull(3) ? null : reader.GetInt32(3));
+            rows.Add(chapterRow);
         }
 
         return rows;

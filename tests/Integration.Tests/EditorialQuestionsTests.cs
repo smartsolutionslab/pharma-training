@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// type is kept as a draft but cannot be approved; a published version refuses every question change.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialQuestionsTests(AspireFixture aspire)
 {
     /// <summary>The <c>name</c> claim of the realm's <c>editor</c>, the only user who holds the editor role.</summary>

@@ -11,6 +11,8 @@ public static class AssignmentErrors
 {
     public static AssignmentError DueDateInThePast(DueDate dueDate) => new DueDateInThePast(dueDate);
 
+    public static AssignmentError DueDateTooFar(DueDate dueDate) => new DueDateTooFar(dueDate);
+
     public static AssignmentError NotActive(
         AssignmentId assignment,
         AssignmentStatus status) => new AssignmentNotActive(assignment, status);

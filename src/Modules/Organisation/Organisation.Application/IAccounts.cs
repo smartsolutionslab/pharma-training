@@ -10,7 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 public interface IAccounts
 {
     /// <summary>The person's account, or none when Keycloak has no account for them.</summary>
-    Task<Option<Account>> FindAsync(
+    Task<Account?> FindAsync(
         PersonId person,
         CancellationToken cancellationToken);
 

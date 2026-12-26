@@ -15,8 +15,6 @@ public sealed partial class EditorialErasureCompletedV1Consumer(
     TimeProvider time,
     ILogger<EditorialErasureCompletedV1Consumer> logger)
 {
-    private static readonly ErasureModule Editorial = ErasureModule.From("editorial");
-
     private readonly IErasureStore erasures = erasures;
     private readonly IOrganisationUnitOfWork unitOfWork = unitOfWork;
     private readonly TimeProvider time = time;
@@ -30,14 +28,13 @@ public sealed partial class EditorialErasureCompletedV1Consumer(
         Ensure.That(message).IsNotNull();
         Ensure.That(message.ErasureId).IsNotEmpty();
 
-        var found = await erasures.LoadAsync(ErasureId.From(message.ErasureId), cancellationToken);
-        if (!found.HasValue)
+        if (await erasures.LoadAsync(message.ToErasureId(), cancellationToken) is not { } erasure)
         {
             ErasureUnknown(logger, message.ErasureId);
             return;
         }
 
-        found.Value.CompleteStep(Editorial, Timestamp.From(time.GetUtcNow()));
+        erasure.CompleteStep(ErasureModule.Editorial, time.ToTimestamp());
         await unitOfWork.CommitAsync(cancellationToken);
     }
 

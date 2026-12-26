@@ -25,7 +25,7 @@ public sealed class CourseVersionCopies(LearningDbContext context) : ICourseVers
         context.Add(version);
     }
 
-    public async Task<Option<CourseVersionCopy>> FindAsync(
+    public async Task<CourseVersionCopy?> FindAsync(
         CourseVersionId version,
         CancellationToken cancellationToken)
     {
@@ -35,11 +35,11 @@ public sealed class CourseVersionCopies(LearningDbContext context) : ICourseVers
             .AsNoTracking()
             .Include(copy => copy.Chapters.OrderBy(chapter => chapter.Position).ThenBy(chapter => chapter.ChapterId))
             .SingleOrDefaultAsync(copy => copy.Id == version.Value, cancellationToken) is { } found
-            ? Option<CourseVersionCopy>.Some(found)
-            : Option<CourseVersionCopy>.None;
+            ? found
+            : null;
     }
 
-    public async Task<Option<VideoDuration>> FindVideoDurationAsync(
+    public async Task<VideoDuration?> FindVideoDurationAsync(
         CourseVersionId version,
         ChapterId chapter,
         CancellationToken cancellationToken)
@@ -52,9 +52,9 @@ public sealed class CourseVersionCopies(LearningDbContext context) : ICourseVers
             .Where(copy => copy.CourseVersionId == version.Value && copy.ChapterId == chapter.Value && copy.Kind == ChapterKind.Video)
             .Select(copy => copy.VideoDurationSeconds)
             .SingleOrDefaultAsync(cancellationToken);
-        if (seconds is { } found) return Option<VideoDuration>.Some(VideoDuration.From(found));
+        if (seconds is { } found) return VideoDuration.From(found);
 
-        return Option<VideoDuration>.None;
+        return null;
     }
 
     public Task<bool> IsRetiredAsync(

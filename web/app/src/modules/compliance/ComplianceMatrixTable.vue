@@ -12,6 +12,7 @@ import AssignmentStatusLabel from '@/components/status/AssignmentStatusLabel.vue
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { calendarDate } from '@/i18n/formats';
+import { personName } from '@/i18n/personName';
 import { cn } from '@/lib/utils';
 import { cellStatus } from './cellStatus';
 import { rateOf } from './useTeamMatrix';
@@ -158,10 +159,10 @@ const cellClass = 'border-b px-3 py-2 align-top';
                 type="button"
                 variant="link"
                 class="h-auto p-0 text-left whitespace-normal"
-                :aria-label="t('compliance.matrix.table.openPerson', { name: row.name })"
+                :aria-label="t('compliance.matrix.table.openPerson', { name: personName(row.name) })"
                 @click="open(row, $event)"
               >
-                {{ row.name }}
+                {{ personName(row.name) }}
               </Button>
               {{ ' ' }}
               <span class="text-caption text-muted-foreground block">{{

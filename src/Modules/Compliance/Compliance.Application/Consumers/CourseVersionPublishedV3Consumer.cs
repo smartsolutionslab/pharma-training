@@ -31,27 +31,26 @@ public sealed class CourseVersionPublishedV3Consumer(
             ConsumerGuards.IsText(message.Description, nameof(message.Description), CourseDescription.MaxLength);
         }
 
-        var version = CourseVersionId.From(message.CourseVersionId);
+        var version = message.ToCourseVersionId();
         if (await versions.ExistsAsync(version, cancellationToken)) return;
 
         // Backs the unique (course, number) index: a number its course already has under another id is a conflict no
         // retry resolves, refused here with the version it conflicts with rather than by the index.
-        var course = CourseId.From(message.CourseId);
-        var number = VersionNumber.From(message.VersionNumber);
-        var stored = await versions.FindByNumberAsync(course, number, cancellationToken);
-        if (stored.HasValue)
+        var course = message.ToCourseId();
+        var number = message.ToVersionNumber();
+        if (await versions.FindByNumberAsync(course, number, cancellationToken) is { } stored)
         {
             throw new InvalidOperationException(
-                $"Course version {version} of course {course} has number {number}, which version {stored.Value} of that course already has.");
+                $"Course version {version} of course {course} has number {number}, which version {stored} of that course already has.");
         }
 
         versions.Add(CourseVersion.Published(
             version,
             course,
             number,
-            CourseTitle.From(message.Title),
-            ValidityMonths.From(message.ValidityMonths),
-            message.Description is null ? null : CourseDescription.From(message.Description)));
+            message.ToCourseTitle(),
+            message.ToValidityMonths(),
+            message.ToCourseDescription()));
         await unitOfWork.CommitAsync(cancellationToken);
     }
 }

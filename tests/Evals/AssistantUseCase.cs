@@ -30,11 +30,12 @@ public static class AssistantUseCase
         Ensure.That(example).IsNotNull();
 
         using var caller = new AssistantEvalCaller();
-        var pharmacy = AssistantExamples.Acting(example) ? Option<Guid>.Some(AssistantExamples.Pharmacy) : Option<Guid>.None;
+        Guid? pharmacy = AssistantExamples.Acting(example) ? AssistantExamples.Pharmacy : null;
         var run = new AssistantRun();
         run.StartAgentRun(pharmacy);
         var dispatcher = new AssistantEvalDispatcher(AssistantExamples.Passages(example), run);
-        var messages = PharmacyContext.Before(pharmacy, [new ChatMessage(ChatRole.User, example.Input)]);
+        IEnumerable<ChatMessage> conversation = [new ChatMessage(ChatRole.User, example.Input)];
+        var messages = PharmacyContext.Before(pharmacy, conversation);
         using var recorded = new AssistantEvalModel(model);
         var answer = await AssistantAgent.Create(recorded, dispatcher).RunAsync(
             messages,

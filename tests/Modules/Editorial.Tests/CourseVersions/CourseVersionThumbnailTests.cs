@@ -23,8 +23,8 @@ public class CourseVersionThumbnailTests
         var first = ThumbnailOf(version, ".png");
         var second = ThumbnailOf(version, ".webp");
 
-        version.SetThumbnail(first).IsSuccess.ShouldBeTrue();
-        version.SetThumbnail(second).IsSuccess.ShouldBeTrue();
+        (version.SetThumbnail(first) is Unit).ShouldBeTrue();
+        (version.SetThumbnail(second) is Unit).ShouldBeTrue();
 
         version.Thumbnail.ShouldBe(second);
     }
@@ -33,11 +33,11 @@ public class CourseVersionThumbnailTests
     public void A_draft_gives_its_thumbnail_up()
     {
         var version = Draft();
-        version.SetThumbnail(ThumbnailOf(version, ".png")).IsSuccess.ShouldBeTrue();
+        (version.SetThumbnail(ThumbnailOf(version, ".png")) is Unit).ShouldBeTrue();
 
         var removed = version.RemoveThumbnail();
 
-        removed.IsSuccess.ShouldBeTrue();
+        (removed is Unit).ShouldBeTrue();
         version.Thumbnail.ShouldBeNull();
     }
 
@@ -46,7 +46,7 @@ public class CourseVersionThumbnailTests
     {
         var version = Draft();
 
-        version.RemoveThumbnail().IsSuccess.ShouldBeTrue();
+        (version.RemoveThumbnail() is Unit).ShouldBeTrue();
 
         version.Thumbnail.ShouldBeNull();
     }
@@ -57,8 +57,8 @@ public class CourseVersionThumbnailTests
         var version = ReadyToSubmit();
         var changedBy = version.BlueprintChangedBy;
 
-        version.SetThumbnail(ThumbnailOf(version, ".jpg")).IsSuccess.ShouldBeTrue();
-        version.RemoveThumbnail().IsSuccess.ShouldBeTrue();
+        (version.SetThumbnail(ThumbnailOf(version, ".jpg")) is Unit).ShouldBeTrue();
+        (version.RemoveThumbnail() is Unit).ShouldBeTrue();
 
         version.Questions.ShouldAllBe(question => question.Review == ReviewState.Approved);
         version.BlueprintChangedBy.ShouldBe(
@@ -78,10 +78,10 @@ public class CourseVersionThumbnailTests
         var set = version.SetThumbnail(ThumbnailOf(version, ".webp"));
         var removed = version.RemoveThumbnail();
 
-        set.IsFailure.ShouldBeTrue($"a version {status} took a thumbnail");
-        CourseVersionFailures.From(set.Error).Code.ShouldBe("editorial.not-a-draft");
-        removed.IsFailure.ShouldBeTrue($"a version {status} gave its thumbnail up");
-        CourseVersionFailures.From(removed.Error).Code.ShouldBe("editorial.not-a-draft");
+        (set is DomainError).ShouldBeTrue($"a version {status} took a thumbnail");
+        CourseVersionFailures.From(set.ShouldBeRefused()).Code.ShouldBe("editorial.not-a-draft");
+        (removed is DomainError).ShouldBeTrue($"a version {status} gave its thumbnail up");
+        CourseVersionFailures.From(removed.ShouldBeRefused()).Code.ShouldBe("editorial.not-a-draft");
         version.Thumbnail.ShouldBe(thumbnail);
     }
 
@@ -95,7 +95,7 @@ public class CourseVersionThumbnailTests
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
 
         next.Thumbnail.ShouldBe(thumbnail, "the blob is shared, as copied chapters share their files (ADR 0002)");
         next.Description.ShouldBe(published.Description);
@@ -115,20 +115,20 @@ public class CourseVersionThumbnailTests
         out BlobReference thumbnail)
     {
         var version = ReadyToSubmit();
-        version.Describe(CourseDescription.From("Hygiene in der Apotheke: Hände, Flächen, Geräte.")).IsSuccess.ShouldBeTrue();
+        (version.Describe(CourseDescription.From("Hygiene in der Apotheke: Hände, Flächen, Geräte.")) is Unit).ShouldBeTrue();
         thumbnail = ThumbnailOf(version, ".png");
-        version.SetThumbnail(thumbnail).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        (version.SetThumbnail(thumbnail) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
         if (status == CourseVersionStatus.InReview) return version;
 
-        version.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
+        (version.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
         if (status == CourseVersionStatus.Superseded)
         {
             version.Supersede();
         }
         else if (status == CourseVersionStatus.Retired)
         {
-            version.Retire(Reviewer, Now).IsSuccess.ShouldBeTrue();
+            (version.Retire(Reviewer, Now) is Unit).ShouldBeTrue();
         }
 
         version.Status.ShouldBe(status);

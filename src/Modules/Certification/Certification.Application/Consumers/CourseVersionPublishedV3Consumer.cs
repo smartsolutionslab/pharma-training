@@ -27,15 +27,15 @@ public sealed class CourseVersionPublishedV3Consumer(
         ConsumerGuards.IsText(message.Title, nameof(message.Title), CourseTitle.MaxLength);
         Ensure.That(message.ValidityMonths).InRange(RecurrenceInterval.MinimumMonths, RecurrenceInterval.MaximumMonths);
 
-        var version = CourseVersionId.From(message.CourseVersionId);
+        var version = message.ToCourseVersionId();
         if (await versions.ExistsAsync(version, cancellationToken)) return;
 
         versions.Add(CourseVersion.Published(
             version,
-            CourseId.From(message.CourseId),
-            CourseVersionNumber.From(message.VersionNumber),
-            CourseTitle.From(message.Title),
-            RecurrenceInterval.From(message.ValidityMonths)));
+            message.ToCourseId(),
+            message.ToCourseVersionNumber(),
+            message.ToCourseTitle(),
+            message.ToRecurrenceInterval()));
         await unitOfWork.CommitAsync(cancellationToken);
     }
 }

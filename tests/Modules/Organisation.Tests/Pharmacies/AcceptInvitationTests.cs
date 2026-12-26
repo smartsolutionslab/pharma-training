@@ -43,8 +43,8 @@ public class AcceptInvitationTests
 
         var accepted = await AcceptAsync(token, Anna, AnnaMail);
 
-        accepted.IsSuccess.ShouldBeTrue();
-        accepted.Value.ShouldBe(pharmacy.Id.Value);
+        (accepted is Guid).ShouldBeTrue();
+        accepted.ShouldSucceed().ShouldBe(pharmacy.Id.Value);
         var membership = pharmacy.Membership(invitation);
         membership.Status.ShouldBe(MembershipStatus.Active);
         membership.Person.ShouldBe(Anna);
@@ -67,8 +67,8 @@ public class AcceptInvitationTests
     {
         var accepted = await AcceptAsync(Token(), Anna, AnnaMail);
 
-        accepted.IsFailure.ShouldBeTrue();
-        accepted.Error.ShouldBe(PharmacyFailures.InvitationLinkNotFound());
+        (accepted is ApiError).ShouldBeTrue();
+        accepted.ShouldBeRefused().ShouldBe(PharmacyFailures.InvitationLinkNotFound());
         ShouldBeNotFound(accepted);
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
@@ -81,10 +81,10 @@ public class AcceptInvitationTests
         var accepted = await AcceptAsync(Token(), Anna, AnnaMail);
 
         var mapped = PharmacyFailures.From(PharmacyErrors.InvitationNotFound(pharmacy.Id));
-        accepted.IsFailure.ShouldBeTrue();
-        accepted.Error.Code.ShouldBe(mapped.Code);
-        accepted.Error.Message.ShouldBe(mapped.Message);
-        accepted.Error.Status.ShouldBe(mapped.Status);
+        (accepted is ApiError).ShouldBeTrue();
+        accepted.ShouldBeRefused().Code.ShouldBe(mapped.Code);
+        accepted.ShouldBeRefused().Message.ShouldBe(mapped.Message);
+        accepted.ShouldBeRefused().Status.ShouldBe(mapped.Status);
     }
 
     [Fact]
@@ -92,10 +92,10 @@ public class AcceptInvitationTests
     {
         var accepted = await AcceptAsync(token, Anna, AnnaMail, verified: false);
 
-        accepted.IsFailure.ShouldBeTrue("an unverified address accepted the invitation");
-        accepted.Error.ShouldBe(PharmacyFailures.EmailNotVerified());
-        accepted.Error.Code.ShouldBe("organisation.email-not-verified");
-        accepted.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        (accepted is ApiError).ShouldBeTrue("an unverified address accepted the invitation");
+        accepted.ShouldBeRefused().ShouldBe(PharmacyFailures.EmailNotVerified());
+        accepted.ShouldBeRefused().Code.ShouldBe("organisation.email-not-verified");
+        accepted.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         var open = pharmacy.Membership(invitation);
         open.Status.ShouldBe(MembershipStatus.Invited);
         open.Person.ShouldBeNull();
@@ -110,8 +110,8 @@ public class AcceptInvitationTests
     {
         var accepted = await AcceptAsync(Token(), Anna, AnnaMail, verified: false);
 
-        accepted.IsFailure.ShouldBeTrue();
-        accepted.Error.ShouldBe(PharmacyFailures.EmailNotVerified());
+        (accepted is ApiError).ShouldBeTrue();
+        accepted.ShouldBeRefused().ShouldBe(PharmacyFailures.EmailNotVerified());
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
     }
@@ -119,11 +119,11 @@ public class AcceptInvitationTests
     [Fact]
     public async Task The_invited_person_with_a_verified_address_still_accepts_after_an_unverified_attempt()
     {
-        (await AcceptAsync(token, Anna, AnnaMail, verified: false)).IsFailure.ShouldBeTrue();
+        ((await AcceptAsync(token, Anna, AnnaMail, verified: false)) is ApiError).ShouldBeTrue();
 
         var accepted = await AcceptAsync(token, Anna, AnnaMail);
 
-        accepted.IsSuccess.ShouldBeTrue();
+        (accepted is Guid).ShouldBeTrue();
         pharmacy.Membership(invitation).Status.ShouldBe(MembershipStatus.Active);
         store.Published.ShouldHaveSingleItem();
     }
@@ -133,7 +133,7 @@ public class AcceptInvitationTests
     [InlineData("another person")]
     public async Task A_used_link_is_not_found(string who)
     {
-        (await AcceptAsync(token, Anna, AnnaMail)).IsSuccess.ShouldBeTrue();
+        ((await AcceptAsync(token, Anna, AnnaMail)) is Guid).ShouldBeTrue();
         var again = who == "the same person" ? Anna : Bert;
 
         var second = await AcceptAsync(token, again, AnnaMail);
@@ -146,7 +146,7 @@ public class AcceptInvitationTests
     [Fact]
     public async Task A_revoked_invitations_link_is_not_found()
     {
-        pharmacy.RevokeInvitation(invitation).IsSuccess.ShouldBeTrue();
+        (pharmacy.RevokeInvitation(invitation) is Unit).ShouldBeTrue();
         pharmacy.ClearDomainEvents();
 
         var accepted = await AcceptAsync(token, Anna, AnnaMail);
@@ -160,22 +160,22 @@ public class AcceptInvitationTests
     public async Task A_renewed_invitations_old_link_is_not_found_and_its_new_link_works()
     {
         var fresh = Token();
-        pharmacy.RenewInvitation(
+        (pharmacy.RenewInvitation(
             invitation,
             Timestamp.From(TestPharmacies.RegisteredAt.Value.AddMinutes(10)),
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
-        pharmacy.IssueInvitationLink(
+            InvitationMailLimits.Default) is Unit).ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(
             invitation,
             fresh,
-            Timestamp.From(TestPharmacies.RegisteredAt.Value.AddMinutes(10))).IsSuccess.ShouldBeTrue();
+            Timestamp.From(TestPharmacies.RegisteredAt.Value.AddMinutes(10))) is Timestamp).ShouldBeTrue();
         pharmacy.ClearDomainEvents();
 
         var old = await AcceptAsync(token, Anna, AnnaMail);
         var renewed = await AcceptAsync(fresh, Anna, AnnaMail);
 
         ShouldBeNotFound(old);
-        renewed.IsSuccess.ShouldBeTrue();
-        renewed.Value.ShouldBe(pharmacy.Id.Value);
+        (renewed is Guid).ShouldBeTrue();
+        renewed.ShouldSucceed().ShouldBe(pharmacy.Id.Value);
         pharmacy.Membership(invitation).Status.ShouldBe(MembershipStatus.Active);
     }
 
@@ -186,9 +186,9 @@ public class AcceptInvitationTests
 
         var accepted = await AcceptAsync(token, Anna, AnnaMail);
 
-        accepted.IsFailure.ShouldBeTrue();
-        accepted.Error.Code.ShouldBe("organisation.invitation-expired");
-        accepted.Error.Status.ShouldBe(HttpStatusCode.Gone);
+        (accepted is ApiError).ShouldBeTrue();
+        accepted.ShouldBeRefused().Code.ShouldBe("organisation.invitation-expired");
+        accepted.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Gone);
         pharmacy.Membership(invitation).Status.ShouldBe(MembershipStatus.Invited);
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
@@ -201,7 +201,7 @@ public class AcceptInvitationTests
 
         var accepted = await AcceptAsync(token, Anna, AnnaMail);
 
-        accepted.IsSuccess.ShouldBeTrue();
+        (accepted is Guid).ShouldBeTrue();
     }
 
     // #294: the expiry is stamped on the database's clock and checked on it, whatever the host's clock says.
@@ -217,7 +217,7 @@ public class AcceptInvitationTests
                 new AcceptInvitation(token, Anna, AnnaName, AccountEmail.From(AnnaMail, verified: true)),
                 TestContext.Current.CancellationToken);
 
-        accepted.IsSuccess.ShouldBeTrue("the invitation was checked on the host's clock, a day past its expiry, not on the database's, a minute before it");
+        (accepted is Guid).ShouldBeTrue("the invitation was checked on the host's clock, a day past its expiry, not on the database's, a minute before it");
         var membership = pharmacy.Membership(invitation);
         membership.Status.ShouldBe(MembershipStatus.Active);
         membership.StartedAt.ShouldBe(
@@ -239,9 +239,9 @@ public class AcceptInvitationTests
                 new AcceptInvitation(token, Anna, AnnaName, AccountEmail.From(AnnaMail, verified: true)),
                 TestContext.Current.CancellationToken);
 
-        accepted.IsFailure.ShouldBeTrue("the invitation was checked on the host's clock, a day before its expiry, not on the database's, a tick past it");
-        accepted.Error.Code.ShouldBe("organisation.invitation-expired");
-        accepted.Error.Status.ShouldBe(HttpStatusCode.Gone);
+        (accepted is ApiError).ShouldBeTrue("the invitation was checked on the host's clock, a day before its expiry, not on the database's, a tick past it");
+        accepted.ShouldBeRefused().Code.ShouldBe("organisation.invitation-expired");
+        accepted.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Gone);
         pharmacy.Membership(invitation).Status.ShouldBe(MembershipStatus.Invited);
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
@@ -252,16 +252,16 @@ public class AcceptInvitationTests
     {
         var forwarded = await AcceptAsync(token, Bert, EmailAddress.From("bert@example.org"));
 
-        forwarded.IsFailure.ShouldBeTrue();
-        forwarded.Error.Code.ShouldBe("organisation.invitation-for-another-address");
-        forwarded.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        (forwarded is ApiError).ShouldBeTrue();
+        forwarded.ShouldBeRefused().Code.ShouldBe("organisation.invitation-for-another-address");
+        forwarded.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         var open = pharmacy.Membership(invitation);
         open.Status.ShouldBe(MembershipStatus.Invited);
         open.InvitationLinks.Select(link => link.Hash).ShouldBe([InvitationTokenHash.Of(token)]);
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
 
-        (await AcceptAsync(token, Anna, AnnaMail)).IsSuccess.ShouldBeTrue();
+        ((await AcceptAsync(token, Anna, AnnaMail)) is Guid).ShouldBeTrue();
     }
 
     [Fact]
@@ -269,7 +269,7 @@ public class AcceptInvitationTests
     {
         var accepted = await AcceptAsync(token, Anna, EmailAddress.From("Anna@Example.org"));
 
-        accepted.IsSuccess.ShouldBeTrue();
+        (accepted is Guid).ShouldBeTrue();
         pharmacy.Membership(invitation).Person.ShouldBe(Anna);
     }
 
@@ -278,9 +278,9 @@ public class AcceptInvitationTests
     {
         var accepted = await AcceptAsync(token, Owner, AnnaMail);
 
-        accepted.IsFailure.ShouldBeTrue();
-        accepted.Error.Code.ShouldBe("organisation.person-already-member");
-        accepted.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (accepted is ApiError).ShouldBeTrue();
+        accepted.ShouldBeRefused().Code.ShouldBe("organisation.person-already-member");
+        accepted.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         var open = pharmacy.Membership(invitation);
         open.Status.ShouldBe(MembershipStatus.Invited);
         open.InvitationLinks.Select(link => link.Hash).ShouldBe([InvitationTokenHash.Of(token)]);
@@ -299,10 +299,10 @@ public class AcceptInvitationTests
         var first = await AcceptAsync(token, Anna, AnnaMail);
         var other = await AcceptAsync(secondToken, Anna, AnnaMail);
 
-        first.IsSuccess.ShouldBeTrue();
-        other.IsSuccess.ShouldBeTrue();
-        first.Value.ShouldBe(pharmacy.Id.Value);
-        other.Value.ShouldBe(second.Id.Value);
+        (first is Guid).ShouldBeTrue();
+        (other is Guid).ShouldBeTrue();
+        first.ShouldSucceed().ShouldBe(pharmacy.Id.Value);
+        other.ShouldSucceed().ShouldBe(second.Id.Value);
         pharmacy.Membership(invitation).Status.ShouldBe(MembershipStatus.Active);
         second.Membership(secondInvitation).Status.ShouldBe(MembershipStatus.Active);
         pharmacy.Membership(invitation).Person.ShouldBe(Anna);
@@ -313,12 +313,12 @@ public class AcceptInvitationTests
         started.ShouldAllBe(e => e.PersonId == Anna.Value);
     }
 
-    private static void ShouldBeNotFound(Result<Guid, ApiError> result)
+    private static void ShouldBeNotFound(Result<Guid> result)
     {
-        result.IsFailure.ShouldBeTrue("the dead link was accepted");
-        result.Error.Code.ShouldBe("organisation.invitation-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
-        result.Error.Message.ShouldBe(PharmacyFailures.InvitationLinkNotFound().Message);
+        (result is ApiError).ShouldBeTrue("the dead link was accepted");
+        result.ShouldBeRefused().Code.ShouldBe("organisation.invitation-not-found");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
+        result.ShouldBeRefused().Message.ShouldBe(PharmacyFailures.InvitationLinkNotFound().Message);
     }
 
     // #513, owner decision 2: an accept is the other way a membership of the person starts after the erasure request,
@@ -330,9 +330,9 @@ public class AcceptInvitationTests
 
         var refused = await AcceptAsync(token, Anna, AnnaMail);
 
-        refused.IsFailure.ShouldBeTrue("a person whose erasure is pending accepted");
-        refused.Error.Code.ShouldBe("organisation.erasure-pending");
-        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (refused is ApiError).ShouldBeTrue("a person whose erasure is pending accepted");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.erasure-pending");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         pharmacy.Membership(invitation).Status.ShouldBe(MembershipStatus.Invited);
         pharmacy.Membership(invitation).InvitationLinks.ShouldHaveSingleItem();
         store.Published.OfType<MembershipStartedV1>().ShouldBeEmpty();
@@ -343,7 +343,7 @@ public class AcceptInvitationTests
     [Fact]
     public async Task The_person_is_held_before_their_pending_erasure_is_looked_up()
     {
-        (await AcceptAsync(token, Anna, AnnaMail)).IsSuccess.ShouldBeTrue();
+        ((await AcceptAsync(token, Anna, AnnaMail)) is Guid).ShouldBeTrue();
 
         store.ErasureSteps.ShouldBe(["hold person", "find pending"]);
     }
@@ -356,9 +356,9 @@ public class AcceptInvitationTests
 
         var refused = await AcceptAsync(token, Anna, AnnaMail);
 
-        refused.IsFailure.ShouldBeTrue("an accept whose hold timed out was accepted");
-        refused.Error.Code.ShouldBe("organisation.concurrent-save");
-        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (refused is ApiError).ShouldBeTrue("an accept whose hold timed out was accepted");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.concurrent-save");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         pharmacy.Membership(invitation).Status.ShouldBe(MembershipStatus.Invited);
         store.ErasureSteps.ShouldBe(["hold person"]);
         store.Commits.ShouldBe(0);
@@ -371,7 +371,7 @@ public class AcceptInvitationTests
     {
         var refused = await AcceptAsync(Token(), Anna, AnnaMail);
 
-        refused.Error.ShouldBe(PharmacyFailures.InvitationLinkNotFound());
+        refused.ShouldBeRefused().ShouldBe(PharmacyFailures.InvitationLinkNotFound());
         store.Rollbacks.ShouldBe(1, "the refusal left the person's hold to the end of the scope");
         store.Commits.ShouldBe(0);
     }
@@ -381,7 +381,7 @@ public class AcceptInvitationTests
     {
         var refused = await AcceptAsync(token, Anna, EmailAddress.From("someone-else@example.org"));
 
-        refused.Error.Code.ShouldBe("organisation.invitation-for-another-address");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.invitation-for-another-address");
         store.Rollbacks.ShouldBe(1, "the refusal left the person's hold to the end of the scope");
         store.Commits.ShouldBe(0);
     }
@@ -394,7 +394,7 @@ public class AcceptInvitationTests
 
         var lost = await AcceptAsync(token, Anna, AnnaMail);
 
-        lost.Error.Code.ShouldBe("organisation.invitation-changed");
+        lost.ShouldBeRefused().Code.ShouldBe("organisation.invitation-changed");
         store.Rollbacks.ShouldBe(1, "the lost race left the person's hold to the end of the scope");
     }
 
@@ -413,14 +413,14 @@ public class AcceptInvitationTests
             JobFunction.Pta,
             MembershipRole.Employee,
             TestPharmacies.RegisteredAt,
-            InvitationMailLimits.Default).Value;
-        pharmacy.IssueInvitationLink(membership, token, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default).ShouldSucceed();
+        (pharmacy.IssueInvitationLink(membership, token, TestPharmacies.RegisteredAt) is Timestamp).ShouldBeTrue();
         return membership;
     }
 
     private static InvitationToken Token() => InvitationToken.From(Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32)));
 
-    private Task<Result<Guid, ApiError>> AcceptAsync(
+    private Task<Result<Guid>> AcceptAsync(
         InvitationToken presented,
         PersonId person,
         EmailAddress email,

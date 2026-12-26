@@ -22,10 +22,9 @@ public static partial class InvitationMailClock
         Ensure.That(pharmacy).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        var ahead = pharmacy.InvitationMailDayBeyondTomorrow(now);
-        if (ahead.HasValue)
+        if (pharmacy.InvitationMailDayBeyondTomorrow(now) is { } ahead)
         {
-            LogAhead(logger, pharmacy.Id.Value, ahead.Value.Value, UtcDay.Of(now).Value);
+            LogAhead(logger, pharmacy.Id.Value, ahead.Value, UtcDay.Of(now).Value);
         }
     }
 
@@ -46,10 +45,9 @@ public static partial class InvitationMailClock
         Ensure.That(now).IsNotNull();
         Ensure.That(cooldown).IsNotNull();
 
-        var ahead = pharmacy.InvitationRequestedBeyondCooldown(membership, now, cooldown);
-        if (ahead.HasValue)
+        if (pharmacy.InvitationRequestedBeyondCooldown(membership, now, cooldown) is { } ahead)
         {
-            LogRequestedAhead(logger, membership.Value, pharmacy.Id.Value, ahead.Value.Value, now.Value);
+            LogRequestedAhead(logger, membership.Value, pharmacy.Id.Value, ahead.Value, now.Value);
         }
     }
 

@@ -3,4 +3,4 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 namespace SmartSolutionsLab.PharmaTraining.Agents.Tests;
 
 /// <summary>A request with an optional enum, written by name: absent must be a value its schema admits.</summary>
-public sealed record FindByStatus(Option<Status> Status) : IQuery<Result<int, ApiError>>;
+public sealed record FindByStatus(Option<Status> Status) : IQuery<Result<int>>;

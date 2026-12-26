@@ -11,4 +11,4 @@ public sealed record AcceptInvitation(
     InvitationToken Token,
     PersonId Person,
     DisplayName Name,
-    AccountEmail Email) : ICommand<Result<Guid, ApiError>>;
+    AccountEmail Email) : ICommand<Result<Guid>>;

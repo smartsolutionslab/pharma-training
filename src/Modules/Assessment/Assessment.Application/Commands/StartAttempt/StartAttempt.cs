@@ -6,4 +6,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Comman
 /// <summary>The learner starts an attempt at their own examination.</summary>
 public sealed record StartAttempt(
     ExaminationId Examination,
-    PersonId Learner) : ICommand<Result<AttemptId, ApiError>>;
+    PersonId Learner) : ICommand<Result<AttemptId>>;

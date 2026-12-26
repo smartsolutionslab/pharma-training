@@ -12,7 +12,11 @@ public sealed class CatalogDbContextFactory : IDesignTimeDbContextFactory<Catalo
         const string connectionString = "Server=localhost";
         const string schema = CatalogDbContext.Schema;
         var options = new DbContextOptionsBuilder<CatalogDbContext>();
-        options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
-        return new CatalogDbContext(options.Options, NoServices.Instance);
+        options.UseNpgsql(
+            connectionString,
+            npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
+        return new CatalogDbContext(
+            options.Options,
+            ModuleDbContextDependencies.ForDesignTime());
     }
 }

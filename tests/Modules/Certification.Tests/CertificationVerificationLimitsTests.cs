@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.RateLimits;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Api;
 using Microsoft.Extensions.Configuration;
@@ -82,12 +83,13 @@ public class CertificationVerificationLimitsTests
     public void The_module_registers_the_limit_from_its_configuration()
     {
         var services = new ServiceCollection().AddLogging();
+        var initialData = new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:database"] = "Host=localhost",
+            [CertificationVerificationLimits.PerMinuteKey] = "3",
+        };
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["ConnectionStrings:database"] = "Host=localhost",
-                [CertificationVerificationLimits.PerMinuteKey] = "3",
-            })
+            .AddInMemoryCollection(initialData)
             .Build();
         services.AddSingleton<Microsoft.Extensions.AI.IChatClient>(_ => new SmartSolutionsLab.PharmaTraining.Tests.Fakes.FakeChatClient("unused"));
 
@@ -95,8 +97,7 @@ public class CertificationVerificationLimitsTests
 
         using var provider = services.BuildServiceProvider();
         var registered = provider.GetRequiredService<UserRateLimits>().Find(CertificationVerificationLimits.Verify);
-        registered.HasValue.ShouldBeTrue();
-        Windows(registered.Value).ShouldBe([(3, TimeSpan.FromMinutes(1)), (500, TimeSpan.FromDays(1))]);
+        Windows(registered.ShouldNotBeNull()).ShouldBe([(3, TimeSpan.FromMinutes(1)), (500, TimeSpan.FromDays(1))]);
     }
 
     private static List<(int Permits, TimeSpan Length)> Windows(UserRateLimit limit) =>

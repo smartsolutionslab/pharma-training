@@ -1,8 +1,9 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure.Persistence;
+using Wolverine.EntityFrameworkCore;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure;
 
@@ -10,19 +11,21 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure;
 /// The Certification module's unit of work over its context, the one the request's stores use, whose transaction (the
 /// hold of a person, #115) <see cref="AbandonAsync"/> rolls back before it forgets what the context tracks.
 /// </summary>
-public sealed class CertificationUnitOfWork : ModuleUnitOfWork<CertificationDbContext>, ICertificationUnitOfWork
+public sealed class CertificationUnitOfWork(
+    IDbContextOutbox<CertificationDbContext> outbox,
+    IntegrationEventMetadata metadata,
+    IEnumerable<IDomainEventScraper> scrapers,
+    ILogger<CertificationUnitOfWork> logger,
+    CertificationDbContext context)
+    : RaceAnsweringUnitOfWork<CertificationDbContext>(
+        outbox,
+        metadata,
+        scrapers,
+        logger),
+    ICertificationUnitOfWork
 {
-    private readonly IServiceProvider services;
-
-    public CertificationUnitOfWork(IServiceProvider services)
-        : base(services)
-    {
-        this.services = services;
-    }
-
     public async Task AbandonAsync(CancellationToken cancellationToken)
     {
-        var context = services.GetRequiredService<CertificationDbContext>();
         var transaction = context.Database.CurrentTransaction;
         if (transaction is not null)
         {

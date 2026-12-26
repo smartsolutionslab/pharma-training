@@ -90,12 +90,13 @@ public static partial class ErrorCatalog
         var document = new JsonArray();
         foreach (var entry in entries.OrderBy(entry => entry.Code, StringComparer.Ordinal))
         {
-            document.Add(new JsonObject
+            var json = new JsonObject
             {
                 ["code"] = entry.Code,
                 ["status"] = entry.Status,
                 ["message"] = entry.Message,
-            });
+            };
+            document.Add(json);
         }
 
         return document.ToJsonString(ExportOptions).ReplaceLineEndings("\n") + "\n";

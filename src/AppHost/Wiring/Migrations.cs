@@ -144,25 +144,27 @@ public static class Migrations
             string value)
         {
             var own = app.IdentityOf();
+            var environment = new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                [mode] = value,
+                [AdministratorVariable] = AdministratorSecret(database.Resource),
+                [ApplicationVariable] = Databases.RoleConnectionString(database, secrets),
+            };
             var init = new InitContainerAnnotation(
                 Name,
                 migrations.Resource,
                 app.AdditionalIdentity(Name),
-                new Dictionary<string, object>(StringComparer.Ordinal)
-                {
-                    [mode] = value,
-                    [AdministratorVariable] = AdministratorSecret(database.Resource),
-                    [ApplicationVariable] = Databases.RoleConnectionString(database, secrets),
-                });
+                environment);
             // Container Apps ignores waits; the publish pipeline orders the app's deployment after the job's image is pushed.
             // As PublishAsAzureContainerApp would, for a project or a container alike.
+            var customization = new AzureContainerAppCustomizationAnnotation((infrastructure, containerApp) => AddInitContainer(
+                infrastructure,
+                containerApp,
+                init,
+                own));
             return app.WithAnnotation(init)
                 .WaitFor(migrations)
-                .WithAnnotation(new AzureContainerAppCustomizationAnnotation((infrastructure, containerApp) => AddInitContainer(
-                    infrastructure,
-                    containerApp,
-                    init,
-                    own)));
+                .WithAnnotation(customization);
         }
     }
 
@@ -234,12 +236,13 @@ public static class Migrations
                     break;
                 case IAzureKeyVaultSecretReference secret:
                     var secretName = $"{init.Name}-{name.Replace('_', '-').ToLowerInvariant()}";
-                    app.Configuration.Secrets.Add(new ContainerAppWritableSecret
+                    var writable = new ContainerAppWritableSecret
                     {
                         Name = secretName,
                         KeyVaultUri = secret.AsKeyVaultSecret(infrastructure).Properties.SecretUri,
                         Identity = identity,
-                    });
+                    };
+                    app.Configuration.Secrets.Add(writable);
                     container.Env.Add(new ContainerAppEnvironmentVariable { Name = name, SecretRef = secretName });
                     break;
                 default:
