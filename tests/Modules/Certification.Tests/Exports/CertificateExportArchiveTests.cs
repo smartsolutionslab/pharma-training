@@ -182,7 +182,8 @@ public class CertificateExportArchiveTests
         named.ShouldBe(entries.Skip(1).Select(entry => entry.Name).ToList());
     }
 
-    private static ExportPeriod Period() => ExportPeriod.Of(new DateOnly(2025, 5, 1), new DateOnly(2025, 6, 30)).Value;
+    private static ExportPeriod Period() => ExportPeriod.Of(new DateOnly(2025, 5, 1), new DateOnly(2025, 6, 30))
+        .Value.ShouldBeOfType<ExportPeriod>();
 
     private static async Task<byte[]> WrittenAsync(CertificateExportArchive archive)
     {

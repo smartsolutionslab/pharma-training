@@ -29,11 +29,11 @@ public class ListMyCertificatesTests
 
         var listed = await ListAsync(caller.Value, Page.First, PageSize.Default);
 
-        listed.IsSuccess.ShouldBeTrue(listed.IsFailure ? listed.Error.Code : string.Empty);
-        listed.Value.Items.Select(item => item.CertificateId).ShouldBe([mine.Id.Value]);
-        listed.Value.TotalCount.ShouldBe(1);
-        listed.Value.Page.ShouldBe(1);
-        listed.Value.PageSize.ShouldBe(PageSize.Default.Value);
+        (listed is PagedResult<HeldCertificateDto>).ShouldBeTrue(listed is ApiError failure ? failure.Code : string.Empty);
+        Held(listed).Items.Select(item => item.CertificateId).ShouldBe([mine.Id.Value]);
+        Held(listed).TotalCount.ShouldBe(1);
+        Held(listed).Page.ShouldBe(1);
+        Held(listed).PageSize.ShouldBe(PageSize.Default.Value);
     }
 
     [Fact]
@@ -45,8 +45,8 @@ public class ListMyCertificatesTests
 
         var listed = await ListAsync(caller.Value, Page.First, PageSize.Default);
 
-        listed.Value.Items.Select(item => item.CourseTitle).ShouldBe(["Hygiene 2027", "Hygiene 2026", "Hygiene 2025"]);
-        listed.Value.Items.Select(item => item.CertificateId).ShouldBe([newest.Id.Value, middle.Id.Value, oldest.Id.Value]);
+        Held(listed).Items.Select(item => item.CourseTitle).ShouldBe(["Hygiene 2027", "Hygiene 2026", "Hygiene 2025"]);
+        Held(listed).Items.Select(item => item.CertificateId).ShouldBe([newest.Id.Value, middle.Id.Value, oldest.Id.Value]);
     }
 
     [Fact]
@@ -64,10 +64,10 @@ public class ListMyCertificatesTests
 
         var listed = await ListAsync(caller.Value, PageOf(2), PageSizeOf(2));
 
-        listed.Value.Items.Select(item => item.CourseTitle).ShouldBe(["Course 3", "Course 2"]);
-        listed.Value.TotalCount.ShouldBe(5);
-        listed.Value.Page.ShouldBe(2);
-        listed.Value.PageSize.ShouldBe(2);
+        Held(listed).Items.Select(item => item.CourseTitle).ShouldBe(["Course 3", "Course 2"]);
+        Held(listed).TotalCount.ShouldBe(5);
+        Held(listed).Page.ShouldBe(2);
+        Held(listed).PageSize.ShouldBe(2);
     }
 
     [Fact]
@@ -77,8 +77,8 @@ public class ListMyCertificatesTests
 
         var listed = await ListAsync(caller.Value, PageOf(3), PageSizeOf(2));
 
-        listed.Value.Items.ShouldBeEmpty();
-        listed.Value.TotalCount.ShouldBe(1);
+        Held(listed).Items.ShouldBeEmpty();
+        Held(listed).TotalCount.ShouldBe(1);
     }
 
     [Fact]
@@ -88,9 +88,9 @@ public class ListMyCertificatesTests
 
         var listed = await ListAsync(caller.Value, Page.First, PageSize.Default);
 
-        listed.IsSuccess.ShouldBeTrue();
-        listed.Value.Items.ShouldBeEmpty();
-        listed.Value.TotalCount.ShouldBe(0);
+        (listed is PagedResult<HeldCertificateDto>).ShouldBeTrue();
+        Held(listed).Items.ShouldBeEmpty();
+        Held(listed).TotalCount.ShouldBe(0);
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public class ListMyCertificatesTests
             new DateOnly(2028, 3, 2),
             CertificateValidity.Valid,
             false);
-        listed.Value.Items.ShouldHaveSingleItem().ShouldBe(expected);
+        Held(listed).Items.ShouldHaveSingleItem().ShouldBe(expected);
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public class ListMyCertificatesTests
 
         var listed = await ListAsync(caller.Value, Page.First, PageSize.Default);
 
-        listed.Value.Items.ShouldHaveSingleItem().Validity.ShouldBe(CertificateValidity.Valid);
+        Held(listed).Items.ShouldHaveSingleItem().Validity.ShouldBe(CertificateValidity.Valid);
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public class ListMyCertificatesTests
 
         var listed = await ListAsync(caller.Value, Page.First, PageSize.Default);
 
-        listed.Value.Items.ShouldHaveSingleItem().Validity.ShouldBe(CertificateValidity.Expired);
+        Held(listed).Items.ShouldHaveSingleItem().Validity.ShouldBe(CertificateValidity.Expired);
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public class ListMyCertificatesTests
 
         var listed = await ListAsync(caller.Value, Page.First, PageSize.Default);
 
-        listed.Value.Items.ShouldHaveSingleItem().DocumentReady.ShouldBeFalse();
+        Held(listed).Items.ShouldHaveSingleItem().DocumentReady.ShouldBeFalse();
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public class ListMyCertificatesTests
 
         var listed = await ListAsync(caller.Value, Page.First, PageSize.Default);
 
-        listed.Value.Items.ShouldHaveSingleItem().DocumentReady.ShouldBeTrue();
+        Held(listed).Items.ShouldHaveSingleItem().DocumentReady.ShouldBeTrue();
     }
 
     [Fact]
@@ -159,9 +159,10 @@ public class ListMyCertificatesTests
 
         var listed = await ListAsync(Guid.Empty, Page.First, PageSize.Default);
 
-        listed.IsFailure.ShouldBeTrue();
-        listed.Error.Code.ShouldBe("certification.identity-incomplete");
-        listed.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        (listed is ApiError).ShouldBeTrue();
+        var error = listed.Value.ShouldBeAssignableTo<ApiError>();
+        error.Code.ShouldBe("certification.identity-incomplete");
+        error.Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -180,7 +181,10 @@ public class ListMyCertificatesTests
         value,
         out var pageSize) ? pageSize : throw new InvalidOperationException($"No page size {value}.");
 
-    private Task<Result<PagedResult<HeldCertificateDto>, ApiError>> ListAsync(
+    private static PagedResult<HeldCertificateDto> Held(Result<PagedResult<HeldCertificateDto>> listed) =>
+        listed.Value.ShouldBeOfType<PagedResult<HeldCertificateDto>>();
+
+    private Task<Result<PagedResult<HeldCertificateDto>>> ListAsync(
         Guid person,
         Page page,
         PageSize pageSize) =>

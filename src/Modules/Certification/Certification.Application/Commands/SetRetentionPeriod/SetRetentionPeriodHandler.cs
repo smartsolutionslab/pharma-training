@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Certificates;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Memberships;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Retention;
 
@@ -17,37 +18,45 @@ public sealed partial class SetRetentionPeriodHandler(
     IMembershipStore memberships,
     IPharmacyRetentionStore retention,
     ILogger<SetRetentionPeriodHandler> logger)
-    : ICommandHandler<SetRetentionPeriod, Result<Unit, ApiError>>
+    : ICommandHandler<SetRetentionPeriod, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         SetRetentionPeriod command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
-        if (!command.Caller.HasValue) return Failure(CertificateFailures.IdentityIncomplete());
+        if (command.Caller is not { } caller) return CertificateFailures.IdentityIncomplete();
 
-        // The empty Guid is no pharmacy; nobody is a member of it.
-        if (!command.Pharmacy.HasValue) return Failure(ExportFailures.PharmacyNotFound(Guid.Empty));
+        // The route's empty Guid names no pharmacy; nobody is a member of it.
+        if (command.Pharmacy is not { } pharmacy) return ExportFailures.PharmacyNotNamed();
 
-        var caller = command.Caller.Value;
-        var pharmacy = command.Pharmacy.Value;
         var access = await CertificationAccess.RequireAsync(
             memberships,
             caller,
             pharmacy,
             Capability.ManageRetention,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
-
-        if (command.Years.Value is not { } years || !RetentionPeriod.TryFrom(years, out var period))
+        return access switch
         {
-            return Failure(RetentionFailures.InvalidPeriod());
+            ApiError error => error,
+            Unit => await SetAsync(pharmacy, command.Years, caller, cancellationToken),
+        };
+    }
+
+    private async Task<Result<Unit>> SetAsync(
+        PharmacyId pharmacy,
+        RequestedRetentionYears requested,
+        PersonId caller,
+        CancellationToken cancellationToken)
+    {
+        if (requested.Value is not { } years || !RetentionPeriod.TryFrom(years, out var period))
+        {
+            return RetentionFailures.InvalidPeriod();
         }
 
         // Read for the log only; the upsert below still replaces whatever is stored, so the last set wins.
-        var previous = (await retention.FindAsync(pharmacy, cancellationToken))
-            .Match<int?>(kept => kept.Period.Value, () => null);
+        var previous = (await retention.FindAsync(pharmacy, cancellationToken))?.Period.Value;
 
         await retention.SetAsync(PharmacyRetention.Chosen(pharmacy, period), cancellationToken);
 
@@ -56,7 +65,7 @@ public sealed partial class SetRetentionPeriodHandler(
             PeriodSet(logger, pharmacy.Value, previous, period.Value, caller.Value);
         }
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Pharmacy {Pharmacy} keeps certificates for {Years} years, {PreviousYears} before; set by person {Person}.")]

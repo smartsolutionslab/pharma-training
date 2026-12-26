@@ -23,35 +23,26 @@ public sealed class CertificateStore(CertificationDbContext context) : ICertific
         CancellationToken cancellationToken) =>
         context.Set<Certificate>().AnyAsync(certificate => certificate.Id == id, cancellationToken);
 
-    public async Task<Option<Certificate>> LoadAsync(
+    public async Task<Certificate?> LoadAsync(
         CertificateId id,
         CancellationToken cancellationToken) =>
         await context.Set<Certificate>().SingleOrDefaultAsync(
             certificate => certificate.Id == id,
-            cancellationToken) is { } certificate
-            ? Option<Certificate>.Some(certificate)
-            : Option<Certificate>.None;
+            cancellationToken);
 
-    public async Task<Option<Certificate>> FindAsync(
+    public async Task<Certificate?> FindAsync(
         CertificateId id,
         CancellationToken cancellationToken) =>
         await context.Set<Certificate>().AsNoTracking().SingleOrDefaultAsync(
             certificate => certificate.Id == id,
-            cancellationToken) is { } certificate
-            ? Option<Certificate>.Some(certificate)
-            : Option<Certificate>.None;
+            cancellationToken);
 
-    public async Task<Option<Certificate>> FindByVerificationCodeAsync(
+    public async Task<Certificate?> FindByVerificationCodeAsync(
         VerificationCode code,
-        CancellationToken cancellationToken)
-    {
-        var certificate = await context.Set<Certificate>()
-            .AsNoTracking()
-            .SingleOrDefaultAsync(candidate => candidate.VerificationCode == code, cancellationToken);
-        if (certificate is null) return Option<Certificate>.None;
-
-        return Option<Certificate>.Some(certificate);
-    }
+        CancellationToken cancellationToken) =>
+        await context.Set<Certificate>().AsNoTracking().SingleOrDefaultAsync(
+            certificate => certificate.VerificationCode == code,
+            cancellationToken);
 
     public async Task<IReadOnlyList<Certificate>> IssuedInPharmacyAsync(
         PharmacyId pharmacy,

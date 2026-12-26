@@ -30,14 +30,13 @@ public sealed class CertificateDocumentEndpoints : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var caller = CertificationCaller.PersonOf(user);
-        if (!caller.HasValue)
+        if (CertificationCaller.PersonOf(user) is not { } caller)
         {
-            return Result<CertificationDocumentUrlDto, ApiError>.Failure(CertificateFailures.IdentityIncomplete()).ToHttpResult();
+            return CertificateFailures.IdentityIncomplete().ToProblem();
         }
 
         return (await dispatcher.QueryAsync(
-            new GetCertificateDocument(id, caller.Value.Value),
+            new GetCertificateDocument(id, caller.Value),
             cancellationToken)).ToHttpResult();
     }
 }

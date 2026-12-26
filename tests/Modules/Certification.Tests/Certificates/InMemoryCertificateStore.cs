@@ -54,26 +54,21 @@ internal sealed class InMemoryCertificateStore : ICertificateStore, ICertificati
         CancellationToken cancellationToken) =>
         Task.FromResult(Stored.Any(certificate => certificate.Id == id));
 
-    public Task<Option<Certificate>> LoadAsync(
+    public Task<Certificate?> LoadAsync(
         CertificateId id,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Stored.FirstOrDefault(certificate => certificate.Id == id) is { } found
-            ? Option<Certificate>.Some(found)
-            : Option<Certificate>.None);
+        Task.FromResult(Stored.FirstOrDefault(certificate => certificate.Id == id));
 
-    public Task<Option<Certificate>> FindAsync(
+    public Task<Certificate?> FindAsync(
         CertificateId id,
         CancellationToken cancellationToken) => LoadAsync(id, cancellationToken);
 
-    public Task<Option<Certificate>> FindByVerificationCodeAsync(
+    public Task<Certificate?> FindByVerificationCodeAsync(
         VerificationCode code,
         CancellationToken cancellationToken)
     {
         VerificationLookups++;
-        var found = Stored.SingleOrDefault(certificate => certificate.VerificationCode == code);
-        if (found is null) return Task.FromResult(Option<Certificate>.None);
-
-        return Task.FromResult(Option<Certificate>.Some(found));
+        return Task.FromResult(Stored.SingleOrDefault(certificate => certificate.VerificationCode == code));
     }
 
     /// <summary>

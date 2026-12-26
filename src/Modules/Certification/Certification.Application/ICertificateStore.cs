@@ -21,17 +21,17 @@ public interface ICertificateStore
         CancellationToken cancellationToken);
 
     /// <summary>The certificate, tracked, to change it and save it with the module's unit of work; none when no certificate has the id.</summary>
-    Task<Option<Certificate>> LoadAsync(
+    Task<Certificate?> LoadAsync(
         CertificateId id,
         CancellationToken cancellationToken);
 
     /// <summary>The certificate as stored, read without tracking, to answer a query; none when no certificate has the id.</summary>
-    Task<Option<Certificate>> FindAsync(
+    Task<Certificate?> FindAsync(
         CertificateId id,
         CancellationToken cancellationToken);
 
     /// <summary>The certificate the code names, read without tracking, if any.</summary>
-    Task<Option<Certificate>> FindByVerificationCodeAsync(
+    Task<Certificate?> FindByVerificationCodeAsync(
         VerificationCode code,
         CancellationToken cancellationToken);
 

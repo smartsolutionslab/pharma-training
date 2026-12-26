@@ -62,7 +62,7 @@ public class PurgeErasedCertificatesHandlerTests
 
         var result = await Handler().HandleAsync(new PurgeErasedCertificates(), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         certificates.Stored.ShouldBeEmpty();
         blobs.Deleted.ShouldBe([CertificateDocuments.NameFor(retained.Id)]);
         journal.IndexOf("commit").ShouldBeGreaterThan(
@@ -212,7 +212,7 @@ public class PurgeErasedCertificatesHandlerTests
 
         var result = await Handler().HandleAsync(new PurgeErasedCertificates(), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         certificates.Stored.ShouldHaveSingleItem().ShouldBeSameAs(
             stuck,
             "the failed person's certificate stays for the next pass");
@@ -252,7 +252,7 @@ public class PurgeErasedCertificatesHandlerTests
         blobs.Failing.Clear();
         var result = await Handler().HandleAsync(new PurgeErasedCertificates(), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         certificates.Stored.ShouldBeEmpty();
         blobs.Deleted.Count(name => name == CertificateDocuments.NameFor(deletedFirst.Id)).ShouldBe(2);
         blobs.Deleted.ShouldContain(CertificateDocuments.NameFor(refused.Id));
@@ -276,7 +276,7 @@ public class PurgeErasedCertificatesHandlerTests
 
         var result = await Handler().HandleAsync(new PurgeErasedCertificates(), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         unitOfWork.CommitMethods.ShouldBe([nameof(ErasureUnitOfWork.CommitOneOfSeveralAsync), nameof(ErasureUnitOfWork.CommitOneOfSeveralAsync)]);
         unitOfWork.CommitMethods.ShouldNotContain(nameof(ErasureUnitOfWork.CommitAsync));
         certificates.Stored.ShouldBeEmpty();
@@ -292,7 +292,7 @@ public class PurgeErasedCertificatesHandlerTests
 
         var result = await Handler().HandleAsync(new PurgeErasedCertificates(), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         unitOfWork.Commits.ShouldBe(0);
         journal.ShouldNotContain("hold");
         blobs.Deleted.ShouldBeEmpty();
@@ -309,7 +309,7 @@ public class PurgeErasedCertificatesHandlerTests
 
         var result = await Handler().HandleAsync(new PurgeErasedCertificates(), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         certificates.Stored.ShouldBeEmpty();
         certificates.Published.ShouldBeEmpty();
     }

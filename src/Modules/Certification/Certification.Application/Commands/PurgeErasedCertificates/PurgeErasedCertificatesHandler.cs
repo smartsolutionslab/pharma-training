@@ -24,7 +24,7 @@ public sealed partial class PurgeErasedCertificatesHandler(
     ICertificationUnitOfWork unitOfWork,
     TimeProvider time,
     ILogger<PurgeErasedCertificatesHandler> logger)
-    : ICommandHandler<PurgeErasedCertificates, Result<Unit, ApiError>>
+    : ICommandHandler<PurgeErasedCertificates, Result<Unit>>
 {
     private readonly IErasedPersonStore erased = erased;
     private readonly ICertificateStore certificates = certificates;
@@ -35,7 +35,7 @@ public sealed partial class PurgeErasedCertificatesHandler(
     private readonly TimeProvider time = time;
     private readonly ILogger<PurgeErasedCertificatesHandler> logger = logger;
 
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         PurgeErasedCertificates command,
         CancellationToken cancellationToken)
     {
@@ -58,7 +58,7 @@ public sealed partial class PurgeErasedCertificatesHandler(
             }
         }
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     private async Task PurgeAsync(

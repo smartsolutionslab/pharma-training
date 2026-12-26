@@ -16,7 +16,7 @@ public static class CertificationAccess
     /// is still on its way or was dead-lettered, and Certification cannot tell which one ended. It fails closed: the
     /// capability holds only when every one of them grants it.
     /// </summary>
-    public static async Task<Result<Unit, ApiError>> RequireAsync(
+    public static async Task<Result<Unit>> RequireAsync(
         IMembershipStore memberships,
         PersonId person,
         PharmacyId pharmacy,
@@ -28,10 +28,10 @@ public static class CertificationAccess
         Ensure.That(pharmacy).IsNotNull();
 
         var roles = await memberships.ActiveRolesAsync(person, pharmacy, cancellationToken);
-        if (roles.Count == 0) return Failure(ExportFailures.PharmacyNotFound(pharmacy.Value));
+        if (roles.Count == 0) return ExportFailures.PharmacyNotFound(pharmacy.Value);
 
-        if (!roles.All(role => role.Grants(capability))) return Failure(ExportFailures.CapabilityMissing());
+        if (!roles.All(role => role.Grants(capability))) return ExportFailures.CapabilityMissing();
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }

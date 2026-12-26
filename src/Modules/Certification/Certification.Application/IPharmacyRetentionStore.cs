@@ -7,7 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application;
 public interface IPharmacyRetentionStore
 {
     /// <summary>The period the pharmacy chose, read without tracking; none while it chose none.</summary>
-    Task<Option<PharmacyRetention>> FindAsync(
+    Task<PharmacyRetention?> FindAsync(
         PharmacyId pharmacy,
         CancellationToken cancellationToken);
 
