@@ -64,16 +64,22 @@ public static class PrimitiveBoundary
 
     /// <summary>
     /// The state a type shows: its public properties, less building-block state and computed answers, and its public
-    /// instance fields, which hold state as surely as a property does even where an analyzer would refuse them.
+    /// instance fields, which hold state as surely as a property does even where an analyzer would refuse them. A union
+    /// shows its cases, not the <c>object Value</c> the compiler gives it.
     /// </summary>
     private static IEnumerable<(string Name, Type Type, MemberInfo Member)> State(
         Type type,
         HashSet<Type> own) =>
-        type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(property => !IsBuildingBlockState(property, own) && !IsComputedAnswer(property))
-            .Select(property => (property.Name, property.PropertyType, (MemberInfo)property))
-            .Concat(type.GetFields(BindingFlags.Public | BindingFlags.Instance)
-                .Select(field => (field.Name, field.FieldType, (MemberInfo)field)));
+        IsUnion(type)
+            ? type.GetConstructors()
+                .Where(constructor => constructor.GetParameters().Length == 1)
+                .Select(constructor => (Case: constructor.GetParameters()[0].ParameterType, Member: (MemberInfo)constructor))
+                .Select(union => (union.Case.Name, union.Case, union.Member))
+            : type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                .Where(property => !IsBuildingBlockState(property, own) && !IsComputedAnswer(property))
+                .Select(property => (property.Name, property.PropertyType, (MemberInfo)property))
+                .Concat(type.GetFields(BindingFlags.Public | BindingFlags.Instance)
+                    .Select(field => (field.Name, field.FieldType, (MemberInfo)field)));
 
     /// <summary>
     /// The module's generic definitions that can recur forever, and every one of the module's generic definitions they
@@ -199,6 +205,10 @@ public static class PrimitiveBoundary
             argument,
             arguments))]);
     }
+
+    /// <summary>A type declared with <c>union</c>: the compiler marks it, and gives it a constructor per case.</summary>
+    private static bool IsUnion(Type type) =>
+        type.IsValueType && type.GetCustomAttributesData().Any(attribute => attribute.AttributeType.Name == "UnionAttribute");
 
     private static bool IsPrimitive(Type type) => type.IsPrimitive || MeaninglessBclTypes.Contains(type);
 

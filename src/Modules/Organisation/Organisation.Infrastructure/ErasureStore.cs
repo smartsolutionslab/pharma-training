@@ -82,8 +82,11 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
 
         return context.Set<Erasure>().AsNoTracking().AnyAsync(
             erasure => erasure.Person != null
-                && context.Set<Membership>().Any(membership => membership.Person == erasure.Person && membership.Email == address)
-                && context.Set<Membership>().Any(membership => membership.Person == erasure.Person
+                && context.Set<Membership>().Any(membership =>
+                    EF.Property<PersonId?>(membership, MembershipConfiguration.Person) == erasure.Person
+                    && EF.Property<EmailAddress?>(membership, MembershipConfiguration.Email) == address)
+                && context.Set<Membership>().Any(membership =>
+                    EF.Property<PersonId?>(membership, MembershipConfiguration.Person) == erasure.Person
                     && EF.Property<PharmacyId>(membership, MembershipConfiguration.PharmacyId) == pharmacy),
             cancellationToken);
     }

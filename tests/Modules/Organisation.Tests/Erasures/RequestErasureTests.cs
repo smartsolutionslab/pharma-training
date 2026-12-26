@@ -123,7 +123,7 @@ public class RequestErasureTests
         var person = PersonId.From(Guid.CreateVersion7());
         var home = TestPharmacies.Register(Owner, "Stadt-Apotheke");
         var membership = TestPharmacies.AddMember(home, person, MembershipRole.Employee);
-        var address = home.Membership(membership).Email!;
+        var address = home.Membership(membership).Active().Email;
         home.Stored(store);
         var second = TestPharmacies.Register(Owner, "Markt-Apotheke");
         var former = TestPharmacies.AddMember(second, person, MembershipRole.Employee);
@@ -146,7 +146,7 @@ public class RequestErasureTests
         open.Status.ShouldBe(
             MembershipStatus.Invited,
             "the person never belonged to the third pharmacy, so its invitation to the address stays open (#513, owner decision A)");
-        open.Email.ShouldBe(address);
+        open.Invited().Email.ShouldBe(address);
         third.DomainEvents.ShouldBeEmpty();
         store.Commits.ShouldBe(1);
     }
@@ -185,15 +185,15 @@ public class RequestErasureTests
         var person = PersonId.From(Guid.CreateVersion7());
         var pharmacy = TestPharmacies.Register(Owner);
         var membership = TestPharmacies.AddMember(pharmacy, person, MembershipRole.Employee, name: "Erika Erased");
-        var address = pharmacy.Membership(membership).Email;
+        var address = pharmacy.Membership(membership).Active().Email;
         pharmacy.Stored(store);
 
         ((await Handler().HandleAsync(
             new RequestErasure(person, Support),
             TestContext.Current.CancellationToken)) is RequestedErasure).ShouldBeTrue();
 
-        pharmacy.Membership(membership).Name.ShouldBe(DisplayName.From("Erika Erased"));
-        pharmacy.Membership(membership).Email.ShouldBe(address);
+        pharmacy.Membership(membership).Ended().Name.ShouldBe(DisplayName.From("Erika Erased"));
+        pharmacy.Membership(membership).Ended().Email.ShouldBe(address);
     }
 
     [Fact]
@@ -515,7 +515,7 @@ public class RequestErasureTests
         var person = PersonId.From(Guid.CreateVersion7());
         var home = TestPharmacies.Register(Owner, "Stadt-Apotheke");
         var membership = TestPharmacies.AddMember(home, person, MembershipRole.Employee);
-        var first = home.Membership(membership).Email!;
+        var first = home.Membership(membership).Active().Email;
         home.Stored(store);
         var second = EmailAddress.From($"erika-{person.Value:N}@example.net");
         var elsewhere = TestPharmacies.Register(Owner, "Markt-Apotheke");

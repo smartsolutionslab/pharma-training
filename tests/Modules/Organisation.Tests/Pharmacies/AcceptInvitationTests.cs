@@ -47,9 +47,9 @@ public class AcceptInvitationTests
         accepted.ShouldSucceed().ShouldBe(pharmacy.Id.Value);
         var membership = pharmacy.Membership(invitation);
         membership.Status.ShouldBe(MembershipStatus.Active);
-        membership.Person.ShouldBe(Anna);
-        membership.Name.ShouldBe(AnnaName);
-        membership.StartedAt.ShouldBe(Timestamp.From(now));
+        membership.Active().Person.ShouldBe(Anna);
+        membership.Active().Name.ShouldBe(AnnaName);
+        membership.Active().StartedAt.ShouldBe(Timestamp.From(now));
         membership.InvitationLinks.ShouldBeEmpty();
         store.Commits.ShouldBe(1);
         var started = store.Published.ShouldHaveSingleItem().ShouldBeOfType<MembershipStartedV1>();
@@ -98,7 +98,7 @@ public class AcceptInvitationTests
         accepted.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         var open = pharmacy.Membership(invitation);
         open.Status.ShouldBe(MembershipStatus.Invited);
-        open.Person.ShouldBeNull();
+        open.Person().ShouldBeNull();
         open.InvitationLinks.Select(link => link.Hash).ShouldBe([InvitationTokenHash.Of(token)]);
         pharmacy.DomainEvents.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
@@ -220,7 +220,7 @@ public class AcceptInvitationTests
         (accepted is Guid).ShouldBeTrue("the invitation was checked on the host's clock, a day past its expiry, not on the database's, a minute before it");
         var membership = pharmacy.Membership(invitation);
         membership.Status.ShouldBe(MembershipStatus.Active);
-        membership.StartedAt.ShouldBe(
+        membership.Active().StartedAt.ShouldBe(
             Timestamp.From(expiresAt.AddMinutes(-1)),
             "the membership did not start at the database's instant");
         store.Commits.ShouldBe(1);
@@ -270,7 +270,7 @@ public class AcceptInvitationTests
         var accepted = await AcceptAsync(token, Anna, EmailAddress.From("Anna@Example.org"));
 
         (accepted is Guid).ShouldBeTrue();
-        pharmacy.Membership(invitation).Person.ShouldBe(Anna);
+        pharmacy.Membership(invitation).Active().Person.ShouldBe(Anna);
     }
 
     [Fact]
@@ -305,8 +305,8 @@ public class AcceptInvitationTests
         other.ShouldSucceed().ShouldBe(second.Id.Value);
         pharmacy.Membership(invitation).Status.ShouldBe(MembershipStatus.Active);
         second.Membership(secondInvitation).Status.ShouldBe(MembershipStatus.Active);
-        pharmacy.Membership(invitation).Person.ShouldBe(Anna);
-        second.Membership(secondInvitation).Person.ShouldBe(Anna);
+        pharmacy.Membership(invitation).Active().Person.ShouldBe(Anna);
+        second.Membership(secondInvitation).Active().Person.ShouldBe(Anna);
         var started = store.Published.OfType<MembershipStartedV1>().ToList();
         started.Count.ShouldBe(2);
         started.Select(e => e.PharmacyId).ShouldBe([pharmacy.Id.Value, second.Id.Value], ignoreOrder: true);

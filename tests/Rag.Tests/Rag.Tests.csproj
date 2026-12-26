@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The vector indexes, and Editorial's and Compliance's queries (EditorialQueriesTests, ComplianceQueriesTests), against
+  <!-- The vector indexes, and Editorial's, Compliance's and Organisation's queries (the *QueriesTests), against
        the AppHost's database alone (the pgvector image), after the MigrationRunner: no host, no model. -->
   <PropertyGroup>
     <RootNamespace>SmartSolutionsLab.PharmaTraining.Rag.Tests</RootNamespace>

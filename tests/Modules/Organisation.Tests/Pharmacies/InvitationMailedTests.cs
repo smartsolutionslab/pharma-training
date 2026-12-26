@@ -60,7 +60,7 @@ public class InvitationMailedTests
 
         (pharmacy.RecordInvitationMailed(membership, InvitationVersion.First) is Unit).ShouldBeTrue();
 
-        pharmacy.Membership(membership).InvitationMailedFor.ShouldBe(InvitationVersion.First);
+        pharmacy.Membership(membership).Invited().MailedFor.ShouldBe(InvitationVersion.First);
         var raised = pharmacy.DomainEvents.OfType<InvitationMailed>().ShouldHaveSingleItem();
         raised.Pharmacy.ShouldBe(pharmacy.Id);
         raised.Membership.ShouldBe(membership);
@@ -97,7 +97,8 @@ public class InvitationMailedTests
         var recorded = pharmacy.RecordInvitationMailed(target, InvitationVersion.First);
         recorded.ShouldBeRefused().Value.ShouldBeOfType<NoOpenInvitation>();
 
-        pharmacy.Membership(membership).InvitationMailedFor.ShouldBeNull();
+        var state = pharmacy.Membership(membership).State;
+        (which == "revoked" ? state is RevokedMembership : state is InvitedMembership { MailedFor: null }).ShouldBeTrue();
         pharmacy.DomainEvents.ShouldBeEmpty();
     }
 
@@ -166,7 +167,7 @@ public class InvitationMailedTests
             new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value),
             TestContext.Current.CancellationToken);
 
-        pharmacy.Membership(membership).InvitationMailedFor.ShouldBeNull();
+        pharmacy.Membership(membership).Invited().MailedFor.ShouldBeNull();
         store.Commits.ShouldBe(1, "the refused mark was committed");
         logger.Collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning).ShouldHaveSingleItem();
     }

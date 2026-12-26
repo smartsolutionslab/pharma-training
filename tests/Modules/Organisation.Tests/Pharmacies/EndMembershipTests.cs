@@ -31,7 +31,7 @@ public class EndMembershipTests
         ended.ShouldSucceed().ShouldBe(Unit.Value);
         var membership = pharmacy.Membership(anna);
         membership.Status.ShouldBe(MembershipStatus.Ended);
-        membership.EndedAt.ShouldBe(Timestamp.From(Start.AddMinutes(5)));
+        membership.Ended().EndedAt.ShouldBe(Timestamp.From(Start.AddMinutes(5)));
         store.Commits.ShouldBe(1);
         store.Published.ShouldHaveSingleItem().ShouldBeOfType<MembershipEndedV1>()
             .ShouldBe(new MembershipEndedV1(anna.Value, Anna.Value, pharmacy.Id.Value, Start.AddMinutes(5)));

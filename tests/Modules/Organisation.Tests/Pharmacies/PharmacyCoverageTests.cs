@@ -59,10 +59,10 @@ public class PharmacyCoverageTests
         pharmacy.DomainEvents.OfType<MembershipStarted>().ShouldHaveSingleItem().ShouldBe(expected);
         var founder = pharmacy.Memberships.ShouldHaveSingleItem();
         founder.Id.ShouldBe(founderMembership);
-        founder.Person.ShouldBe(Owner);
-        founder.Email.ShouldBe(EmailAddress.From("owner@example.org"));
+        founder.Active().Person.ShouldBe(Owner);
+        founder.Active().Email.ShouldBe(EmailAddress.From("owner@example.org"));
         founder.JobFunction.ShouldBe(JobFunction.Pta);
-        founder.StartedAt.ShouldBe(Now);
+        founder.Active().StartedAt.ShouldBe(Now);
     }
 
     [Fact]
@@ -77,8 +77,8 @@ public class PharmacyCoverageTests
             .ShouldBe(new MemberInvited(pharmacy.Id, membership, Now.PlusDays(Pharmacy.InvitationValidityDays)));
         var invited = pharmacy.Memberships.Single(m => m.Id == membership);
         invited.Status.ShouldBe(MembershipStatus.Invited);
-        invited.Person.ShouldBeNull();
-        invited.InvitationExpiresAt.ShouldBe(Now.PlusDays(Pharmacy.InvitationValidityDays));
+        invited.Person().ShouldBeNull();
+        invited.Invited().ExpiresAt.ShouldBe(Now.PlusDays(Pharmacy.InvitationValidityDays));
     }
 
     [Fact]
@@ -217,7 +217,7 @@ public class PharmacyCoverageTests
 
         var ended = pharmacy.Memberships.Single(m => m.Id == anna);
         ended.Status.ShouldBe(MembershipStatus.Ended);
-        ended.EndedAt.ShouldBe(Now.PlusDays(5));
+        ended.Ended().EndedAt.ShouldBe(Now.PlusDays(5));
         var expected = new MembershipEnded(
             pharmacy.Id,
             anna,

@@ -68,7 +68,7 @@ public class RenewInvitationTests
         var membership = pharmacy.Membership(invitation);
         membership.Status.ShouldBe(MembershipStatus.Invited);
         membership.InvitationLinks.ShouldBeEmpty();
-        membership.InvitationExpiresAt.ShouldBe(Timestamp.From(now.AddDays(14)));
+        membership.Invited().ExpiresAt.ShouldBe(Timestamp.From(now.AddDays(14)));
         store.Commits.ShouldBe(1);
     }
 
@@ -145,7 +145,7 @@ public class RenewInvitationTests
         TestPharmacies.AddMember(pharmacy, Anna, MembershipRole.Employee);
         var invitation = TestPharmacies.Invite(pharmacy, "invitee@example.org");
         pharmacy.Stored(store);
-        var before = pharmacy.Membership(invitation).InvitationExpiresAt;
+        var before = pharmacy.Membership(invitation).Invited().ExpiresAt;
         var handler = Handler(store);
 
         var employee = await handler.HandleAsync(
@@ -161,7 +161,7 @@ public class RenewInvitationTests
         (stranger is ApiError).ShouldBeTrue("a stranger renewed an invitation");
         stranger.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
         stranger.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
-        pharmacy.Membership(invitation).InvitationExpiresAt.ShouldBe(before);
+        pharmacy.Membership(invitation).Invited().ExpiresAt.ShouldBe(before);
         store.Commits.ShouldBe(0);
     }
 
@@ -198,7 +198,7 @@ public class RenewInvitationTests
             Timestamp.From(Start),
             InvitationMailLimits.Default).ShouldSucceed();
         pharmacy.Stored(store);
-        var expiresAt = pharmacy.Membership(invitation).InvitationExpiresAt;
+        var expiresAt = pharmacy.Membership(invitation).Invited().ExpiresAt;
         var time = new FakeTimeProvider(Start);
         time.Advance(TimeSpan.FromMinutes(4));
 
@@ -218,7 +218,7 @@ public class RenewInvitationTests
         refused.ShouldBeRefused().Code.ShouldBe("organisation.invitation-renewed-too-soon");
         refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.TooManyRequests);
         refused.ShouldBeRefused().ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(Start.AddMinutes(10));
-        pharmacy.Membership(invitation).InvitationExpiresAt.ShouldBe(expiresAt);
+        pharmacy.Membership(invitation).Invited().ExpiresAt.ShouldBe(expiresAt);
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
     }
