@@ -1,5 +1,6 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.SetThumbnail;
 
@@ -11,29 +12,33 @@ public sealed class SetThumbnailHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork,
     IStoredBlobs blobs)
-    : ICommandHandler<SetThumbnail, Result<Unit, ApiError>>
+    : ICommandHandler<SetThumbnail, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         SetThumbnail command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
+        return await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => SetAsync(version, command, cancellationToken),
+            cancellationToken);
+    }
 
-        var accepts = found.Value.AcceptsUploads();
-        if (accepts.IsFailure) return Failure(CourseVersionFailures.From(accepts.Error));
+    private async Task<Result<Unit>> SetAsync(
+        CourseVersion version,
+        SetThumbnail command,
+        CancellationToken cancellationToken)
+    {
+        if (version.AcceptsUploads().WithApiErrors() is ApiError refused) return refused;
 
         var accepted = await ThumbnailUploads.AcceptAsync(blobs, command.File, command.Version, cancellationToken);
-        if (accepted.IsFailure) return Failure(accepted.Error);
-
-        var changed = found.Value.SetThumbnail(command.File);
-        if (changed.IsFailure) return Failure(CourseVersionFailures.From(changed.Error));
-
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
-
-        return Success(Unit.Value);
+        return accepted switch
+        {
+            ApiError error => error,
+            ThumbnailType => version.SetThumbnail(command.File).WithApiErrors(),
+        };
     }
 }

@@ -3,13 +3,17 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
 /// <summary>Loads event-sourced aggregates from their events and stores the events they raise. Each module has its own (I&lt;Module&gt;AggregateStore).</summary>
 public interface IAggregateStore
 {
-    /// <summary>The aggregate rebuilt from its stream, or none when no event was ever stored for <paramref name="id"/>.</summary>
-    Task<Option<TAggregate>> LoadAsync<TAggregate>(
+    /// <summary>The aggregate rebuilt from its stream, or null when no event was ever stored for <paramref name="id"/>.</summary>
+    Task<TAggregate?> LoadAsync<TAggregate>(
         IAggregateId id,
         CancellationToken cancellationToken)
         where TAggregate : class, IEventSourced;
 
-    /// <summary>Appends the aggregate's pending events to its stream; fails if another save appended to it since it was loaded.</summary>
+    /// <summary>
+    /// Saves the aggregate's pending events. On Marten it only stages them: the module's unit of work stores them in
+    /// CommitAsync, which fails if another save appended to the stream since the aggregate was loaded. On KurrentDB it
+    /// appends them to the stream at once, and fails then if another save appended to it since it was loaded.
+    /// </summary>
     Task SaveAsync(
         IEventSourced aggregate,
         CancellationToken cancellationToken);

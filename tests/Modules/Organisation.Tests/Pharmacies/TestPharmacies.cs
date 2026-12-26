@@ -6,14 +6,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 /// <summary>Pharmacies as the use cases find them in the store: registered, with members who accepted their invitation.</summary>
 internal static class TestPharmacies
 {
-    public static readonly Timestamp RegisteredAt = Timestamp.From(new DateTimeOffset(
-        2027,
-        3,
-        1,
-        9,
-        0,
-        0,
-        TimeSpan.Zero));
+    public static readonly Timestamp RegisteredAt =
+        Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
 
     /// <summary>A pharmacy whose founder is its only active manager.</summary>
     public static Pharmacy Register(
@@ -43,15 +37,15 @@ internal static class TestPharmacies
         var token = Token();
         var email = EmailAddress.From($"member-{person.Value:N}@example.org");
         var membership = MembershipId.New();
-        pharmacy.Invite(
+        (pharmacy.Invite(
             membership,
             email,
             jobFunction,
             role,
             RegisteredAt,
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
-        pharmacy.IssueInvitationLink(membership, token, RegisteredAt).IsSuccess.ShouldBeTrue();
-        pharmacy.AcceptInvitation(token, person, DisplayName.From(name), email, RegisteredAt).IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, token, RegisteredAt) is Timestamp).ShouldBeTrue();
+        (pharmacy.AcceptInvitation(token, person, DisplayName.From(name), email, RegisteredAt) is Unit).ShouldBeTrue();
         return membership;
     }
 
@@ -62,13 +56,13 @@ internal static class TestPharmacies
         Timestamp? at = null)
     {
         var membership = MembershipId.New();
-        pharmacy.Invite(
+        (pharmacy.Invite(
             membership,
             EmailAddress.From(email),
             JobFunction.Pta,
             MembershipRole.Employee,
             at ?? RegisteredAt,
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
         return membership;
     }
 

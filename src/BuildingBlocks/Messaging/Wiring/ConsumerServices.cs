@@ -47,7 +47,9 @@ public static class ConsumerServices
 
     private static IEnumerable<Type> ModuleServices(IModule module)
     {
-        var application = ModuleAssemblies.Of(module, "Application");
+        var application = ModuleAssemblies.Of(
+            module,
+            "Application");
         return ModuleAssemblies.Of(module, "Infrastructure").GetTypes()
             .Where(type => type is { IsClass: true, IsAbstract: false })
             .SelectMany(type => type.GetInterfaces())

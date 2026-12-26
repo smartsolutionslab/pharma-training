@@ -16,7 +16,7 @@ public static class AppAnswer
             response.StatusCode.ShouldBe(
                 HttpStatusCode.OK,
                 $"{request} should answer the web app's index.html (200); it answered {(int)response.StatusCode}: {Shorten(body)}");
-            response.Content.Headers.ContentType?.MediaType.ShouldBe(
+            response.Content.Headers.ContentType.ShouldNotBeNull($"{request} should answer with a content type.").MediaType.ShouldBe(
                 "text/html",
                 $"{request} should answer index.html as text/html.");
             body.ShouldContain(

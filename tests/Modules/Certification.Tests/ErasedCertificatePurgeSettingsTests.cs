@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Api;
 

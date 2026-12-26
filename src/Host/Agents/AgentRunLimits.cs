@@ -62,7 +62,7 @@ public static class AgentRunLimits
     /// The refusal of a conversation the host does not run, or none when it may be run: content the host does not take,
     /// anywhere in it, is refused as unsupported whatever its size; then a conversation beyond the bounds as too large.
     /// </summary>
-    public static Option<ApiError> Refusal(IReadOnlyList<ChatMessage> messages)
+    public static ApiError? Refusal(IReadOnlyList<ChatMessage> messages)
     {
         Ensure.That(messages).IsNotNull();
 
@@ -70,15 +70,15 @@ public static class AgentRunLimits
         foreach (var content in messages.SelectMany(message => message.Contents))
         {
             var counted = Characters(content);
-            if (!counted.HasValue) return Option<ApiError>.Some(new AgentRunContentUnsupported());
+            if (counted is not { } countedValue) return new AgentRunContentUnsupported();
 
-            characters += counted.Value;
+            characters += countedValue;
         }
 
-        if (messages.Count > MaxMessages) return Option<ApiError>.Some(new AgentRunTooLarge());
-        if (characters > MaxCharacters) return Option<ApiError>.Some(new AgentRunTooLarge());
+        if (messages.Count > MaxMessages) return new AgentRunTooLarge();
+        if (characters > MaxCharacters) return new AgentRunTooLarge();
 
-        return Option<ApiError>.None;
+        return null;
     }
 
     /// <summary>
@@ -87,15 +87,15 @@ public static class AgentRunLimits
     /// content (an image, a link, a hosted file, reasoning, a tool result of media parts or any other object, an
     /// approval of another kind of call, a kind a library adds later) is none: it is not counted, it is refused.
     /// </summary>
-    private static Option<long> Characters(AIContent content) => content switch
+    private static long? Characters(AIContent content) => content switch
     {
-        TextContent text => Option<long>.Some(text.Text?.Length ?? 0),
-        FunctionCallContent call => Option<long>.Some(CallCharacters(call)),
-        FunctionResultContent { Result: null } => Option<long>.Some(0),
-        FunctionResultContent { Result: string text } => Option<long>.Some(text.Length),
-        ToolApprovalRequestContent { ToolCall: FunctionCallContent call } => Option<long>.Some(CallCharacters(call)),
-        ToolApprovalResponseContent { ToolCall: FunctionCallContent call } => Option<long>.Some(CallCharacters(call)),
-        _ => Option<long>.None,
+        TextContent text => text.Text?.Length ?? 0,
+        FunctionCallContent call => CallCharacters(call),
+        FunctionResultContent { Result: null } => 0,
+        FunctionResultContent { Result: string text } => text.Length,
+        ToolApprovalRequestContent { ToolCall: FunctionCallContent call } => CallCharacters(call),
+        ToolApprovalResponseContent { ToolCall: FunctionCallContent call } => CallCharacters(call),
+        _ => null,
     };
 
     private static long CallCharacters(FunctionCallContent call) =>

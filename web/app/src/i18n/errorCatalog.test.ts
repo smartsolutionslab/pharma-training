@@ -167,6 +167,7 @@ describe('the catalogs', () => {
   test("export the host's own codes beside the modules'", () => {
     expect(codes.filter((code) => !code.includes('.'))).toEqual([
       'already-exists',
+      'concurrency-conflict',
       'invalid-argument',
       'model-not-configured',
     ]);

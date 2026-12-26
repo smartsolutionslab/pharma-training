@@ -12,7 +12,11 @@ public sealed class CertificationDbContextFactory : IDesignTimeDbContextFactory<
         const string connectionString = "Server=localhost";
         const string schema = CertificationDbContext.Schema;
         var options = new DbContextOptionsBuilder<CertificationDbContext>();
-        options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
-        return new CertificationDbContext(options.Options, NoServices.Instance);
+        options.UseNpgsql(
+            connectionString,
+            npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
+        return new CertificationDbContext(
+            options.Options,
+            ModuleDbContextDependencies.ForDesignTime());
     }
 }

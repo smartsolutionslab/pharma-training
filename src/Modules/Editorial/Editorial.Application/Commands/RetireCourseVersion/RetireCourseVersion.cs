@@ -6,4 +6,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// <summary>An editor retires a published or superseded version; Catalog and Compliance hear of it.</summary>
 public sealed record RetireCourseVersion(
     CourseVersionId Version,
-    PersonId Editor) : ICommand<Result<Unit, ApiError>>;
+    PersonId Editor) : ICommand<Result<Unit>>;

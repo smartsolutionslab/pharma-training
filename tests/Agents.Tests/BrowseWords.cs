@@ -6,4 +6,4 @@ namespace SmartSolutionsLab.PharmaTraining.Agents.Tests;
 public sealed record BrowseWords(
     string Text,
     Page? Page,
-    PageSize PageSize) : IQuery<Result<PagedResult<string>, ApiError>>;
+    PageSize PageSize) : IQuery<Result<PagedResult<string>>>;

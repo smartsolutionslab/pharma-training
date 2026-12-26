@@ -28,15 +28,15 @@ public class ListCourseVersionReturnsTests
 
         var listed = await ListAsync(version.Id.Value, Page.First, PageSize.Default);
 
-        listed.IsSuccess.ShouldBeTrue();
-        listed.Value.Items.Select(item => item.Id).ShouldBe([later.Id.Value, earlier.Id.Value]);
-        listed.Value.Items[0].Reason.ShouldBe(Second.Value);
-        listed.Value.Items[0].ReturnedBy.ShouldBe(Approver.Value);
-        listed.Value.Items[0].ReturnedByName.ShouldBe("Anton Approver");
-        listed.Value.Items[1].Reason.ShouldBe(First.Value);
-        listed.Value.Items[1].ReturnedBy.ShouldBe(Reviewer.Value);
-        listed.Value.Items[1].ReturnedByName.ShouldBe("Rita Reviewer");
-        listed.Value.TotalCount.ShouldBe(2);
+        (listed is PagedResult<EditorialCourseVersionReturnDto>).ShouldBeTrue();
+        listed.ShouldSucceed().Items.Select(item => item.Id).ShouldBe([later.Id.Value, earlier.Id.Value]);
+        listed.ShouldSucceed().Items[0].Reason.ShouldBe(Second.Value);
+        listed.ShouldSucceed().Items[0].ReturnedBy.ShouldBe(Approver.Value);
+        listed.ShouldSucceed().Items[0].ReturnedByName.ShouldBe("Anton Approver");
+        listed.ShouldSucceed().Items[1].Reason.ShouldBe(First.Value);
+        listed.ShouldSucceed().Items[1].ReturnedBy.ShouldBe(Reviewer.Value);
+        listed.ShouldSucceed().Items[1].ReturnedByName.ShouldBe("Rita Reviewer");
+        listed.ShouldSucceed().TotalCount.ShouldBe(2);
     }
 
     [Fact]
@@ -49,10 +49,10 @@ public class ListCourseVersionReturnsTests
 
         var page = await ListAsync(version.Id.Value, PageOf(2), PageSizeOf(2));
 
-        page.Value.Items.ShouldHaveSingleItem().Id.ShouldBe(oldest.Id.Value);
-        page.Value.TotalCount.ShouldBe(3);
-        page.Value.Page.ShouldBe(2);
-        page.Value.PageSize.ShouldBe(2);
+        page.ShouldSucceed().Items.ShouldHaveSingleItem().Id.ShouldBe(oldest.Id.Value);
+        page.ShouldSucceed().TotalCount.ShouldBe(3);
+        page.ShouldSucceed().Page.ShouldBe(2);
+        page.ShouldSucceed().PageSize.ShouldBe(2);
     }
 
     [Fact]
@@ -66,10 +66,10 @@ public class ListCourseVersionReturnsTests
         var listedOne = await ListAsync(one.Id.Value, Page.First, PageSize.Default);
         var listedOther = await ListAsync(other.Id.Value, Page.First, PageSize.Default);
 
-        listedOne.Value.Items.ShouldHaveSingleItem().Id.ShouldBe(ofOne.Id.Value);
-        listedOne.Value.TotalCount.ShouldBe(1);
-        listedOther.Value.Items.ShouldHaveSingleItem().Id.ShouldBe(ofOther.Id.Value);
-        listedOther.Value.TotalCount.ShouldBe(1);
+        listedOne.ShouldSucceed().Items.ShouldHaveSingleItem().Id.ShouldBe(ofOne.Id.Value);
+        listedOne.ShouldSucceed().TotalCount.ShouldBe(1);
+        listedOther.ShouldSucceed().Items.ShouldHaveSingleItem().Id.ShouldBe(ofOther.Id.Value);
+        listedOther.ShouldSucceed().TotalCount.ShouldBe(1);
     }
 
     [Fact]
@@ -79,9 +79,9 @@ public class ListCourseVersionReturnsTests
 
         var listed = await ListAsync(version.Id.Value, Page.First, PageSize.Default);
 
-        listed.IsSuccess.ShouldBeTrue();
-        listed.Value.Items.ShouldBeEmpty();
-        listed.Value.TotalCount.ShouldBe(0);
+        (listed is PagedResult<EditorialCourseVersionReturnDto>).ShouldBeTrue();
+        listed.ShouldSucceed().Items.ShouldBeEmpty();
+        listed.ShouldSucceed().TotalCount.ShouldBe(0);
     }
 
     [Fact]
@@ -89,8 +89,8 @@ public class ListCourseVersionReturnsTests
     {
         var listed = await ListAsync(Guid.CreateVersion7(), Page.First, PageSize.Default);
 
-        listed.Error.Code.ShouldBe("editorial.course-version-not-found");
-        listed.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        listed.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        listed.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -98,8 +98,8 @@ public class ListCourseVersionReturnsTests
     {
         var listed = await ListAsync(Guid.Empty, Page.First, PageSize.Default);
 
-        listed.Error.Code.ShouldBe("editorial.course-version-not-found");
-        listed.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        listed.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        listed.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     private static Page PageOf(int value) =>
@@ -124,10 +124,10 @@ public class ListCourseVersionReturnsTests
         ReturnReason reason,
         Timestamp at)
     {
-        var record = version.ReturnToDraft(editor, NameOf(editor), reason, at).Value;
+        var record = version.ReturnToDraft(editor, NameOf(editor), reason, at).ShouldSucceed();
         store.AddReturn(record);
         await store.CommitAsync(TestContext.Current.CancellationToken);
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
         return record;
     }
 
@@ -135,7 +135,7 @@ public class ListCourseVersionReturnsTests
     private static ReviewerName NameOf(PersonId person) =>
         person == Approver ? ApproversName : person == Author ? AuthorsName : ReviewersName;
 
-    private Task<Result<PagedResult<EditorialCourseVersionReturnDto>, ApiError>> ListAsync(
+    private Task<Result<PagedResult<EditorialCourseVersionReturnDto>>> ListAsync(
         Guid version,
         Page page,
         PageSize pageSize) =>

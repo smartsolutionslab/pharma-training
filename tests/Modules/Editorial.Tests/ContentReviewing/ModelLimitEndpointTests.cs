@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure;
 using System.Net;
 using System.Security.Claims;
 using System.Text.Json;
@@ -44,12 +45,13 @@ public sealed class ModelLimitEndpointTests : IAsyncDisposable
         store.Stored.Add(reviewed);
         version = reviewed.Id.Value;
 
+        var initialData = new Dictionary<string, string?>
+        {
+            [EditorialModelLimits.ContentReviewPerMinuteKey] = "2",
+            [EditorialModelLimits.TestDraftPerMinuteKey] = "2",
+        };
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                [EditorialModelLimits.ContentReviewPerMinuteKey] = "2",
-                [EditorialModelLimits.TestDraftPerMinuteKey] = "2",
-            })
+            .AddInMemoryCollection(initialData)
             .Build();
         var builder = WebApplication.CreateSlimBuilder();
         builder.Services.AddSingleton<TimeProvider>(time);
@@ -59,7 +61,7 @@ public sealed class ModelLimitEndpointTests : IAsyncDisposable
         }
 
         builder.Services.AddDispatcher();
-        builder.Services.AddScoped<IQueryHandler<ReviewContent, Result<EditorialContentReviewDto, ApiError>>, ReviewContentHandler>();
+        builder.Services.AddScoped<IQueryHandler<ReviewContent, Result<EditorialContentReviewDto>>, ReviewContentHandler>();
         builder.Services.AddSingleton<ICourseVersionStore>(store);
         builder.Services.AddSingleton<IChatClient>(model);
         app = builder.Build();
@@ -140,10 +142,11 @@ public sealed class ModelLimitEndpointTests : IAsyncDisposable
             .Single(candidate => candidate.RoutePattern.RawText == route);
         await using var scope = app.Services.CreateAsyncScope();
         using var body = new MemoryStream();
+        IEnumerable<Claim> claims = [new Claim("sub", subject)];
         var context = new DefaultHttpContext
         {
             RequestServices = scope.ServiceProvider,
-            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", subject)], authenticationType: "Bearer")),
+            User = new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "Bearer")),
         };
         context.Request.Method = HttpMethods.Post;
         context.Request.RouteValues["id"] = id.ToString();

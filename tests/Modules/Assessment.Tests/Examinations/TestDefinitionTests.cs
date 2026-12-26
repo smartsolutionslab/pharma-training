@@ -14,12 +14,15 @@ public class TestDefinitionTests
     private static readonly QuestionVersionId Multiple = QuestionVersionId.From(Guid.CreateVersion7());
 
     // Single choice (Hygiene): A right. Multiple choice (Gloves): B and C right.
+    private static readonly DefinedQuestion[] Questions =
+    [
+        new DefinedQuestion(Single, Hygiene, [A, D], [A]),
+        new DefinedQuestion(Multiple, Gloves, [B, C, D], [B, C]),
+    ];
+
     private static readonly TestDefinition Definition = new(
         CourseVersionId.From(Guid.CreateVersion7()),
-        [
-            new DefinedQuestion(Single, Hygiene, [A, D], [A]),
-            new DefinedQuestion(Multiple, Gloves, [B, C, D], [B, C]),
-        ],
+        Questions,
         ScorePercent.From(80),
         AttemptNumber.From(3));
 

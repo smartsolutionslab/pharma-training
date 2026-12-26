@@ -5,4 +5,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Querie
 /// <summary>The learning session of the learner's own examination, by which the client reads it; another person's is not found.</summary>
 public sealed record GetExaminationSession(
     Guid ExaminationId,
-    Guid Learner) : IQuery<Result<Guid, ApiError>>;
+    Guid Learner) : IQuery<Result<Guid>>;

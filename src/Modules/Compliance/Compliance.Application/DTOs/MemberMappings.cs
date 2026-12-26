@@ -12,7 +12,7 @@ public static class MemberMappings
 
             return new ComplianceMemberDto(
                 membership.Person.Value,
-                membership.Name?.Value ?? string.Empty,
+                membership.Name?.Value,
                 membership.JobFunction.ToDto());
         }
     }

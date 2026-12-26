@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/vue';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createMemoryHistory } from 'vue-router';
-import type { EditorialCourseVersionSummaryDto } from '@/api/generated';
+import { type EditorialCourseVersionSummaryDto, getGetEditorialCourseVersionsQueryKey } from '@/api/generated';
 import { setLanguage, t } from '@/i18n';
 import { createAppRouter } from '@/router';
 import EditorialPage from './EditorialPage.vue';
@@ -215,6 +215,27 @@ test('an inbox the host cannot give is reported', async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent(t('editorial.inbox.loadFailed'));
   expect(screen.queryByText(t('editorial.inbox.empty.Draft'))).not.toBeInTheDocument();
+});
+
+// TanStack Query keeps the data it had when a read in the background fails: isError is true, the page is still there.
+test('an inbox read again in the background that fails keeps the versions it shows', async () => {
+  const { queryClient } = await renderAt();
+  await screen.findByRole('link', { name: hygiene.title });
+  listing = async () => new Response('', { status: 500 });
+  const inbox = getGetEditorialCourseVersionsQueryKey();
+
+  await queryClient.invalidateQueries({ queryKey: inbox });
+  await waitFor(() =>
+    expect(
+      queryClient
+        .getQueryCache()
+        .findAll({ queryKey: inbox })
+        .map((query) => query.state.status),
+    ).toEqual(['error']),
+  );
+
+  expect(screen.getByRole('link', { name: hygiene.title })).toBeInTheDocument();
+  expect(screen.queryByText(t('editorial.inbox.loadFailed'))).not.toBeInTheDocument();
 });
 
 // The German texts themselves, not only their keys: a key that resolved to the wrong text would pass the t() queries.

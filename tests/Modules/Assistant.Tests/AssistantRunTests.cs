@@ -19,7 +19,7 @@ public sealed class AssistantRunTests
     {
         var run = new AssistantRun();
 
-        run.StartAgentRun(Option<Guid>.Some(Guid.Empty));
+        run.StartAgentRun(Guid.Empty);
 
         run.Allows(Guid.Empty).ShouldBeFalse("the empty Guid names no pharmacy, so a run started with it selects none");
         run.Allows(Guid.CreateVersion7()).ShouldBeFalse("a run that selected no pharmacy allows none");

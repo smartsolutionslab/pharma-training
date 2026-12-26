@@ -9,4 +9,4 @@ public sealed record AnswerQuestion(
     PersonId Learner,
     QuestionVersionId Question,
     IReadOnlyList<AnswerOptionId> Chosen)
-    : ICommand<Result<Unit, ApiError>>;
+    : ICommand<Result<Unit>>;

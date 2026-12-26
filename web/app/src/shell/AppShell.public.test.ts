@@ -154,6 +154,7 @@ test('a signed-in user whose first navigation fails sees the shell', async () =>
     signinCallback: vi.fn<AuthClient['signinCallback']>(() => Promise.resolve(developer)),
     signinRedirect: vi.fn<AuthClient['signinRedirect']>(() => Promise.resolve()),
     signoutRedirect: vi.fn<AuthClient['signoutRedirect']>(() => Promise.resolve()),
+    signinSilent: vi.fn<AuthClient['signinSilent']>(() => Promise.resolve(null)),
     events: {
       addUserLoaded: vi.fn(),
       addUserUnloaded: vi.fn(),

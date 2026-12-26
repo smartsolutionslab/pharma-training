@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.Persistence;
@@ -14,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// historical rows, not a change of a course version. The approver and the returner are planted by hand on versions the
 /// API made, a fresh id each, never a shared local user.
 /// </summary>
+[Trait("Module", "Editorial")]
 public class ReviewerNamesTests(AspireFixture aspire)
 {
     [Fact]
@@ -108,7 +108,7 @@ public class ReviewerNamesTests(AspireFixture aspire)
         CancellationToken cancellationToken)
     {
         var options = new DbContextOptionsBuilder<EditorialDbContext>().UseNpgsql(connectionString).Options;
-        await using var context = new EditorialDbContext(options, NoServices.Instance);
+        await using var context = new EditorialDbContext(options, NoReactions.Dependencies());
         await new ReviewerNames(context).ForgetAsync(PersonId.From(person), cancellationToken);
     }
 }

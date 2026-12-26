@@ -1,5 +1,4 @@
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
@@ -8,12 +7,12 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// A role is checked in one place: the policy a module's <c>IModulePolicies</c> registers with <c>RequireRole</c>.
 /// Handlers, endpoints and services name the policy instead, so who may do what stays readable in one file per module
 /// and an endpoint cannot quietly decide for itself. Sources under <c>src/</c> are parsed, not grepped: a comment or a
-/// string that spells a role check is prose. <c>src/Host/KeycloakRoleClaims.cs</c>, which puts the token's roles into
+/// string that spells a role check is prose. <c>src/Host/Shared/KeycloakRoleClaims.cs</c>, which puts the token's roles into
 /// <c>ClaimTypes.Role</c> in the first place, is the one exception.
 /// </summary>
 public sealed class OnlyModulePoliciesCheckRoles : IArchitectureRule
 {
-    private const string RoleMapping = "src/Host/KeycloakRoleClaims.cs";
+    private const string RoleMapping = "src/Host/Shared/KeycloakRoleClaims.cs";
 
     private const string Registration = "IModulePolicies";
 
@@ -23,17 +22,11 @@ public sealed class OnlyModulePoliciesCheckRoles : IArchitectureRule
     {
         Ensure.That(model).IsNotNull();
 
-        var root = RepositoryRoot();
         List<string> violations = [];
-        foreach (var path in Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories)
-            .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
-            .Where(path => !path.Contains(
-                "/bin/",
-                StringComparison.Ordinal) && !path.Contains("/obj/", StringComparison.Ordinal))
-            .Where(path => path != RoleMapping)
-            .Order(StringComparer.Ordinal))
+        foreach (var tree in Sources.All.Where(tree => IsChecked(tree.FilePath)))
         {
-            var source = CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(root, path))).GetRoot();
+            var path = tree.FilePath;
+            var source = tree.GetRoot();
             foreach (var (line, check) in RoleChecks(source))
             {
                 violations.Add($"{path}:{line}: checks a role ({check}) outside a module's IModulePolicies. Register a policy <module>.<permission> that requires the role there, and name it with RequireAuthorization(...).");
@@ -42,6 +35,9 @@ public sealed class OnlyModulePoliciesCheckRoles : IArchitectureRule
 
         return violations;
     }
+
+    private static bool IsChecked(string path) =>
+        path.StartsWith("src/", StringComparison.Ordinal) && path != RoleMapping;
 
     private static IEnumerable<(int Line, string Check)> RoleChecks(SyntaxNode source)
     {
@@ -92,16 +88,4 @@ public sealed class OnlyModulePoliciesCheckRoles : IArchitectureRule
             QualifiedNameSyntax qualified => qualified.Right.Identifier.ValueText,
             _ => null,
         };
-
-    /// <summary>The project root: the directory above the test output that holds build.proj.</summary>
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory.");
-    }
 }

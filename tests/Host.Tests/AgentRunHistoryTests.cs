@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.Agents.AI;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging.Abstractions;
 using OpenAI;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
@@ -105,40 +106,37 @@ public class AgentRunHistoryTests
         CancellationToken cancellationToken)
     {
         using var http = new HttpClient(wire, disposeHandler: false);
-        using var model = new OpenAIClient(
-            new ApiKeyCredential("not-a-key"),
-            new OpenAIClientOptions
-            {
-                Endpoint = new Uri("http://model.test/openai/v1/"),
-                Transport = new HttpClientPipelineTransport(http),
-                RetryPolicy = new ClientRetryPolicy(0),
-            })
+        var openAIClientOptions = new OpenAIClientOptions
+        {
+            Endpoint = new Uri("http://model.test/openai/v1/"),
+            Transport = new HttpClientPipelineTransport(http),
+            RetryPolicy = new ClientRetryPolicy(0),
+        };
+        using var model = new OpenAIClient(new ApiKeyCredential("not-a-key"), openAIClientOptions)
             .GetChatClient("gpt-5-mini")
             .AsIChatClient();
         var agent = model.AsAIAgent(instructions: "You help with the words of a text.", name: "assistant");
 
-        var conversations = AgentConversations.From([new AgentConversation(
-            "assistant",
-            typeof(IAgentConversation),
-            (messages, state) =>
-            {
-                var query = Substitute.For<IAgentConversation>();
-                query.Messages.Returns(messages);
-                query.State.Returns(state);
-                return query;
-            })]);
+        IReadOnlyList<AgentConversation> registered =
+        [
+            new AgentConversation(
+                "assistant",
+                typeof(IAgentConversation),
+                (messages, state) => { var query = Substitute.For<IAgentConversation>(); query.Messages.Returns(messages); query.State.Returns(state); return query; }),
+        ];
+        var conversations = AgentConversations.From(registered);
         var dispatcher = Substitute.For<IDispatcher>();
         dispatcher
             .QueryAsync(
-                Arg.Any<IQuery<Result<IAsyncEnumerable<ChatResponseUpdate>, ApiError>>>(),
+                Arg.Any<IQuery<Result<IAsyncEnumerable<ChatResponseUpdate>>>>(),
                 Arg.Any<CancellationToken>())
             .Returns(call =>
             {
-                var query = (IAgentConversation)call.Arg<IQuery<Result<IAsyncEnumerable<ChatResponseUpdate>, ApiError>>>();
+                var query = (IAgentConversation)call.Arg<IQuery<Result<IAsyncEnumerable<ChatResponseUpdate>>>>();
                 var updates = agent.RunStreamingAsync(
                     query.Messages,
                     cancellationToken: cancellationToken).AsChatResponseUpdatesAsync();
-                return Result<IAsyncEnumerable<ChatResponseUpdate>, ApiError>.Success(updates);
+                return new Result<IAsyncEnumerable<ChatResponseUpdate>>(updates);
             });
 
         var context = new DefaultHttpContext();
@@ -151,6 +149,7 @@ public class AgentRunHistoryTests
             context.Request,
             conversations,
             dispatcher,
+            NullLoggerFactory.Instance,
             cancellationToken);
         await result.ExecuteAsync(context);
 

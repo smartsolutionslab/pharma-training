@@ -9,6 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// container through the claim check (#547), and is stored in its own tables with its questions, options and correctness,
 /// once, however often it arrives.
 /// </summary>
+[Trait("Module", "Assessment")]
 public class AssessmentTestDefinitionCopiesTests(AspireFixture aspire)
 {
     [Fact]
@@ -93,12 +94,13 @@ public class AssessmentTestDefinitionCopiesTests(AspireFixture aspire)
         List<QuestionRow> rows = [];
         while (await reader.ReadAsync(cancellationToken))
         {
-            rows.Add(new QuestionRow(
+            var questionRow = new QuestionRow(
                 reader.GetGuid(0),
                 reader.GetInt32(1),
                 reader.GetGuid(2),
                 reader.GetString(3),
-                reader.GetString(4)));
+                reader.GetString(4));
+            rows.Add(questionRow);
         }
 
         return rows;
@@ -123,12 +125,13 @@ public class AssessmentTestDefinitionCopiesTests(AspireFixture aspire)
         List<OptionRow> rows = [];
         while (await reader.ReadAsync(cancellationToken))
         {
-            rows.Add(new OptionRow(
+            var optionRow = new OptionRow(
                 reader.GetGuid(0),
                 reader.GetGuid(1),
                 reader.GetInt32(2),
                 reader.GetString(3),
-                reader.GetBoolean(4)));
+                reader.GetBoolean(4));
+            rows.Add(optionRow);
         }
 
         return rows;

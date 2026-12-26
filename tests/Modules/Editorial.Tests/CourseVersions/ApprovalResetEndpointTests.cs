@@ -133,8 +133,8 @@ public class ApprovalResetEndpointTests
     private static IDispatcher Dispatcher()
     {
         var dispatcher = Substitute.For<IDispatcher>();
-        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>())
-            .Returns(Result<Unit, ApiError>.Success(Unit.Value));
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit>>>(), Arg.Any<CancellationToken>())
+            .Returns((Result<Unit>)Unit.Value);
         return dispatcher;
     }
 

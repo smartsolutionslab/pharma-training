@@ -10,7 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 /// through <see cref="IDispatcher"/>; the query's handler runs the agent. Implement
 /// <see cref="IAgentConversation{TSelf}"/>, which names the agent.
 /// </summary>
-public interface IAgentConversation : IQuery<Result<IAsyncEnumerable<ChatResponseUpdate>, ApiError>>
+public interface IAgentConversation : IQuery<Result<IAsyncEnumerable<ChatResponseUpdate>>>
 {
     /// <summary>The conversation so far, as the browser sent it, without its system or developer messages.</summary>
     IReadOnlyList<ChatMessage> Messages { get; }

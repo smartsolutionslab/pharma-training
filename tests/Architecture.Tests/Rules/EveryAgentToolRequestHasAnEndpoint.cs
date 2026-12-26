@@ -1,12 +1,8 @@
 using System.Reflection;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 
 namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 
@@ -39,9 +35,7 @@ public sealed class EveryAgentToolRequestHasAnEndpoint : IArchitectureRule
         var sent = ServiceHostEntryPoints.All
             .SelectMany(entryPoint => Sent(
                 entryPoint,
-                Environments.Development).Concat(Sent(
-                entryPoint,
-                Environments.Production)))
+                Environments.Development).Concat(Sent(entryPoint, Environments.Production)))
             .ToHashSet();
         return [.. requests
             .Where(request => !sent.Contains((ServiceHost(request), request)))
@@ -53,11 +47,9 @@ public sealed class EveryAgentToolRequestHasAnEndpoint : IArchitectureRule
         Type entryPoint,
         string environment)
     {
-        using var host = (IMappedHost)Activator.CreateInstance(
-            typeof(MappedHost<>).MakeGenericType(entryPoint),
-            environment)!;
+        var services = MappedHosts.Of(entryPoint, environment);
         var service = "src/Services/" + entryPoint.Assembly.GetName().Name!.Split('.')[^2] + "/Host";
-        return [.. host.Services.GetRequiredService<EndpointDataSource>().Endpoints
+        return [.. services.GetRequiredService<EndpointDataSource>().Endpoints
             .SelectMany(endpoint => endpoint.Metadata.GetOrderedMetadata<SendsRequest>())
             .Select(sends => (service, sends.Request))];
     }
@@ -70,31 +62,5 @@ public sealed class EveryAgentToolRequestHasAnEndpoint : IArchitectureRule
             ModulePrefix,
             StringComparison.Ordinal) ? assembly[ModulePrefix.Length..].Split('.')[0] : assembly;
         return $"src/Services/{module}/Host";
-    }
-
-    private interface IMappedHost : IDisposable
-    {
-        IServiceProvider Services { get; }
-    }
-
-    /// <summary>
-    /// The host with every endpoint mapped but nothing started: no hosted service runs, so the configuration Aspire
-    /// would provide only has to be present, never reachable.
-    /// </summary>
-    private sealed class MappedHost<TEntryPoint>(string environment) : WebApplicationFactory<TEntryPoint>, IMappedHost
-        where TEntryPoint : class
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.UseEnvironment(environment);
-            builder.UseSetting("ConnectionStrings:database", "Host=localhost;Database=unused");
-            builder.UseSetting("ConnectionStrings:messaging", ServiceBusEmulator.ConnectionString());
-            builder.UseSetting("Messaging:Subscription", "unused");
-            builder.UseSetting("Authentication:Authority", "http://localhost/realms/unused");
-            builder.UseSetting("ConnectionStrings:mail", "smtp://localhost");
-            builder.UseSetting("Mail:From", "noreply@example.com");
-            builder.UseSetting("Frontend:BaseUrl", "https://app.example");
-            builder.ConfigureServices(services => services.RemoveAll<IHostedService>());
-        }
     }
 }

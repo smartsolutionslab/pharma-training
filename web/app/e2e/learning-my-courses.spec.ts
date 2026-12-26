@@ -16,6 +16,7 @@ import {
   signInTo,
 } from './compliance';
 import { setDueDate } from './complianceDatabase';
+import { coursePlayerAddress } from './coursePlayer';
 
 // My courses (#38) against the AppHost, with no route mocked. Through the host's API, the editor publishes courses,
 // the developer registers a pharmacy of which they are the only member and assigns the courses to themself there; on
@@ -116,7 +117,7 @@ test('the developer reads their courses by due date, each starting at its versio
   await itemOf(page, sooner.title)
     .getByRole('link', { name: `Starten: ${sooner.title}` })
     .click();
-  await expect(page).toHaveURL(new RegExp(`/learning/courses/${soonerVersion}$`));
+  await expect(page).toHaveURL(coursePlayerAddress(soonerVersion));
 });
 
 test('a course whose session is running reads Continue', async ({ page }) => {

@@ -23,13 +23,14 @@ public sealed class CourseVersionRetiredV1Consumer(
         Ensure.That(message.CourseId).IsNotEmpty();
         Ensure.That(message.CourseVersionId).IsNotEmpty();
 
-        if (await versions.IsRetiredAsync(CourseVersionId.From(message.CourseVersionId), cancellationToken)) return;
+        if (await versions.IsRetiredAsync(message.ToCourseVersionId(), cancellationToken)) return;
 
-        versions.Add(new CourseVersionRetirement
+        var courseVersionRetirement = new CourseVersionRetirement
         {
             CourseVersionId = message.CourseVersionId,
             CourseId = message.CourseId,
-        });
+        };
+        versions.Add(courseVersionRetirement);
         await unitOfWork.CommitAsync(cancellationToken);
     }
 }

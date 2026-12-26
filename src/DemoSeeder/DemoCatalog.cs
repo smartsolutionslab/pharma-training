@@ -48,12 +48,17 @@ internal static class DemoCatalog
 
     private static DemoQuestion Question(
         JsonNode node,
-        string course) => new(
-        Required(node, "text", course),
+        string course)
+    {
+        var text = Required(node, "text", course);
+        IReadOnlyList<DemoOption> options =
         [
             new DemoOption(Required(node, "correct", course), true),
             .. Json.Items(node, "wrong").Select(wrong => new DemoOption(wrong.GetValue<string>(), false)),
-        ]);
+        ];
+
+        return new(text, options);
+    }
 
     private static string Required(
         JsonNode node,

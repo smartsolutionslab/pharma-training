@@ -25,8 +25,8 @@ public class FourEyesPublishTests
 
         var published = version.Publish(Approver, ReviewPolicy.FourEyes, Now);
 
-        published.IsFailure.ShouldBeTrue("an editor who approved one of the version's questions published it under four eyes");
-        CourseVersionFailures.From(published.Error).Code.ShouldBe(PublisherApprovedQuestions);
+        (published is CourseVersionWorkflowError).ShouldBeTrue("an editor who approved one of the version's questions published it under four eyes");
+        CourseVersionFailures.From(published.ShouldBeRefused()).Code.ShouldBe(PublisherApprovedQuestions);
         version.Status.ShouldBe(CourseVersionStatus.InReview);
         version.PublishedBy.ShouldBeNull();
         version.DomainEvents.OfType<CourseVersionPublished>().ShouldBeEmpty();
@@ -39,7 +39,7 @@ public class FourEyesPublishTests
 
         var published = version.Publish(Author, ReviewPolicy.FourEyes, Now);
 
-        published.Error.Value.ShouldBeOfType<FourEyesRequired>();
+        published.ShouldBeRefused().Value.ShouldBeOfType<FourEyesRequired>();
         version.Status.ShouldBe(CourseVersionStatus.InReview);
     }
 
@@ -51,7 +51,7 @@ public class FourEyesPublishTests
 
         var published = version.Publish(Author, ReviewPolicy.FourEyes, Now);
 
-        published.Error.Value.ShouldBeOfType<FourEyesRequired>().Code.ShouldBe(FourEyes);
+        published.ShouldBeRefused().Value.ShouldBeOfType<FourEyesRequired>().Code.ShouldBe(FourEyes);
         version.Status.ShouldBe(CourseVersionStatus.InReview);
     }
 
@@ -62,7 +62,7 @@ public class FourEyesPublishTests
 
         var published = version.Publish(Reviewer, ReviewPolicy.FourEyes, Now);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Published);
         version.PublishedBy.ShouldBe(Reviewer);
     }
@@ -74,7 +74,7 @@ public class FourEyesPublishTests
 
         var published = version.Publish(Approver, ReviewPolicy.SingleEditor, Now);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Published);
         version.PublishedBy.ShouldBe(Approver);
     }
@@ -89,7 +89,7 @@ public class FourEyesPublishTests
 
         var published = version.Publish(Reviewer, ReviewPolicy.FourEyes, Now);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Published);
     }
 }

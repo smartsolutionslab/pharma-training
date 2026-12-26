@@ -21,7 +21,7 @@ public sealed partial class WebBuildRunsOnTheNodeItShips : IArchitectureRule
     {
         Ensure.That(model).IsNotNull();
 
-        var root = RepositoryRoot();
+        var root = Repository.Root;
         var dockerfile = Path.Combine(root, Dockerfile);
         var workflows = Path.Combine(root, ".github", "workflows");
         if (!File.Exists(dockerfile) || !Directory.Exists(workflows)) return [];
@@ -169,18 +169,6 @@ public sealed partial class WebBuildRunsOnTheNodeItShips : IArchitectureRule
     private static string? Scalar(
         YamlNode? node,
         string key) => Value(node, key) is YamlScalarNode { Value: { } value } ? value : null;
-
-    /// <summary>The project root: the directory above the test output that holds build.proj.</summary>
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory.");
-    }
 
     [GeneratedRegex(@"^FROM\s+(?:--platform=\S+\s+)?node:(?<major>\d+)", RegexOptions.Multiline)]
     private static partial Regex NodeImage();

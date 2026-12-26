@@ -13,7 +13,7 @@ public interface ICourseVersionStore
         CancellationToken cancellationToken);
 
     /// <summary>The version stored with that number for the course, whatever its id; none while there is none.</summary>
-    Task<Option<CourseVersionId>> FindByNumberAsync(
+    Task<CourseVersionId?> FindByNumberAsync(
         CourseId course,
         VersionNumber number,
         CancellationToken cancellationToken);
@@ -27,7 +27,7 @@ public interface ICourseVersionStore
     void Add(CourseVersionRetirement retirement);
 
     /// <summary>The course from the versions and retirements stored for it, for a read; none while no version has arrived.</summary>
-    Task<Option<PublishedCourse>> FindCourseAsync(
+    Task<PublishedCourse?> FindCourseAsync(
         CourseId course,
         CancellationToken cancellationToken);
 

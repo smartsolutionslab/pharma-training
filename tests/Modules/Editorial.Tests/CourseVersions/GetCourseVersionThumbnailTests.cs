@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.GetCourseVersion;
@@ -29,19 +30,20 @@ public class GetCourseVersionThumbnailTests
     {
         var version = Draft();
         var thumbnail = CourseVersionThumbnailTests.ThumbnailOf(version, extension);
-        version.SetThumbnail(thumbnail).IsSuccess.ShouldBeTrue();
+        (version.SetThumbnail(thumbnail) is Unit).ShouldBeTrue();
         store.Stored.Add(version);
 
-        var read = await new GetCourseVersionHandler(store, urls).HandleAsync(
+        var handler = new GetCourseVersionHandler(store, urls, NullLogger<GetCourseVersionHandler>.Instance);
+        var read = await handler.HandleAsync(
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        read.IsSuccess.ShouldBeTrue(read.IsFailure ? read.Error.Code : string.Empty);
+        read.ShouldSucceed();
         var lifetime = BlobUrlLifetime.From(BlobUrlLifetime.Maximum);
         var name = BlobName.From(thumbnail.Value);
         urls.Reads.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment(contentType))]);
         urls.Uploads.ShouldBeEmpty();
-        read.Value.ThumbnailUrl.ShouldBe(urls.UrlFor(name, lifetime, "r").Url);
+        read.ShouldSucceed().ThumbnailUrl.ShouldBe(urls.UrlFor(name, lifetime, "r").Url);
     }
 
     [Fact]
@@ -50,23 +52,25 @@ public class GetCourseVersionThumbnailTests
         var version = Draft();
         store.Stored.Add(version);
 
-        var read = await new GetCourseVersionHandler(store, urls).HandleAsync(
+        var handler = new GetCourseVersionHandler(store, urls, NullLogger<GetCourseVersionHandler>.Instance);
+        var read = await handler.HandleAsync(
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        read.IsSuccess.ShouldBeTrue(read.IsFailure ? read.Error.Code : string.Empty);
-        read.Value.ThumbnailUrl.ShouldBeNull();
+        read.ShouldSucceed();
+        read.ShouldSucceed().ThumbnailUrl.ShouldBeNull();
         urls.Reads.ShouldBeEmpty();
     }
 
     [Fact]
     public async Task An_unknown_version_signs_nothing()
     {
-        var read = await new GetCourseVersionHandler(store, urls).HandleAsync(
+        var handler = new GetCourseVersionHandler(store, urls, NullLogger<GetCourseVersionHandler>.Instance);
+        var read = await handler.HandleAsync(
             new GetCourseVersion(Guid.CreateVersion7()),
             TestContext.Current.CancellationToken);
 
-        read.IsFailure.ShouldBeTrue();
+        (read is ApiError).ShouldBeTrue();
         urls.Reads.ShouldBeEmpty();
     }
 }

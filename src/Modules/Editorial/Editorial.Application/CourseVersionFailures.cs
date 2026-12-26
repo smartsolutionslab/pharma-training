@@ -26,7 +26,7 @@ public static class CourseVersionFailures
 
     public static ApiError InvalidQuestionType() => new InvalidQuestionType();
 
-    public static ApiError InvalidAnswerOptions() => new InvalidAnswerOptions();
+    public static ApiError InvalidAnswers() => new InvalidAnswers();
 
     public static ApiError InvalidAnswerText() => new InvalidAnswerText();
 
@@ -125,7 +125,7 @@ public static class CourseVersionFailures
         QuestionNotApproved refusal => ApiError.From(refusal, HttpStatusCode.Conflict),
         FourEyesRequired refusal => ApiError.From(refusal, HttpStatusCode.Forbidden),
         PublisherApprovedQuestions refusal => ApiError.From(refusal, HttpStatusCode.Forbidden),
-        TooFewOptions refusal => ApiError.From(refusal, HttpStatusCode.UnprocessableEntity),
+        TooFewAnswers refusal => ApiError.From(refusal, HttpStatusCode.UnprocessableEntity),
         SingleChoiceNeedsOneCorrect refusal => ApiError.From(refusal, HttpStatusCode.UnprocessableEntity),
         MultipleChoiceNeedsACorrect refusal => ApiError.From(refusal, HttpStatusCode.UnprocessableEntity),
     };
@@ -145,7 +145,7 @@ public static class CourseVersionFailures
     public static ApiError From(DomainError error) => error switch
     {
         ChapterNotFound or QuestionNotFound => ApiError.From(error, HttpStatusCode.NotFound),
-        TooFewOptions or SingleChoiceNeedsOneCorrect or MultipleChoiceNeedsACorrect => ApiError.From(
+        TooFewAnswers or SingleChoiceNeedsOneCorrect or MultipleChoiceNeedsACorrect => ApiError.From(
             error,
             HttpStatusCode.UnprocessableEntity),
         TooFewQuestions => ApiError.From(error, HttpStatusCode.BadRequest),

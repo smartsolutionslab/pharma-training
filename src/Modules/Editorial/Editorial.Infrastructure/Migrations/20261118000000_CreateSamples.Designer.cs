@@ -21,7 +21,7 @@ partial class _20261118000000_CreateSamples
 #pragma warning disable 612, 618
         modelBuilder
             .HasDefaultSchema("editorial")
-            .HasAnnotation("ProductVersion", "11.0.0-rc.3.26522.148")
+            .HasAnnotation("ProductVersion", "11.0.0")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);

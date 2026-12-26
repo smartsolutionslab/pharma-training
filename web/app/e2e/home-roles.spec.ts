@@ -9,6 +9,7 @@ import {
   registerPharmacy,
   signInTo,
 } from './compliance';
+import { coursePlayerAddress } from './coursePlayer';
 
 // The start page by role (#614) against the AppHost, with no route mocked. Through the host's API, the editor
 // publishes a course and the developer registers a pharmacy of which they are the only member and the manager, and
@@ -45,5 +46,5 @@ test('the developer finds their open course and their team in figures on the sta
   await expect(page.getByRole('region', { name: 'In der Redaktion' })).toHaveCount(0);
 
   await course.getByRole('link', { name: title }).click();
-  await expect(page).toHaveURL(/\/learning\/courses\/[0-9a-f-]+$/);
+  await expect(page).toHaveURL(coursePlayerAddress());
 });

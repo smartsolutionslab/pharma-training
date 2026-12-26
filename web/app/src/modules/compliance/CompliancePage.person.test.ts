@@ -6,8 +6,10 @@ import {
   type Fetch,
   answering,
   emergency,
+  erased,
   hygiene,
   matrixHost,
+  matrixOf,
   type MatrixHost,
   matrixPath,
   minePath,
@@ -203,4 +205,16 @@ test('the sheet speaks English once switched', async () => {
   expect(overdue).toHaveTextContent('Overdue');
   expect(definitionOf(overdue, 'Due')).toBe('22/11/2026');
   expect(definitionOf(overdue, 'Last completed')).toBe('Never');
+});
+
+test('an erased person’s sheet is titled in the app’s own words, and gives the focus back to them', async () => {
+  host.matrix = async () => Response.json(matrixOf([erased]));
+  await renderMatrixPage();
+
+  const { user, button, dialog } = await open('Gelöschte Person');
+
+  expect(dialog).toHaveAccessibleName('Gelöschte Person');
+  expect(sectionOf(dialog, hygiene.title)).toHaveTextContent('Überfällig');
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(button).toHaveFocus());
 });

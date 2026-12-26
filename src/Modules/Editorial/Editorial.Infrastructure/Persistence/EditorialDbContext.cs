@@ -7,8 +7,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.Pers
 
 public sealed class EditorialDbContext(
     DbContextOptions<EditorialDbContext> options,
-    IServiceProvider services)
-    : ModuleDbContext(options, services, Schema)
+    ModuleDbContextDependencies dependencies)
+    : ModuleDbContext(
+        options,
+        dependencies,
+        Schema)
 {
     /// <summary>The module's tables and its migrations history live in this schema.</summary>
     public const string Schema = "editorial";

@@ -76,9 +76,14 @@ public class ErasedMembershipConsumersTests
         await purge.DidNotReceiveWithAnyArgs().PurgeAsync(default, default!, TestContext.Current.CancellationToken);
     }
 
-    private void Tombstone() => copies.ErasedPersons.Add(new ErasedPersonCopy
+    private void Tombstone()
     {
-        PersonId = person,
-        ErasedAt = new DateTimeOffset(2027, 2, 1, 9, 0, 0, TimeSpan.Zero)
-    });
+        var erasedPersonCopy = new ErasedPersonCopy
+        {
+            PersonId = person,
+            ErasedAt = new DateTimeOffset(2027, 2, 1, 9, 0, 0, TimeSpan.Zero)
+        };
+
+        copies.ErasedPersons.Add(erasedPersonCopy);
+    }
 }

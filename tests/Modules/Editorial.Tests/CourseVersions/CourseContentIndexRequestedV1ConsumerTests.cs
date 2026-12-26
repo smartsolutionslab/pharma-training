@@ -31,10 +31,10 @@ public class CourseContentIndexRequestedV1ConsumerTests
 
         await HandleAsync(published.Course);
 
-        var replaced = index.Replacements.ShouldHaveSingleItem();
-        replaced.Course.ShouldBe(published.Course);
-        replaced.Passages.ShouldNotBeEmpty();
-        replaced.Passages.ShouldBe(CourseContentPassages.Of(published));
+        var (course, passages) = index.Replacements.ShouldHaveSingleItem();
+        course.ShouldBe(published.Course);
+        passages.ShouldNotBeEmpty();
+        passages.ShouldBe(CourseContentPassages.Of(published));
     }
 
     /// <summary>
@@ -61,13 +61,13 @@ public class CourseContentIndexRequestedV1ConsumerTests
 
         await HandleAsync(published.Course);
 
-        var replaced = index.Replacements.ShouldHaveSingleItem();
-        replaced.Course.ShouldBe(published.Course);
-        replaced.Passages.ShouldNotBeEmpty();
-        replaced.Passages.ShouldAllBe(
+        var (course, passages) = index.Replacements.ShouldHaveSingleItem();
+        course.ShouldBe(published.Course);
+        passages.ShouldNotBeEmpty();
+        passages.ShouldAllBe(
             passage => passage.Key.StartsWith(textChapter, StringComparison.Ordinal),
             "only the text chapter gives passages");
-        replaced.Passages.ShouldAllBe(
+        passages.ShouldAllBe(
             passage => !passage.Text.Contains(extracted, StringComparison.Ordinal),
             "a PDF's extracted text is never indexed");
     }
@@ -76,15 +76,15 @@ public class CourseContentIndexRequestedV1ConsumerTests
     public async Task A_request_for_a_course_with_no_published_version_replaces_its_passages_with_none()
     {
         var retired = Published("Hygiene 2027");
-        retired.Retire(Author, Now).IsSuccess.ShouldBeTrue();
+        (retired.Retire(Author, Now) is Unit).ShouldBeTrue();
         store.Stored.Add(retired);
         store.Stored.Add(InReview("Lagerung 2027"));
 
         await HandleAsync(retired.Course);
 
-        var replaced = index.Replacements.ShouldHaveSingleItem();
-        replaced.Course.ShouldBe(retired.Course);
-        replaced.Passages.ShouldBeEmpty();
+        var (course, passages) = index.Replacements.ShouldHaveSingleItem();
+        course.ShouldBe(retired.Course);
+        passages.ShouldBeEmpty();
     }
 
     [Fact]
@@ -96,8 +96,8 @@ public class CourseContentIndexRequestedV1ConsumerTests
         store.Stored.Add(successor);
         index.WhileReplacing = () =>
         {
-            published.Retire(Author, Now).IsSuccess.ShouldBeTrue();
-            successor.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
+            (published.Retire(Author, Now) is Unit).ShouldBeTrue();
+            (successor.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
         };
 
         var thrown = await Should.ThrowAsync<InvalidOperationException>(() => HandleAsync(published.Course));

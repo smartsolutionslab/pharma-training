@@ -2,14 +2,14 @@
 import { useForm } from 'vee-validate';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useQueryClient } from '@tanstack/vue-query';
-import { getGetOrganisationPharmaciesMineQueryKey, type MyPharmacyDto } from '@/api/generated';
+import type { MyPharmacyDto } from '@/api/generated';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toTypedSchema } from '@/forms/toTypedSchema';
 import { i18n, type MessageKey, t as translate } from '@/i18n';
 import { type ErrorMessage, messageText } from '@/i18n/errorText';
 import { notify } from '@/lib/notify';
+import { useReadMembershipsAgain } from '@/shell/useReadMembershipsAgain';
 import { retentionRefusal } from './retentionErrors';
 import { type RetentionPeriod, retentionSchema, retentionYears } from './retentionSchema';
 import { useRetentionPeriod } from './useRetentionPeriod';
@@ -33,7 +33,7 @@ const noteId = 'retention-note';
 const errorId = `${field}-error`;
 
 const { t, n } = useI18n();
-const queryClient = useQueryClient();
+const readMembershipsAgain = useReadMembershipsAgain();
 const { period, save, isSaving } = useRetentionPeriod(() => pharmacy.id);
 
 /** The period as the host last answered it for this pharmacy; undefined while it is not known or was refused. */
@@ -137,7 +137,7 @@ function refuse(error: unknown) {
   notify.failure(messageText(refusal.message));
   if (refusal.pharmacyGone) {
     // The membership is gone: the switcher and the audience catch up with the memberships read again.
-    void queryClient.invalidateQueries({ queryKey: getGetOrganisationPharmaciesMineQueryKey() });
+    void readMembershipsAgain();
   }
 }
 

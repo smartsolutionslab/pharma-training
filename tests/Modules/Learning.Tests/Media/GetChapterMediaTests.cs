@@ -34,13 +34,13 @@ public class GetChapterMediaTests
     {
         memberships.Hold(MembershipCopyRows.Started(learner));
         stored.FindAsync(Arg.Any<BlobName>(), Arg.Any<CancellationToken>())
-            .Returns(call => Option<StoredBlob>.Some(new StoredBlob(
+            .Returns(call => new StoredBlob(
                 call.Arg<BlobName>(),
                 "application/octet-stream",
                 1024,
                 true,
                 "\"0x8DC\"",
-                IsCopy: true)));
+                IsCopy: true));
         urls.CreateReadUrlAsync(
             Arg.Any<BlobName>(),
             Arg.Any<BlobUrlLifetime>(),
@@ -62,11 +62,12 @@ public class GetChapterMediaTests
             TestContext.Current.CancellationToken);
 
         var expected = UrlFor(name);
-        media.Value.ShouldBe(new LearningMediaUrlDto(
+        var expectedLearningMediaUrlDto = new LearningMediaUrlDto(
             expected.Url,
             expected.ExpiresAt,
             "application/pdf",
-            LearningChapterKind.Pdf));
+            LearningChapterKind.Pdf);
+        media.Value.ShouldBe(expectedLearningMediaUrlDto);
         await stored.Received(1).FindAsync(name, Arg.Any<CancellationToken>());
         await urls.Received(1).CreateReadUrlAsync(
             name,
@@ -87,9 +88,9 @@ public class GetChapterMediaTests
             new GetChapterMedia(chapter, learner.Value),
             TestContext.Current.CancellationToken);
 
-        media.Value.ContentType.ShouldBe("video/mp4");
-        media.Value.Kind.ShouldBe(LearningChapterKind.Video);
-        media.Value.Url.ShouldBe(UrlFor(name).Url);
+        media.Value.ShouldBeOfType<LearningMediaUrlDto>().ContentType.ShouldBe("video/mp4");
+        media.Value.ShouldBeOfType<LearningMediaUrlDto>().Kind.ShouldBe(LearningChapterKind.Video);
+        media.Value.ShouldBeOfType<LearningMediaUrlDto>().Url.ShouldBe(UrlFor(name).Url);
         await urls.Received(1).CreateReadUrlAsync(
             name,
             BlobUrlLifetime.From(BlobUrlLifetime.Maximum),
@@ -107,8 +108,8 @@ public class GetChapterMediaTests
             new GetChapterMedia(chapter, learner.Value),
             TestContext.Current.CancellationToken);
 
-        media.Error.Code.ShouldBe("learning.no-session-on-version");
-        media.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        media.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.no-session-on-version");
+        media.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Forbidden);
         ShouldHaveSignedNothing();
     }
 
@@ -129,14 +130,14 @@ public class GetChapterMediaTests
             [],
             now);
         finished.Finish(now);
-        await sessions.SaveAsync(finished, TestContext.Current.CancellationToken);
+        await sessions.StoreAsync(finished);
 
         var media = await Handler().HandleAsync(
             new GetChapterMedia(chapter, learner.Value),
             TestContext.Current.CancellationToken);
 
-        media.IsSuccess.ShouldBeTrue(media.IsFailure ? media.Error.Code : string.Empty);
-        media.Value.Kind.ShouldBe(LearningChapterKind.Pdf);
+        (media is LearningMediaUrlDto).ShouldBeTrue(media is ApiError failure ? failure.Code : string.Empty);
+        media.Value.ShouldBeOfType<LearningMediaUrlDto>().Kind.ShouldBe(LearningChapterKind.Pdf);
     }
 
     [Fact]
@@ -152,8 +153,8 @@ public class GetChapterMediaTests
             new GetChapterMedia(chapter, learner.Value),
             TestContext.Current.CancellationToken);
 
-        media.Error.Code.ShouldBe("learning.no-session-on-version");
-        media.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        media.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.no-session-on-version");
+        media.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Forbidden);
         ShouldHaveSignedNothing();
     }
 
@@ -173,7 +174,7 @@ public class GetChapterMediaTests
             new GetChapterMedia(chapter, learner.Value),
             TestContext.Current.CancellationToken);
 
-        media.Value.Url.ShouldBe(UrlFor(name).Url);
+        media.Value.ShouldBeOfType<LearningMediaUrlDto>().Url.ShouldBe(UrlFor(name).Url);
         await urls.Received(1).CreateReadUrlAsync(
             name,
             Arg.Any<BlobUrlLifetime>(),
@@ -194,8 +195,8 @@ public class GetChapterMediaTests
             new GetChapterMedia(chapter, learner.Value),
             TestContext.Current.CancellationToken);
 
-        media.Error.Code.ShouldBe("learning.chapter-not-found");
-        media.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        media.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.chapter-not-found");
+        media.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.NotFound);
         ShouldHaveSignedNothing();
     }
 
@@ -210,8 +211,8 @@ public class GetChapterMediaTests
             new GetChapterMedia(chapter, learner.Value),
             TestContext.Current.CancellationToken);
 
-        media.Error.Code.ShouldBe("learning.chapter-has-no-media");
-        media.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        media.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.chapter-has-no-media");
+        media.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.NotFound);
         ShouldHaveSignedNothing();
     }
 
@@ -226,8 +227,8 @@ public class GetChapterMediaTests
             new GetChapterMedia(chapter, learner.Value),
             TestContext.Current.CancellationToken);
 
-        media.Error.Code.ShouldBe("learning.no-session-on-version");
-        media.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        media.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.no-session-on-version");
+        media.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -236,14 +237,14 @@ public class GetChapterMediaTests
         var chapter = Guid.CreateVersion7();
         var version = Hold(1, (chapter, ChapterKind.Pdf));
         await StartAsync(version);
-        stored.FindAsync(Arg.Any<BlobName>(), Arg.Any<CancellationToken>()).Returns(Option<StoredBlob>.None);
+        stored.FindAsync(Arg.Any<BlobName>(), Arg.Any<CancellationToken>()).Returns((StoredBlob?)null);
 
         var media = await Handler().HandleAsync(
             new GetChapterMedia(chapter, learner.Value),
             TestContext.Current.CancellationToken);
 
-        media.Error.Code.ShouldBe("learning.media-not-ready");
-        media.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        media.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.media-not-ready");
+        media.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Conflict);
         await stored.Received(1).FindAsync(
             BlobName.From($"course-versions/{version.Id:D}/chapters/{chapter:D}.pdf"),
             Arg.Any<CancellationToken>());
@@ -272,11 +273,18 @@ public class GetChapterMediaTests
 
     private async Task StartAsync(CourseVersionCopy version)
     {
-        var started = await new StartLearningSessionHandler(copies, memberships, sessions, sessions, sessions, time)
-            .HandleAsync(
-                new StartLearningSession(learner, CourseVersionId.From(version.Id)),
-                TestContext.Current.CancellationToken);
-        started.IsSuccess.ShouldBeTrue();
+        var handler = new StartLearningSessionHandler(
+            copies,
+            memberships,
+            sessions,
+            sessions,
+            sessions,
+            new InMemoryAnnouncedEvents(sessions.Steps),
+            time);
+        var started = await handler.HandleAsync(
+            new StartLearningSession(learner, CourseVersionId.From(version.Id)),
+            TestContext.Current.CancellationToken);
+        (started is SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.LearningSessionStart).ShouldBeTrue();
     }
 
     private void ShouldHaveSignedNothing()

@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Rag;
+using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -17,6 +19,23 @@ internal static class EditorialWorkflow
     /// submitted a version or approved its questions, and <c>editor-b</c> is kept for EditorialModelLimitsTests' model budget.
     /// </summary>
     public const string Publisher = "editor-c";
+
+    /// <summary>The first word of each title <see cref="ReadyToSubmitAsync"/> gives a course; a Guid follows.</summary>
+    public const string CourseTitleStem = "Hygiene";
+
+    /// <summary>The title of the text chapter <see cref="AddChapterAsync"/> gives every course.</summary>
+    public const string ChapterTitle = "Händehygiene";
+
+    /// <summary>The text of the text chapter <see cref="AddChapterAsync"/> gives every course.</summary>
+    public const string ChapterText = "Vor und nach …";
+
+    /// <summary>
+    /// The passage every course of the run holds: <see cref="ReadyToSubmitAsync"/> gives each one its chapter, under a
+    /// header of the course's title (the stem and a Guid) and the chapter's title. A searched word that shares a
+    /// dimension of the embeddings stand-in with one of its words lies nearer to that short passage of every published
+    /// course than to a test's own longer one, so the run's published courses alone could fill a search's places.
+    /// </summary>
+    public const string EveryCoursesPassage = $"{CourseTitleStem} — {ChapterTitle}\n\n{ChapterText}";
 
     private static readonly Uri Courses = new("/editorial/courses", UriKind.Relative);
 
@@ -36,7 +55,7 @@ internal static class EditorialWorkflow
         Guid id;
         using (var created = await client.PostAsJsonAsync(
             Courses,
-            new { title = $"Hygiene {Guid.CreateVersion7()}" },
+            new { title = $"{CourseTitleStem} {Guid.CreateVersion7()}" },
             cancellationToken))
         {
             created.StatusCode.ShouldBe(HttpStatusCode.Created, $"POST {Courses} answered {(int)created.StatusCode}.");
@@ -71,6 +90,17 @@ internal static class EditorialWorkflow
         return new WorkflowDraft(id, version.CourseId, chapter, question);
     }
 
+    /// <summary>
+    /// A word to search for, the stem and a Guid, that shares no dimension of the embeddings stand-in with
+    /// <see cref="EveryCoursesPassage"/>, so the passage every course holds never lies nearer to it than the test's own
+    /// passage (#779, #789). Another course's passage that holds another word of its dimension still may.
+    /// </summary>
+    public static string SearchWord(string stem)
+    {
+        using var generator = new FakeEmbeddingGenerator(VectorTables.Dimensions);
+        return generator.WordApartFrom(stem, EveryCoursesPassage);
+    }
+
     /// <summary>Adds a Markdown chapter to the version and answers its id.</summary>
     public static async Task<Guid> AddChapterAsync(
         HttpClient client,
@@ -81,7 +111,7 @@ internal static class EditorialWorkflow
 
         using var added = await client.PostAsJsonAsync(
             VersionPath(id, "chapters"),
-            new { title = "Händehygiene", text = "Vor und nach …" },
+            new { title = ChapterTitle, text = ChapterText },
             cancellationToken);
         added.StatusCode.ShouldBe(
             HttpStatusCode.Created,

@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// editor approves again and submits. Editor-b neither submitted nor approved, but may not publish; editor-c may.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialFourEyesTests(AspireFixture aspire)
 {
     private const string FourEyes = "editorial.four-eyes";

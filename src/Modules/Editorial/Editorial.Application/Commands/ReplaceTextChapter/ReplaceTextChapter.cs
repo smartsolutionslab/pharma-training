@@ -9,4 +9,4 @@ public sealed record ReplaceTextChapter(
     ChapterId Chapter,
     ChapterTitle Title,
     MarkdownText Text,
-    PersonId Editor) : ICommand<Result<Unit, ApiError>>;
+    PersonId Editor) : ICommand<Result<Unit>>;

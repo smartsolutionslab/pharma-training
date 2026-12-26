@@ -7,7 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Comman
 /// <summary>
 /// Changes an assignment's due date once the caller may assign courses in the pharmacy (docs/adr/0003). The new day
 /// obeys the rules of assigning: not before today in Germany (422, the assignment's own check) and not more than
-/// <see cref="AssignCourse.AssignCourse.MaximumYearsAhead"/> years ahead (400). The assignment keeps the change in its history; the
+/// <see cref="DueDate.MaximumYearsAhead"/> years ahead (400). The assignment keeps the change in its history; the
 /// same day again changes nothing. A save that lost a race saves nothing and is told so (docs/adr/0002). Nothing is
 /// announced to other modules.
 /// </summary>
@@ -16,9 +16,9 @@ public sealed class ChangeAssignmentDueDateHandler(
     IAssignmentStore assignments,
     IComplianceUnitOfWork unitOfWork,
     TimeProvider time)
-    : ICommandHandler<ChangeAssignmentDueDate, Result<Unit, ApiError>>
+    : ICommandHandler<ChangeAssignmentDueDate, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         ChangeAssignmentDueDate command,
         CancellationToken cancellationToken)
     {
@@ -30,36 +30,51 @@ public sealed class ChangeAssignmentDueDateHandler(
             command.Pharmacy,
             Capability.AssignCourses,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
-
-        var now = Timestamp.From(time.GetUtcNow());
-        if (command.DueDate.Value > now.DayInGermany().Value.AddYears(AssignCourse.AssignCourse.MaximumYearsAhead))
+        return access switch
         {
-            return Failure(AssignmentFailures.DueDateTooFar());
+            ApiError error => error,
+            CurrentMembership => await FindAndChangeAsync(command, cancellationToken),
+        };
+    }
+
+    private async Task<Result<Unit>> FindAndChangeAsync(
+        ChangeAssignmentDueDate command,
+        CancellationToken cancellationToken)
+    {
+        var now = Timestamp.From(time.GetUtcNow());
+        if (command.DueDate.IsTooFarFrom(now.DayInGermany()))
+        {
+            return AssignmentFailures.From(AssignmentErrors.DueDateTooFar(command.DueDate));
         }
 
         var found = await assignments.FindInPharmacyAsync(command.Pharmacy, command.Assignment, cancellationToken);
-        if (!found.HasValue) return Failure(AssignmentFailures.AssignmentNotFound(command.Assignment.Value));
+        if (found is not { } assignment) return AssignmentFailures.AssignmentNotFound(command.Assignment.Value);
 
-        // A manager does not manage their own assignment while another manager of the pharmacy can; a sole manager does,
-        // and the history shows it as a self-change (#284).
-        if (found.Value.Learner == command.By
-            && await ComplianceAccess.AnotherHoldsAsync(
-                members,
-                command.By,
-                command.Pharmacy,
-                Capability.AssignCourses,
-                cancellationToken))
+        var mayManage = await ComplianceAccess.MayManageAsync(
+            members,
+            assignment,
+            command.By,
+            command.Pharmacy,
+            cancellationToken);
+        return mayManage switch
         {
-            return Failure(AssignmentFailures.OwnAssignment());
-        }
+            ApiError error => error,
+            Unit => await ChangeAsync(assignment, command, now, cancellationToken),
+        };
+    }
 
-        var changed = found.Value.ChangeDueDate(command.DueDate, command.By, command.Reason, now);
-        if (changed.IsFailure) return Failure(AssignmentFailures.From(changed.Error));
+    private async Task<Result<Unit>> ChangeAsync(
+        Assignment assignment,
+        ChangeAssignmentDueDate command,
+        Timestamp now,
+        CancellationToken cancellationToken)
+    {
+        var changed = assignment.ChangeDueDate(command.DueDate, command.By, command.Reason, now);
+        if (changed is AssignmentError refusal) return AssignmentFailures.From(refusal);
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(AssignmentFailures.LostRace(saved.Error));
+        if (saved is LostRace race) return AssignmentFailures.LostRace(race);
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }

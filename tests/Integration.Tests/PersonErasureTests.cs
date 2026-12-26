@@ -32,6 +32,11 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// calls the public verification, so it runs in that endpoint's collection (one per-address limit, docs/adr/0029).
 /// </summary>
 [Collection(CertificationVerification.Name)]
+[Trait("Module", "Certification")]
+[Trait("Module", "Compliance")]
+[Trait("Module", "Editorial")]
+[Trait("Module", "Learning")]
+[Trait("Module", "Organisation")]
 public class PersonErasureTests(AspireFixture aspire)
 {
     private const string LastManager = "organisation.erasure-refused-last-manager";
@@ -50,8 +55,7 @@ public class PersonErasureTests(AspireFixture aspire)
 
     private static readonly string[] StepsButKeycloak = [.. AllSteps.Where(step => step != "keycloak")];
 
-    /// <summary>How long a staff account's erasure is watched, after every other step, for a step keycloak that must not come.</summary>
-    private static readonly TimeSpan StaffSettle = TimeSpan.FromSeconds(10);
+    private const string AccountDeletionRequestedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.AccountDeletionRequestedV1";
 
     /// <summary>The services that store membership messages, and so sweep an erased person's (#439).</summary>
     private static readonly string[] SweptServices = ["compliance", "learning", "certification"];
@@ -647,7 +651,7 @@ public class PersonErasureTests(AspireFixture aspire)
         {
             (await blobs.FindAsync(
                 CertificatePdf(certificate.Id),
-                cancellationToken)).HasValue.ShouldBeTrue($"the PDF of {certificate.Id} was not planted");
+                cancellationToken)).ShouldNotBeNull($"the PDF of {certificate.Id} was not planted");
         }
 
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
@@ -662,7 +666,7 @@ public class PersonErasureTests(AspireFixture aspire)
                 cancellationToken)).ShouldBe(0, $"the row of {removed.Id} is still there");
             (await blobs.FindAsync(
                 CertificatePdf(removed.Id),
-                cancellationToken)).HasValue.ShouldBeFalse($"the PDF of {removed.Id} is still there");
+                cancellationToken)).ShouldBeNull($"the PDF of {removed.Id} is still there");
             using var refused = await anonymous.GetAsync(Verify(removed.VerificationCode), cancellationToken);
             var body = await refused.Content.ReadAsStringAsync(cancellationToken);
             refused.StatusCode.ShouldBe(HttpStatusCode.NotFound, body);
@@ -672,7 +676,7 @@ public class PersonErasureTests(AspireFixture aspire)
 
         (await blobs.FindAsync(
             CertificatePdf(planted.Retained.Id),
-            cancellationToken)).HasValue.ShouldBeTrue("a retained certificate keeps its PDF");
+            cancellationToken)).ShouldNotBeNull("a retained certificate keeps its PDF");
         using (var verified = await anonymous.GetAsync(Verify(planted.Retained.VerificationCode), cancellationToken))
         {
             var body = await verified.Content.ReadAsStringAsync(cancellationToken);
@@ -765,7 +769,7 @@ public class PersonErasureTests(AspireFixture aspire)
         await ShouldVerifyAsync(anonymous, retained.VerificationCode, cancellationToken);
         (await blobs.FindAsync(
             CertificatePdf(retained.Id),
-            cancellationToken)).HasValue.ShouldBeTrue("the retained certificate's PDF was not there before the purge");
+            cancellationToken)).ShouldNotBeNull("the retained certificate's PDF was not there before the purge");
 
         await SetRetentionPeriodAsync(developer, pharmacy, 5, cancellationToken);
 
@@ -777,7 +781,7 @@ public class PersonErasureTests(AspireFixture aspire)
             cancellationToken);
         (await blobs.FindAsync(
             CertificatePdf(retained.Id),
-            cancellationToken)).HasValue.ShouldBeFalse("the purged certificate's PDF is still there");
+            cancellationToken)).ShouldBeNull("the purged certificate's PDF is still there");
         using (var refused = await anonymous.GetAsync(Verify(retained.VerificationCode), cancellationToken))
         {
             var body = await refused.Content.ReadAsStringAsync(cancellationToken);
@@ -793,7 +797,7 @@ public class PersonErasureTests(AspireFixture aspire)
             cancellationToken)).ShouldBe(1, "the colleague was never erased");
         (await blobs.FindAsync(
             CertificatePdf(colleagues.Id),
-            cancellationToken)).HasValue.ShouldBeTrue("the colleague's PDF is gone");
+            cancellationToken)).ShouldNotBeNull("the colleague's PDF is gone");
         await ShouldVerifyAsync(anonymous, colleagues.VerificationCode, cancellationToken);
     }
 
@@ -996,7 +1000,12 @@ public class PersonErasureTests(AspireFixture aspire)
 
             var read = await WaitForStepsAsync(support, erasure, StepsButKeycloak, cancellationToken);
             read.Steps.Select(step => step.Module).ShouldNotContain("keycloak");
-            await StaysWithoutStepAsync(support, erasure, "keycloak", StaffSettle, cancellationToken);
+            // Organisation handled the account's deletion, the work item whose consumer records the step keycloak, and
+            // recorded nothing: the signal after which a step keycloak would show (#694), not a wait.
+            await AccountDeletionHandledAsync(read.Id, cancellationToken);
+            (await ReadAsync(support, erasure, cancellationToken)).Steps.Select(step => step.Module).ShouldNotContain(
+                "keycloak",
+                "the erasure deleted a staff account and recorded the step keycloak");
             (await keycloak.UserStatusAsync(account, cancellationToken)).ShouldBe(
                 HttpStatusCode.OK,
                 "a staff account must not be deleted by an erasure");
@@ -1145,25 +1154,53 @@ public class PersonErasureTests(AspireFixture aspire)
         return read;
     }
 
-    /// <summary>Reads the erasure for <paramref name="settle"/> and fails as soon as it lists <paramref name="module"/>.</summary>
-    private static async Task StaysWithoutStepAsync(
+    /// <summary>The erasure as support reads it now.</summary>
+    private static async Task<ErasureRead> ReadAsync(
         HttpClient support,
         Uri erasure,
-        string module,
-        TimeSpan settle,
         CancellationToken cancellationToken)
     {
-        var until = TimeProvider.System.GetUtcNow() + settle;
-        while (TimeProvider.System.GetUtcNow() < until)
+        using var response = await support.GetAsync(erasure, cancellationToken);
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            await response.Content.ReadAsStringAsync(cancellationToken));
+        return (await response.Content.ReadFromJsonAsync<ErasureRead>(cancellationToken)).ShouldNotBeNull();
+    }
+
+    /// <summary>
+    /// Waits, at most <see cref="StepWait"/>, until Organisation's inbox holds the erasure's account deletion as handled:
+    /// its consumer ran to the end, whether it deleted the account and recorded the step keycloak or left it open.
+    /// </summary>
+    private async Task AccountDeletionHandledAsync(
+        Guid erasureId,
+        CancellationToken cancellationToken)
+    {
+        var started = TimeProvider.System.GetTimestamp();
+        while (true)
         {
-            using var response = await support.GetAsync(erasure, cancellationToken);
-            response.StatusCode.ShouldBe(
-                HttpStatusCode.OK,
-                await response.Content.ReadAsStringAsync(cancellationToken));
-            var read = await response.Content.ReadFromJsonAsync<ErasureRead>(cancellationToken);
-            read.ShouldNotBeNull().Steps.Select(step => step.Module).ShouldNotContain(
-                module,
-                $"the erasure recorded the step {module}");
+            await using (var connection = await WolverineStorageRows.OpenAsync(
+                aspire,
+                "organisation",
+                cancellationToken))
+            {
+                // The bodies are read and matched here: the inbox holds bodies that are no UTF-8 text, which Postgres
+                // would refuse to decode before it filters by type.
+                await using var command = new NpgsqlCommand(
+                    "select status, body from wolverine.wolverine_incoming_envelopes where message_type = @type",
+                    connection);
+                command.Parameters.AddWithValue("type", AccountDeletionRequestedType);
+                var erasure = Encoding.UTF8.GetBytes(erasureId.ToString());
+                await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    var body = (byte[])reader.GetValue(1);
+                    if (body.AsSpan().IndexOf(erasure) >= 0 && reader.GetString(0) == "Handled") return;
+                }
+            }
+
+            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(
+                StepWait,
+                $"Organisation did not handle the account deletion of erasure {erasureId}");
             await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
         }
     }

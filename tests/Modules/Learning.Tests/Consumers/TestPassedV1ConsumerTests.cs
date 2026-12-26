@@ -119,7 +119,7 @@ public class TestPassedV1ConsumerTests
     {
         var session = await sessions.CompletedAsync();
         var passed = sessions.Passed(session);
-        sessions.Store.LoseNextSave();
+        sessions.Store.LoseNextCommit();
 
         await Should.ThrowAsync<InvalidOperationException>(() => HandleAsync(passed));
         await HandleAsync(OutcomeSessions.Redelivered(passed));
@@ -142,5 +142,7 @@ public class TestPassedV1ConsumerTests
     }
 
     private Task HandleAsync(TestPassedV1 message) =>
-        new TestPassedV1Consumer(sessions.Store).HandleAsync(message, TestContext.Current.CancellationToken);
+        new TestPassedV1Consumer(sessions.Store, sessions.Store).HandleAsync(
+            message,
+            TestContext.Current.CancellationToken);
 }

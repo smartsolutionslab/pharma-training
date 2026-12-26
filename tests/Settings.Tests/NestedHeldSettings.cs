@@ -1,0 +1,7 @@
+namespace SmartSolutionsLab.PharmaTraining.Settings.Tests;
+
+/// <summary>An <c>object</c> holding a group, whose limits are another <c>object</c> holding an instance.</summary>
+public sealed class NestedHeldSettings
+{
+    public object Group { get; set; } = new HeldGroup();
+}

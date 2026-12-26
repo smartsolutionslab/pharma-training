@@ -44,7 +44,7 @@ public sealed partial class DeployChecksTheResourceProvidersFirst : IArchitectur
             }
         }
 
-        var root = RepositoryRoot();
+        var root = Repository.Root;
         var scriptPath = Path.Combine(root, Script);
         var readme = File.ReadAllLines(Path.Combine(root, "README.md"));
         var setup = readme.FirstOrDefault(line => line.StartsWith(
@@ -83,18 +83,6 @@ public sealed partial class DeployChecksTheResourceProvidersFirst : IArchitectur
             .Select(entry => $"README.md:{entry.number}: runs `az provider register` without --wait; the deploy checks the provider is registered, which takes minutes."));
 
         return violations;
-    }
-
-    /// <summary>The project root: the directory above the test output that holds build.proj.</summary>
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory.");
     }
 
     [GeneratedRegex(@"Microsoft\.[A-Za-z]+")]

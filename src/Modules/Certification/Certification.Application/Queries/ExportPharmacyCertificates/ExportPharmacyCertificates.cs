@@ -8,4 +8,4 @@ public sealed record ExportPharmacyCertificates(
     Guid PharmacyId,
     Guid Caller,
     DateOnly? From,
-    DateOnly? To) : IQuery<Result<CertificateExportArchive, ApiError>>;
+    DateOnly? To) : IQuery<Result<CertificateExportArchive>>;

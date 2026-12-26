@@ -8,6 +8,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 /// <see cref="StaffRoles"/> or any role of the <c>realm-management</c> client (a delegated realm administrator). Neither a service account nor a staff account is ever deleted by an erasure (docs/adr/0041).
 /// </summary>
 public sealed record Account(
-    Option<EmailAddress> VerifiedAddress,
+    EmailAddress? VerifiedAddress,
     bool IsServiceAccount,
     bool HoldsStaffRole);

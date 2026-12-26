@@ -1,5 +1,7 @@
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Contracts;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersions;
@@ -50,7 +52,7 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
     public void AddReturn(CourseVersionReturn record) => pendingReturns.Add(record);
 
     /// <summary>One page of the version's committed returns, newest first (then by id, newest first); none when no stored version has the id.</summary>
-    public Task<Option<PagedResult<CourseVersionReturn>>> ListReturnsAsync(
+    public Task<PagedResult<EditorialCourseVersionReturnDto>?> ListReturnsAsync(
         CourseVersionId version,
         Page page,
         PageSize pageSize,
@@ -58,22 +60,39 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
     {
         if (!Stored.Any(stored => stored.Id == version))
         {
-            return Task.FromResult(Option<PagedResult<CourseVersionReturn>>.None);
+            return Task.FromResult((PagedResult<EditorialCourseVersionReturnDto>?)null);
         }
 
         List<CourseVersionReturn> matching = [.. Returns
             .Where(record => record.Version == version)
             .OrderByDescending(record => record.ReturnedAt.Value)
             .ThenByDescending(record => record.Id.Value)];
-        List<CourseVersionReturn> items = [.. matching.Skip(page.Skip(pageSize)).Take(pageSize.Value)];
-        return Task.FromResult(Option<PagedResult<CourseVersionReturn>>.Some(new PagedResult<CourseVersionReturn>(
+        List<EditorialCourseVersionReturnDto> items = [.. matching
+            .Skip(page.Skip(pageSize))
+            .Take(pageSize.Value)
+            .Select(record => record.ToDto())];
+        var pagedResult = new PagedResult<EditorialCourseVersionReturnDto>(
             items,
             matching.Count,
             page.Value,
-            pageSize.Value)));
+            pageSize.Value);
+        return Task.FromResult((PagedResult<EditorialCourseVersionReturnDto>?)pagedResult);
     }
 
-    public Task<Option<CourseVersion>> FindAsync(
+    public async Task<CourseVersionWithThumbnail?> FindDtoAsync(
+        CourseVersionId id,
+        CancellationToken cancellationToken) =>
+        await FindAsync(id, cancellationToken) is { } version
+            ? new CourseVersionWithThumbnail(version.ToDto(), version.Thumbnail)
+            : null;
+
+    /// <summary>The stored version itself, its content included: a caller that reads it is caught against PostgreSQL only.</summary>
+    public Task<CourseVersion?> FindWithoutContentAsync(
+        CourseVersionId id,
+        CancellationToken cancellationToken) =>
+        FindAsync(id, cancellationToken);
+
+    public Task<CourseVersion?> FindAsync(
         CourseVersionId id,
         CancellationToken cancellationToken)
     {
@@ -81,7 +100,7 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
         return Find(id);
     }
 
-    public Task<Option<CourseVersion>> FindForUpdateAsync(
+    public Task<CourseVersion?> FindForUpdateAsync(
         CourseVersionId id,
         CancellationToken cancellationToken)
     {
@@ -90,15 +109,15 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
     }
 
     /// <summary>The committed version with that number for the course; what is added but not committed is not seen.</summary>
-    public Task<Option<CourseVersionId>> FindByNumberAsync(
+    public Task<CourseVersionId?> FindByNumberAsync(
         CourseId course,
         VersionNumber number,
         CancellationToken cancellationToken) =>
         Task.FromResult(Stored.SingleOrDefault(version => version.Course == course && version.Number == number) is { } version
-            ? Option<CourseVersionId>.Some(version.Id)
-            : Option<CourseVersionId>.None);
+            ? version.Id
+            : null);
 
-    public Task<PagedResult<CourseVersion>> ListAsync(
+    public Task<PagedResult<EditorialCourseVersionSummaryDto>> ListAsync(
         CourseVersionStatus? status,
         Page page,
         PageSize pageSize,
@@ -109,8 +128,16 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
             .OrderBy(version => version.Title.Value, StringComparer.Ordinal)
             .ThenByDescending(version => version.Number.Value)
             .ThenBy(version => version.Id.Value)];
-        List<CourseVersion> items = [.. matching.Skip(page.Skip(pageSize)).Take(pageSize.Value)];
-        return Task.FromResult(new PagedResult<CourseVersion>(items, matching.Count, page.Value, pageSize.Value));
+        List<EditorialCourseVersionSummaryDto> items = [.. matching
+            .Skip(page.Skip(pageSize))
+            .Take(pageSize.Value)
+            .Select(version => version.ToSummaryDto())];
+        var pagedResult = new PagedResult<EditorialCourseVersionSummaryDto>(
+            items,
+            matching.Count,
+            page.Value,
+            pageSize.Value);
+        return Task.FromResult(pagedResult);
     }
 
     /// <summary>The course's published versions, as the stored ones themselves, for a command.</summary>
@@ -123,15 +150,13 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
     }
 
     /// <summary>The course's published version (the newest, as the store in Infrastructure takes it), the stored one itself; none while the course has none.</summary>
-    public Task<Option<CourseVersion>> FindPublishedOfCourseAsync(
+    public Task<CourseVersion?> FindPublishedOfCourseAsync(
         CourseId course,
         CancellationToken cancellationToken) =>
         Task.FromResult(Stored
             .Where(version => version.Course == course && version.Status == CourseVersionStatus.Published)
             .OrderByDescending(version => version.Number.Value)
-            .FirstOrDefault() is { } version
-            ? Option<CourseVersion>.Some(version)
-            : Option<CourseVersion>.None);
+            .FirstOrDefault());
 
     /// <summary>
     /// The committed versions whose publish or retirement was announced, by course and then by version number; what is
@@ -189,12 +214,22 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
         return Task.CompletedTask;
     }
 
+    /// <summary>Commits; nothing in memory can lose a race.</summary>
+    public async Task<Result<Unit, LostRace>> TryCommitAsync(CancellationToken cancellationToken)
+    {
+        await CommitAsync(cancellationToken);
+        return Unit.Value;
+    }
+
+    /// <summary>Nothing to roll back: no transaction is ever open.</summary>
+    public Task RollbackAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
     public Task CommitOneOfSeveralAsync(CancellationToken cancellationToken)
     {
         CommitsOfSeveral++;
         return CommitAsync(cancellationToken);
     }
 
-    private Task<Option<CourseVersion>> Find(CourseVersionId id) =>
-        Task.FromResult(Stored.SingleOrDefault(version => version.Id == id) is { } version ? Option<CourseVersion>.Some(version) : Option<CourseVersion>.None);
+    private Task<CourseVersion?> Find(CourseVersionId id) =>
+        Task.FromResult(Stored.SingleOrDefault(version => version.Id == id));
 }

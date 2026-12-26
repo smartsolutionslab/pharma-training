@@ -16,8 +16,8 @@ public class QuestionLimitTests
 
         var added = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New);
 
-        added.IsFailure.ShouldBeTrue();
-        added.Error.Code.ShouldBe("editorial.too-many-questions");
+        (added is DomainError).ShouldBeTrue();
+        added.ShouldBeRefused().Code.ShouldBe("editorial.too-many-questions");
         version.Questions.Count.ShouldBe(QuestionCount.Maximum);
     }
 
@@ -28,7 +28,7 @@ public class QuestionLimitTests
 
         var submitted = version.SubmitForReview(Author);
 
-        var incomplete = submitted.Error.Value.ShouldBeOfType<TestIncomplete>();
+        var incomplete = submitted.ShouldBeRefused().Value.ShouldBeOfType<TestIncomplete>();
         incomplete.Expected.ShouldBe(TestBlueprint.Default.Questions);
         incomplete.Actual.ShouldBe(QuestionCount.From(QuestionCount.Maximum));
     }
@@ -37,15 +37,14 @@ public class QuestionLimitTests
     public void A_version_at_the_maximum_whose_blueprint_asks_for_the_maximum_is_submitted()
     {
         var version = AtTheMaximum(out _);
-        version.SetBlueprint(
-            new TestBlueprint(
-                QuestionCount.From(QuestionCount.Maximum),
-                ScorePercent.From(80),
-                RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
+        var testBlueprint = new TestBlueprint(
+            QuestionCount.From(QuestionCount.Maximum),
+            ScorePercent.From(80),
+            RecurrenceInterval.Yearly);
+        (version.SetBlueprint(testBlueprint, Author) is Unit).ShouldBeTrue();
 
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
 
         version.Status.ShouldBe(CourseVersionStatus.InReview);
     }
@@ -58,7 +57,7 @@ public class QuestionLimitTests
 
         var submitted = Should.NotThrow(() => version.SubmitForReview(Author));
 
-        submitted.Error.Value.ShouldBeOfType<TestIncomplete>().Actual.ShouldBe(QuestionCount.From(QuestionCount.Maximum));
+        submitted.ShouldBeRefused().Value.ShouldBeOfType<TestIncomplete>().Actual.ShouldBe(QuestionCount.From(QuestionCount.Maximum));
     }
 
     [Fact]
@@ -66,7 +65,7 @@ public class QuestionLimitTests
     {
         var version = AtTheMaximum(out _);
         var stray = DraftWithChapter(out var strayChapter);
-        stray.AddQuestion(QuestionId.New(), SingleChoice(strayChapter), AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        stray.AddQuestion(QuestionId.New(), SingleChoice(strayChapter), AnswerOptionId.New).ShouldSucceed();
 
         // Rows written before the cap, or by hand, are loaded by EF Core through the backing list, past AddQuestion's
         // check. The internal LoadQuestions stands in for such a load; Questions itself is read-only.
@@ -75,8 +74,8 @@ public class QuestionLimitTests
 
         var submitted = Should.NotThrow(() => version.SubmitForReview(Author));
 
-        submitted.IsFailure.ShouldBeTrue();
-        submitted.Error.Value.ShouldBeOfType<TooManyQuestions>().Code.ShouldBe("editorial.too-many-questions");
+        submitted.ShouldBeRefused();
+        submitted.ShouldBeRefused().Value.ShouldBeOfType<TooManyQuestions>().Code.ShouldBe("editorial.too-many-questions");
         version.Status.ShouldBe(CourseVersionStatus.Draft);
     }
 
@@ -86,7 +85,7 @@ public class QuestionLimitTests
         var version = DraftWithChapter(out chapter);
         for (var added = 0; added < QuestionCount.Maximum; added++)
         {
-            version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+            version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
         }
 
         return version;

@@ -31,7 +31,7 @@ public sealed class CourseVersionEndpoints : IEndpoint
                     ',',
                     StringComparison.Ordinal))
                 {
-                    return Result<PagedResult<EditorialCourseVersionSummaryDto>, ApiError>.Failure(CourseVersionFailures.InvalidCourseVersionStatus()).ToHttpResult();
+                    return CourseVersionFailures.InvalidCourseVersionStatus().ToProblem();
                 }
 
                 var query = new ListCourseVersions(

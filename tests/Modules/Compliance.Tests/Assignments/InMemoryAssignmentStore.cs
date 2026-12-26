@@ -11,9 +11,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Assignments;
 /// The assignments table in memory, and the module's unit of work over it: what is added is stored, and what is
 /// published is sent, only once committed. An assignment is active while it is open or in progress, as the partial
 /// unique index counts it. <see cref="LoseNextCommit"/> makes the next <see cref="TryCommitAsync"/> lose a race, as a
-/// save does that deadlocked with another or whose rows another save changed.
+/// save does that deadlocked with another or whose rows another save changed. Its reads of active learners are recorded in
+/// <see cref="Calls"/>, a list it may share with the member store's call log, so a test sees the order of both.
 /// </summary>
-internal sealed class InMemoryAssignmentStore : IAssignmentStore, IComplianceUnitOfWork
+internal sealed class InMemoryAssignmentStore(List<string>? calls = null) : IAssignmentStore, IComplianceUnitOfWork
 {
     private readonly List<Assignment> added = [];
     private readonly List<IntegrationEvent> queued = [];
@@ -27,14 +28,14 @@ internal sealed class InMemoryAssignmentStore : IAssignmentStore, IComplianceUni
 
     public int Commits { get; private set; }
 
-    public Task<Option<Assignment>> ReadAsync(
+    /// <summary>What was asked of the assignments, in order: the read <c>active-learners</c>.</summary>
+    public List<string> Calls { get; } = calls ?? [];
+
+    public Task<Assignment?> ReadAsync(
         AssignmentId assignment,
         CancellationToken cancellationToken)
     {
-        var found = Stored.FirstOrDefault(stored => stored.Id == assignment);
-        if (found is null) return Task.FromResult(Option<Assignment>.None);
-
-        return Task.FromResult(Option<Assignment>.Some(found));
+        return Task.FromResult(Stored.FirstOrDefault(stored => stored.Id == assignment));
     }
 
     public Task<bool> HasFollowUpAsync(
@@ -56,6 +57,7 @@ internal sealed class InMemoryAssignmentStore : IAssignmentStore, IComplianceUni
         IReadOnlyCollection<PersonId> learners,
         CancellationToken cancellationToken)
     {
+        Calls.Add("active-learners");
         IReadOnlySet<PersonId> active = Stored
             .Where(assignment => assignment.Pharmacy == pharmacy
                 && assignment.Course == course
@@ -95,13 +97,13 @@ internal sealed class InMemoryAssignmentStore : IAssignmentStore, IComplianceUni
     }
 
     /// <summary>The stored instance itself, so what the caller changes is "tracked" and stays changed.</summary>
-    public Task<Option<Assignment>> FindInPharmacyAsync(
+    public Task<Assignment?> FindInPharmacyAsync(
         PharmacyId pharmacy,
         AssignmentId assignment,
         CancellationToken cancellationToken) =>
         Task.FromResult(InPharmacy(pharmacy, assignment));
 
-    public Task<Option<Assignment>> ReadInPharmacyAsync(
+    public Task<Assignment?> ReadInPharmacyAsync(
         PharmacyId pharmacy,
         AssignmentId assignment,
         CancellationToken cancellationToken) =>
@@ -172,20 +174,17 @@ internal sealed class InMemoryAssignmentStore : IAssignmentStore, IComplianceUni
             loseNextCommit = false;
             added.Clear();
             queued.Clear();
-            return Failure(how);
+            return how;
         }
 
         await CommitAsync(cancellationToken);
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
-    private Option<Assignment> InPharmacy(
+    private Assignment? InPharmacy(
         PharmacyId pharmacy,
         AssignmentId id)
     {
-        var found = Stored.FirstOrDefault(assignment => assignment.Id == id && assignment.Pharmacy == pharmacy);
-        if (found is null) return Option<Assignment>.None;
-
-        return Option<Assignment>.Some(found);
+        return Stored.FirstOrDefault(assignment => assignment.Id == id && assignment.Pharmacy == pharmacy);
     }
 }

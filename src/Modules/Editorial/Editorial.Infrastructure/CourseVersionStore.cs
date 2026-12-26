@@ -1,5 +1,8 @@
 using System.Data;
+using System.Linq.Expressions;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.Persistence;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.Persistence.Configurations;
@@ -17,7 +20,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
 
     public void AddReturn(CourseVersionReturn record) => context.Add(record);
 
-    public async Task<Option<PagedResult<CourseVersionReturn>>> ListReturnsAsync(
+    public async Task<PagedResult<EditorialCourseVersionReturnDto>?> ListReturnsAsync(
         CourseVersionId version,
         Page page,
         PageSize pageSize,
@@ -28,7 +31,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
 
         if (!await context.Set<CourseVersion>().AnyAsync(stored => stored.Id == version, cancellationToken))
         {
-            return Option<PagedResult<CourseVersionReturn>>.None;
+            return null;
         }
 
         var returns = context.Set<CourseVersionReturn>().AsNoTracking().Where(record => record.Version == version);
@@ -38,21 +41,53 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
             .ThenByDescending(record => record.Id)
             .Skip(page.Skip(pageSize))
             .Take(pageSize.Value)
+            .Select(CourseVersionReturnMappings.ToDtoExpression())
             .ToListAsync(cancellationToken);
-        return Option<PagedResult<CourseVersionReturn>>.Some(new PagedResult<CourseVersionReturn>(
+        var pagedResult = new PagedResult<EditorialCourseVersionReturnDto>(
             items,
             total,
             page.Value,
-            pageSize.Value));
+            pageSize.Value);
+        return pagedResult;
     }
+
+    /// <summary>
+    /// Untracked and in one snapshot, like <see cref="FindAsync"/>, but as the DTO: a chapter's extracted text, up to
+    /// 200,000 characters, is not read. Every save numbers the stored positions from 1 without a gap
+    /// (<see cref="EditorialDbContext"/>), so they are the places the DTO answers.
+    /// </summary>
+    public Task<CourseVersionWithThumbnail?> FindDtoAsync(
+        CourseVersionId id,
+        CancellationToken cancellationToken)
+    {
+        var toDto = CourseVersionMappings.ToDtoExpression(
+            chapter => EF.Property<int>(chapter, ChapterConfiguration.Position),
+            question => EF.Property<int>(question, QuestionConfiguration.Position),
+            option => EF.Property<int>(option, AnswerOptionConfiguration.Position));
+        Expression<Func<CourseVersion, CourseVersionWithThumbnail>> withThumbnail = version =>
+            new CourseVersionWithThumbnail(toDto.Compile()(version), version.Thumbnail);
+        var versions = context.Set<CourseVersion>()
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Where(version => version.Id == id)
+            .Select(withThumbnail.Splice());
+        return FindInOneSnapshotAsync(versions, cancellationToken);
+    }
+
+    public Task<CourseVersion?> FindWithoutContentAsync(
+        CourseVersionId id,
+        CancellationToken cancellationToken) =>
+        context.Set<CourseVersion>()
+            .AsNoTracking()
+            .SingleOrDefaultAsync(version => version.Id == id, cancellationToken);
 
     /// <summary>
     /// The version as it is read back, untracked, loaded in one snapshot by <see cref="FindInOneSnapshotAsync"/>.
     /// </summary>
-    public Task<Option<CourseVersion>> FindAsync(
+    public Task<CourseVersion?> FindAsync(
         CourseVersionId id,
         CancellationToken cancellationToken) =>
-        FindInOneSnapshotAsync(WithContent().AsNoTracking(), id, cancellationToken);
+        FindInOneSnapshotAsync(WithContent(id).AsNoTracking(), cancellationToken);
 
     /// <summary>
     /// The version to change, tracked, loaded in one snapshot by <see cref="FindInOneSnapshotAsync"/>, so a chapter or
@@ -60,12 +95,12 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
     /// the save, which the unit of work runs in a transaction of its own; the row version read in the snapshot still
     /// guards that save, so the loser of a race is told the version changed.
     /// </summary>
-    public Task<Option<CourseVersion>> FindForUpdateAsync(
+    public Task<CourseVersion?> FindForUpdateAsync(
         CourseVersionId id,
         CancellationToken cancellationToken) =>
-        FindInOneSnapshotAsync(WithContent(), id, cancellationToken);
+        FindInOneSnapshotAsync(WithContent(id), cancellationToken);
 
-    public async Task<Option<CourseVersionId>> FindByNumberAsync(
+    public async Task<CourseVersionId?> FindByNumberAsync(
         CourseId course,
         VersionNumber number,
         CancellationToken cancellationToken) =>
@@ -73,11 +108,9 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
             .AsNoTracking()
             .Where(version => version.Course == course && version.Number == number)
             .Select(version => version.Id)
-            .SingleOrDefaultAsync(cancellationToken) is { } stored
-            ? Option<CourseVersionId>.Some(stored)
-            : Option<CourseVersionId>.None;
+            .SingleOrDefaultAsync(cancellationToken);
 
-    public async Task<PagedResult<CourseVersion>> ListAsync(
+    public async Task<PagedResult<EditorialCourseVersionSummaryDto>> ListAsync(
         CourseVersionStatus? status,
         Page page,
         PageSize pageSize,
@@ -99,8 +132,9 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
             .ThenBy(version => version.Id)
             .Skip(page.Skip(pageSize))
             .Take(pageSize.Value)
+            .Select(CourseVersionMappings.ToSummaryDtoExpression())
             .ToListAsync(cancellationToken);
-        return new PagedResult<CourseVersion>(items, total, page.Value, pageSize.Value);
+        return new PagedResult<EditorialCourseVersionSummaryDto>(items, total, page.Value, pageSize.Value);
     }
 
     /// <summary>
@@ -118,7 +152,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
     /// Untracked, with the chapters in order: the passages to index are cut from them. Publishing supersedes the course's
     /// other published versions in the same save, so there is one; the newest is taken should there ever be more.
     /// </summary>
-    public async Task<Option<CourseVersion>> FindPublishedOfCourseAsync(
+    public async Task<CourseVersion?> FindPublishedOfCourseAsync(
         CourseId course,
         CancellationToken cancellationToken) =>
         await context.Set<CourseVersion>()
@@ -128,9 +162,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
                 ChapterConfiguration.Position)))
             .Where(version => version.Course == course && version.Status == CourseVersionStatus.Published)
             .OrderByDescending(version => version.Number)
-            .FirstOrDefaultAsync(cancellationToken) is { } published
-            ? Option<CourseVersion>.Some(published)
-            : Option<CourseVersion>.None;
+            .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<CourseVersionId>> ListAnnouncedAsync(CancellationToken cancellationToken) =>
         await context.Set<CourseVersion>()
@@ -146,21 +178,17 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
     /// one snapshot: a change committed between them (a chapter added or removed, a question's options replaced) shows
     /// in none of them or in all, never in some, which EF Core would refuse with a concurrency exception.
     /// </summary>
-    private Task<Option<CourseVersion>> FindInOneSnapshotAsync(
-        IQueryable<CourseVersion> versions,
-        CourseVersionId id,
-        CancellationToken cancellationToken) =>
+    private Task<TRead?> FindInOneSnapshotAsync<TRead>(
+        IQueryable<TRead> versions,
+        CancellationToken cancellationToken)
+        where TRead : class =>
         context.Database.CreateExecutionStrategy().ExecuteAsync(
             async cancellation =>
             {
                 await using var snapshot = await context.Database.BeginTransactionAsync(
                     IsolationLevel.RepeatableRead,
                     cancellation);
-                var found = await versions.SingleOrDefaultAsync(
-                    version => version.Id == id,
-                    cancellation) is { } version
-                    ? Option<CourseVersion>.Some(version)
-                    : Option<CourseVersion>.None;
+                var found = await versions.SingleOrDefaultAsync(cancellation);
                 await snapshot.CommitAsync(cancellation);
                 return found;
             },
@@ -170,8 +198,9 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
     /// The version with its chapters, its questions and their options, each in its order. Split into one query per
     /// collection, so the chapters are not repeated for every question and option.
     /// </summary>
-    private IQueryable<CourseVersion> WithContent() =>
+    private IQueryable<CourseVersion> WithContent(CourseVersionId id) =>
         context.Set<CourseVersion>()
+            .Where(version => version.Id == id)
             .Include(version => version.Chapters.OrderBy(chapter => EF.Property<int>(
                 chapter,
                 ChapterConfiguration.Position)))

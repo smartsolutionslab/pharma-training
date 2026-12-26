@@ -160,12 +160,12 @@ internal sealed class UseCaseFunction : AIFunction
 
         if (await ToolAccess.RefusalAsync(request) is { } refusal) return $"Refused: {refusal}";
 
-        var dispatch = typeof(IDispatcher)
-            .GetMethod(readsOnly ? nameof(IDispatcher.QueryAsync) : nameof(IDispatcher.SendAsync))!
-            .MakeGenericMethod(result);
-        var handled = (Task)dispatch.Invoke(dispatcher, [message, cancellationToken])!;
+        var dispatch = typeof(IDispatcher).GetMethod(readsOnly ? nameof(IDispatcher.QueryAsync) : nameof(IDispatcher.SendAsync))
+            ?? throw new InvalidOperationException("The dispatcher has no method to send the request with.");
+        var handled = dispatch.MakeGenericMethod(result).Invoke(dispatcher, [message, cancellationToken]) as Task
+            ?? throw new InvalidOperationException("The dispatcher returned no task.");
         await handled;
-        return Answer(handled.GetType().GetProperty(nameof(Task<object>.Result))!.GetValue(handled)!);
+        return Answer(Read(handled, nameof(Task<object>.Result)));
     }
 
     /// <summary>
@@ -192,6 +192,13 @@ internal sealed class UseCaseFunction : AIFunction
         return [.. called.Where(key => !keys.Contains(key) || byCase[key] > 1)];
     }
 
+    /// <summary>A property's value, read by reflection; a property that is missing or holds null is a bug in this class.</summary>
+    private static object Read(
+        object from,
+        string property) =>
+        from.GetType().GetProperty(property)?.GetValue(from)
+            ?? throw new InvalidOperationException($"{from.GetType()} has no {property} to read.");
+
     /// <summary>The arguments did not become the request: the model is told why, and the request is not sent.</summary>
     private string Refused(Exception exception) => $"The arguments are not a {request.Name}: {exception.Message}";
 
@@ -215,22 +222,40 @@ internal sealed class UseCaseFunction : AIFunction
     private static object Answer(object outcome)
     {
         var type = outcome.GetType();
-        if (!type.IsGenericType || type.GetGenericTypeDefinition() != typeof(Result<,>))
-        {
-            return JsonSerializer.SerializeToElement(outcome, type, Json);
-        }
+        var definition = type.IsGenericType ? type.GetGenericTypeDefinition() : type;
+        var isOld = definition == typeof(Result<,>);
+        if (!isOld && definition != typeof(Result<>)) return JsonSerializer.SerializeToElement(outcome, type, Json);
 
-        if ((bool)type.GetProperty(nameof(Result<object, object>.IsSuccess))!.GetValue(outcome)!)
-        {
-            var value = type.GetProperty(nameof(Result<object, object>.Value))!.GetValue(outcome);
-            return JsonSerializer.SerializeToElement(value, type.GetGenericArguments()[0], Json);
-        }
-
-        var error = type.GetProperty(nameof(Result<object, object>.Error))!.GetValue(outcome)!;
-        return error is ApiError apiError
-            ? $"Failed: {apiError.Code}: {apiError.Message}"
-            : $"Failed: {JsonSerializer.Serialize(error, error.GetType(), Json)}";
+        var unwrapped = typeof(UseCaseFunction).GetMethod(
+            isOld ? nameof(OldUnwrapped) : nameof(Unwrapped),
+            BindingFlags.NonPublic | BindingFlags.Static)
+            ?? throw new InvalidOperationException($"{nameof(UseCaseFunction)} has no method to unwrap a {definition}.");
+        return unwrapped.MakeGenericMethod(type.GetGenericArguments()).Invoke(null, [outcome])
+            ?? throw new InvalidOperationException("A result was unwrapped to nothing.");
     }
+
+    /// <remarks>The error is matched first: a value type such as <c>object</c> would match an error too.</remarks>
+    private static object Unwrapped<T>(Result<T> outcome)
+        where T : notnull =>
+        outcome switch
+        {
+            ApiError(var code, var message, _) => $"Failed: {code}: {message}",
+            T value => JsonSerializer.SerializeToElement(value, Json),
+        };
+
+    /// <summary>The answer of a handler that still returns the old <c>Result&lt;T, ApiError&gt;</c>, until fabric 0.14.0 removes it.</summary>
+    /// <remarks>Read by the result's own flag, not its cases: its value may be an <see cref="ApiError"/>, or of the error's type.</remarks>
+    private static object OldUnwrapped<T, TError>(Result<T, TError> outcome)
+        where T : notnull
+        where TError : notnull =>
+        outcome.Match<object>(
+            value => JsonSerializer.SerializeToElement(value, Json),
+            error => $"Failed: {OldError(error)}");
+
+    private static string OldError(object error) =>
+        error is ApiError(var code, var message, _)
+            ? $"{code}: {message}"
+            : JsonSerializer.Serialize(error, error.GetType(), Json);
 
     /// <summary>
     /// The record's schema, in one pass: an <see cref="Option{T}"/> property is written as its value's schema (the
@@ -248,7 +273,7 @@ internal sealed class UseCaseFunction : AIFunction
             TransformSchemaNode = (context, node) =>
             {
                 node = Paging(context, node);
-                if (context.PropertyInfo?.AttributeProvider is not PropertyInfo { PropertyType: var type } || !IsOption(type))
+                if (context.PropertyInfo?.AttributeProvider is not PropertyInfo { PropertyType: var type } || !OptionJsonConverterFactory.IsOption(type))
                 {
                     return node;
                 }
@@ -260,7 +285,8 @@ internal sealed class UseCaseFunction : AIFunction
         var schema = JsonSerializer.SerializeToNode(AIJsonUtilities.CreateJsonSchema(
             request,
             serializerOptions: SchemaJson,
-            inferenceOptions: inference))!;
+            inferenceOptions: inference))
+            ?? throw new InvalidOperationException($"{request.Name} has no schema.");
         Rebase(schema, optional);
         if (confirmed && schema is JsonObject closed)
         {
@@ -278,7 +304,7 @@ internal sealed class UseCaseFunction : AIFunction
     {
         if (typeInfo.Kind != JsonTypeInfoKind.Object) return;
 
-        foreach (var property in typeInfo.Properties.Where(property => IsOption(property.PropertyType)))
+        foreach (var property in typeInfo.Properties.Where(property => OptionJsonConverterFactory.IsOption(property.PropertyType)))
         {
             property.IsRequired = true;
         }
@@ -294,9 +320,10 @@ internal sealed class UseCaseFunction : AIFunction
 
         foreach (var property in typeInfo.Properties.Where(property => IsActingPerson(property) && DispatcherTool.IsGuidValueObject(property.PropertyType)))
         {
-            property.CustomConverter = (JsonConverter)Activator.CreateInstance(typeof(ValueObjectJsonConverter<,>).MakeGenericType(
+            property.CustomConverter = (JsonConverter?)Activator.CreateInstance(typeof(ValueObjectJsonConverter<,>).MakeGenericType(
                 property.PropertyType,
-                typeof(Guid)))!;
+                typeof(Guid)))
+                ?? throw new InvalidOperationException($"No value-object converter could be made for {property.PropertyType}.");
         }
     }
 
@@ -324,7 +351,7 @@ internal sealed class UseCaseFunction : AIFunction
         for (var index = 0; index < typeInfo.Properties.Count; index++)
         {
             var property = typeInfo.Properties[index];
-            if (!IsOption(property.PropertyType)) continue;
+            if (!OptionJsonConverterFactory.IsOption(property.PropertyType)) continue;
 
             var value = typeInfo.CreateJsonPropertyInfo(property.PropertyType.GetGenericArguments()[0], property.Name);
             value.AttributeProvider = property.AttributeProvider;
@@ -379,8 +406,6 @@ internal sealed class UseCaseFunction : AIFunction
             Rebase(child, optional);
         }
     }
-
-    private static bool IsOption(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Option<>);
 
     /// <summary><c>FindInvoice</c> becomes <c>find_invoice</c>.</summary>
     private static string SnakeCase(string name)

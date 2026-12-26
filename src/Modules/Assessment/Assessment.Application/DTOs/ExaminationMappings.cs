@@ -12,12 +12,11 @@ public static class ExaminationMappings
 {
     extension(Examination examination)
     {
-        public AssessmentExaminationDto ToAssessmentExaminationDto(Option<TestDefinitionCopy> copy)
+        public AssessmentExaminationDto ToAssessmentExaminationDto(TestDefinitionCopy? copy)
         {
             Ensure.That(examination).IsNotNull();
 
-            var current = examination.CurrentAttempt;
-            var last = examination.Attempts.LastOrDefault(attempt => attempt.Outcome is not null);
+            var last = examination.Attempts.LastOrDefault(attempt => attempt.State is AttemptClosed);
             return new AssessmentExaminationDto(
                 examination.Id.Value,
                 examination.Session.Value,
@@ -25,9 +24,11 @@ public static class ExaminationMappings
                 examination.CourseVersion.Value,
                 ToStatus(examination.Status),
                 examination.AttemptsSinceUnlock.Count,
-                copy.HasValue ? copy.Value.MaxAttempts : null,
-                copy.HasValue && current.HasValue ? current.Value.ToAssessmentAttemptDto(copy.Value) : null,
-                copy.HasValue && last is not null ? examination.ToAssessmentAttemptResultDto(last, copy.Value) : null);
+                copy?.MaxAttempts,
+                copy is not null && examination.CurrentAttempt is { } current ? current.ToAssessmentAttemptDto(copy) : null,
+                copy is not null && last is { State: AttemptClosed closed }
+                    ? examination.ToAssessmentAttemptResultDto(last, closed, copy)
+                    : null);
         }
     }
 
@@ -43,32 +44,82 @@ public static class ExaminationMappings
             return new AssessmentAttemptDto(
                 attempt.Id.Value,
                 attempt.Number.Value,
-                [.. attempt.Questions.Select(question => ToQuestionDto(attempt, questions[question.Value]))]);
+                [.. attempt.Questions.Select(question => ToQuestionDto(
+                    attempt.Id,
+                    attempt.Answers.TryGetValue(question, out var chosen) ? chosen.Select(option => option.Value) : [],
+                    questions[question.Value]))]);
+        }
+    }
+
+    extension(ExaminationAttemptView attempt)
+    {
+        /// <summary>The viewed attempt as <see cref="TestAttempt"/>'s mapping shows it: questions in the stored order, options in the order derived from the attempt's id (ADR 0022).</summary>
+        public AssessmentAttemptDto ToAssessmentAttemptDto(TestDefinitionCopy copy)
+        {
+            Ensure.That(attempt).IsNotNull();
+            Ensure.That(copy).IsNotNull();
+
+            var questions = copy.Questions.ToDictionary(question => question.QuestionId);
+            var answers = attempt.Answers.ToDictionary(answer => answer.QuestionId, answer => answer.OptionIds);
+            return new AssessmentAttemptDto(
+                attempt.Id,
+                attempt.Number,
+                [.. attempt.QuestionIds.Select(question => ToQuestionDto(
+                    AttemptId.From(attempt.Id),
+                    answers.GetValueOrDefault(question) ?? [],
+                    questions[question]))]);
+        }
+    }
+
+    extension(ExaminationView view)
+    {
+        /// <summary>A started attempt of the viewed examination, with the session by which the examination is read.</summary>
+        public AssessmentStartedAttemptDto ToAssessmentStartedAttemptDto(
+            ExaminationAttemptView attempt,
+            TestDefinitionCopy copy)
+        {
+            Ensure.That(view).IsNotNull();
+
+            return new AssessmentStartedAttemptDto(view.SessionId, attempt.ToAssessmentAttemptDto(copy));
         }
     }
 
     extension(Examination examination)
     {
+        /// <summary>A started attempt of the examination, replayed from its stream, with the session by which the examination is read.</summary>
+        public AssessmentStartedAttemptDto ToAssessmentStartedAttemptDto(
+            TestAttempt attempt,
+            TestDefinitionCopy copy)
+        {
+            Ensure.That(examination).IsNotNull();
+
+            return new AssessmentStartedAttemptDto(
+                examination.Session.Value,
+                attempt.ToAssessmentAttemptDto(copy));
+        }
+
         /// <summary>
         /// A submitted attempt's result. The chapters to repeat are every chapter failed since the unlock once the
         /// examination is exhausted, the attempt's own failed chapters when it failed otherwise, and none when it passed.
         /// </summary>
         public AssessmentAttemptResultDto ToAssessmentAttemptResultDto(
             TestAttempt attempt,
+            AttemptClosed closed,
             TestDefinitionCopy copy)
         {
             Ensure.That(examination).IsNotNull();
             Ensure.That(attempt).IsNotNull();
+            Ensure.That(closed).IsNotNull();
             Ensure.That(copy).IsNotNull();
 
-            var passed = attempt.Outcome == AttemptOutcome.Passed;
+            var passed = closed.Outcome == AttemptOutcome.Passed;
             var toRepeat = passed
                 ? []
-                : examination.Status == ExaminationStatus.Exhausted ? examination.ChaptersToRelearn : attempt.FailedChapters;
+                : examination.Status == ExaminationStatus.Exhausted ? examination.ChaptersToRelearn : closed.FailedChapters;
             return new AssessmentAttemptResultDto(
                 attempt.Id.Value,
                 attempt.Number.Value,
-                attempt.Score?.Value ?? 0,
+                closed.Score.Value,
                 copy.PassingScorePercent,
                 passed ? AssessmentAttemptOutcome.Passed : AssessmentAttemptOutcome.Failed,
                 [.. toRepeat.Select(chapter => chapter.Value)],
@@ -83,23 +134,22 @@ public static class ExaminationMappings
             ? Math.Max(0, copy.MaxAttempts - examination.AttemptsSinceUnlock.Count)
             : 0;
 
+    /// <summary>A question of an attempt, replayed or viewed alike: its options in the order derived from the attempt's id (ADR 0022) and the learner's last answer.</summary>
     private static AssessmentAttemptQuestionDto ToQuestionDto(
-        TestAttempt attempt,
+        AttemptId attempt,
+        IEnumerable<Guid> chosen,
         TestQuestionCopy question)
     {
         var texts = question.Options.ToDictionary(option => option.OptionId, option => option.Text);
         var options = AttemptShuffle.Options(
-            attempt.Id,
+            attempt,
             question.Options.Select(option => AnswerOptionId.From(option.OptionId)));
-        var chosen = attempt.Answers.TryGetValue(
-            QuestionVersionId.From(question.QuestionId),
-            out var answer) ? answer : [];
         return new AssessmentAttemptQuestionDto(
             question.QuestionId,
             ToType(question.Type),
             question.Text,
             [.. options.Select(option => new AssessmentAnswerOptionDto(option.Value, texts[option.Value]))],
-            [.. chosen.Select(option => option.Value)]);
+            [.. chosen]);
     }
 
     private static AssessmentExaminationStatus ToStatus(ExaminationStatus status) => status switch
