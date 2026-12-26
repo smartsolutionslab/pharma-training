@@ -22,11 +22,6 @@ public sealed class ListCourseVersionReturnsHandler(ICourseVersionStore versions
             cancellationToken);
         if (page is null) return CourseVersionFailures.NotFound(query.Version);
 
-        var pagedResult = new PagedResult<EditorialCourseVersionReturnDto>(
-            [.. page.Items.Select(record => record.ToDto())],
-            page.TotalCount,
-            page.Page,
-            page.PageSize);
-        return pagedResult;
+        return page;
     }
 }

@@ -55,7 +55,11 @@ public sealed class CourseVersionAnnouncement
         Ensure.That(urls).IsNotNull();
 
         var readUrls = await urls.SignReadUrlsAsync(version, cancellationToken);
-        var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(version, logger, cancellationToken);
+        var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(
+            version.Id,
+            version.Thumbnail,
+            logger,
+            cancellationToken);
         var (content, questions) = await new PublishedContent(writes, urls).ReleaseAsync(version, cancellationToken);
         return new CourseVersionAnnouncement(version, content, questions, readUrls, thumbnailUrl);
     }

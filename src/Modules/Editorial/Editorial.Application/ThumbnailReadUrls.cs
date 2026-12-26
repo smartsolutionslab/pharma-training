@@ -19,7 +19,8 @@ public static partial class ThumbnailReadUrls
         /// holds, is signed and released nowhere and logged as a warning, rather than failing the read or the publish.
         /// </summary>
         public async Task<BlobUrl?> SignThumbnailReadUrlAsync(
-            CourseVersion version,
+            CourseVersionId version,
+            BlobReference? thumbnail,
             ILogger logger,
             CancellationToken cancellationToken)
         {
@@ -27,11 +28,11 @@ public static partial class ThumbnailReadUrls
             Ensure.That(version).IsNotNull();
             Ensure.That(logger).IsNotNull();
 
-            if (version.Thumbnail is not { } thumbnail) return null;
+            if (thumbnail is null) return null;
 
             if (ThumbnailUploads.TypeOf(thumbnail) is not { } type)
             {
-                UnknownThumbnail(logger, version.Id.Value, thumbnail.Value);
+                UnknownThumbnail(logger, version.Value, thumbnail.Value);
                 return null;
             }
 

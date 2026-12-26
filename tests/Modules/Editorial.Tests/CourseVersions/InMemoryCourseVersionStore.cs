@@ -1,6 +1,7 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Contracts;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersions;
@@ -51,7 +52,7 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
     public void AddReturn(CourseVersionReturn record) => pendingReturns.Add(record);
 
     /// <summary>One page of the version's committed returns, newest first (then by id, newest first); none when no stored version has the id.</summary>
-    public Task<PagedResult<CourseVersionReturn>?> ListReturnsAsync(
+    public Task<PagedResult<EditorialCourseVersionReturnDto>?> ListReturnsAsync(
         CourseVersionId version,
         Page page,
         PageSize pageSize,
@@ -59,21 +60,37 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
     {
         if (!Stored.Any(stored => stored.Id == version))
         {
-            return Task.FromResult((PagedResult<CourseVersionReturn>?)null);
+            return Task.FromResult((PagedResult<EditorialCourseVersionReturnDto>?)null);
         }
 
         List<CourseVersionReturn> matching = [.. Returns
             .Where(record => record.Version == version)
             .OrderByDescending(record => record.ReturnedAt.Value)
             .ThenByDescending(record => record.Id.Value)];
-        List<CourseVersionReturn> items = [.. matching.Skip(page.Skip(pageSize)).Take(pageSize.Value)];
-        var pagedResult = new PagedResult<CourseVersionReturn>(
+        List<EditorialCourseVersionReturnDto> items = [.. matching
+            .Skip(page.Skip(pageSize))
+            .Take(pageSize.Value)
+            .Select(record => record.ToDto())];
+        var pagedResult = new PagedResult<EditorialCourseVersionReturnDto>(
             items,
             matching.Count,
             page.Value,
             pageSize.Value);
-        return Task.FromResult((PagedResult<CourseVersionReturn>?)pagedResult);
+        return Task.FromResult((PagedResult<EditorialCourseVersionReturnDto>?)pagedResult);
     }
+
+    public async Task<CourseVersionWithThumbnail?> FindDtoAsync(
+        CourseVersionId id,
+        CancellationToken cancellationToken) =>
+        await FindAsync(id, cancellationToken) is { } version
+            ? new CourseVersionWithThumbnail(version.ToDto(), version.Thumbnail)
+            : null;
+
+    /// <summary>The stored version itself, its content included: a caller that reads it is caught against PostgreSQL only.</summary>
+    public Task<CourseVersion?> FindWithoutContentAsync(
+        CourseVersionId id,
+        CancellationToken cancellationToken) =>
+        FindAsync(id, cancellationToken);
 
     public Task<CourseVersion?> FindAsync(
         CourseVersionId id,
@@ -100,7 +117,7 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
             ? version.Id
             : null);
 
-    public Task<PagedResult<CourseVersion>> ListAsync(
+    public Task<PagedResult<EditorialCourseVersionSummaryDto>> ListAsync(
         CourseVersionStatus? status,
         Page page,
         PageSize pageSize,
@@ -111,8 +128,16 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
             .OrderBy(version => version.Title.Value, StringComparer.Ordinal)
             .ThenByDescending(version => version.Number.Value)
             .ThenBy(version => version.Id.Value)];
-        List<CourseVersion> items = [.. matching.Skip(page.Skip(pageSize)).Take(pageSize.Value)];
-        return Task.FromResult(new PagedResult<CourseVersion>(items, matching.Count, page.Value, pageSize.Value));
+        List<EditorialCourseVersionSummaryDto> items = [.. matching
+            .Skip(page.Skip(pageSize))
+            .Take(pageSize.Value)
+            .Select(version => version.ToSummaryDto())];
+        var pagedResult = new PagedResult<EditorialCourseVersionSummaryDto>(
+            items,
+            matching.Count,
+            page.Value,
+            pageSize.Value);
+        return Task.FromResult(pagedResult);
     }
 
     /// <summary>The course's published versions, as the stored ones themselves, for a command.</summary>
