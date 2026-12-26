@@ -92,7 +92,7 @@ public static class IssuedUploads
         if (version == Guid.Empty) return CourseVersionFailures.NotFound(version);
 
         var id = CourseVersionId.From(version);
-        var draft = await versions.FindAsync(id, cancellationToken);
+        var draft = await versions.FindWithoutContentAsync(id, cancellationToken);
         if (draft is null) return CourseVersionFailures.NotFound(version);
 
         if (draft.AcceptsUploads().WithApiErrors() is ApiError refused) return refused;

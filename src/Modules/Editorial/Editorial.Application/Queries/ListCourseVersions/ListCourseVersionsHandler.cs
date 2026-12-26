@@ -12,12 +12,6 @@ public sealed class ListCourseVersionsHandler(ICourseVersionStore versions)
     {
         Ensure.That(query).IsNotNull();
 
-        var page = await versions.ListAsync(query.Status, query.Page, query.PageSize, cancellationToken);
-        var dtos = new PagedResult<EditorialCourseVersionSummaryDto>(
-            [.. page.Items.Select(version => version.ToSummaryDto())],
-            page.TotalCount,
-            page.Page,
-            page.PageSize);
-        return dtos;
+        return await versions.ListAsync(query.Status, query.Page, query.PageSize, cancellationToken);
     }
 }
