@@ -56,7 +56,7 @@ public class PharmacyTests
             Now.PlusDays(2)) is Unit).ShouldBeTrue();
 
         anna.Status.ShouldBe(MembershipStatus.Active);
-        anna.Name.ShouldBe(DisplayName.From("Anna Berger"));
+        anna.Active().Name.ShouldBe(DisplayName.From("Anna Berger"));
         anna.InvitationLinks.ShouldBeEmpty();
         pharmacy.AcceptInvitation(token, Anna, DisplayName.From("Anna Berger"), AnnaMail, Now.PlusDays(2))
             .ShouldBeRefused().Value.ShouldBeOfType<InvitationNotFound>();
@@ -226,9 +226,9 @@ public class PharmacyTests
             Now) is Unit).ShouldBeTrue();
 
         first.Memberships.Single(m => m.Id == firstMembership).Status.ShouldBe(MembershipStatus.Active);
-        first.Memberships.Single(m => m.Id == firstMembership).Person.ShouldBe(Anna);
+        first.Memberships.Single(m => m.Id == firstMembership).Active().Person.ShouldBe(Anna);
         second.Memberships.Single(m => m.Id == secondMembership).Status.ShouldBe(MembershipStatus.Active);
-        second.Memberships.Single(m => m.Id == secondMembership).Person.ShouldBe(Anna);
+        second.Memberships.Single(m => m.Id == secondMembership).Active().Person.ShouldBe(Anna);
     }
 
     [Theory]
@@ -258,10 +258,10 @@ public class PharmacyTests
         var open = pharmacy.Memberships.Single(m => m.Id == membership);
         open.Status.ShouldBe(MembershipStatus.Invited);
         open.InvitationLinks.Select(link => link.Hash).ShouldBe([InvitationTokenHash.Of(token)]);
-        open.Person.ShouldBeNull();
-        open.Name.ShouldBeNull();
-        open.StartedAt.ShouldBeNull();
-        open.InvitationExpiresAt.ShouldBe(Now.PlusDays(Pharmacy.InvitationValidityDays));
+        open.Person().ShouldBeNull();
+        open.Name().ShouldBeNull();
+        (open.State is InvitedMembership).ShouldBeTrue();
+        open.Invited().ExpiresAt.ShouldBe(Now.PlusDays(Pharmacy.InvitationValidityDays));
     }
 
     [Fact]
@@ -445,7 +445,7 @@ public class PharmacyTests
 
         var invited = pharmacy.Memberships.Single(m => m.Id == membership);
         invited.InvitationLinks.ShouldBeEmpty();
-        invited.InvitationExpiresAt.ShouldBe(Now.PlusDays(14));
+        invited.Invited().ExpiresAt.ShouldBe(Now.PlusDays(14));
     }
 
     [Theory]
@@ -470,7 +470,7 @@ public class PharmacyTests
 
         var renewed = pharmacy.Memberships.Single(m => m.Id == membership);
         renewed.InvitationLinks.ShouldBeEmpty();
-        renewed.InvitationExpiresAt.ShouldBe(later.PlusDays(14));
+        renewed.Invited().ExpiresAt.ShouldBe(later.PlusDays(14));
         pharmacy.AcceptInvitation(
             first,
             Anna,

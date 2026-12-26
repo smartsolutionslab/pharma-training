@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.IntegrationEvents;
@@ -36,7 +37,7 @@ public sealed class RenewInvitationHandler(
         // A renewal mails the address again, as an invite does, so it is refused alike while its erasure is pending (#513).
         // A membership that is no open invitation is left to the pharmacy, which refuses it as before.
         var open = pharmacy.Memberships.SingleOrDefault(membership => membership.Id == command.Membership);
-        if (open is { Status: MembershipStatus.Invited, Email: { } address })
+        if (open is { State: InvitedMembership { Email: var address } })
         {
             var held = await erasures.HoldAddressesAsync([address], cancellationToken);
             if (held is LostRace lostHold)
@@ -68,16 +69,18 @@ public sealed class RenewInvitationHandler(
 
         // Counted on the renewed membership's address and on the manager who renews, in the same commit as the pharmacy
         // (docs/adr/0004).
-        var renewed = pharmacy.Memberships.Single(membership => membership.Id == command.Membership);
-        // Only an erasure forgets an address, and only of a closed membership.
-        var renewedAddress = renewed.Email ?? throw new InvalidOperationException("An open invitation holds its address.");
+        if (pharmacy.Memberships.Single(membership => membership.Id == command.Membership).State is not InvitedMembership renewed)
+        {
+            throw new UnreachableException("A renewed invitation is open.");
+        }
+
         var counted = await InvitationMailCounting.CountAsync(
             recipients,
             senders,
             recipientAndSenderLimits,
             logger,
             command.Pharmacy,
-            renewedAddress,
+            renewed.Email,
             command.By,
             now,
             cancellationToken);

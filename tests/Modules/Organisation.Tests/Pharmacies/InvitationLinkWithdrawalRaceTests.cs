@@ -63,7 +63,7 @@ public class InvitationLinkWithdrawalRaceTests
             founder.Id,
             Owner,
             DisplayName.From("Olaf Owner"),
-            founder.Email!,
+            founder.Active().Email,
             JobFunction.Pharmacist,
             TestPharmacies.RegisteredAt);
         (revoked.Invite(

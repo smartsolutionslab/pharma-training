@@ -61,7 +61,7 @@ public class PharmacyAccessTests
         (owner is Membership).ShouldBeTrue();
         owner.ShouldSucceed().ShouldBeSameAs(pharmacy.Membership(TestPharmacies.FounderOf(pharmacy)));
         (anna is Membership).ShouldBeTrue();
-        anna.ShouldSucceed().Person.ShouldBe(Anna);
+        anna.ShouldSucceed().Active().Person.ShouldBe(Anna);
     }
 
     [Fact]

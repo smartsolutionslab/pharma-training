@@ -53,10 +53,10 @@ public class InviteMemberTests
         var membership = pharmacy.Memberships.SingleOrDefault(candidate => candidate.Id.Value == invited.ShouldSucceed());
         membership.ShouldNotBeNull($"no membership {invited.ShouldSucceed()} was stored");
         membership.Status.ShouldBe(MembershipStatus.Invited);
-        membership.Email.ShouldBe(Invitee);
+        membership.Invited().Email.ShouldBe(Invitee);
         membership.JobFunction.ShouldBe(JobFunction.Pka);
         membership.Role.ShouldBe(MembershipRole.Manager);
-        membership.InvitationExpiresAt.ShouldBe(Timestamp.From(Start.AddMinutes(5).AddDays(14)));
+        membership.Invited().ExpiresAt.ShouldBe(Timestamp.From(Start.AddMinutes(5).AddDays(14)));
         var raised = pharmacy.DomainEvents.OfType<MemberInvited>().ShouldHaveSingleItem();
         raised.Membership.ShouldBe(membership.Id);
         raised.ExpiresAt.ShouldBe(Timestamp.From(Start.AddMinutes(5).AddDays(14)));
@@ -127,7 +127,7 @@ public class InviteMemberTests
         (refused is ApiError).ShouldBeTrue("an employee's invitation was accepted");
         refused.ShouldBeRefused().Code.ShouldBe("organisation.capability-missing");
         refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
-        pharmacy.Memberships.ShouldNotContain(membership => membership.Email == Invitee);
+        pharmacy.Memberships.ShouldNotContain(membership => membership.Email() == Invitee);
         store.Commits.ShouldBe(0);
     }
 
@@ -151,7 +151,7 @@ public class InviteMemberTests
         (unknown is ApiError).ShouldBeTrue("an invitation to an unknown pharmacy was accepted");
         unknown.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
         unknown.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
-        pharmacy.Memberships.ShouldNotContain(membership => membership.Email == Invitee);
+        pharmacy.Memberships.ShouldNotContain(membership => membership.Email() == Invitee);
         store.Commits.ShouldBe(0);
     }
 
@@ -162,7 +162,7 @@ public class InviteMemberTests
         var pharmacy = TestPharmacies.Register(Owner);
         TestPharmacies.Invite(pharmacy, "invited@example.org");
         pharmacy.Stored(store);
-        var founder = pharmacy.Membership(TestPharmacies.FounderOf(pharmacy)).Email!;
+        var founder = pharmacy.Membership(TestPharmacies.FounderOf(pharmacy)).Active().Email;
         var handler = Handler(store);
         List<EmailAddress> taken = [EmailAddress.From("Invited@Example.org"), founder];
 
@@ -349,8 +349,8 @@ public class InviteMemberTests
             UtcDay.Of(Timestamp.From(Start)),
             "the mail was counted on the host's day, three days ahead of the database's");
         var membership = pharmacy.Memberships.Single(candidate => candidate.Id.Value == invited.ShouldSucceed());
-        membership.InvitationRequestedAt.ShouldBe(Timestamp.From(Start));
-        membership.InvitationExpiresAt.ShouldBe(Timestamp.From(Start.AddDays(14)));
+        membership.Invited().RequestedAt.ShouldBe(Timestamp.From(Start));
+        membership.Invited().ExpiresAt.ShouldBe(Timestamp.From(Start.AddDays(14)));
     }
 
     // #265: each invite counts on its address (one mail per address per cooldown, across pharmacies) and on its

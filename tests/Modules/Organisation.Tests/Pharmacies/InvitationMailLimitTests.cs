@@ -49,7 +49,7 @@ public class InvitationMailLimitTests
         var renewed = pharmacy.RenewInvitation(invitation, At(Start.AddMinutes(10)), InvitationMailLimits.Default);
 
         (renewed is Unit).ShouldBeTrue("an invitation was refused a renewal 10 minutes after its invite");
-        pharmacy.Membership(invitation).InvitationRequestedAt.ShouldBe(At(Start.AddMinutes(10)));
+        pharmacy.Membership(invitation).Invited().RequestedAt.ShouldBe(At(Start.AddMinutes(10)));
         pharmacy.Membership(invitation).InvitationVersion.ShouldBe(InvitationVersion.From(2));
     }
 
@@ -81,7 +81,7 @@ public class InvitationMailLimitTests
         var renewed = pharmacy.RenewInvitation(invitation, At(Start), InvitationMailLimits.Default);
 
         (renewed is Unit).ShouldBeTrue("an invitation whose request time lies exactly a cooldown ahead was refused a renewal");
-        pharmacy.Membership(invitation).InvitationRequestedAt.ShouldBe(At(Start));
+        pharmacy.Membership(invitation).Invited().RequestedAt.ShouldBe(At(Start));
         pharmacy.Membership(invitation).InvitationVersion.ShouldBe(InvitationVersion.From(2));
     }
 
@@ -94,7 +94,7 @@ public class InvitationMailLimitTests
         var renewed = pharmacy.RenewInvitation(invitation, At(Start), InvitationMailLimits.Default);
 
         (renewed is Unit).ShouldBeTrue("an invitation whose request time lies a year ahead was refused a renewal");
-        pharmacy.Membership(invitation).InvitationRequestedAt.ShouldBe(At(Start));
+        pharmacy.Membership(invitation).Invited().RequestedAt.ShouldBe(At(Start));
     }
 
     [Fact]
@@ -150,8 +150,8 @@ public class InvitationMailLimitTests
         var membership = pharmacy.Membership(invitation);
         var version = membership.InvitationVersion;
         var links = membership.InvitationLinks.ToList();
-        var expiresAt = membership.InvitationExpiresAt;
-        var requestedAt = membership.InvitationRequestedAt;
+        var expiresAt = membership.Invited().ExpiresAt;
+        var requestedAt = membership.Invited().RequestedAt;
         var day = pharmacy.InvitationMailDay;
         var count = pharmacy.InvitationMailsThatDay;
 
@@ -160,8 +160,8 @@ public class InvitationMailLimitTests
         (refused is RenewInvitationError).ShouldBeTrue();
         membership.InvitationVersion.ShouldBe(version);
         membership.InvitationLinks.ShouldBe(links);
-        membership.InvitationExpiresAt.ShouldBe(expiresAt);
-        membership.InvitationRequestedAt.ShouldBe(requestedAt);
+        membership.Invited().ExpiresAt.ShouldBe(expiresAt);
+        membership.Invited().RequestedAt.ShouldBe(requestedAt);
         pharmacy.InvitationMailDay.ShouldBe(day);
         pharmacy.InvitationMailsThatDay.ShouldBe(count);
         pharmacy.DomainEvents.ShouldBeEmpty();
@@ -398,7 +398,7 @@ public class InvitationMailLimitTests
             invitation,
             pharmacy.Membership(invitation).InvitationVersion) is Unit).ShouldBeTrue();
 
-        pharmacy.Membership(invitation).InvitationRequestedAt.ShouldBe(At(Start));
+        pharmacy.Membership(invitation).Invited().RequestedAt.ShouldBe(At(Start));
         pharmacy.InvitationMailDay.ShouldBe(UtcDay.Of(At(Start)));
         pharmacy.InvitationMailsThatDay.Value.ShouldBe(1);
         (pharmacy.RenewInvitation(invitation, At(Start.AddMinutes(10)), InvitationMailLimits.Default) is Unit)
@@ -425,7 +425,7 @@ public class InvitationMailLimitTests
 
         pharmacy.InvitationMailDay.ShouldBeNull();
         pharmacy.InvitationMailsThatDay.ShouldBe(InvitationMailCount.Zero);
-        pharmacy.Memberships.ShouldHaveSingleItem().InvitationRequestedAt.ShouldBeNull();
+        (pharmacy.Memberships.ShouldHaveSingleItem().State is ActiveMembership).ShouldBeTrue();
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Mail;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
@@ -58,8 +59,8 @@ public sealed partial class InvitationMailRequestedV1Consumer(
         }
 
         var membership = message.ToMembershipId();
-        if (pharmacy.Memberships.SingleOrDefault(m => m.Id == membership) is { Status: MembershipStatus.Invited } open
-            && open.InvitationMailedFor == open.InvitationVersion)
+        if (pharmacy.Memberships.SingleOrDefault(m => m.Id == membership) is { State: InvitedMembership waiting } open
+            && waiting.MailedFor == open.InvitationVersion)
         {
             AlreadyMailed(logger, message.MembershipId, open.InvitationVersion.Value);
             return;
@@ -87,14 +88,14 @@ public sealed partial class InvitationMailRequestedV1Consumer(
 
         // Composed before the commit, so a missing web app address fails before anything is written.
         var link = links.LinkTo($"/invitations/accept#token={token.Value}");
-        var invited = pharmacy.Memberships.Single(m => m.Id == membership);
-        if (invited is not { Email: { } address, InvitationExpiresAt: { } expiresAt })
+        var mailed = pharmacy.Memberships.Single(m => m.Id == membership);
+        if (mailed.State is not InvitedMembership invited)
         {
-            throw new InvalidOperationException("An open invitation holds its address and its expiry.");
+            throw new UnreachableException("An invitation whose link was just issued is open.");
         }
 
-        var version = invited.InvitationVersion;
-        var mail = InvitationMails.Compose(pharmacy.Name, address, expiresAt, link);
+        var version = mailed.InvitationVersion;
+        var mail = InvitationMails.Compose(pharmacy.Name, invited.Email, invited.ExpiresAt, link);
 
         // A lost race throws, so Wolverine retries and the retry reloads the pharmacy; nothing is mailed for it.
         await unitOfWork.CommitAsync(cancellationToken);

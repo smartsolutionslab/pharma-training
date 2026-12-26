@@ -48,7 +48,9 @@ public sealed class PharmacyStore(OrganisationDbContext context) : IPharmacyStor
         Ensure.That(pageSize).IsNotNull();
 
         var pharmacies = WithMemberships()
-            .Where(pharmacy => pharmacy.Memberships.Any(membership => membership.Person == person && membership.Status == MembershipStatus.Active));
+            .Where(pharmacy => pharmacy.Memberships.Any(membership =>
+                EF.Property<PersonId?>(membership, MembershipConfiguration.Person) == person
+                && membership.Status == MembershipStatus.Active));
         var total = await pharmacies.CountAsync(cancellationToken);
         var items = await pharmacies
             .OrderBy(pharmacy => pharmacy.Name)
@@ -71,7 +73,7 @@ public sealed class PharmacyStore(OrganisationDbContext context) : IPharmacyStor
         var memberships = MembershipsOf(pharmacy).Where(membership => membership.Status == MembershipStatus.Active);
         var total = await memberships.CountAsync(cancellationToken);
         var items = await memberships
-            .OrderBy(membership => membership.Name)
+            .OrderBy(membership => EF.Property<DisplayName?>(membership, MembershipConfiguration.Name))
             .ThenBy(membership => membership.Id)
             .Skip(page.Skip(pageSize))
             .Take(pageSize.Value)
@@ -92,7 +94,9 @@ public sealed class PharmacyStore(OrganisationDbContext context) : IPharmacyStor
         var memberships = MembershipsOf(pharmacy).Where(membership => membership.Status == MembershipStatus.Invited);
         var total = await memberships.CountAsync(cancellationToken);
         var items = await memberships
-            .OrderBy(membership => membership.InvitationExpiresAt)
+            .OrderBy(membership => EF.Property<Timestamp?>(
+                membership,
+                MembershipConfiguration.InvitationExpiresAt))
             .ThenBy(membership => membership.Id)
             .Skip(page.Skip(pageSize))
             .Take(pageSize.Value)
@@ -121,7 +125,8 @@ public sealed class PharmacyStore(OrganisationDbContext context) : IPharmacyStor
 
         return await context.Set<Pharmacy>()
             .Include(pharmacy => pharmacy.Memberships)
-            .Where(pharmacy => pharmacy.Memberships.Any(membership => membership.Person == person))
+            .Where(pharmacy => pharmacy.Memberships.Any(membership =>
+                EF.Property<PersonId?>(membership, MembershipConfiguration.Person) == person))
             .OrderBy(pharmacy => pharmacy.Id)
             .ToListAsync(cancellationToken);
     }
@@ -134,8 +139,9 @@ public sealed class PharmacyStore(OrganisationDbContext context) : IPharmacyStor
 
         var addresses = await context.Set<Membership>()
             .AsNoTracking()
-            .Where(membership => membership.Person == person && membership.Email != null)
-            .Select(membership => membership.Email)
+            .Where(membership => EF.Property<PersonId?>(membership, MembershipConfiguration.Person) == person)
+            .Select(membership => EF.Property<EmailAddress?>(membership, MembershipConfiguration.Email))
+            .Where(email => email != null)
             .Distinct()
             .ToListAsync(cancellationToken);
         return [.. addresses.OfType<EmailAddress>()];

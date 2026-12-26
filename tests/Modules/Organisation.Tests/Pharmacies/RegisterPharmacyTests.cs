@@ -43,10 +43,10 @@ public class RegisterPharmacyTests
         founder.Status.ShouldBe(MembershipStatus.Active);
         founder.Role.ShouldBe(MembershipRole.Manager);
         founder.JobFunction.ShouldBe(JobFunction.Pta);
-        founder.Person.ShouldBe(Owner);
-        founder.Name.ShouldBe(DisplayName.From("Olaf Owner"));
-        founder.Email.ShouldBe(EmailAddress.From("owner@example.com"));
-        founder.StartedAt.ShouldBe(Timestamp.From(Start));
+        founder.Active().Person.ShouldBe(Owner);
+        founder.Active().Name.ShouldBe(DisplayName.From("Olaf Owner"));
+        founder.Active().Email.ShouldBe(EmailAddress.From("owner@example.com"));
+        founder.Active().StartedAt.ShouldBe(Timestamp.From(Start));
     }
 
     [Fact]

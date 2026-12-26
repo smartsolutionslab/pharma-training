@@ -13,21 +13,18 @@ public static class MembershipMappings
         {
             Ensure.That(membership).IsNotNull();
 
-            if (membership.Status != MembershipStatus.Active
-                || membership.Person is not { } person
-                || membership.Name is not { } name
-                || membership.StartedAt is not { } since)
+            if (membership.State is not ActiveMembership active)
             {
                 throw new UnreachableException($"Membership {membership.Id.Value} is {membership.Status}, not an active member.");
             }
 
             return new PharmacyMemberDto(
                 membership.Id.Value,
-                person.Value,
-                name.Value,
+                active.Person.Value,
+                active.Name.Value,
                 membership.JobFunction.ToDto(),
                 membership.Role.ToDto(),
-                since.Value);
+                active.StartedAt.Value);
         }
 
         /// <summary>An Invited membership as an invitation; any other status is a bug.</summary>
@@ -35,19 +32,17 @@ public static class MembershipMappings
         {
             Ensure.That(membership).IsNotNull();
 
-            if (membership.Status != MembershipStatus.Invited
-                || membership.Email is not { } email
-                || membership.InvitationExpiresAt is not { } expiresAt)
+            if (membership.State is not InvitedMembership invited)
             {
                 throw new UnreachableException($"Membership {membership.Id.Value} is {membership.Status}, not an invitation.");
             }
 
             return new PharmacyInvitationDto(
                 membership.Id.Value,
-                email.Value,
+                invited.Email.Value,
                 membership.JobFunction.ToDto(),
                 membership.Role.ToDto(),
-                expiresAt.Value);
+                invited.ExpiresAt.Value);
         }
     }
 }

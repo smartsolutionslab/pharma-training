@@ -152,8 +152,8 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         ErasureSteps.Add("pending address");
         var memberships = Stored.SelectMany(stored => stored.Memberships.Select(membership => (Pharmacy: stored.Id, Membership: membership))).ToList();
         return Task.FromResult(StoredErasures.Any(erasure => erasure.Person is { } person
-            && memberships.Any(held => held.Membership.Person == person && held.Membership.Email == address)
-            && memberships.Any(held => held.Membership.Person == person && held.Pharmacy == pharmacy)));
+            && memberships.Any(held => held.Membership.Person() == person && held.Membership.Email() == address)
+            && memberships.Any(held => held.Membership.Person() == person && held.Pharmacy == pharmacy)));
     }
 
     /// <summary>The stored erasures the actor requested strictly after <paramref name="since"/>, whatever their confirmation (#514).</summary>
@@ -188,7 +188,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         CancellationToken cancellationToken)
     {
         ErasureSteps.Add("load");
-        List<Pharmacy> withMember = [.. Stored.Where(pharmacy => pharmacy.Memberships.Any(membership => membership.Person == person))];
+        List<Pharmacy> withMember = [.. Stored.Where(pharmacy => pharmacy.Memberships.Any(membership => membership.Person() == person))];
         return Task.FromResult<IReadOnlyList<Pharmacy>>(withMember);
     }
 
@@ -199,8 +199,8 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
     {
         List<EmailAddress> addresses = [.. Stored
             .SelectMany(pharmacy => pharmacy.Memberships)
-            .Where(membership => membership.Person == person && membership.Email is not null)
-            .Select(membership => membership.Email!)
+            .Where(membership => membership.Person() == person && membership.Email() is not null)
+            .Select(membership => membership.Email()!)
             .Distinct()];
         return Task.FromResult<IReadOnlyList<EmailAddress>>(addresses);
     }
@@ -286,7 +286,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         CancellationToken cancellationToken)
     {
         List<Pharmacy> members = [.. Stored
-            .Where(pharmacy => pharmacy.Memberships.Any(membership => membership.Person == person && membership.Status == MembershipStatus.Active))
+            .Where(pharmacy => pharmacy.Memberships.Any(membership => membership.Person() == person && membership.Status == MembershipStatus.Active))
             .OrderBy(pharmacy => pharmacy.Name.Value, StringComparer.Ordinal)
             .ThenBy(pharmacy => pharmacy.Id.Value)];
         List<Pharmacy> items = [.. members.Skip(page.Skip(pageSize)).Take(pageSize.Value)];
@@ -301,7 +301,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         CancellationToken cancellationToken)
     {
         List<Membership> members = [.. MembershipsOf(pharmacy, MembershipStatus.Active)
-            .OrderBy(membership => membership.Name?.Value, StringComparer.Ordinal)
+            .OrderBy(membership => membership.Active().Name.Value, StringComparer.Ordinal)
             .ThenBy(membership => membership.Id.Value)];
         return Task.FromResult(PageOf(members, page, pageSize));
     }
@@ -314,7 +314,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         CancellationToken cancellationToken)
     {
         List<Membership> invited = [.. MembershipsOf(pharmacy, MembershipStatus.Invited)
-            .OrderBy(membership => membership.InvitationExpiresAt)
+            .OrderBy(membership => membership.Invited().ExpiresAt)
             .ThenBy(membership => membership.Id.Value)];
         return Task.FromResult(PageOf(invited, page, pageSize));
     }
