@@ -47,6 +47,10 @@ jobs:
       integration-classes: ${{ steps.affected.outputs.integration-classes }}
       e2e-specs: ${{ steps.affected.outputs.e2e-specs }}
       doc-tests: ${{ steps.affected.outputs.doc-tests }}
+      # What of Integration.Tests runs, and in how many shards (#784).
+      integration: ${{ steps.integration.outputs.integration }}
+      integration-shards: ${{ steps.integration.outputs.integration-shards }}
+      integration-selection: ${{ steps.integration.outputs.integration-selection }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -99,12 +103,21 @@ jobs:
           fi
           cat "$RUNNER_TEMP/affected"
           cat "$RUNNER_TEMP/affected" >> "$GITHUB_OUTPUT"
+      # The integration test classes the change needs, by their traits, and one to four shards for them. The script is
+      # the pull request's own: one that changes it changes .github/, so its run is full whatever it says.
+      - id: integration
+        shell: bash
+        run: |
+          bash .github/scripts/integration-shard.sh select "$RUNNER_TEMP/affected" > "$RUNNER_TEMP/integration"
+          cat "$RUNNER_TEMP/integration"
+          cat "$RUNNER_TEMP/integration" >> "$GITHUB_OUTPUT"
 
   # The backend's tests run in parallel jobs (#519): one job alone came up against its 25 minutes, Integration.Tests
   # taking 15 of them. unit runs the format check and every test project but Integration.Tests; integration runs that in
   # shards (.github/scripts/integration-shard.sh); backend, the check branch protection requires, waits for both and
-  # runs the coverage gate over all of their reports, as test.sh does in one run locally. unit and integration run only
-  # when the change reaches the backend (docs/adr/0066); backend then passes for the jobs the change did not need.
+  # runs the coverage gate over all of their reports, as test.sh does in one run locally. unit runs only when the change
+  # reaches the backend, integration only when it needs an integration test class, and then only those classes
+  # (docs/adr/0066); backend passes for the jobs the change did not need.
   unit:
     runs-on: ubuntu-latest
     needs: changes
@@ -135,7 +148,7 @@ jobs:
   integration:
     runs-on: ubuntu-latest
     needs: changes
-    if: ${{ needs.changes.outputs.backend == 'true' }}
+    if: ${{ needs.changes.outputs.integration == 'true' }}
     # Measured (#519): about 10 minutes per shard, the build and the application's start included. The test step stops at
     # 18 (#580); the job's limit leaves room around it for checkout, setup and the build (about two minutes) and for the
     # diagnostics and the dump upload after a failure, so those still run when the tests run long.
@@ -144,8 +157,8 @@ jobs:
       # Every shard runs to the end, so one failing shard does not hide another's failures.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
-    name: integration (${{ matrix.shard }}/3)
+        shard: ${{ fromJSON(needs.changes.outputs.integration-shards) }}
+    name: integration (${{ matrix.shard }}/${{ strategy.job-total }})
     # The integration tests start the AppHost through Aspire's testing host.
     # Aspire's orchestrator also asks podman whether it runs unless the runtime is named; GitHub's runners carry podman,
     # and that call can hang past the job and fail the AppHost's dependency check.
@@ -169,7 +182,11 @@ jobs:
         # Well below the job's limit, so a shard that runs long fails this step instead of having the job cancelled, and
         # the steps below still run and show what happened (#580).
         timeout-minutes: 18
-        run: bash .github/scripts/integration-shard.sh run ${{ matrix.shard }} 3 coverage
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+          SELECTION: ${{ needs.changes.outputs.integration-selection }}
+        run: bash .github/scripts/integration-shard.sh run "$SHARD" "$SHARDS" coverage "$SELECTION"
       # A service host that ends without a word (#543, #580) may have been killed by the kernel or by systemd-oomd, or
       # crashed natively, which only the kernel's log and the journal tell; on a failure or a cancelled run the job shows
       # them and the runner's memory. The fixture names any stopped service in the test log ("Service host … stopped"),
@@ -201,8 +218,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: [changes, unit, integration]
     # Runs even when a job it needs failed or was cancelled, and fails then: a required check that is skipped would count
-    # as passed. A test job counts as not needed only when changes succeeded and said backend=false
-    # (BackendFailsWithoutAScope, docs/adr/0066).
+    # as passed. A test job counts as not needed only when changes succeeded and said so (BackendFailsWithoutAScope,
+    # docs/adr/0066). integration is not needed only where the scope itself holds no module, no changed integration test
+    # class and no integration test that reads a changed file, so a selection that wrongly came out empty fails here.
     if: ${{ always() }}
     timeout-minutes: 10
     steps:
@@ -210,15 +228,35 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           BACKEND: ${{ needs.changes.outputs.backend }}
+          SCOPE: ${{ needs.changes.outputs.scope }}
+          MODULES: ${{ needs.changes.outputs.modules }}
+          CLASSES: ${{ needs.changes.outputs.integration-classes }}
+          DOC_TESTS: ${{ needs.changes.outputs.doc-tests }}
+          SELECTED: ${{ needs.changes.outputs.integration }}
+          SHARDS: ${{ needs.changes.outputs.integration-shards }}
           UNIT: ${{ needs.unit.result }}
           INTEGRATION: ${{ needs.integration.result }}
         run: |
-          echo "changes: $CHANGES, backend: $BACKEND, unit: $UNIT, integration: $INTEGRATION"
+          echo "changes: $CHANGES, backend: $BACKEND, unit: $UNIT, integration: $INTEGRATION (selected: $SELECTED, shards: $SHARDS)"
           [ "$CHANGES" = success ] || { echo "::error title=changes::The change's scope could not be computed; see the changes job."; exit 1; }
           case "$BACKEND" in
-            true) [ "$UNIT" = success ] && [ "$INTEGRATION" = success ] ;;
+            true) [ "$UNIT" = success ] || exit 1 ;;
             false) for result in "$UNIT" "$INTEGRATION"; do [ "$result" = skipped ] || [ "$result" = success ] || exit 1; done ;;
             *) echo "::error title=changes::changes gave backend '$BACKEND', neither true nor false."; exit 1 ;;
+          esac
+          case "$SELECTED" in
+            true)
+              [ "$BACKEND" = true ] && [ "$INTEGRATION" = success ] || { echo "::error title=integration::Integration test classes were selected, but integration did not succeed."; exit 1; }
+              [[ "$SHARDS" =~ ^\[1(,[2-4])*\]$ ]] || { echo "::error title=integration::changes planned no shards for the selected classes: '$SHARDS'."; exit 1; }
+              ;;
+            false)
+              if [ "$BACKEND" = true ]; then
+                [ "$SCOPE" = partial ] && [ "$MODULES" = '[]' ] && [ "$CLASSES" = '[]' ] && [[ -n "$DOC_TESTS" && "$DOC_TESTS" != *'"tests/Integration.Tests/'* ]] \
+                  || { echo "::error title=integration::The change needs integration test classes, but changes selected none."; exit 1; }
+                [ "$INTEGRATION" = skipped ] || exit 1
+              fi
+              ;;
+            *) echo "::error title=integration::changes gave integration '$SELECTED', neither true nor false."; exit 1 ;;
           esac
       # The coverage gate needs the test jobs' reports, so it runs only where they ran.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -233,6 +271,15 @@ jobs:
           pattern: coverage-*
           path: coverage/
           merge-multiple: true
+      # A matrix shorter than the plan would leave classes unrun with every job green.
+      - name: Every planned shard left its report
+        if: needs.changes.outputs.integration == 'true'
+        env:
+          SHARDS: ${{ needs.changes.outputs.integration-shards }}
+        run: |
+          for shard in $(jq -r '.[]' <<<"$SHARDS"); do
+            [ -s "coverage/Integration.Tests-$shard.cobertura.xml" ] || { echo "::error title=integration::shard $shard of $SHARDS left no coverage report, so its classes did not run."; exit 1; }
+          done
       - name: Coverage gate
         if: needs.changes.outputs.backend == 'true'
         run: dotnet msbuild .github/scripts/coverage-gate.proj -nologo -p:CoverageDirectory="$PWD/coverage"
