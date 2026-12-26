@@ -8,9 +8,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Queries.L
 public sealed class ListCoursesHandler(
     ICourseVersionStore versions,
     IBlobUrls urls)
-    : IQueryHandler<ListCourses, Result<PagedResult<CatalogCourseDto>, ApiError>>
+    : IQueryHandler<ListCourses, Result<PagedResult<CatalogCourseDto>>>
 {
-    public async Task<Result<PagedResult<CatalogCourseDto>, ApiError>> HandleAsync(
+    public async Task<Result<PagedResult<CatalogCourseDto>>> HandleAsync(
         ListCourses query,
         CancellationToken cancellationToken)
     {
