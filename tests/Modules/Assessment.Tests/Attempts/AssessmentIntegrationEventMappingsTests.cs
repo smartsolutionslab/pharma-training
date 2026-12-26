@@ -2,6 +2,7 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.IntegrationEvents;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations.Events;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Examinations;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Attempts;
 
@@ -59,8 +60,8 @@ public class AssessmentIntegrationEventMappingsTests
     public void A_passed_AttemptSubmitted_is_no_failure_to_announce()
     {
         var examination = Opened();
-        examination.StartAttempt(AttemptId.New(), [Question], At).IsSuccess.ShouldBeTrue();
-        examination.Answer(Question, [Right], At).IsSuccess.ShouldBeTrue();
+        (examination.StartAttempt(AttemptId.New(), [Question], At) is AttemptId).ShouldBeTrue();
+        (examination.Answer(Question, [Right], Answerables.Of(DefinitionOf(examination)), At) is Unit).ShouldBeTrue();
         examination.Submit(DefinitionOf(examination), At).Value.ShouldBe(AttemptOutcome.Passed);
 
         Should.Throw<GuardException>(() => Pending<AttemptSubmitted>(examination).ToIntegrationEvent(examination));
@@ -95,18 +96,18 @@ public class AssessmentIntegrationEventMappingsTests
             At);
     }
 
-    private static TestDefinition DefinitionOf(Examination examination) =>
-        new(
-            examination.CourseVersion,
-            [new DefinedQuestion(Question, Chapter, [Right, Wrong], [Right])],
-            ScorePercent.From(100),
-            AttemptNumber.From(3));
+    private static TestDefinition DefinitionOf(Examination examination)
+    {
+        IReadOnlyList<DefinedQuestion> questions = [new DefinedQuestion(Question, Chapter, [Right, Wrong], [Right])];
+
+        return new(examination.CourseVersion, questions, ScorePercent.From(100), AttemptNumber.From(3));
+    }
 
     private static AttemptId Fail(Examination examination)
     {
         var attempt = AttemptId.New();
-        examination.StartAttempt(attempt, [Question], At).IsSuccess.ShouldBeTrue();
-        examination.Answer(Question, [Wrong], At).IsSuccess.ShouldBeTrue();
+        (examination.StartAttempt(attempt, [Question], At) is AttemptId).ShouldBeTrue();
+        (examination.Answer(Question, [Wrong], Answerables.Of(DefinitionOf(examination)), At) is Unit).ShouldBeTrue();
         examination.Submit(DefinitionOf(examination), At).Value.ShouldBe(AttemptOutcome.Failed);
         return attempt;
     }

@@ -29,15 +29,15 @@ public sealed record ExportPeriod
     /// <summary>The first instant after the period: midnight in Germany at the start of the day after <see cref="To"/>.</summary>
     public Timestamp End => Timestamp.StartOfDayInGermany(To.NextDay());
 
-    public static Result<ExportPeriod, ApiError> Of(
+    public static Result<ExportPeriod> Of(
         DateOnly? from,
         DateOnly? to)
     {
         if (from is not { } first || to is not { } last || last < first || last > first.AddYears(MaxYears))
         {
-            return Failure(ExportFailures.InvalidPeriod());
+            return ExportFailures.InvalidPeriod();
         }
 
-        return Success(new ExportPeriod(CalendarDate.From(first), CalendarDate.From(last)));
+        return new ExportPeriod(CalendarDate.From(first), CalendarDate.From(last));
     }
 }

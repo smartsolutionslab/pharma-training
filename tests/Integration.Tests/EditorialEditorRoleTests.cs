@@ -3,6 +3,7 @@ using System.Net;
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>The editorial module's policy editorial.edit requires the realm role editor, which editor holds and owner does not.</summary>
+[Trait("Module", "Editorial")]
 public class EditorialEditorRoleTests(AspireFixture aspire)
 {
     private static readonly Uri EditPermission = new("/editorial/permissions/edit", UriKind.Relative);

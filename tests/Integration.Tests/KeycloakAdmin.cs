@@ -36,13 +36,14 @@ internal sealed class KeycloakAdmin(AspireFixture aspire)
         HttpClient identity,
         CancellationToken cancellationToken)
     {
-        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        var entries = new Dictionary<string, string>
         {
             ["grant_type"] = "password",
             ["client_id"] = "admin-cli",
             ["username"] = "admin",
             ["password"] = await ParameterAsync("keycloak-password", cancellationToken),
-        });
+        };
+        using var form = new FormUrlEncodedContent(entries);
         using var response = await identity.PostAsync(
             new Uri("/realms/master/protocol/openid-connect/token", UriKind.Relative),
             form,

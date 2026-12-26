@@ -1,13 +1,13 @@
 using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
-using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers;
 
 /// <summary>
-/// Records Editorial's part of an erasure as its step <c>editorial</c> (#115). It is idempotent by the erasure's state:
-/// a step that is recorded already stays as it first arrived. An erasure Organisation does not know is logged and dropped.
+/// Records Editorial's part of an erasure as its step <c>editorial</c> (#115).
+/// <see cref="ErasureStepCompletion"/> records it, idempotent by the erasure's state; an erasure Organisation does not
+/// know is logged and dropped.
 /// </summary>
 public sealed partial class EditorialErasureCompletedV1Consumer(
     IErasureStore erasures,
@@ -15,8 +15,6 @@ public sealed partial class EditorialErasureCompletedV1Consumer(
     TimeProvider time,
     ILogger<EditorialErasureCompletedV1Consumer> logger)
 {
-    private static readonly ErasureModule Editorial = ErasureModule.From("editorial");
-
     private readonly IErasureStore erasures = erasures;
     private readonly IOrganisationUnitOfWork unitOfWork = unitOfWork;
     private readonly TimeProvider time = time;
@@ -30,15 +28,17 @@ public sealed partial class EditorialErasureCompletedV1Consumer(
         Ensure.That(message).IsNotNull();
         Ensure.That(message.ErasureId).IsNotEmpty();
 
-        var found = await erasures.LoadAsync(ErasureId.From(message.ErasureId), cancellationToken);
-        if (!found.HasValue)
+        var recorded = await ErasureStepCompletion.RecordAsync(
+            erasures,
+            unitOfWork,
+            time,
+            ErasureModule.Editorial,
+            message.ToErasureId(),
+            cancellationToken);
+        if (!recorded)
         {
             ErasureUnknown(logger, message.ErasureId);
-            return;
         }
-
-        found.Value.CompleteStep(Editorial, Timestamp.From(time.GetUtcNow()));
-        await unitOfWork.CommitAsync(cancellationToken);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No erasure {Erasure} is logged; Editorial's completion is dropped.")]

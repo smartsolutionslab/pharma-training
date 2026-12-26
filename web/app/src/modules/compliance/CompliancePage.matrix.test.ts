@@ -6,6 +6,7 @@ import {
   type Fetch,
   answering,
   emergency,
+  erased,
   hygiene,
   matrixHost,
   type MatrixHost,
@@ -389,5 +390,19 @@ describe('the pager', () => {
     expect(await screen.findByText('Showing 1–50 of 60')).toBeInTheDocument();
     const pager = screen.getByRole('navigation', { name: 'Pages' });
     expect(within(pager).getByRole('button', { name: 'Next page' })).toBeInTheDocument();
+  });
+});
+
+describe('an erased person', () => {
+  test.each([
+    ['de-DE', 'Gelöschte Person', 'Gelöschte Person, Schulungsstand anzeigen'],
+    ['en-GB', 'Erased person', 'Erased person, show training status'],
+  ] as const)('has a row named in the app’s own words, in %s', async (language, name, label) => {
+    setLanguage(language, { remember: false });
+    host.matrix = async () => Response.json(matrixOf([erased]));
+    await renderMatrixPage();
+
+    const header = await screen.findByRole('rowheader');
+    expect(within(header).getByRole('button', { name: label })).toHaveTextContent(name);
   });
 });

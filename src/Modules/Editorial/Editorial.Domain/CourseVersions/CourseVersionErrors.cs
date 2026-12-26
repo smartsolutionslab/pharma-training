@@ -56,7 +56,7 @@ public static class CourseVersionErrors
 
     public static DomainError PublisherApprovedQuestions(CourseVersionId version) => new PublisherApprovedQuestions(version);
 
-    public static DomainError TooFewOptions(QuestionId question) => new TooFewOptions(question);
+    public static DomainError TooFewAnswers(QuestionId question) => new TooFewAnswers(question);
 
     public static DomainError SingleChoiceNeedsOneCorrect(QuestionId question) => new SingleChoiceNeedsOneCorrect(question);
 
@@ -100,7 +100,7 @@ public static class CourseVersionErrors
 
         public static CourseVersionWorkflowError PublisherApprovedQuestions(CourseVersionId version) => new PublisherApprovedQuestions(version);
 
-        public static CourseVersionWorkflowError TooFewOptions(QuestionId question) => new TooFewOptions(question);
+        public static CourseVersionWorkflowError TooFewAnswers(QuestionId question) => new TooFewAnswers(question);
 
         public static CourseVersionWorkflowError SingleChoiceNeedsOneCorrect(QuestionId question) => new SingleChoiceNeedsOneCorrect(question);
 

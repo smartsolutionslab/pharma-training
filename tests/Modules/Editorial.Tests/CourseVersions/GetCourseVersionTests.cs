@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using System.Net;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
@@ -15,21 +16,23 @@ public class GetCourseVersionTests
         var store = new InMemoryCourseVersionStore();
         var version = DraftWithChapter(out var first);
         var second = ChapterId.New();
-        version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")).IsSuccess.ShouldBeTrue();
-        version.ReorderChapters([second, first]).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
+        (version.ReorderChapters([second, first]) is Unit).ShouldBeTrue();
         store.Stored.Add(version);
 
-        var read = await new GetCourseVersionHandler(store, new FakeBlobUrls(new FakeTimeProvider())).HandleAsync(
+        var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
+        var handler = new GetCourseVersionHandler(store, fakeBlobUrls, NullLogger<GetCourseVersionHandler>.Instance);
+        var read = await handler.HandleAsync(
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        var dto = read.Value;
+        var dto = read.ShouldSucceed();
         dto.Id.ShouldBe(version.Id.Value);
         dto.CourseId.ShouldBe(version.Course.Value);
         dto.Number.ShouldBe(1);
         dto.Title.ShouldBe("Hygiene 2027");
         dto.Status.ShouldBe(EditorialCourseVersionStatus.Draft);
-        dto.Chapters.ShouldBe(
+        IReadOnlyList<EditorialChapterDto> expected =
         [
             new EditorialChapterDto(
                 second.Value,
@@ -49,7 +52,8 @@ public class GetCourseVersionTests
                 null,
                 null,
                 null),
-        ]);
+        ];
+        dto.Chapters.ShouldBe(expected);
     }
 
     [Fact]
@@ -59,28 +63,32 @@ public class GetCourseVersionTests
         var version = Published();
         store.Stored.Add(version);
 
-        var read = await new GetCourseVersionHandler(store, new FakeBlobUrls(new FakeTimeProvider())).HandleAsync(
+        var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
+        var handler = new GetCourseVersionHandler(store, fakeBlobUrls, NullLogger<GetCourseVersionHandler>.Instance);
+        var read = await handler.HandleAsync(
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        read.Value.Status.ShouldBe(EditorialCourseVersionStatus.Published);
+        read.ShouldSucceed().Status.ShouldBe(EditorialCourseVersionStatus.Published);
     }
 
     [Fact]
     public async Task An_unknown_id_and_the_empty_guid_are_not_found()
     {
+        var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
         var handler = new GetCourseVersionHandler(
             new InMemoryCourseVersionStore(),
-            new FakeBlobUrls(new FakeTimeProvider()));
+            fakeBlobUrls,
+            NullLogger<GetCourseVersionHandler>.Instance);
 
         var unknown = await handler.HandleAsync(
             new GetCourseVersion(Guid.CreateVersion7()),
             TestContext.Current.CancellationToken);
         var empty = await handler.HandleAsync(new GetCourseVersion(Guid.Empty), TestContext.Current.CancellationToken);
 
-        unknown.Error.Code.ShouldBe("editorial.course-version-not-found");
-        unknown.Error.Status.ShouldBe(HttpStatusCode.NotFound);
-        empty.Error.Code.ShouldBe("editorial.course-version-not-found");
-        empty.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        unknown.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        unknown.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
+        empty.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        empty.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 }

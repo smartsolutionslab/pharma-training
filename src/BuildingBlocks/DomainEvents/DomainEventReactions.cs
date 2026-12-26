@@ -26,7 +26,7 @@ public static class DomainEventReactions
     {
         Ensure.That(reaction).IsNotNull();
 
-        if (!reaction.Assembly.GetName().Name!.EndsWith(".Application", StringComparison.Ordinal))
+        if (reaction.Assembly.GetName().Name?.EndsWith(".Application", StringComparison.Ordinal) != true)
         {
             return $"{reaction.FullName} is outside an Application project; only reactions there are discovered.";
         }

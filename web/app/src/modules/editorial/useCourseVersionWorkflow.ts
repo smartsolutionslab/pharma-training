@@ -10,10 +10,8 @@ import {
   usePostEditorialCourseVersionsIdSubmit,
 } from '@/api/generated';
 import { ApiError } from '@/api/baseApi';
+import { settleChange } from '@/lib/settleChange';
 import { isKnownRefusal } from './workflowErrors';
-
-/** What a step of the workflow came to: taken, or what the client threw. */
-export type WorkflowResult = { ok: true } | { ok: false; error: unknown };
 
 /** A step taken changes the version, its returns and the inbox: everything below ['editorial', 'course-versions']. */
 const stepTaken = (_data: unknown, _variables: unknown, _result: unknown, { client }: { client: QueryClient }) =>
@@ -73,20 +71,12 @@ export function useCourseVersionWorkflow(versionId: MaybeRefOrGetter<string>, ho
   });
   const retiring = usePostEditorialCourseVersionsIdRetire(mutation);
 
-  async function taken(step: () => Promise<unknown>): Promise<WorkflowResult> {
-    try {
-      await step();
-      return { ok: true };
-    } catch (error) {
-      return { ok: false, error };
-    }
-  }
-
   return {
-    submit: () => taken(() => submitting.mutateAsync({ id: toValue(versionId) })),
-    publish: () => taken(() => publishing.mutateAsync({ id: toValue(versionId) })),
-    returnToDraft: (reason: string) => taken(() => returning.mutateAsync({ id: toValue(versionId), data: { reason } })),
-    retire: () => taken(() => retiring.mutateAsync({ id: toValue(versionId) })),
+    submit: () => settleChange(submitting.mutateAsync({ id: toValue(versionId) })),
+    publish: () => settleChange(publishing.mutateAsync({ id: toValue(versionId) })),
+    returnToDraft: (reason: string) =>
+      settleChange(returning.mutateAsync({ id: toValue(versionId), data: { reason } })),
+    retire: () => settleChange(retiring.mutateAsync({ id: toValue(versionId) })),
     isPending: computed(
       () =>
         submitting.isPending.value ||

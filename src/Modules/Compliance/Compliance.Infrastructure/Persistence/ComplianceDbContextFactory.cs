@@ -12,7 +12,11 @@ public sealed class ComplianceDbContextFactory : IDesignTimeDbContextFactory<Com
         const string connectionString = "Server=localhost";
         const string schema = ComplianceDbContext.Schema;
         var options = new DbContextOptionsBuilder<ComplianceDbContext>();
-        options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
-        return new ComplianceDbContext(options.Options, NoServices.Instance);
+        options.UseNpgsql(
+            connectionString,
+            npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
+        return new ComplianceDbContext(
+            options.Options,
+            ModuleDbContextDependencies.ForDesignTime());
     }
 }

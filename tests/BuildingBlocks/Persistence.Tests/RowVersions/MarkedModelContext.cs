@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence.Tests.RowVersions;
 
@@ -8,7 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence.Tests.RowV
 public sealed class MarkedModelContext(MarkedModel shape)
     : ModuleDbContext(
         new DbContextOptionsBuilder<MarkedModelContext>().UseNpgsql("Host=unused").ReplaceService<IModelCacheKeyFactory, MarkedModelCacheKeys>().Options,
-        new ServiceCollection().BuildServiceProvider(),
+        ModuleDbContextDependencies.ForDesignTime(),
         "marked")
 {
     /// <summary>The model this context builds.</summary>

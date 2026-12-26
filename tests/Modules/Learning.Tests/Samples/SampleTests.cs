@@ -15,7 +15,9 @@ public class SampleTests
     {
         var id = SampleId.New();
 
-        var sample = Sample.Create(id, SampleName.From("Ada"));
+        var sample = Sample.Create(
+            id,
+            SampleName.From("Ada"));
 
         sample.Id.ShouldBe(id);
         sample.Name.ShouldBe(SampleName.From("Ada"));

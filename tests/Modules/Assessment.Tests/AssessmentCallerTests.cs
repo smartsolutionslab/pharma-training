@@ -25,14 +25,11 @@ public class AssessmentCallerTests
             claims.Add(new Claim(type, subject));
         }
 
-        var person = AssessmentCaller.PersonOf(new ClaimsPrincipal(new ClaimsIdentity(
+        var claimsPrincipal = new ClaimsPrincipal(new ClaimsIdentity(
             claims,
-            authenticationType: "Bearer")));
+            authenticationType: "Bearer"));
+        var person = AssessmentCaller.PersonOf(claimsPrincipal);
 
-        person.HasValue.ShouldBe(isPerson);
-        if (isPerson)
-        {
-            person.Value.ShouldBe(PersonId.From(Guid.Parse(Subject)));
-        }
+        person.ShouldBe(isPerson ? PersonId.From(Guid.Parse(Subject)) : null);
     }
 }

@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { ClipboardList, Users } from '@lucide/vue';
-import { useQueryClient } from '@tanstack/vue-query';
 import { computed, ref, useId, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '@/api/baseApi';
-import { type ComplianceJobFunction, getGetOrganisationPharmaciesMineQueryKey } from '@/api/generated';
+import type { ComplianceJobFunction } from '@/api/generated';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { messageText } from '@/i18n/errorText';
 import { useCurrentPharmacy } from '@/shell/useCurrentPharmacy';
+import { useReadMembershipsAgain } from '@/shell/useReadMembershipsAgain';
 import ComplianceMatrixTable from './ComplianceMatrixTable.vue';
 import MatrixFilters from './MatrixFilters.vue';
 import MatrixLegend from './MatrixLegend.vue';
@@ -30,7 +30,7 @@ const clock = () => new Date();
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
-const queryClient = useQueryClient();
+const readMembershipsAgain = useReadMembershipsAgain();
 const { current } = useCurrentPharmacy();
 const teamHeadingId = useId();
 const filters = useTemplateRef<InstanceType<typeof MatrixFilters>>('filters');
@@ -61,7 +61,7 @@ const content = computed<'table' | 'noCourses' | 'noMembers'>(() => {
 // The host counts the caller a member no more: the memberships are read again, so the shell lets go of this one.
 watch(error, (refusal) => {
   if (refusal instanceof ApiError && refusal.code === 'compliance.pharmacy-not-found') {
-    void queryClient.invalidateQueries({ queryKey: getGetOrganisationPharmaciesMineQueryKey() });
+    void readMembershipsAgain();
   }
 });
 

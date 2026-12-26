@@ -46,12 +46,13 @@ public sealed class TestDraftEvaluator : IEvaluator
             return ValueTask.FromResult(new EvaluationResult());
         }
 
-        return ValueTask.FromResult(new EvaluationResult(
+        var evaluationResult = new EvaluationResult(
             ChapterReferenced(transcript),
             CountMatches(transcript),
             SingleChoiceOneCorrect(transcript),
             EvenlyDistributed(transcript),
-            Accepted(transcript)));
+            Accepted(transcript));
+        return ValueTask.FromResult(evaluationResult);
     }
 
     private static NumericMetric ChapterReferenced(TestDraftTranscript transcript)

@@ -28,8 +28,9 @@ public class GetRetentionPeriodTests
 
         var result = await HandleAsync(pharmacy.Value, manager.Value);
 
-        result.IsSuccess.ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
-        result.Value.ShouldBe(new CertificationRetentionPeriodDto(5, true));
+        (result is CertificationRetentionPeriodDto).ShouldBeTrue(result is ApiError failure ? failure.Code : string.Empty);
+        var answered = result.Value.ShouldBeOfType<CertificationRetentionPeriodDto>();
+        answered.ShouldBe(new CertificationRetentionPeriodDto(5, true));
     }
 
     [Theory]
@@ -42,8 +43,9 @@ public class GetRetentionPeriodTests
 
         var result = await HandleAsync(pharmacy.Value, manager.Value);
 
-        result.IsSuccess.ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
-        result.Value.ShouldBe(new CertificationRetentionPeriodDto(years, false));
+        (result is CertificationRetentionPeriodDto).ShouldBeTrue(result is ApiError failure ? failure.Code : string.Empty);
+        var answered = result.Value.ShouldBeOfType<CertificationRetentionPeriodDto>();
+        answered.ShouldBe(new CertificationRetentionPeriodDto(years, false));
     }
 
     [Fact]
@@ -84,7 +86,7 @@ public class GetRetentionPeriodTests
         ShouldBeRefused(result, HttpStatusCode.NotFound, "certification.pharmacy-not-found");
     }
 
-    private Task<Result<CertificationRetentionPeriodDto, ApiError>> HandleAsync(
+    private Task<Result<CertificationRetentionPeriodDto>> HandleAsync(
         Guid pharmacyId,
         Guid caller) =>
         new GetRetentionPeriodHandler(memberships, retention)
@@ -102,12 +104,13 @@ public class GetRetentionPeriodTests
             Timestamp.From(LongAgo)));
 
     private static void ShouldBeRefused(
-        Result<CertificationRetentionPeriodDto, ApiError> result,
+        Result<CertificationRetentionPeriodDto> result,
         HttpStatusCode status,
         string code)
     {
-        result.IsFailure.ShouldBeTrue(result.IsSuccess ? $"answered {result.Value}" : string.Empty);
-        result.Error.Code.ShouldBe(code);
-        result.Error.Status.ShouldBe(status);
+        (result is ApiError).ShouldBeTrue(result is CertificationRetentionPeriodDto answered ? $"answered {answered}" : string.Empty);
+        var error = result.Value.ShouldBeAssignableTo<ApiError>();
+        error.Code.ShouldBe(code);
+        error.Status.ShouldBe(status);
     }
 }

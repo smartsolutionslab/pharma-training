@@ -35,14 +35,18 @@ public sealed class CourseThumbnailReleasedV1Consumer(
             "must be Png, Jpeg or Webp.");
         Ensure.That(message.ReadUrl).IsNotNull();
 
-        if (await versions.HasThumbnailAsync(message.CourseVersionId, cancellationToken)) return;
+        var version = message.ToCourseVersionIdentifier();
+        if (await versions.HasThumbnailAsync(version, cancellationToken)) return;
 
         var type = CourseThumbnails.From(message.Type);
         await copies.CopyFromAsync(
             new BlobUrl(message.ReadUrl, message.ExpiresAt),
-            CourseThumbnails.NameFor(message.CourseVersionId, type),
+            CourseThumbnails.NameFor(version.Value, type),
             cancellationToken);
-        versions.Add(new CourseVersionThumbnail { CourseVersionId = message.CourseVersionId, Type = type });
+        var thumbnail = CourseVersionThumbnail.Recorded(
+            version,
+            type);
+        versions.Add(thumbnail);
         await unitOfWork.CommitAsync(cancellationToken);
     }
 }

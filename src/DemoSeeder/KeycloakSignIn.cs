@@ -37,20 +37,24 @@ public sealed class KeycloakSignIn(
         using (var page = await http.GetAsync(authorize, cancellationToken))
         {
             var html = await page.Content.ReadAsStringAsync(cancellationToken);
-            action = page.IsSuccessStatusCode ? FormAction(html) ?? string.Empty : string.Empty;
-            if (action.Length == 0)
+            if (!page.IsSuccessStatusCode || FormAction(html) is not { Length: > 0 } found)
             {
                 throw new SeedingException($"Signing {username} in: the authorization endpoint answered {(int)page.StatusCode} with the page '{Title(html)}' and no login form.");
             }
 
+            action = found;
             cookies = Cookies(page);
         }
 
+        IEnumerable<KeyValuePair<string, string>> credentials =
+        [
+            new("username", username),
+            new("password", password),
+            new("credentialId", string.Empty),
+        ];
         using var login = new HttpRequestMessage(HttpMethod.Post, new Uri(authority, WebUtility.HtmlDecode(action)))
         {
-            Content = new FormUrlEncodedContent([new("username", username), new("password", password), new(
-                "credentialId",
-                string.Empty)]),
+            Content = new FormUrlEncodedContent(credentials),
         };
         login.Headers.Add("Cookie", cookies);
         var location = await RedirectAsync(login, username, cookies, cancellationToken);
@@ -62,14 +66,15 @@ public sealed class KeycloakSignIn(
             throw new SeedingException($"Signing {username} in: the login form redirected to {location.GetLeftPart(UriPartial.Path)} without a code for this sign-in.");
         }
 
-        using var form = new FormUrlEncodedContent(
+        IEnumerable<KeyValuePair<string, string>> codeExchange =
         [
             new("grant_type", "authorization_code"),
             new("client_id", clientId),
             new("code", code),
             new("redirect_uri", redirectUri),
             new("code_verifier", verifier),
-        ]);
+        ];
+        using var form = new FormUrlEncodedContent(codeExchange);
         using var exchange = await http.PostAsync(
             new Uri($"{realm}/protocol/openid-connect/token"),
             form,

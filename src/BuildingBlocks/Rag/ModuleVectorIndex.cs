@@ -21,7 +21,7 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Rag;
 /// </summary>
 /// <typeparam name="TContext">The module's DbContext, whose <c>Schema</c> holds the table.</typeparam>
 public sealed class ModuleVectorIndex<TContext>(
-    [FromKeyedServices(VectorTables.DataSourceKey)] NpgsqlDataSource dataSource,
+    [FromKeyedServices(VectorTables.DataSourceKey)] Func<NpgsqlDataSource> dataSource,
     [FromKeyedServices(VectorTables.GeneratorKey)] IEmbeddingGenerator<string, Embedding<float>> generator)
     where TContext : ModuleDbContext
 {
@@ -45,7 +45,7 @@ public sealed class ModuleVectorIndex<TContext>(
         Ensure.That(text).IsNotNullOrWhiteSpace();
 
         var embedding = await EmbedAsync(text, cancellationToken);
-        await using var command = dataSource.CreateCommand(
+        await using var command = dataSource().CreateCommand(
             $"INSERT INTO {Table} (key, content, embedding) VALUES ($1, $2, $3) " +
             "ON CONFLICT (key) DO UPDATE SET content = excluded.content, embedding = excluded.embedding");
         command.Parameters.Add(new NpgsqlParameter { Value = key });
@@ -105,7 +105,7 @@ public sealed class ModuleVectorIndex<TContext>(
             embeddings.AddRange(generated.Select(embedding => new Vector(embedding.Vector)));
         }
 
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var connection = await dataSource().OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
         // Without this, two replacements of one prefix would each delete before the other committed, and both inserts
@@ -157,7 +157,7 @@ public sealed class ModuleVectorIndex<TContext>(
     {
         Ensure.That(key).IsNotNullOrWhiteSpace();
 
-        await using var command = dataSource.CreateCommand($"DELETE FROM {Table} WHERE key = $1");
+        await using var command = dataSource().CreateCommand($"DELETE FROM {Table} WHERE key = $1");
         command.Parameters.Add(new NpgsqlParameter { Value = key });
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
@@ -174,7 +174,7 @@ public sealed class ModuleVectorIndex<TContext>(
         Ensure.That(query).IsNotNullOrWhiteSpace();
 
         var embedding = await EmbedAsync(query, cancellationToken);
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var connection = await dataSource().OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
         // An HNSW scan stops after hnsw.ef_search candidates (40 by default), so a wider search would come back short:
@@ -184,13 +184,8 @@ public sealed class ModuleVectorIndex<TContext>(
             connection,
             transaction))
         {
-            breadth.Parameters.Add(new NpgsqlParameter
-            {
-                Value = Math.Clamp(
-                count,
-                MinimumBreadth,
-                MaximumBreadth).ToString(CultureInfo.InvariantCulture)
-            });
+            var clamped = Math.Clamp(count, MinimumBreadth, MaximumBreadth).ToString(CultureInfo.InvariantCulture);
+            breadth.Parameters.Add(new NpgsqlParameter { Value = clamped });
             await breadth.ExecuteNonQueryAsync(cancellationToken);
         }
 

@@ -29,9 +29,9 @@ public class SearchCourseContentTests
             new SearchCourseContent(question),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeFalse();
-        result.Error.Code.ShouldBe("assistant.invalid-question");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.invalid-question");
+        error.Status.ShouldBe(HttpStatusCode.BadRequest);
         await courseContent.DidNotReceiveWithAnyArgs().SearchAsync(default!, TestContext.Current.CancellationToken);
     }
 
@@ -42,13 +42,14 @@ public class SearchCourseContentTests
         await using var services = Services(courseContent);
         await using var scope = services.CreateAsyncScope();
 
+        var searchCourseContent = new SearchCourseContent(new string('a', 1001));
         var result = await scope.ServiceProvider.GetRequiredService<IDispatcher>().QueryAsync(
-            new SearchCourseContent(new string('a', 1001)),
+            searchCourseContent,
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeFalse();
-        result.Error.Code.ShouldBe("assistant.invalid-question");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.invalid-question");
+        error.Status.ShouldBe(HttpStatusCode.BadRequest);
         await courseContent.DidNotReceiveWithAnyArgs().SearchAsync(default!, TestContext.Current.CancellationToken);
     }
 

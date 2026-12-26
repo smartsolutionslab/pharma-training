@@ -8,14 +8,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Assignments;
 /// <summary>What the reference tests leave out of the Assignment aggregate: each refusal of each step, and each error's code.</summary>
 public class AssignmentCoverageTests
 {
-    private static readonly Timestamp Monday = Timestamp.From(new DateTimeOffset(
-        2027,
-        3,
-        1,
-        9,
-        0,
-        0,
-        TimeSpan.FromHours(1)));
+    private static readonly Timestamp Monday =
+        Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1)));
     private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
     private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
     private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
@@ -46,15 +40,15 @@ public class AssignmentCoverageTests
         assignment.AssignedAt.ShouldBe(Monday);
         assignment.TestAccess.ShouldBe(TestAccess.Available);
         assignment.StartedAt.ShouldBeNull();
-        assignment.CompletedAt.ShouldBeNull();
-        assignment.Certificate.ShouldBeNull();
+        assignment.Completion.ShouldBeOfType<NotCompleted>();
         assignment.History.ShouldBeEmpty();
-        assignment.DomainEvents.ShouldHaveSingleItem().ShouldBe(new CourseAssigned(
+        var expected = new CourseAssigned(
             id,
             Anna,
             Pharmacy,
             Hygiene,
-            DueInDays(30)));
+            DueInDays(30));
+        assignment.DomainEvents.ShouldHaveSingleItem().ShouldBe(expected);
     }
 
     [Fact]
@@ -67,7 +61,7 @@ public class AssignmentCoverageTests
             DueInDays(60),
             Manager,
             null,
-            Later(2)).Error.Value.ShouldBeOfType<AssignmentNotActive>();
+            Later(2)).ShouldBeRefused().Value.ShouldBeOfType<AssignmentNotActive>();
 
         refusal.Assignment.ShouldBe(assignment.Id);
         refusal.Status.ShouldBe(AssignmentStatus.Cancelled);
@@ -83,7 +77,7 @@ public class AssignmentCoverageTests
             DueInDays(1),
             Manager,
             null,
-            Later(2)).Error.Value.ShouldBeOfType<DueDateInThePast>();
+            Later(2)).ShouldBeRefused().Value.ShouldBeOfType<DueDateInThePast>();
 
         refusal.DueDate.ShouldBe(DueInDays(1));
         assignment.DueDate.ShouldBe(DueInDays(30));
@@ -96,11 +90,11 @@ public class AssignmentCoverageTests
         var assignment = Assign(DueInDays(30));
         assignment.ClearDomainEvents();
 
-        assignment.ChangeDueDate(
+        (assignment.ChangeDueDate(
             DueInDays(30),
             Manager,
             ChangeReason.From("Urlaub"),
-            Later(1)).IsSuccess.ShouldBeTrue();
+            Later(1)) is Unit).ShouldBeTrue();
 
         assignment.History.ShouldBeEmpty();
         assignment.DomainEvents.ShouldBeEmpty();
@@ -112,7 +106,7 @@ public class AssignmentCoverageTests
         var assignment = Assign(DueInDays(30));
         assignment.ClearDomainEvents();
 
-        assignment.ChangeDueDate(DueInDays(60), Manager, null, Later(1)).IsSuccess.ShouldBeTrue();
+        (assignment.ChangeDueDate(DueInDays(60), Manager, null, Later(1)) is Unit).ShouldBeTrue();
 
         assignment.DueDate.ShouldBe(DueInDays(60));
         assignment.DomainEvents.ShouldHaveSingleItem().ShouldBe(new AssignmentDueDateChanged(
@@ -129,7 +123,7 @@ public class AssignmentCoverageTests
         var assignment = Assign(DueInDays(30));
         assignment.ClearDomainEvents();
 
-        assignment.Cancel(Manager, ChangeReason.From("Versehen"), Later(1)).IsSuccess.ShouldBeTrue();
+        (assignment.Cancel(Manager, ChangeReason.From("Versehen"), Later(1)) is Unit).ShouldBeTrue();
 
         assignment.Status.ShouldBe(AssignmentStatus.Cancelled);
         var change = assignment.History.ShouldHaveSingleItem();
@@ -149,7 +143,7 @@ public class AssignmentCoverageTests
         assignment.ClearDomainEvents();
         assignment.Cancel(Manager, ChangeReason.MembershipEnded, Later(1));
 
-        assignment.Cancel(Manager, ChangeReason.MembershipEnded, Later(2)).IsSuccess.ShouldBeTrue();
+        (assignment.Cancel(Manager, ChangeReason.MembershipEnded, Later(2)) is Unit).ShouldBeTrue();
 
         assignment.History.ShouldHaveSingleItem().Reason.ShouldBe(ChangeReason.MembershipEnded);
         assignment.DomainEvents.ShouldHaveSingleItem();
@@ -164,21 +158,21 @@ public class AssignmentCoverageTests
         assignment.ClearDomainEvents();
         var certificate = Certificate();
 
-        assignment.Complete(certificate, Later(5)).IsSuccess.ShouldBeTrue();
+        (assignment.Complete(certificate, Later(5)) is Unit).ShouldBeTrue();
 
         assignment.Status.ShouldBe(AssignmentStatus.Completed);
         assignment.TestAccess.ShouldBe(TestAccess.Available);
-        assignment.CompletedAt.ShouldBe(Later(5));
-        assignment.Certificate.ShouldBe(certificate);
+        assignment.Completion.ShouldBe(new CompletedWith(certificate, Later(5)));
+        var expected = new AssignmentCompleted(
+            assignment.Id,
+            Anna,
+            Pharmacy,
+            Hygiene,
+            certificate,
+            Later(5),
+            DueInDays(30));
         assignment.DomainEvents.ShouldHaveSingleItem()
-            .ShouldBe(new AssignmentCompleted(
-                assignment.Id,
-                Anna,
-                Pharmacy,
-                Hygiene,
-                certificate,
-                Later(5),
-                DueInDays(30)));
+            .ShouldBe(expected);
     }
 
     [Fact]
@@ -188,11 +182,11 @@ public class AssignmentCoverageTests
         var first = Certificate();
         assignment.Complete(first, Later(1));
 
-        var refusal = assignment.Complete(Certificate(), Later(2)).Error.Value.ShouldBeOfType<AssignmentNotActive>();
+        var refused = assignment.Complete(Certificate(), Later(2));
+        var refusal = refused.ShouldBeRefused().Value.ShouldBeOfType<AssignmentNotActive>();
 
         refusal.Status.ShouldBe(AssignmentStatus.Completed);
-        assignment.Certificate.ShouldBe(first);
-        assignment.CompletedAt.ShouldBe(Later(1));
+        assignment.Completion.ShouldBe(new CompletedWith(first, Later(1)));
     }
 
     [Fact]
@@ -203,7 +197,7 @@ public class AssignmentCoverageTests
 
         assignment.Complete(
             Certificate(),
-            Later(2)).Error.Value.ShouldBeOfType<AssignmentNotActive>().Status.ShouldBe(AssignmentStatus.Cancelled);
+            Later(2)).ShouldBeRefused().Value.ShouldBeOfType<AssignmentNotActive>().Status.ShouldBe(AssignmentStatus.Cancelled);
     }
 
     [Fact]
@@ -211,7 +205,7 @@ public class AssignmentCoverageTests
     {
         var assignment = Assign(DueInDays(30), RecurrenceInterval.Yearly);
 
-        assignment.FollowUp(AssignmentId.New(), Later(10)).HasValue.ShouldBeFalse();
+        assignment.FollowUp(AssignmentId.New(), Later(10)).ShouldBeNull();
     }
 
     [Fact]
@@ -230,12 +224,13 @@ public class AssignmentCoverageTests
         next.Recurrence.ShouldBe(RecurrenceInterval.Yearly);
         next.AssignedBy.ShouldBe(Manager);
         next.AssignedAt.ShouldBe(Later(10));
-        next.DomainEvents.ShouldHaveSingleItem().ShouldBe(new CourseAssigned(
+        var expected = new CourseAssigned(
             id,
             Anna,
             Pharmacy,
             Hygiene,
-            next.DueDate));
+            next.DueDate);
+        next.DomainEvents.ShouldHaveSingleItem().ShouldBe(expected);
     }
 
     [Theory]
@@ -296,10 +291,11 @@ public class AssignmentCoverageTests
     [Fact]
     public void A_due_date_in_the_past_says_so_without_the_date()
     {
-        var error = AssignmentErrors.DueDateInThePast(DueDate.From(new DateOnly(
+        var dateOnly = new DateOnly(
             2027,
             2,
-            28))).Value.ShouldBeOfType<DueDateInThePast>();
+            28);
+        var error = AssignmentErrors.DueDateInThePast(DueDate.From(dateOnly)).Value.ShouldBeOfType<DueDateInThePast>();
 
         error.Message.ShouldBe("The due date is in the past.");
     }

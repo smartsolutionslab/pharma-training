@@ -17,7 +17,7 @@ public sealed record AssignCourse(
     [ChosenPerson("AssignCourseHandler resolves each name to exactly one active member through Compliance's member list, which requires the caller may assign courses in the pharmacy, and Compliance's assign endpoint checks that again")]
     IReadOnlyList<string> Learners,
     DateOnly DueDate,
-    int? RecurrenceMonths) : ICommand<Result<AssistantCourseAssignmentDto, ApiError>>
+    int? RecurrenceMonths) : ICommand<Result<AssistantCourseAssignmentDto>>
 {
     /// <summary>The longest course title, and the longest learner's name, the command takes.</summary>
     public const int MaximumTextLength = 200;

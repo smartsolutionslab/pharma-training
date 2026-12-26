@@ -82,11 +82,11 @@ public class IdempotencyTests
         (await harness.RunAsync(Plans.OnePharmacyOneCourse())).ShouldNotBe(
             0,
             "The run should stop at the second question.");
-        var halfWay = harness.App.Api.ContentOf(Plans.Course, 1);
-        halfWay.Chapters.ShouldBe(
+        var (chapters, questions) = harness.App.Api.ContentOf(Plans.Course, 1);
+        chapters.ShouldBe(
             ["Kapitel 1", "Kapitel 2"],
             "The first run leaves a draft with both chapters and one question.");
-        halfWay.Questions.ShouldBe(
+        questions.ShouldBe(
             ["Frage zu Kapitel 1?"],
             "The first run leaves a draft with both chapters and one question.");
         harness.App.Forget();
@@ -109,9 +109,9 @@ public class IdempotencyTests
             1,
             "Only the missing question is added.");
         harness.App.Api.Versions.ShouldBe([(Plans.Course, 1, "Published")]);
-        var resumed = harness.App.Api.ContentOf(Plans.Course, 1);
-        resumed.Chapters.ShouldBe(["Kapitel 1", "Kapitel 2"]);
-        resumed.Questions.ShouldBe(["Frage zu Kapitel 1?", "Frage zu Kapitel 2?"]);
+        var (resumedChapters, resumedQuestions) = harness.App.Api.ContentOf(Plans.Course, 1);
+        resumedChapters.ShouldBe(["Kapitel 1", "Kapitel 2"]);
+        resumedQuestions.ShouldBe(["Frage zu Kapitel 1?", "Frage zu Kapitel 2?"]);
     }
 
     [Fact]

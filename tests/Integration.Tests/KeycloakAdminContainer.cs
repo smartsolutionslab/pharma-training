@@ -218,12 +218,13 @@ public sealed class KeycloakAdminContainer : IAsyncLifetime
         var build = keycloak.Annotations.OfType<DockerfileBuildAnnotation>().Single();
         build.DockerfileFactory.ShouldNotBeNull("Keycloak's Dockerfile should be written by the AppHost.");
         await using var app = await builder.BuildAsync(CancellationToken.None);
-        var dockerfile = await build.DockerfileFactory(new DockerfileFactoryContext
+        var dockerfileFactoryContext = new DockerfileFactoryContext
         {
             Services = app.Services,
             Resource = keycloak,
             CancellationToken = CancellationToken.None,
-        });
+        };
+        var dockerfile = await build.DockerfileFactory(dockerfileFactoryContext);
         return (dockerfile, build.ContextPath);
     }
 }

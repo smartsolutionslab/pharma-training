@@ -21,13 +21,12 @@ public sealed record ErasedPersonMessageSweepSettings
 
     private static readonly TimeSpan MostInterval = TimeSpan.FromHours(1);
 
-    private ErasedPersonMessageSweepSettings(TimeSpan interval)
+    private ErasedPersonMessageSweepSettings()
     {
-        Interval = interval;
     }
 
     /// <summary>The time between two passes, and before the first.</summary>
-    public TimeSpan Interval { get; }
+    public TimeSpan Interval { get; private init; } = DefaultInterval;
 
     /// <summary>The module's settings, from <c>&lt;module&gt;:ErasedPersonMessageSweep</c>.</summary>
     public static ErasedPersonMessageSweepSettings From(
@@ -39,7 +38,7 @@ public sealed record ErasedPersonMessageSweepSettings
 
         var key = $"{module}:{Section}:{IntervalKey}";
         var value = configuration[key];
-        if (string.IsNullOrWhiteSpace(value)) return new ErasedPersonMessageSweepSettings(DefaultInterval);
+        if (string.IsNullOrWhiteSpace(value)) return new ErasedPersonMessageSweepSettings();
 
         if (!SettingDuration.TryParse(value, out var interval) || interval < LeastInterval || interval > MostInterval)
         {
@@ -47,7 +46,7 @@ public sealed record ErasedPersonMessageSweepSettings
                 $"The setting {key} is '{value}'; it accepts a duration from {Render(LeastInterval)} to {Render(MostInterval)}, or nothing for {Render(DefaultInterval)}.");
         }
 
-        return new ErasedPersonMessageSweepSettings(interval);
+        return new ErasedPersonMessageSweepSettings { Interval = interval };
     }
 
     private static string Render(TimeSpan duration) => duration.ToString("c", CultureInfo.InvariantCulture);

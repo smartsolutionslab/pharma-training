@@ -14,22 +14,21 @@ public sealed class AssistantRun
 {
     private bool inAgentRun;
 
-    private Option<Guid> selectedPharmacy = Option<Guid>.None;
+    private Guid? selectedPharmacy;
 
     /// <summary>
     /// Records that this request runs an agent, the panel's or a question's, with the pharmacy it selected. The empty
     /// Guid names no pharmacy, so a run started with it selects none.
     /// </summary>
-    public void StartAgentRun(Option<Guid> pharmacy)
+    public void StartAgentRun(Guid? pharmacy)
     {
         inAgentRun = true;
-        selectedPharmacy = pharmacy.HasValue && pharmacy.Value != Guid.Empty ? pharmacy : Option<Guid>.None;
+        selectedPharmacy = pharmacy == Guid.Empty ? null : pharmacy;
     }
 
     /// <summary>
     /// Whether a use case may act in the pharmacy: always outside an agent's run, and in one only for the pharmacy it
     /// selected.
     /// </summary>
-    public bool Allows(Guid pharmacy) =>
-        !inAgentRun || (selectedPharmacy.HasValue && selectedPharmacy.Value == pharmacy);
+    public bool Allows(Guid pharmacy) => !inAgentRun || selectedPharmacy == pharmacy;
 }

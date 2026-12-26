@@ -35,12 +35,9 @@ const route = useRoute();
 const id = computed(() => String(route.params.id ?? ''));
 /** The id goes into the requests' paths: one that is no UUID names no version, and is never sent. */
 const validId = computed(() => z.uuid().safeParse(id.value).success);
-const {
-  data: version,
-  isPending,
-  isError,
-  error,
-} = useGetEditorialCourseVersionsId(id, { query: { enabled: validId } });
+// A read that failed while the page shows the version (a refetch in the background) keeps it, and any dialog open on it:
+// only a version that never came is reported as failed.
+const { data: version, isPending, error } = useGetEditorialCourseVersionsId(id, { query: { enabled: validId } });
 const { t, n } = useI18n();
 
 const notFound = computed(() => error.value instanceof ApiError && error.value.status === 404);
@@ -269,7 +266,7 @@ async function confirmRemove(question: EditorialQuestionDto) {
       </div>
     </template>
     <p v-else-if="notFound" class="text-body">{{ t('editorial.version.notFound') }}</p>
-    <p v-else-if="isError || version === undefined" role="alert" class="text-body text-destructive">
+    <p v-else-if="version === undefined" role="alert" class="text-body text-destructive">
       {{ t('editorial.version.loadFailed') }}
     </p>
     <template v-else>

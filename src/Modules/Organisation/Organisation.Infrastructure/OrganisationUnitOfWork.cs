@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure.Persistence;
+using Wolverine.EntityFrameworkCore;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure;
 
@@ -10,9 +12,17 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure;
 /// <see cref="RollbackAsync"/> ends.
 /// </summary>
 public sealed class OrganisationUnitOfWork(
-    IServiceProvider services,
+    IDbContextOutbox<OrganisationDbContext> outbox,
+    IntegrationEventMetadata metadata,
+    IEnumerable<IDomainEventScraper> scrapers,
+    ILogger<OrganisationUnitOfWork> logger,
     OrganisationDbContext context)
-    : ModuleUnitOfWork<OrganisationDbContext>(services), IOrganisationUnitOfWork
+    : RaceAnsweringUnitOfWork<OrganisationDbContext>(
+        outbox,
+        metadata,
+        scrapers,
+        logger),
+    IOrganisationUnitOfWork
 {
     public async Task RollbackAsync(CancellationToken cancellationToken)
     {

@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// These tests stop Compliance, so they run alone, after every parallel test, and start it again whatever happened.
 /// </summary>
 [Collection(nameof(ComplianceRestart))]
+[Trait("Module", "All")]
 public class AspireFixtureServicesTests(AspireFixture aspire)
 {
     private const string ComplianceResource = "compliance";
@@ -148,7 +149,7 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
             new Uri("/API/Compliance/me/assignments", UriKind.Relative),
             cancellationToken);
         mixed.StatusCode.ShouldBe(again.StatusCode);
-        mixed.Content.Headers.ContentType?.MediaType.ShouldBe(again.Content.Headers.ContentType?.MediaType);
+        mixed.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe(again.Content.Headers.ContentType.ShouldNotBeNull().MediaType);
     }
 
     /// <summary>

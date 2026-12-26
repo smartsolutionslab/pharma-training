@@ -32,7 +32,7 @@ public sealed partial class MembershipStartedV1Consumer(
         ConsumerGuards.IsText(message.DisplayName, nameof(message.DisplayName), HolderName.MaxLength);
         OrganisationRoles.Guard(message.Role, nameof(message.Role));
 
-        var person = PersonId.From(message.PersonId);
+        var person = message.ToPersonId();
         await erased.HoldAsync(person, cancellationToken);
         if (await erased.IsErasedAsync(person, cancellationToken))
         {
@@ -40,16 +40,16 @@ public sealed partial class MembershipStartedV1Consumer(
             return;
         }
 
-        var membership = MembershipId.From(message.MembershipId);
+        var membership = message.ToMembershipId();
         if (await memberships.ExistsAsync(membership, cancellationToken)) return;
 
         memberships.Add(Membership.Started(
             membership,
             person,
-            PharmacyId.From(message.PharmacyId),
-            HolderName.From(message.DisplayName),
+            message.ToPharmacyId(),
+            message.ToHolderName(),
             OrganisationRoles.ToRole(message.Role),
-            Timestamp.From(message.StartedAt)));
+            message.ToTimestamp()));
         await unitOfWork.CommitAsync(cancellationToken);
     }
 

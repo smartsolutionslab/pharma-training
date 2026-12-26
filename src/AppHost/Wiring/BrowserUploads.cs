@@ -84,7 +84,12 @@ public static class BrowserUploads
                     var frontend = new ProvisioningParameter(FrontendUrl, typeof(string));
                     infrastructure.Add(frontend);
                     var rule = new StorageCorsRule { MaxAgeInSeconds = MaxAgeInSeconds };
-                    rule.AllowedOrigins.Add(new InterpolatedStringExpression([new StringLiteralExpression($"https://{edgeName}."), new IdentifierExpression(domain.BicepIdentifier)]));
+                    BicepExpression[] origin =
+                    [
+                        new StringLiteralExpression($"https://{edgeName}."),
+                        new IdentifierExpression(domain.BicepIdentifier),
+                    ];
+                    rule.AllowedOrigins.Add(new InterpolatedStringExpression(origin));
                     rule.AllowedOrigins.Add(frontend);
                     foreach (var method in Methods.Split(','))
                     {

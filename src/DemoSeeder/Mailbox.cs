@@ -33,8 +33,9 @@ internal sealed class Mailbox(
             var mail = await GetAsync(
                 $"/api/v1/message/{Uri.EscapeDataString(Json.Required(newest, "ID", "Mailpit's search"))}",
                 token);
-            var link = Regex.Match(
-                Json.Text(mail, "Text") ?? string.Empty,
+            var text = Json.Text(mail, "Text");
+            var link = text is null ? Match.Empty : Regex.Match(
+                text,
                 "#token=([A-Za-z0-9_-]{43})",
                 RegexOptions.None,
                 MatchTimeout);

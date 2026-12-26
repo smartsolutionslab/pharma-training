@@ -1,15 +1,12 @@
-import { useQueryClient } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { z } from 'zod';
-import {
-  getGetOrganisationPharmaciesMineQueryKey,
-  type RegisterPharmacyRequest,
-  usePostOrganisationPharmacies,
-} from '@/api/generated';
+import { type RegisterPharmacyRequest, usePostOrganisationPharmacies } from '@/api/generated';
 import { t, type MessageKey } from '@/i18n';
 import { errorText } from '@/i18n/errorText';
 import { notify } from '@/lib/notify';
+import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
+import { useReadMembershipsAgain } from '@/shell/useReadMembershipsAgain';
 import { useOpenPharmacy } from './useOpenPharmacy';
 
 /**
@@ -43,10 +40,10 @@ function refusal(error: unknown): string {
  * returned promise settles once the page has moved on.
  */
 export function useRegisterPharmacy() {
-  const queryClient = useQueryClient();
+  const readMembershipsAgain = useReadMembershipsAgain();
   const { open: openPharmacy } = useOpenPharmacy();
   const router = useRouter();
-  const { mutateAsync, isPending } = usePostOrganisationPharmacies();
+  const { mutateAsync, isPending } = usePostOrganisationPharmacies({ mutation: { onError: reportedByTheScreen } });
   // From the host's answer until the page has moved on: the memberships are read again meanwhile.
   const isOpening = ref(false);
 
@@ -70,7 +67,7 @@ export function useRegisterPharmacy() {
     // 201 says the pharmacy exists, whatever the body: without its id it cannot be chosen, but it was registered.
     const id = z.uuid().safeParse(answer);
     if (!id.success) {
-      await queryClient.invalidateQueries({ queryKey: getGetOrganisationPharmaciesMineQueryKey() });
+      await readMembershipsAgain();
       notify.success(t('organisation.register.registered', { name: values.name }));
       await router.push(startPage);
       return;

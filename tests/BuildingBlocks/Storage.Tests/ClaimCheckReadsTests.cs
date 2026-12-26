@@ -200,16 +200,20 @@ public class ClaimCheckReadsTests
 
     private ClaimCheckReads Reads() => new(storedBlobs, reads, copies, time);
 
-    private void HoldsTheCopy() =>
+    private void HoldsTheCopy()
+    {
+        var storedBlob = new StoredBlob(
+            Copy,
+            "application/json",
+            Document.Length,
+            IsBlockBlob: true,
+            ETag: "\"0x8DD\"",
+            IsCopy: true);
+
         storedBlobs.FindAsync(Copy, Arg.Any<CancellationToken>())
-            .Returns(Option<StoredBlob>.Some(new StoredBlob(
-                Copy,
-                "application/json",
-                Document.Length,
-                IsBlockBlob: true,
-                ETag: "\"0x8DD\"",
-                IsCopy: true)));
+            .Returns(storedBlob);
+    }
 
     private void HoldsNoCopy() =>
-        storedBlobs.FindAsync(Copy, Arg.Any<CancellationToken>()).Returns(Option<StoredBlob>.None);
+        storedBlobs.FindAsync(Copy, Arg.Any<CancellationToken>()).Returns((StoredBlob?)null);
 }

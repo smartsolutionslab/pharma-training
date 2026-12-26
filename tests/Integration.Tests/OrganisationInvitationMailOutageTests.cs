@@ -15,6 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// that fails on every attempt is dead-lettered without personal data and arrives when it is replayed.
 /// </summary>
 [Collection(nameof(MailOutage))]
+[Trait("Module", "Organisation")]
 public partial class OrganisationInvitationMailOutageTests(AspireFixture aspire)
 {
     private const string MailpitResource = "mailpit";

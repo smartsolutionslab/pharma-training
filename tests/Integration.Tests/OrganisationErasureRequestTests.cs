@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// one person, which is what settles two requests at the same instant; and more than five erasures by one support
 /// account within an hour mail the owner, naming the account and the latest erasure but no erased person.
 /// </summary>
+[Trait("Module", "Organisation")]
 public class OrganisationErasureRequestTests(AspireFixture aspire)
 {
     private const string OwnerAddress = "alerts@example.com";

@@ -12,7 +12,7 @@ public class LearningSessionViewProjectionTests
     // The film's whole length after the start, and again after that: any gain on it is watched at a plausible pace by then (ADR 0024).
     private static readonly Timestamp Later = Timestamp.From(Now.Value.AddSeconds(420));
     private static readonly Timestamp Rewatched = Timestamp.From(Later.Value.AddSeconds(420));
-    private static readonly Option<VideoDuration> FilmDuration = Option<VideoDuration>.Some(VideoDuration.From(420));
+    private static readonly VideoDuration? FilmDuration = VideoDuration.From(420);
     private static readonly ChapterId Intro = ChapterId.From(Guid.CreateVersion7());
     private static readonly ChapterId Handbook = ChapterId.From(Guid.CreateVersion7());
     private static readonly ChapterId Film = ChapterId.From(Guid.CreateVersion7());
@@ -80,10 +80,11 @@ public class LearningSessionViewProjectionTests
         List<IDomainEvent> reopened = [.. Pending(session).Where(domainEvent => domainEvent is not ExhaustionNoted)];
         var before = LearningSessionViews.Project(reopened);
 
-        var after = LearningSessionViews.Project([.. reopened, new ExhaustionNoted(
+        IEnumerable<IDomainEvent> stream = [.. reopened, new ExhaustionNoted(
             session.Id,
             ExhaustionNotice.From(Guid.CreateVersion7()),
-            Now)]);
+            Now)];
+        var after = LearningSessionViews.Project(stream);
 
         after.Status.ShouldBe(before.Status);
         after.Chapters.Select(chapter => (chapter.ChapterId, chapter.ProgressPercent, chapter.Completed))
@@ -117,8 +118,8 @@ public class LearningSessionViewProjectionTests
 
     private static void CompleteAll(LearningSession session)
     {
-        session.RecordProgress(Intro, ProgressPercent.Complete, Option<VideoDuration>.None, Now);
-        session.RecordProgress(Handbook, ProgressPercent.Complete, Option<VideoDuration>.None, Now);
+        session.RecordProgress(Intro, ProgressPercent.Complete, null, Now);
+        session.RecordProgress(Handbook, ProgressPercent.Complete, null, Now);
         session.RecordProgress(Film, ProgressPercent.Complete, FilmDuration, Later);
     }
 

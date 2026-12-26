@@ -2,7 +2,10 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.PdfText;
 
-/// <summary>Reads a recorded PDF's whole file from the module's storage and hands it to the extractor (ADR 0008 D11).</summary>
+/// <summary>
+/// Reads a recorded PDF's whole file from the module's storage for the extractor, once it holds a reader (ADR 0008 D11,
+/// #682).
+/// </summary>
 public static class PdfChapterTexts
 {
     /// <summary>
@@ -11,7 +14,7 @@ public static class PdfChapterTexts
     /// it had mean another upload replaced it since: not accepted, and the extractor is never asked. Readers all busy
     /// refuse it for now, to retry later (#316).
     /// </summary>
-    public static async Task<Result<PdfChapterText, ApiError>> ExtractAsync(
+    public static async Task<Result<PdfChapterText>> ExtractAsync(
         IStoredBlobs blobs,
         IPdfTextExtractor extractor,
         StoredBlob pdf,
@@ -21,12 +24,25 @@ public static class PdfChapterTexts
         Ensure.That(extractor).IsNotNull();
         Ensure.That(pdf).IsNotNull();
 
-        var content = await blobs.ReadStartAsync(pdf, checked((int)pdf.Length), cancellationToken);
-        if (content.Length < pdf.Length) return Failure(CourseVersionFailures.UploadNotAccepted());
+        var replaced = false;
+        var extracted = await extractor.ExtractAsync(
+            async Task<ReadOnlyMemory<byte>?> (token) =>
+            {
+                var content = await blobs.ReadStartAsync(pdf, checked((int)pdf.Length), token);
+                if (content.Length < pdf.Length)
+                {
+                    replaced = true;
+                    return null;
+                }
 
-        var extracted = await extractor.ExtractAsync(content, cancellationToken);
-        if (extracted.IsFailure) return Failure(PdfTextFailures.From(extracted.Error));
-
-        return Success(extracted.Value);
+                return content;
+            },
+            cancellationToken);
+        return extracted switch
+        {
+            PdfReadersBusy busy => PdfTextFailures.From(busy),
+            PdfChapterText when replaced => CourseVersionFailures.UploadNotAccepted(),
+            PdfChapterText text => text,
+        };
     }
 }

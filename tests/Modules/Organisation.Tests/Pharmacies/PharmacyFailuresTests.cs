@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.InvitationRecipients;
@@ -44,7 +43,9 @@ public class PharmacyFailuresTests
     [Fact]
     public void A_membership_that_is_no_open_invitation_is_not_found_with_the_domains_code()
     {
-        var mapped = PharmacyFailures.From(PharmacyErrors.NoOpenInvitation(Pharmacy, MembershipId.New()));
+        var mapped = PharmacyFailures.From((OpenInvitationError)PharmacyErrors.NoOpenInvitation(
+            Pharmacy,
+            MembershipId.New()));
 
         mapped.Code.ShouldBe("organisation.no-open-invitation");
         mapped.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -56,11 +57,6 @@ public class PharmacyFailuresTests
         PharmacyFailures.InvalidEmail().Code.ShouldBe("organisation.invalid-email");
         PharmacyFailures.InvalidEmail().Status.ShouldBe(HttpStatusCode.BadRequest);
     }
-
-    [Fact]
-    public void A_domain_error_no_use_case_returns_yet_is_a_bug_and_never_given_a_guessed_status() =>
-        Should.Throw<UnreachableException>(() => PharmacyFailures.From(new UnmappedDomainError()))
-            .Message.ShouldContain("organisation.test-unmapped");
 
     [Fact]
     public void A_link_no_invitation_holds_is_not_found_with_the_domains_code()
@@ -173,18 +169,21 @@ public class PharmacyFailuresTests
             membership,
             renewAt,
             refusedAt));
-        var tooMany = PharmacyFailures.From(PharmacyErrors.TooManyInvitationsToday(Pharmacy, tomorrow, refusedAt));
+        var tooMany = PharmacyFailures.From((InviteError)PharmacyErrors.TooManyInvitationsToday(
+            Pharmacy,
+            tomorrow,
+            refusedAt));
 
         tooSoon.Code.ShouldBe("organisation.invitation-renewed-too-soon");
         tooSoon.Status.ShouldBe(HttpStatusCode.TooManyRequests);
         tooSoon.Message.ShouldNotBeNullOrWhiteSpace();
         tooSoon.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(renewAt.Value);
-        tooSoon.ShouldBeOfType<RetryLaterFailure>().RefusedAt.ShouldBe(Option<DateTimeOffset>.Some(refusedAt.Value));
+        tooSoon.ShouldBeOfType<RetryLaterFailure>().RefusedAt.ShouldBe(refusedAt.Value);
         tooMany.Code.ShouldBe("organisation.too-many-invitations-today");
         tooMany.Status.ShouldBe(HttpStatusCode.TooManyRequests);
         tooMany.Message.ShouldNotBeNullOrWhiteSpace();
         tooMany.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(tomorrow.Value);
-        tooMany.ShouldBeOfType<RetryLaterFailure>().RefusedAt.ShouldBe(Option<DateTimeOffset>.Some(refusedAt.Value));
+        tooMany.ShouldBeOfType<RetryLaterFailure>().RefusedAt.ShouldBe(refusedAt.Value);
     }
 
     [Fact]
@@ -207,11 +206,11 @@ public class PharmacyFailuresTests
         recently.Message.ShouldNotBeNullOrWhiteSpace();
         recently.Message.ShouldNotContain(address.Value);
         recently.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(mailAgainAt.Value);
-        recently.ShouldBeOfType<RetryLaterFailure>().RefusedAt.ShouldBe(Option<DateTimeOffset>.Some(refusedAt.Value));
+        recently.ShouldBeOfType<RetryLaterFailure>().RefusedAt.ShouldBe(refusedAt.Value);
         tooMany.Code.ShouldBe("organisation.too-many-invitations-sent-today");
         tooMany.Status.ShouldBe(HttpStatusCode.TooManyRequests);
         tooMany.Message.ShouldNotBeNullOrWhiteSpace();
         tooMany.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(tomorrow.Value);
-        tooMany.ShouldBeOfType<RetryLaterFailure>().RefusedAt.ShouldBe(Option<DateTimeOffset>.Some(refusedAt.Value));
+        tooMany.ShouldBeOfType<RetryLaterFailure>().RefusedAt.ShouldBe(refusedAt.Value);
     }
 }

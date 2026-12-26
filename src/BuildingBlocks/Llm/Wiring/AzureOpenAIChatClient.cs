@@ -1,6 +1,7 @@
 using System.ClientModel;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using OpenAI;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Llm;
 
@@ -8,6 +9,12 @@ namespace Microsoft.Extensions.DependencyInjection;
 
 public static class AzureOpenAIChatClient
 {
+    /// <summary>
+    /// The host's one client of the resource, which the embedding generator takes too when the embeddings come from the
+    /// same resource: one pipeline of connections to it, not one each.
+    /// </summary>
+    public const string ClientKey = "azure-openai";
+
     extension(IServiceCollection services)
     {
         /// <summary>
@@ -17,23 +24,26 @@ public static class AzureOpenAIChatClient
         /// ends in <c>/v1</c>, as is. The endpoint, the deployment and the key come from the AppHost's parameters
         /// <c>azure-openai-endpoint</c>, <c>azure-openai-deployment</c> and <c>azure-openai-api-key</c>
         /// (<c>AzureOpenAI:Endpoint</c>, <c>AzureOpenAI:Deployment</c>, <c>AzureOpenAI:ApiKey</c>). They are read when the
-        /// client is first needed, and a missing one fails there with a <see cref="ModelNotConfiguredException"/> naming its
-        /// parameter, which the host answers with <c>503</c>; registering sends nothing.
+        /// client is first needed, and a missing one fails there with a <see cref="ModelNotConfiguredException"/> naming
+        /// its parameter, which the host answers with <c>503</c>; registering sends nothing. The
+        /// <see cref="OpenAIClient"/> under <see cref="ClientKey"/> is registered once, whichever registration comes first.
         /// </summary>
         public ChatClientBuilder AddAzureOpenAIChatClient(IConfiguration configuration)
         {
             Ensure.That(configuration).IsNotNull();
 
-            return services.AddModelChatClient(_ =>
-            {
-                var endpoint = Endpoint(Required(configuration, "AzureOpenAI:Endpoint", "azure-openai-endpoint"));
-                return new OpenAIClient(
-                    new ApiKeyCredential(Required(configuration, "AzureOpenAI:ApiKey", "azure-openai-api-key")),
-                    new OpenAIClientOptions { Endpoint = endpoint })
-                    .GetChatClient(Required(configuration, "AzureOpenAI:Deployment", "azure-openai-deployment"))
-                    .AsIChatClient();
-            });
+            services.TryAddKeyedSingleton(ClientKey, (_, _) => Client(configuration));
+            return services.AddModelChatClient(provider => provider.GetRequiredKeyedService<OpenAIClient>(ClientKey)
+                .GetChatClient(Required(configuration, "AzureOpenAI:Deployment", "azure-openai-deployment"))
+                .AsIChatClient());
         }
+    }
+
+    private static OpenAIClient Client(IConfiguration configuration)
+    {
+        var key = Required(configuration, "AzureOpenAI:ApiKey", "azure-openai-api-key");
+        var endpoint = Endpoint(Required(configuration, "AzureOpenAI:Endpoint", "azure-openai-endpoint"));
+        return new OpenAIClient(new ApiKeyCredential(key), new OpenAIClientOptions { Endpoint = endpoint });
     }
 
     /// <summary>

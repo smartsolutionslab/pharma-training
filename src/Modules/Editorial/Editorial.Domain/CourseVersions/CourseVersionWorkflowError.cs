@@ -16,6 +16,6 @@ public union CourseVersionWorkflowError(
     QuestionNotApproved,
     FourEyesRequired,
     PublisherApprovedQuestions,
-    TooFewOptions,
+    TooFewAnswers,
     SingleChoiceNeedsOneCorrect,
     MultipleChoiceNeedsACorrect);

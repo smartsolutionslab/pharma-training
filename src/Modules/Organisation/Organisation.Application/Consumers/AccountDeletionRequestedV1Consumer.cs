@@ -35,32 +35,29 @@ public sealed partial class AccountDeletionRequestedV1Consumer(
         Ensure.That(message.ErasureId).IsNotEmpty();
         Ensure.That(message.PersonId).IsNotEmpty();
 
-        var found = await erasures.LoadAsync(ErasureId.From(message.ErasureId), cancellationToken);
-        if (!found.HasValue)
+        if (await erasures.LoadAsync(message.ToErasureId(), cancellationToken) is not { } erasure)
         {
             ErasureGone(logger, message.ErasureId);
             return;
         }
 
-        var erasure = found.Value;
         if (erasure.HasCompleted(ErasureModule.Keycloak))
         {
             AlreadyDeleted(logger, message.ErasureId);
             return;
         }
 
-        var person = PersonId.From(message.PersonId);
-        var account = await accounts.FindAsync(person, cancellationToken);
-        if (account.HasValue)
+        var person = message.ToPersonId();
+        if (await accounts.FindAsync(person, cancellationToken) is { } account)
         {
-            if (account.Value.IsServiceAccount)
+            if (account.IsServiceAccount)
             {
                 // A person's id never names a client's service account; one that does is a mistake support must see.
                 ServiceAccount(logger, message.ErasureId);
                 return;
             }
 
-            if (account.Value.HoldsStaffRole)
+            if (account.HoldsStaffRole)
             {
                 // A staff account may be the one that requested the erasure or that runs the platform; only an
                 // administrator who checked it removes it (README runbook).
@@ -71,7 +68,7 @@ public sealed partial class AccountDeletionRequestedV1Consumer(
             await accounts.DeleteAsync(person, cancellationToken);
         }
 
-        erasure.CompleteStep(ErasureModule.Keycloak, Timestamp.From(time.GetUtcNow()));
+        erasure.CompleteStep(ErasureModule.Keycloak, time.ToTimestamp());
         await unitOfWork.CommitAsync(cancellationToken);
     }
 

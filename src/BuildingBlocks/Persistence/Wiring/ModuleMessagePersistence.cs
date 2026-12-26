@@ -21,7 +21,10 @@ public static class ModuleMessagePersistence
             Ensure.That(options).IsNotNull();
             Ensure.That(connectionString).IsNotNullOrWhiteSpace();
 
-            options.PersistMessagesWithPostgresql(connectionString, ModuleMessageStorage.Schema);
+            // The process's one data source, the pool EF Core and the rest share.
+            options.PersistMessagesWithPostgresql(
+                DatabaseDataSource.For(connectionString),
+                ModuleMessageStorage.Schema);
             return options;
         }
     }

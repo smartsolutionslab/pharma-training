@@ -11,4 +11,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 public sealed record SetTestBlueprint(
     CourseVersionId Version,
     TestBlueprint Blueprint,
-    PersonId Editor) : ICommand<Result<Unit, ApiError>>;
+    PersonId Editor) : ICommand<Result<Unit>>;

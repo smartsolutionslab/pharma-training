@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// question ids is proven with a stand-in model in ApplyAiTestDraftTests. Without a model the version stays as it was.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialTestDraftTests(AspireFixture aspire)
 {
     private const string ModelNotConfigured = "model-not-configured";

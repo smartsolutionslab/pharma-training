@@ -16,6 +16,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// <c>https://auth.&lt;the environment's default domain&gt;</c>, which forwards the realm <c>pharma-training</c> and the
 /// static resources and nothing else. That address is the issuer the edge and every service validate.
 /// </summary>
+[Trait("Module", "All")]
 public partial class AppHostKeycloakTests
 {
     private const string Keycloak = "keycloak";
@@ -163,12 +164,13 @@ public partial class AppHostKeycloakTests
         build.DockerfileFactory.ShouldNotBeNull("Keycloak's Dockerfile should be written by the AppHost (WithDockerfileBuilder), not kept as a file.");
 
         await using var app = await builder.BuildAsync(TestContext.Current.CancellationToken);
-        var dockerfile = await build.DockerfileFactory(new DockerfileFactoryContext
+        var dockerfileFactoryContext = new DockerfileFactoryContext
         {
             Services = app.Services,
             Resource = keycloak,
             CancellationToken = TestContext.Current.CancellationToken,
-        });
+        };
+        var dockerfile = await build.DockerfileFactory(dockerfileFactoryContext);
 
         var stages = FromLine().Matches(dockerfile).Select(match => match.Groups["image"].Value).ToList();
         stages.Count.ShouldBeGreaterThanOrEqualTo(
@@ -211,12 +213,13 @@ public partial class AppHostKeycloakTests
         build.DockerfileFactory.ShouldNotBeNull("Keycloak's Dockerfile should be written by the AppHost.");
         await using var app = await builder.BuildAsync(cancellationToken);
 
-        var dockerfile = await build.DockerfileFactory(new DockerfileFactoryContext
+        var dockerfileFactoryContext = new DockerfileFactoryContext
         {
             Services = app.Services,
             Resource = keycloak,
             CancellationToken = cancellationToken,
-        });
+        };
+        var dockerfile = await build.DockerfileFactory(dockerfileFactoryContext);
 
         var lastStage = dockerfile[FromLine().Matches(dockerfile).Last().Index..];
         var copiedKeycloak = CopyFromBuilder().Match(lastStage);
@@ -276,12 +279,13 @@ public partial class AppHostKeycloakTests
         build.DockerfileFactory.ShouldNotBeNull("Keycloak's Dockerfile should be written by the AppHost.");
         await using var app = await builder.BuildAsync(TestContext.Current.CancellationToken);
 
-        var dockerfile = await build.DockerfileFactory(new DockerfileFactoryContext
+        var dockerfileFactoryContext = new DockerfileFactoryContext
         {
             Services = app.Services,
             Resource = keycloak,
             CancellationToken = TestContext.Current.CancellationToken,
-        });
+        };
+        var dockerfile = await build.DockerfileFactory(dockerfileFactoryContext);
 
         var stages = FromLine().Matches(dockerfile).Select(match => match.Groups["image"].Value).ToList();
         stages.ShouldNotBeEmpty($"Keycloak's Dockerfile has no FROM:\n{dockerfile}");

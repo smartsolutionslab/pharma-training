@@ -3,7 +3,6 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.GetCourseVersion;
 
@@ -14,24 +13,24 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries
 public sealed class GetCourseVersionHandler(
     ICourseVersionStore versions,
     IBlobUrls urls,
-    ILogger<GetCourseVersionHandler>? logger = null)
-    : IQueryHandler<GetCourseVersion, Result<EditorialCourseVersionDto, ApiError>>
+    ILogger<GetCourseVersionHandler> logger)
+    : IQueryHandler<GetCourseVersion, Result<EditorialCourseVersionDto>>
 {
-    public async Task<Result<EditorialCourseVersionDto, ApiError>> HandleAsync(
+    public async Task<Result<EditorialCourseVersionDto>> HandleAsync(
         GetCourseVersion query,
         CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Id == Guid.Empty) return Failure(CourseVersionFailures.NotFound(query.Id));
+        if (query.Id == Guid.Empty) return CourseVersionFailures.NotFound(query.Id);
 
-        var version = await versions.FindAsync(CourseVersionId.From(query.Id), cancellationToken);
-        if (!version.HasValue) return Failure(CourseVersionFailures.NotFound(query.Id));
+        var id = CourseVersionId.From(query.Id);
+        if (await versions.FindDtoAsync(id, cancellationToken) is not var (version, thumbnail))
+        {
+            return CourseVersionFailures.NotFound(query.Id);
+        }
 
-        var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(
-            version.Value,
-            logger ?? NullLogger<GetCourseVersionHandler>.Instance,
-            cancellationToken);
-        return Success(version.Value.ToDto(thumbnailUrl.Match<Uri?>(signed => signed.Url, () => null)));
+        var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(id, thumbnail, logger, cancellationToken);
+        return version.WithThumbnailUrl(thumbnailUrl?.Url);
     }
 }

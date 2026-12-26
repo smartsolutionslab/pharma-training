@@ -16,31 +16,25 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
 
     public void Add(Erasure erasure) => context.Add(erasure);
 
-    public async Task<Option<Erasure>> LoadAsync(
+    public Task<Erasure?> LoadAsync(
         ErasureId id,
         CancellationToken cancellationToken) =>
-        await context.Set<Erasure>().SingleOrDefaultAsync(erasure => erasure.Id == id, cancellationToken) is { } erasure
-            ? Option<Erasure>.Some(erasure)
-            : Option<Erasure>.None;
+        context.Set<Erasure>().SingleOrDefaultAsync(erasure => erasure.Id == id, cancellationToken);
 
-    public async Task<Option<Erasure>> FindAsync(
+    public Task<Erasure?> FindAsync(
         ErasureId id,
         CancellationToken cancellationToken) =>
-        await context.Set<Erasure>().AsNoTracking().SingleOrDefaultAsync(
+        context.Set<Erasure>().AsNoTracking().SingleOrDefaultAsync(
             erasure => erasure.Id == id,
-            cancellationToken) is { } erasure
-            ? Option<Erasure>.Some(erasure)
-            : Option<Erasure>.None;
+            cancellationToken);
 
     /// <summary>Only a pending erasure holds its person, and the unique index keeps it to one per person.</summary>
-    public async Task<Option<Erasure>> FindPendingForAsync(
+    public Task<Erasure?> FindPendingForAsync(
         PersonId person,
         CancellationToken cancellationToken) =>
-        await context.Set<Erasure>().AsNoTracking().SingleOrDefaultAsync(
+        context.Set<Erasure>().AsNoTracking().SingleOrDefaultAsync(
             erasure => erasure.Person == person,
-            cancellationToken) is { } erasure
-            ? Option<Erasure>.Some(erasure)
-            : Option<Erasure>.None;
+            cancellationToken);
 
     /// <summary>
     /// Takes a transaction-scoped advisory lock on the requester, which ends with the transaction, committed or rolled
@@ -68,10 +62,10 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
         foreach (var address in addresses.Distinct().OrderBy(address => InvitationRecipientId.For(address).Value))
         {
             var held = await HoldAsync(ErasureLocks.AddressKey(address), cancellationToken);
-            if (held.IsFailure) return held;
+            if (held is LostRace race) return race;
         }
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>
@@ -133,9 +127,9 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
         }
         catch (Exception exception) when (InvitationMailRows.TimedOut(exception) is { } timedOut)
         {
-            return Failure(LostRaces.Deadlocked(timedOut.SqlState));
+            return LostRaces.Deadlocked(timedOut.SqlState);
         }
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }

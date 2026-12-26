@@ -17,6 +17,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumer
 /// </summary>
 public sealed class AttemptsExhaustedV1Consumer(
     ILearningAggregateStore sessions,
+    ILearningUnitOfWork unitOfWork,
     TimeProvider time)
 {
     public async Task HandleAsync(
@@ -47,21 +48,22 @@ public sealed class AttemptsExhaustedV1Consumer(
             message.CourseVersionId,
             cancellationToken);
 
-        var notice = ExhaustionNotice.From(message.Metadata.EventIdentifier);
+        var notice = message.ToExhaustionNotice();
         var reopened = session.ReopenChapters(
             notice,
-            [.. message.FailedChapterIds.Select(ChapterId.From)],
-            Timestamp.From(time.GetUtcNow()));
-        if (reopened.IsFailure)
+            [.. message.FailedChapterIds.Select(chapter => chapter.ToChapterId())],
+            time.ToTimestamp());
+        if (reopened is DomainError refusal)
         {
-            var detail = reopened.Error is ChapterNotInCourse notInCourse ? $" Chapter {notInCourse.Chapter} is not in it." : string.Empty;
+            var detail = refusal is ChapterNotInCourse notInCourse ? $" Chapter {notInCourse.Chapter} is not in it." : string.Empty;
             throw new InvalidOperationException(
-                $"AttemptsExhausted {notice} cannot reopen the chapters of session {message.SessionId}: {reopened.Error.Code}.{detail}");
+                $"AttemptsExhausted {notice} cannot reopen the chapters of session {message.SessionId}: {refusal.Code}.{detail}");
         }
 
         if (((IEventSourced)session).PendingEvents.Count > 0)
         {
             await sessions.SaveAsync(session, cancellationToken);
+            await unitOfWork.CommitAsync(cancellationToken);
         }
     }
 }

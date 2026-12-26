@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.AI;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.ModelCalls;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.ContentReviewing;
@@ -35,17 +35,19 @@ public static class ContentReviewer
     private const int OutputTokenCeiling = 128_000;
 
     /// <summary>Strict numbers; kinds by their names alone, read by <see cref="ContentReviewAnswerKindConverter"/>.</summary>
-    private static readonly JsonSerializerOptions AnswerJson = Options(new ContentReviewAnswerKindConverter());
+    private static readonly JsonSerializerOptions AnswerJson =
+        ModelAnswers.StrictOptions(new ContentReviewAnswerKindConverter());
 
     /// <summary>The same shape for the schema, whose exporter lists the kinds' names only for the enum converter.</summary>
     private static readonly JsonSerializerOptions SchemaJson =
-        Options(new JsonStringEnumConverter<ContentReviewAnswerKind>(namingPolicy: null, allowIntegerValues: false));
+        ModelAnswers.StrictOptions(
+            new JsonStringEnumConverter<ContentReviewAnswerKind>(namingPolicy: null, allowIntegerValues: false));
 
     private static readonly ChatResponseFormat ResponseFormat =
         ChatResponseFormat.ForJsonSchema<ContentReviewAnswer>(SchemaJson, SchemaName, "Hints on a course's chapters.");
 
     /// <summary>Asks the model for the review and reads its answer into <see cref="ContentReviewAnswer"/>, or reports it unreadable.</summary>
-    public static async Task<Result<ContentReviewAnswer, ApiError>> AskAsync(
+    public static async Task<Result<ContentReviewAnswer>> AskAsync(
         IChatClient model,
         ContentReviewRequest request,
         CancellationToken cancellationToken)
@@ -70,7 +72,7 @@ public static class ContentReviewer
     /// The whole review: the request from the version (refused before the model is called when it cannot be reviewed),
     /// the model's answer, and the checked hints it maps onto. A failure returns no hints at all.
     /// </summary>
-    public static async Task<Result<ContentReview, ApiError>> ReviewAsync(
+    public static async Task<Result<ContentReview>> ReviewAsync(
         IChatClient model,
         CourseVersion version,
         CancellationToken cancellationToken)
@@ -78,27 +80,29 @@ public static class ContentReviewer
         Ensure.That(model).IsNotNull();
         Ensure.That(version).IsNotNull();
 
-        var request = ContentReviewRequest.For(version);
-        if (request.IsFailure) return Failure(request.Error);
-
-        var answer = await AskAsync(model, request.Value, cancellationToken);
-        if (answer.IsFailure) return Failure(answer.Error);
-
-        return answer.Value.ToReview(request.Value);
+        return ContentReviewRequest.For(version) switch
+        {
+            ApiError error => error,
+            ContentReviewRequest request => await ReviewAsync(model, request, cancellationToken),
+        };
     }
 
-    private static Result<ContentReviewAnswer, ApiError> Read(string text)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return Unreadable();
+    private static async Task<Result<ContentReview>> ReviewAsync(
+        IChatClient model,
+        ContentReviewRequest request,
+        CancellationToken cancellationToken) =>
+        await AskAsync(model, request, cancellationToken) switch
+        {
+            ApiError error => error,
+            ContentReviewAnswer answer => answer.ToReview(request),
+        };
 
+    private static Result<ContentReviewAnswer> Read(string text)
+    {
         ContentReviewAnswer? answer;
         try
         {
-            answer = JsonSerializer.Deserialize<ContentReviewAnswer>(text, AnswerJson);
-        }
-        catch (JsonException)
-        {
-            return Unreadable();
+            answer = ModelAnswers.Read<ContentReviewAnswer>(text, AnswerJson, IsWhole);
         }
         catch (ArgumentException)
         {
@@ -106,21 +110,14 @@ public static class ContentReviewer
             return Unreadable();
         }
 
-        // The serializer refuses a null property, but not a null element of a list: those are checked here.
-        if (answer is null || answer.Hints.Any(hint => hint is null)) return Unreadable();
+        if (answer is null) return Unreadable();
 
-        return Success(answer);
+        return answer;
     }
 
-    private static JsonSerializerOptions Options(JsonConverter kinds) => new(JsonSerializerDefaults.Web)
-    {
-        NumberHandling = JsonNumberHandling.Strict,
-        RespectNullableAnnotations = true,
-        RespectRequiredConstructorParameters = true,
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
-        Converters = { kinds },
-    };
+    /// <summary>No hint of the answer is null.</summary>
+    private static bool IsWhole(ContentReviewAnswer answer) => !answer.Hints.Any(hint => hint is null);
 
-    private static Result<ContentReviewAnswer, ApiError> Unreadable() =>
-        Failure(ContentReviewFailures.Malformed(ContentReviewDefect.Unreadable));
+    private static Result<ContentReviewAnswer> Unreadable() =>
+        ContentReviewFailures.Malformed(ContentReviewDefect.Unreadable);
 }

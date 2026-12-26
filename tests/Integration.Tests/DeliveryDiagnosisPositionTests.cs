@@ -5,6 +5,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// its limit has not seen every message, so an envelope not found in it may still be there: the position is then unknown,
 /// not "none of them". Read from counts alone; no app is started.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class DeliveryDiagnosisPositionTests
 {
     private static readonly PeekedQueue Empty = new(0, false, false);

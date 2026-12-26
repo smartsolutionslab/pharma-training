@@ -43,7 +43,7 @@ public partial class LoginThemeTests
     [Fact]
     public void The_theme_extends_keycloak_v2_and_keeps_its_stylesheet()
     {
-        var path = Path.Combine(RepositoryRoot(), ThemeDirectory, "theme.properties");
+        var path = Path.Combine(Repository.Root, ThemeDirectory, "theme.properties");
         File.Exists(path).ShouldBeTrue($"{ThemeDirectory}/theme.properties does not exist.");
 
         var properties = File.ReadAllLines(path)
@@ -68,7 +68,7 @@ public partial class LoginThemeTests
     [Fact]
     public void Every_url_the_themes_stylesheet_loads_is_a_file_of_the_theme()
     {
-        var resources = Path.Combine(RepositoryRoot(), ThemeDirectory, "resources");
+        var resources = Path.Combine(Repository.Root, ThemeDirectory, "resources");
         var stylesheet = Path.Combine(resources, "css", "pharma-training.css");
         File.Exists(stylesheet).ShouldBeTrue($"{ThemeDirectory}/resources/css/pharma-training.css does not exist.");
 
@@ -102,21 +102,9 @@ public partial class LoginThemeTests
 
     private static JsonNode Read(string relativePath)
     {
-        var path = Path.Combine(RepositoryRoot(), relativePath);
+        var path = Path.Combine(Repository.Root, relativePath);
         File.Exists(path).ShouldBeTrue($"{relativePath} does not exist.");
         return JsonNode.Parse(File.ReadAllText(path)) ?? throw new ShouldAssertException($"{relativePath} is empty.");
-    }
-
-    /// <summary>The project root: the directory above the test output that holds build.proj, as WorkflowActionsArePinned finds it.</summary>
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory.");
     }
 
     [GeneratedRegex(@"@import\s+(?:url\(\s*)?['""]?(?<url>[^'"")\s;]+)")]

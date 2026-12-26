@@ -7,15 +7,16 @@ public static class MessagingRegistration
 {
     extension(IServiceCollection services)
     {
+        /// <summary>The dispatcher of a scope finds its handlers in that scope; a request without a handler fails when it is sent.</summary>
         public IServiceCollection AddDispatcher() =>
-            services.AddScoped<IDispatcher, Dispatcher>();
+            services.AddScoped<IDispatcher>(provider => new Dispatcher(provider.GetRequiredService));
 
         /// <summary>Registers every command and query handler in the module's Application assembly.</summary>
-        public IServiceCollection AddModuleHandlers<TModule>()
-            where TModule : IModule
+        public IServiceCollection AddModuleHandlers(Type module)
         {
+            Ensure.That(module).IsNotNull();
             Type[] handlerDefinitions = [typeof(ICommandHandler<,>), typeof(IQueryHandler<,>)];
-            var handlers = ModuleAssemblies.Of<TModule>("Application").GetTypes()
+            var handlers = ModuleAssemblies.Of(module, "Application").GetTypes()
                 .Where(type => type is { IsClass: true, IsAbstract: false })
                 .SelectMany(type => type.GetInterfaces()
                     .Where(contract => contract.IsGenericType && handlerDefinitions.Contains(contract.GetGenericTypeDefinition()))

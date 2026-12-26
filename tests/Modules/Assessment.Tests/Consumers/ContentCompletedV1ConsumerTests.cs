@@ -7,6 +7,7 @@ using SmartSolutionsLab.PharmaTraining.Contracts.Learning;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Consumers;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations.Events;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Examinations;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Consumers;
 
@@ -18,9 +19,14 @@ public class ContentCompletedV1ConsumerTests
     private static readonly QuestionVersionId Question = QuestionVersionId.From(Guid.CreateVersion7());
 
     private readonly InMemoryAssessmentAggregateStore examinations = new();
-    private readonly InMemoryHandledContentCompletions handled = new();
+    private readonly InMemoryHandledContentCompletions handled;
     private readonly FakeTimeProvider time = new(Start);
     private readonly FakeLogger<ContentCompletedV1Consumer> logger = new();
+
+    public ContentCompletedV1ConsumerTests()
+    {
+        handled = new InMemoryHandledContentCompletions(examinations);
+    }
 
     [Fact]
     public async Task The_first_completion_of_a_session_opens_its_examination_unlocked()
@@ -140,10 +146,10 @@ public class ContentCompletedV1ConsumerTests
         Stream(completed)[^1].ShouldBeOfType<ExaminationUnlocked>().UnlockedAt.ShouldBe(Timestamp.From(Start.AddDays(2)));
         var examination = await LoadAsync(completed);
         examination.Status.ShouldBe(ExaminationStatus.Unlocked);
-        examination.StartAttempt(
+        (examination.StartAttempt(
             AttemptId.New(),
             [Question],
-            Timestamp.From(time.GetUtcNow())).IsSuccess.ShouldBeTrue();
+            Timestamp.From(time.GetUtcNow())) is AttemptId).ShouldBeTrue();
         examination.Attempts[^1].Number.ShouldBe(AttemptNumber.First);
         handled.Handled.Count.ShouldBe(2);
     }
@@ -341,12 +347,19 @@ public class ContentCompletedV1ConsumerTests
     private ContentCompletedV1 Again(ContentCompletedV1 completed) =>
         completed with { Metadata = new EventMetadata(Guid.CreateVersion7(), time.GetUtcNow()) };
 
-    private static TestDefinition DefinitionFor(ContentCompletedV1 completed) =>
-        new(
+    private static TestDefinition DefinitionFor(ContentCompletedV1 completed)
+    {
+        IReadOnlyList<DefinedQuestion> questions =
+        [
+            new DefinedQuestion(Question, ChapterId.From(Guid.CreateVersion7()), [Right, Wrong], [Right]),
+        ];
+
+        return new(
             CourseVersionId.From(completed.CourseVersionId),
-            [new DefinedQuestion(Question, ChapterId.From(Guid.CreateVersion7()), [Right, Wrong], [Right])],
+            questions,
             ScorePercent.From(100),
             AttemptNumber.From(3));
+    }
 
     private Task HandleAsync(ContentCompletedV1 completed) =>
         new ContentCompletedV1Consumer(examinations, handled, handled, time, logger).HandleAsync(
@@ -373,8 +386,7 @@ public class ContentCompletedV1ConsumerTests
         var loaded = await examinations.LoadAsync<Examination>(
             ExaminationId.For(LearningSessionId.From(completed.SessionId)),
             TestContext.Current.CancellationToken);
-        loaded.HasValue.ShouldBeTrue("the session's examination is stored");
-        return loaded.Value;
+        return loaded.ShouldNotBeNull("the session's examination is stored");
     }
 
     /// <summary>Three failed attempts through the domain, saved: the examination is exhausted.</summary>
@@ -387,14 +399,14 @@ public class ContentCompletedV1ConsumerTests
         }
 
         examination.Status.ShouldBe(ExaminationStatus.Exhausted);
-        await examinations.SaveAsync(examination, TestContext.Current.CancellationToken);
+        await examinations.StoreAsync(examination);
     }
 
     private async Task PassAsync(ContentCompletedV1 completed)
     {
         var examination = await LoadAsync(completed);
         Submit(examination, DefinitionFor(completed), Right).ShouldBe(AttemptOutcome.Passed);
-        await examinations.SaveAsync(examination, TestContext.Current.CancellationToken);
+        await examinations.StoreAsync(examination);
     }
 
     private AttemptOutcome Submit(
@@ -403,8 +415,10 @@ public class ContentCompletedV1ConsumerTests
         AnswerOptionId chosen)
     {
         var now = Timestamp.From(time.GetUtcNow());
-        examination.StartAttempt(AttemptId.New(), [Question], now).IsSuccess.ShouldBeTrue();
-        examination.Answer(Question, [chosen], now).IsSuccess.ShouldBeTrue();
-        return examination.Submit(definition, now).Value;
+        (examination.StartAttempt(AttemptId.New(), [Question], now) is AttemptId).ShouldBeTrue();
+        (examination.Answer(Question, [chosen], Answerables.Of(definition), now) is Unit).ShouldBeTrue();
+        return examination.Submit(definition, now) is AttemptOutcome outcome
+            ? outcome
+            : throw new InvalidOperationException("The examination refused the submit.");
     }
 }

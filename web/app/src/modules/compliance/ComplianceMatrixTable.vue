@@ -10,8 +10,10 @@ import type {
 import { statusLooks } from '@/components/status/assignmentStatus';
 import AssignmentStatusLabel from '@/components/status/AssignmentStatusLabel.vue';
 import { Button } from '@/components/ui/button';
+import ListPager from '@/components/ui/ListPager.vue';
 import { Skeleton } from '@/components/ui/skeleton';
 import { calendarDate } from '@/i18n/formats';
+import { personName } from '@/i18n/personName';
 import { cn } from '@/lib/utils';
 import { cellStatus } from './cellStatus';
 import { rateOf } from './useTeamMatrix';
@@ -20,7 +22,7 @@ import { rateFigure } from './matrixRate';
 // The team matrix: a table of its own, not DataTable, since its columns are the courses only the answer knows. A
 // column header per course and a row header per member name each cell for a screen reader. It scrolls inside a
 // focusable region, with the member column pinned left and the course headers pinned on top. Below it, which rows it
-// shows of how many, which describes the region, and Previous and Next, which move the focus to the region.
+// shows of how many, which describes the region, and the pager, which moves the focus to the region.
 const props = defineProps<{
   columns: ComplianceMatrixCourseDto[];
   rows: ComplianceMatrixRowDto[];
@@ -56,17 +58,6 @@ const summary = computed(() => {
     last: n(first + props.rows.length - 1, 'integer'),
     total: n(Number(paging.totalCount), 'integer'),
   });
-});
-
-/** The page shown and how many there are, for a team longer than a page. */
-const pager = computed(() => {
-  const { paging } = props;
-  if (paging === undefined) {
-    return undefined;
-  }
-  const page = Number(paging.page);
-  const pages = Math.ceil(Number(paging.totalCount) / Number(paging.pageSize));
-  return pages > 1 ? { page, pages } : undefined;
 });
 
 /** Each row with a cell per column shown: its status and date line, or none for a course not assigned to them. */
@@ -158,10 +149,10 @@ const cellClass = 'border-b px-3 py-2 align-top';
                 type="button"
                 variant="link"
                 class="h-auto p-0 text-left whitespace-normal"
-                :aria-label="t('compliance.matrix.table.openPerson', { name: row.name })"
+                :aria-label="t('compliance.matrix.table.openPerson', { name: personName(row.name) })"
                 @click="open(row, $event)"
               >
-                {{ row.name }}
+                {{ personName(row.name) }}
               </Button>
               {{ ' ' }}
               <span class="text-caption text-muted-foreground block">{{
@@ -196,19 +187,6 @@ const cellClass = 'border-b px-3 py-2 align-top';
     <p v-if="summary !== undefined" :id="summaryId" class="text-caption text-muted-foreground tabular-nums">
       {{ summary }}
     </p>
-    <nav v-if="pager !== undefined" :aria-label="t('dataTable.pagination')" class="flex justify-end gap-2">
-      <Button type="button" variant="outline" size="sm" :disabled="pager.page <= 1" @click="goTo(pager.page - 1)">
-        {{ t('dataTable.previous') }}
-      </Button>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        :disabled="pager.page >= pager.pages"
-        @click="goTo(pager.page + 1)"
-      >
-        {{ t('dataTable.next') }}
-      </Button>
-    </nav>
+    <ListPager v-if="paging !== undefined" :paging="paging" @update:page="goTo" />
   </div>
 </template>

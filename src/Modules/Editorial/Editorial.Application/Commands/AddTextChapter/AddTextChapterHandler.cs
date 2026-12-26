@@ -6,23 +6,25 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 public sealed class AddTextChapterHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork)
-    : ICommandHandler<AddTextChapter, Result<Guid, ApiError>>
+    : ICommandHandler<AddTextChapter, Result<Guid>>
 {
-    public async Task<Result<Guid, ApiError>> HandleAsync(
+    public async Task<Result<Guid>> HandleAsync(
         AddTextChapter command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
-
-        var changed = found.Value.AddChapter(Chapter.OfText(ChapterId.New(), command.Title, command.Text));
-        if (changed.IsFailure) return Failure(CourseVersionFailures.From(changed.Error));
-
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
-
-        return Success(changed.Value.Value);
+        var added = await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => version
+                .AddChapter(Chapter.OfText(ChapterId.New(), command.Title, command.Text))
+                .WithApiErrors(),
+            cancellationToken);
+        return added switch
+        {
+            ApiError error => error,
+            ChapterId chapter => chapter.Value,
+        };
     }
 }

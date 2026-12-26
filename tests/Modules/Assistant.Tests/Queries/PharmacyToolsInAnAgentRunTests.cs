@@ -46,26 +46,32 @@ public sealed class PharmacyToolsInAnAgentRunTests
             "Kühlkette in der Apotheke",
             AssistantAssignmentState.Open,
             new DateOnly(2027, 1, 31));
+        Result<PagedResult<AssistantOpenCourseDto>> openCourses = new PagedResult<AssistantOpenCourseDto>(
+            [open],
+            1,
+            1,
+            10);
         myAssignments.ListOpenCoursesAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<Page>(),
                 Arg.Any<PageSize>(),
                 Arg.Any<CancellationToken>())
-            .Returns(Result<PagedResult<AssistantOpenCourseDto>, ApiError>.Success(new([open], 1, 1, 10)));
+            .Returns(openCourses);
         AssistantOverdueCourseDto overdue = new(Guid.CreateVersion7(), "Hygiene", new DateOnly(2026, 11, 30));
+        IReadOnlyList<AssistantOverdueMemberDto> assistantOverdueMemberDtos =
+        [
+            new AssistantOverdueMemberDto("Anna Berger", [overdue]),
+        ];
+        var assistantTeamOverdueDto = new AssistantTeamOverdueDto(
+            1,
+            4,
+            new PagedResult<AssistantOverdueMemberDto>(assistantOverdueMemberDtos, 1, 1, 10));
         teamCompliance.ListOverdueCoursesAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<Page>(),
                 Arg.Any<PageSize>(),
                 Arg.Any<CancellationToken>())
-            .Returns(Result<AssistantTeamOverdueDto, ApiError>.Success(new AssistantTeamOverdueDto(
-                1,
-                4,
-                new PagedResult<AssistantOverdueMemberDto>(
-                    [new AssistantOverdueMemberDto("Anna Berger", [overdue])],
-                    1,
-                    1,
-                    10))));
+            .Returns(new Result<AssistantTeamOverdueDto>(assistantTeamOverdueDto));
     }
 
     /// <summary>
@@ -151,8 +157,8 @@ public sealed class PharmacyToolsInAnAgentRunTests
             new ListTeamOverdueCourses(Other, Page.First, PageSize.Default),
             cancellationToken);
 
-        open.IsSuccess.ShouldBeTrue("the endpoint's caller names the pharmacy in the query string");
-        overdue.IsSuccess.ShouldBeTrue("the endpoint's caller names the pharmacy in the route");
+        open.ShouldSucceed("the endpoint's caller names the pharmacy in the query string");
+        overdue.ShouldSucceed("the endpoint's caller names the pharmacy in the route");
         AskedFor(MyOpenCourses).ShouldBe([Other]);
         AskedFor(TeamOverdueCourses).ShouldBe([Other]);
     }
@@ -168,12 +174,13 @@ public sealed class PharmacyToolsInAnAgentRunTests
         await using var answeringServices = Services(answeringModel);
         await using var answeringScope = answeringServices.CreateAsyncScope();
 
+        IReadOnlyList<ChatMessage> messages = [new ChatMessage(ChatRole.User, "Was kannst du?")];
         var run = await scope.ServiceProvider.GetRequiredService<IDispatcher>().QueryAsync(
-            TalkToTheAssistant.Start([new ChatMessage(ChatRole.User, "Was kannst du?")], null),
+            TalkToTheAssistant.Start(messages, null),
             cancellationToken);
-        run.IsSuccess.ShouldBeTrue();
+        var stream = run.ShouldSucceed();
         List<ChatResponseUpdate> updates = [];
-        await foreach (var update in run.Value.WithCancellation(cancellationToken))
+        await foreach (var update in stream.WithCancellation(cancellationToken))
         {
             updates.Add(update);
         }
@@ -183,7 +190,7 @@ public sealed class PharmacyToolsInAnAgentRunTests
             cancellationToken);
 
         updates.ShouldNotBeEmpty();
-        answer.IsSuccess.ShouldBeTrue();
+        answer.ShouldSucceed();
         var tools = model.Options.ShouldHaveSingleItem().ShouldNotBeNull().Tools.ShouldNotBeNull();
         var answeringTools = answeringModel.Options.ShouldHaveSingleItem().ShouldNotBeNull().Tools.ShouldNotBeNull();
         answeringTools.ShouldNotBeEmpty("a question's agent offers the read tools too");
@@ -248,13 +255,14 @@ public sealed class PharmacyToolsInAnAgentRunTests
         await using var services = Services(model);
         await using var scope = services.CreateAsyncScope();
 
+        IReadOnlyList<ChatMessage> messages = [new ChatMessage(ChatRole.User, "Welche Kurse sind offen?")];
         var run = await scope.ServiceProvider.GetRequiredService<IDispatcher>().QueryAsync(
-            TalkToTheAssistant.Start([new ChatMessage(ChatRole.User, "Welche Kurse sind offen?")], State(state)),
+            TalkToTheAssistant.Start(messages, State(state)),
             cancellationToken);
 
-        run.IsSuccess.ShouldBeTrue();
+        var stream = run.ShouldSucceed();
         List<ChatResponseUpdate> updates = [];
-        await foreach (var update in run.Value.WithCancellation(cancellationToken))
+        await foreach (var update in stream.WithCancellation(cancellationToken))
         {
             updates.Add(update);
         }
