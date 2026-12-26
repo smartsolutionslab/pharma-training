@@ -1,21 +1,13 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
-using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 using SmartSolutionsLab.PharmaTraining.Contracts.Learning;
 using SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
-using SmartSolutionsLab.PharmaTraining.Modules.Learning.Api;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadModels;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
-using SmartSolutionsLab.PharmaTraining.Modules.Learning.Infrastructure.Persistence;
-using Wolverine;
-using Wolverine.EntityFrameworkCore;
 
 namespace SmartSolutionsLab.PharmaTraining.AdvisoryLocks.Tests;
 
@@ -118,35 +110,6 @@ public sealed class LearningErasureCommitTests(ApplicationDatabase database)
 
     private string LearningDatabase => database.ServiceDatabases["learning"];
 
-    /// <summary>
-    /// Learning as its service host registers it, with a commit that fails. The completion goes to a durable local queue
-    /// nothing handles, so what was announced stays readable in Wolverine's storage; no broker, no sweep.
-    /// </summary>
-    private async Task<IHost> StartLearningAsync(FailingCommit commit)
-    {
-        var builder = Host.CreateApplicationBuilder();
-        IEnumerable<KeyValuePair<string, string?>> initialData = [new("ConnectionStrings:database", LearningDatabase)];
-        builder.Configuration.AddInMemoryCollection(initialData);
-        var learning = new LearningModule();
-        learning.AddServices(builder.Services, builder.Configuration);
-        builder.Services.RemoveAll<IHostedService>();
-        builder.Services
-            .AddDispatcher()
-            .AddSingleton(TimeProvider.System)
-            .AddSingleton<IPersonalMessagePurge>(_ => new PersonalMessagePurge(DatabaseDataSource.For(LearningDatabase)))
-            .ConfigureDbContext<LearningDbContext>(options => options.AddInterceptors(commit))
-            .AddWolverine(options =>
-            {
-                options.ApplicationAssembly = typeof(LearningErasureCommitTests).Assembly;
-                options.UseRuntimeCompilation();
-                options.Discovery.DisableConventionalDiscovery();
-                options.PersistModuleMessages(LearningDatabase);
-                options.UseEntityFrameworkCoreTransactions();
-                options.PublishMessage<LearningErasureCompletedV1>().ToLocalQueue("announced").UseDurableInbox();
-            });
-        builder.Services.AddEventStoresToMessaging([learning]);
-        var host = builder.Build();
-        await host.StartAsync(CancellationToken);
-        return host;
-    }
+    private Task<IHost> StartLearningAsync(FailingCommit commit) =>
+        LearningHost.StartAsync<LearningErasureCompletedV1>(LearningDatabase, [commit], CancellationToken);
 }
