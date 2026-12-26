@@ -129,7 +129,8 @@ script on a merge made as GitHub makes a pull request's merge ref.
   `[Trait("Module", "<Module>")]`, once per module whose change can alter it, the modules whose events it waits for
   included; `[Trait("Module", "All")]` when any module's change can; or `[Trait("Scope", "Platform")]` when only shared
   code can. In doubt, `All`. An event the test publishes itself counts for the module that consumes it, not for the one
-  that would have sent it: `src/Contracts` is shared, so a change to the event runs everything.
+  that would have sent it: `src/Contracts` is shared, so a change to the event runs everything. A class that reads every
+  service from the AppHost's model is `All`: the AppHost lists `src/Services`, whose folders are the modules' own (#842).
   `IntegrationClassTraitsTests` fails a class that carries none, or names no module, and names the class.
 - **`integration-shard.sh select <affected.sh's output>` makes the selection** in the `changes` job:
   - the classes of each of `modules` and, with any module, the `All` classes;
@@ -143,7 +144,9 @@ script on a merge made as GitHub makes a pull request's merge ref.
 - **`select` reads the traits in the sources,** because `changes` has no build and a build would cost it minutes. `plan`
   and `run` ask the test host (`-list classes` with trait filters). `IntegrationShardsTests` holds the two against each
   other and against the assembly for every module. A class without a trait fails `select`, and with it `backend`: a run
-  that skipped it in silence would be wrong.
+  that skipped it in silence would be wrong. So does a trait that names no module of `src/Modules` and is neither `All`
+  nor `Platform` (#842): a pull request that changes integration test classes alone does not run
+  `IntegrationClassTraitsTests`, and nothing would select the class for the module it meant.
 - **One shard per 500 measured seconds** of the selected classes (`shard-weights.txt`), one to four: one for each module
   but Organisation, two for Organisation, and three for a full run, whose plan is the one it had before. `changes` puts
   them out as `integration-shards`, which the matrix reads.

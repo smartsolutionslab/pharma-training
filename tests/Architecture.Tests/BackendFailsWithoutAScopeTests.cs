@@ -196,15 +196,19 @@ public partial class BackendFailsWithoutAScopeTests
     }
 
     /// <summary>
-    /// The integration tests' own output gates their job (#784): a failure of it must fail backend too, as one of a job
-    /// gated on the backend output does.
+    /// The integration tests' own outputs gate their job (#784, #842): a failure of it must fail backend too, as one of
+    /// a job gated on the backend output does.
     /// </summary>
-    [Fact]
-    public void A_job_gated_on_the_integration_output_that_backend_does_not_need_fails_the_rule()
+    [Theory]
+    [InlineData("integration")]
+    [InlineData("integration-shards")]
+    [InlineData("integration-selection")]
+    [InlineData("integration-classes")]
+    public void A_job_gated_on_an_integration_output_that_backend_does_not_need_fails_the_rule(string output)
     {
         var gated = Current.Replace(
             IntegrationGate,
-            IntegrationGate.Replace("outputs.backend", "outputs.integration", StringComparison.Ordinal),
+            IntegrationGate.Replace("outputs.backend", $"outputs.{output}", StringComparison.Ordinal),
             StringComparison.Ordinal);
         gated.ShouldNotBe(Current);
         var unneeded = gated.Replace(
@@ -214,7 +218,7 @@ public partial class BackendFailsWithoutAScopeTests
 
         Violations(gated).ShouldBeEmpty();
         Violations(unneeded).ShouldHaveSingleItem().ShouldContain(
-            "ci.yml: integration runs only when needs.changes.outputs.integration says so",
+            $"ci.yml: integration runs only when needs.changes.outputs.{output} says so",
             Case.Sensitive);
     }
 

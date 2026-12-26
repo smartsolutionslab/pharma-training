@@ -142,7 +142,7 @@ public class IntegrationShardsTests
     {
         var expected = ClassesOf(traits => traits.Contains($"Module={module}") || traits.Contains("Module=All"));
         expected.ShouldContain(nameof(HostTests));
-        expected.ShouldNotContain(nameof(AppHostKeycloakTests), "a class of the platform alone");
+        expected.ShouldNotContain(nameof(BoardNextTests), "a class of the platform alone");
 
         var selected = await SelectAsync(Partial(modules: [module]));
         var plan = await RunAsync("plan", "1", Selection([module], []));
@@ -173,7 +173,7 @@ public class IntegrationShardsTests
     [Fact]
     public async Task A_changed_class_runs_beside_the_modules_classes_or_alone()
     {
-        const string Changed = nameof(AppHostKeycloakTests);
+        const string Changed = nameof(BoardNextTests);
 
         var alone = await RunAsync("plan", "1", Selection([], [Changed]));
         var beside = await RunAsync("plan", "1", Selection(["Learning"], [Changed, nameof(LearningMediaTests)]));
@@ -321,7 +321,7 @@ public class IntegrationShardsTests
     [Fact]
     public async Task A_class_without_a_trait_fails_the_selection_and_four_shards_are_the_most()
     {
-        using var tree = new ShardTree(Script);
+        using var tree = new ShardTree(Script, "Learning");
         tree.Write("FirstTests.cs", "[Trait(\"Module\", \"Learning\")]\npublic class FirstTests\n{\n    [Fact]\n");
         tree.Write("SecondTests.cs", "[Trait(\"Module\", \"All\")]\npublic class SecondTests\n{\n    [Fact]\n");
         tree.Write("ThirdTests.cs", "[Trait(\"Module\", \"All\")]\npublic class ThirdTests\n{\n    [Fact]\n");
@@ -339,6 +339,37 @@ public class IntegrationShardsTests
         untagged.Error.ShouldContain("SixthTests", Case.Sensitive);
         untagged.Error.ShouldNotContain("FirstTests", Case.Sensitive);
         untagged.Output.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// A trait no change can select fails the selection, naming the class and the trait (#842): a pull request that
+    /// changes integration test classes alone runs none of the All classes, so <see cref="IntegrationClassTraitsTests"/>
+    /// would not say so.
+    /// </summary>
+    [Theory]
+    [InlineData("Module", "Biling")]
+    [InlineData("Module", "learning")]
+    [InlineData("Scope", "Shared")]
+    public async Task A_trait_no_change_can_select_fails_the_selection(
+        string name,
+        string value)
+    {
+        using var tree = new ShardTree(Script, "Learning");
+        tree.Write("FirstTests.cs", "[Trait(\"Module\", \"Learning\")]\npublic class FirstTests\n{\n    [Fact]\n");
+        tree.Write("SecondTests.cs", "[Trait(\"Scope\", \"Platform\")]\npublic class SecondTests\n{\n    [Fact]\n");
+        tree.Write("shard-weights.txt", "# seconds\n");
+        var good = await SelectAsync(Partial(classes: ["FirstTests"]), tree.Script);
+        tree.Write(
+            "SecondTests.cs",
+            $"[Trait(\"Module\", \"Learning\")]\n[Trait(\"{name}\", \"{value}\")]\npublic class SecondTests\n{{\n    [Fact]\n");
+
+        var misspelt = await SelectAsync(Partial(classes: ["FirstTests"]), tree.Script);
+
+        good.ExitCode.ShouldBe(0, good.ToString());
+        misspelt.ExitCode.ShouldBe(1, misspelt.ToString());
+        misspelt.Error.ShouldContain($"SecondTests {name}={value}", Case.Sensitive);
+        misspelt.Error.ShouldNotContain("FirstTests", Case.Sensitive);
+        misspelt.Output.ShouldBeEmpty();
     }
 
     /// <summary>What is not affected.sh's output selects nothing and fails, so the changes job does, and backend with it.</summary>

@@ -16,7 +16,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// <c>https://auth.&lt;the environment's default domain&gt;</c>, which forwards the realm <c>pharma-training</c> and the
 /// static resources and nothing else. That address is the issuer the edge and every service validate.
 /// </summary>
-[Trait("Scope", "Platform")]
+[Trait("Module", "All")]
 public partial class AppHostKeycloakTests
 {
     private const string Keycloak = "keycloak";
