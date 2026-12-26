@@ -6,9 +6,9 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>
 /// The backfill of #679 (<c>AddAnnouncedSessionStarts</c>, docs/adr/0016): every session start stored before the
-/// release counts as announced, so the sweep of starts never announces one of them again, days late, and a start lost
-/// before the release stays lost; it marks no other stored event. Run against the Aspire PostgreSQL, in databases each
-/// test makes and drops again, through the MigrationRunner as a service's init container runs it: a first run makes
+/// release counts as announced, so the sweep of starts, which releases before #732 ran, never announces one of them again,
+/// days late, and a start lost before the release stays lost; it marks no other stored event. Run against the
+/// Aspire PostgreSQL, in databases each test makes and drops again, through the MigrationRunner as a service's init container runs it: a first run makes
 /// Learning's tables, the test plants what the release before leaves behind (a session's stream holding its start and
 /// its completion, neither marked) and forgets that the backfill was applied, and a second run applies it as the
 /// release's deploy would.

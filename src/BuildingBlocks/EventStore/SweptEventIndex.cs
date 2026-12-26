@@ -1,16 +1,13 @@
 namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventStore;
 
 /// <summary>
-/// A partial index on the stored time of one type of a module's events, <c>mt_events(timestamp) where type = '…'</c>, so
-/// its announcement sweep (#277, docs/adr/0016) reads only the terminal events of its window, never the whole event
-/// table, which grows with every event the module stores. The MigrationRunner makes it right after Marten has made the
-/// event tables (<see cref="Microsoft.Extensions.DependencyInjection.EventStoreRegistration.ApplyEventStoreSchemasAsync"/>),
-/// and the module's store tells Marten to leave it alone (<see cref="ModuleEventStore"/>). It is built concurrently
-/// (#337): a plain build holds a SHARE lock on <c>mt_events</c> for as long as it reads the table, and appends from the
-/// replicas still running during a rolling deploy would wait for it. A concurrent build that fails leaves an invalid index
-/// of its name behind, which <c>if not exists</c> would keep for good, so a run first drops an invalid one. The lock waits
-/// of both are bounded by the runner's setting <see cref="IndexLockTimeout"/> (#351, #359). The index of a type no sweep
-/// reads any more is dropped the same way (#709).
+/// The partial index on the stored time of one type of a module's events, <c>mt_events(timestamp) where type = '…'</c>,
+/// that an announcement sweep of an earlier release read through (#277, docs/adr/0016). No sweep is left (#732), so the
+/// MigrationRunner only drops it, right after Marten's own changes
+/// (<see cref="Microsoft.Extensions.DependencyInjection.EventStoreRegistration.ApplyEventStoreSchemasAsync"/>), and the
+/// module's store tells Marten to leave it alone (<see cref="ModuleEventStore"/>). It is dropped concurrently (#709): a
+/// plain drop waits for every transaction that read <c>mt_events</c>, and each later read and append waits behind it. The
+/// drop's lock waits are bounded by the runner's setting <see cref="IndexLockTimeout"/> (#351, #359).
 /// </summary>
 public sealed class SweptEventIndex
 {
@@ -18,12 +15,14 @@ public sealed class SweptEventIndex
         string schema,
         string storedType)
     {
-        // Query refuses a schema or type that is not a plain SQL identifier; the index is written from the same two.
-        _ = UnannouncedEvents.Query(schema, storedType);
+        // Both are written into the statements below.
+        Ensure.That(schema).IsNotNullOrWhiteSpace().Satisfies(IsIdentifier, "A schema is a lower-case SQL identifier.");
+        Ensure.That(storedType).IsNotNullOrWhiteSpace().Satisfies(
+            IsIdentifier,
+            "Marten's stored type name is a lower-case SQL identifier.");
 
         Schema = schema;
         Name = NameOf(storedType);
-        CreateStatement = $"create index concurrently if not exists {Name} on {schema}.mt_events (timestamp) where type = '{storedType}'";
         IsValidQuery = $"""
             select exists (select 1
                              from pg_catalog.pg_index i
@@ -46,21 +45,18 @@ public sealed class SweptEventIndex
 
     public string Name { get; }
 
-    /// <summary>
-    /// Idempotent: it makes the index where it is missing and leaves it as it is otherwise, an invalid one included. It
-    /// runs outside a transaction, and waits for the transactions that write to <c>mt_events</c> without stopping them.
-    /// </summary>
-    public string CreateStatement { get; }
-
-    /// <summary>Answers whether an index of this name exists and is valid: a run then neither drops nor builds it.</summary>
+    /// <summary>Answers whether an index of this name exists and is valid.</summary>
     public string IsValidQuery { get; }
 
-    /// <summary>Answers whether an index of this name exists and is invalid, as a concurrent build that failed leaves it.</summary>
+    /// <summary>Answers whether an index of this name exists and is invalid, as an earlier release's concurrent build that failed leaves it.</summary>
     public string IsInvalidQuery { get; }
 
-    /// <summary>Drops the index without stopping the writers of <c>mt_events</c>; a run sends it for an invalid one and for a retired one.</summary>
+    /// <summary>Drops the index without stopping the writers of <c>mt_events</c>, outside a transaction.</summary>
     public string DropStatement { get; }
 
     /// <summary>The index's name for the events of <paramref name="storedType"/>.</summary>
     public static string NameOf(string storedType) => $"ix_mt_events_{storedType}_timestamp";
+
+    private static bool IsIdentifier(string name) =>
+        name.All(character => character is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_') && name[0] is not (>= '0' and <= '9');
 }

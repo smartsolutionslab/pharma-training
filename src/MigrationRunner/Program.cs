@@ -30,8 +30,8 @@ using (var loggers = LoggerFactory.Create(logging => logging.AddConfiguration(bu
 
 var module = builder.Configuration[MigrationRun.ModuleSetting]
     ?? throw new InvalidOperationException("Migrations:Module is missing; the AppHost names the module whose database this run migrates.");
-// How long the swept event indexes' build and drop may wait for each lock (#359): read now, so a bad value fails the run
-// before it migrates anything.
+// How long the drop of the indexes earlier releases' sweeps read may wait for each lock (#359): read now, so
+// a bad value fails the run before it migrates anything.
 var indexLockTimeout = IndexLockTimeout.From(builder.Configuration);
 // Every session the runner opens as the administrator, EF Core's and Marten's too (both read ConnectionStrings:database),
 // resolves unqualified names in pg_catalog alone: defence in depth, should a role ever hold CREATE on the database and plant

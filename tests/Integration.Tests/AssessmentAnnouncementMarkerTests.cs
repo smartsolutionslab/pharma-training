@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.Json;
 using Npgsql;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.AssessmentAttempts;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.AssessmentDatabase;
@@ -7,24 +6,14 @@ using static SmartSolutionsLab.PharmaTraining.Integration.Tests.AssessmentDataba
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>
-/// A lock that Assessment stored without its announcement (#307), as a revision from before fabric 0.12.0 could leave
-/// it, is announced by its sweep of locks, once: the learner would otherwise stay locked without anyone hearing of it.
-/// The failure stored with it stays unannounced, since nothing consumes one (#709). A submit itself no longer leaves
-/// such a gap (#676): its events, markers and envelopes commit in one transaction, which a trigger on
-/// <c>announced_events</c> kills here in the running application. The sweep announces the lock with its marker in the
-/// same commit, so a later pass finds the marker and announces nothing again: Learning, which notes each lock by its
-/// EventIdentifier (docs/adr/0025), and Compliance hear of it once.
+/// A submit stores its events, their markers and their announcements in one commit (#676, docs/adr/0016): refused, which a
+/// trigger on <c>announced_events</c> does here in the running application, it stores nothing. No sweep of this release
+/// reads a marker (#732): it is there for a release before it, beside this one or after a rollback, whose sweeps would
+/// announce an event without one a second time.
 /// </summary>
 [Trait("Module", "Assessment")]
-public class AssessmentLockAnnouncementSweepTests(AspireFixture aspire)
+public class AssessmentAnnouncementMarkerTests(AspireFixture aspire)
 {
-    private const string ExhaustedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Assessment.AttemptsExhaustedV1";
-
-    /// <summary>How long a test watches for a second announcement after the first: several passes of every sweep.</summary>
-    private static readonly TimeSpan Watched = AspireFixture.AnnouncementSweepInterval * 5;
-
-    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
-
     [Fact]
     public async Task A_submit_whose_announcement_is_refused_stores_nothing_and_a_second_submit_announces_it()
     {
@@ -64,76 +53,19 @@ public class AssessmentLockAnnouncementSweepTests(AspireFixture aspire)
     }
 
     [Fact]
-    public async Task A_lock_stored_without_its_announcement_is_announced_once_by_the_sweep()
+    public async Task A_passing_submit_records_its_announcement()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("employee-a");
-        await using var connection = await Broker.ConnectAsync(aspire, cancellationToken);
-
-        await Broker.WaitForExchangeAsync(connection, ExhaustedExchange, cancellationToken);
-        await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
-        var exhaustedQueue = await Broker.BindQueueAsync(channel, ExhaustedExchange, cancellationToken);
-
         var opened = await OpenExaminationAsync(aspire, client, cancellationToken);
-        var session = opened.Completed.SessionId;
-        await AttemptAsync(client, opened, Wrong, cancellationToken);
-        await AttemptAsync(client, opened, Wrong, cancellationToken);
-        var third = await StartAndAnswerAsync(client, opened, Wrong, cancellationToken);
 
-        // The events of the last submit, stored without their markers and announcements.
-        await PlantLockAsync(
-            aspire,
-            opened.ExaminationId,
-            opened.Completed,
-            third,
-            [.. opened.Definition.Questions.Select(question => question.ChapterId).Distinct()],
-            cancellationToken);
+        var result = await AttemptAsync(client, opened, Right, cancellationToken);
 
-        (await EventTypesAsync(
-            aspire,
-            opened.ExaminationId,
-            cancellationToken))[^2..].ShouldBe(["attempt_submitted", "examination_exhausted"]);
-        var exhaustedVersion = await StoredVersionAsync(
-            aspire,
-            opened.ExaminationId,
-            "examination_exhausted",
-            cancellationToken);
-        var failedVersion = exhaustedVersion - 1;
-        (await CountAnnouncedAsync(
-            aspire,
-            opened.ExaminationId,
-            failedVersion,
-            cancellationToken)).ShouldBe(0, "the failure was planted with a marker");
-        (await CountAnnouncedAsync(
-            aspire,
-            opened.ExaminationId,
-            exhaustedVersion,
-            cancellationToken)).ShouldBe(0, "the lock was planted with a marker");
-
-        var exhausted = await Broker.ReceiveAsync<JsonElement>(
-            channel,
-            exhaustedQueue,
-            received => SessionOf(received) == session,
-            cancellationToken);
-        exhausted.GetProperty("personId").GetGuid().ShouldBe(LearningSessions.SubjectOf(client));
-        exhausted.GetProperty("courseId").GetGuid().ShouldBe(opened.Completed.CourseId);
-        exhausted.GetProperty("courseVersionId").GetGuid().ShouldBe(opened.Definition.CourseVersionId);
-        exhausted.GetProperty("failedChapterIds").EnumerateArray().Select(chapter => chapter.GetGuid())
-            .ShouldBe(opened.Definition.Questions.Select(question => question.ChapterId).Distinct(), ignoreOrder: true);
-
-        // The announcement left with its marker, so no later pass of any replica's sweep announces it again.
-        (await CountAnnouncedAsync(aspire, opened.ExaminationId, exhaustedVersion, cancellationToken)).ShouldBe(1);
-        (await ReceivedWhileWatchingAsync(
-            channel,
-            exhaustedQueue,
-            cancellationToken)).Where(received => SessionOf(received) == session).ShouldBeEmpty();
-        (await CountAnnouncedAsync(
-            aspire,
-            opened.ExaminationId,
-            failedVersion,
-            cancellationToken)).ShouldBe(0, "a sweep still reads failures");
-        using var locked = await StartAsync(client, opened.ExaminationId, cancellationToken);
-        locked.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        result.Outcome.ShouldBe("Passed");
+        var version = await StoredVersionAsync(aspire, opened.ExaminationId, "examination_passed", cancellationToken);
+        (await CountAnnouncedAsync(aspire, opened.ExaminationId, version, cancellationToken)).ShouldBe(
+            1,
+            "the submit's commit did not record the announcement it carried");
     }
 
     [Fact]
@@ -164,8 +96,6 @@ public class AssessmentLockAnnouncementSweepTests(AspireFixture aspire)
         }
     }
 
-    private static Guid SessionOf(JsonElement received) => received.GetProperty("sessionId").GetGuid();
-
     /// <summary>Starts an attempt and answers each question as <paramref name="choose"/> picks, without submitting it; the attempt's id.</summary>
     private static async Task<Guid> StartAndAnswerAsync(
         HttpClient client,
@@ -195,25 +125,6 @@ public class AssessmentLockAnnouncementSweepTests(AspireFixture aspire)
 
         var examination = await ReadExaminationAsync(client, opened.Completed.SessionId, cancellationToken);
         return examination.CurrentAttempt.ShouldNotBeNull().Id;
-    }
-
-    /// <summary>Every message the queue receives while the test watches it, for several passes of every sweep.</summary>
-    private static async Task<List<JsonElement>> ReceivedWhileWatchingAsync(
-        BrokerChannel channel,
-        string queue,
-        CancellationToken cancellationToken)
-    {
-        List<JsonElement> received = [];
-        var started = TimeProvider.System.GetTimestamp();
-        while (TimeProvider.System.GetElapsedTime(started) < Watched)
-        {
-            if (await Broker.TryReceiveAsync<JsonElement>(channel, queue, cancellationToken) is { } message)
-            {
-                received.Add(message);
-            }
-        }
-
-        return received;
     }
 
     /// <summary>

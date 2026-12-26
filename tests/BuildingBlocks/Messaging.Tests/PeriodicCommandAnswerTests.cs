@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -47,24 +46,6 @@ public sealed class PeriodicCommandAnswerTests
 
         errors.Count.ShouldBe(2, "a pass that answered neither a value nor an error was counted as one that worked");
         errors.ShouldAllBe(error => error.Message.Contains("Purge failed", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task An_announcement_sweep_whose_answer_nobody_set_is_logged_as_an_error()
-    {
-        IEnumerable<KeyValuePair<string, string?>> initialData =
-        [
-            new KeyValuePair<string, string?>("Test:AnnouncementSweep:Interval", "01:00:00"),
-        ];
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(initialData)
-            .Build();
-
-        var errors = await ErrorsOfTwoPassesAsync<Purge>(
-            services => services.AddAnnouncementSweep<Purge>(configuration, "Test"),
-            default);
-
-        errors.Count.ShouldBe(2, "a pass that answered neither a value nor an error was counted as one that worked");
     }
 
     /// <summary>Runs two passes that both answer <paramref name="answer"/>, and returns what they logged at Warning or above.</summary>
