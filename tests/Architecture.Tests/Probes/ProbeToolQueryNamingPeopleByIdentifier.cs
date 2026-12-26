@@ -9,4 +9,4 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Probes;
 public sealed record ProbeToolQueryNamingPeopleByIdentifier(
     ProbePersonIdentifier Subject,
     IReadOnlyList<Guid> LearnerIdentifiers,
-    Guid OwnerIdentifier) : IQuery<Result<string, ApiError>>;
+    Guid OwnerIdentifier) : IQuery<Result<string>>;

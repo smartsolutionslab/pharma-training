@@ -9,4 +9,4 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Probes;
 /// </summary>
 public sealed record ProbeToolQueryChoosingWhoActs(
     [ChosenPerson("ProbeToolQueryChoosingWhoActsHandler checks the caller may act as whoever the model names")] Guid By,
-    [ChosenPerson("ProbeToolQueryChoosingWhoActsHandler checks the caller may act as the approver the model names")] ProbePersonId ApprovedBy) : IQuery<Result<string, ApiError>>;
+    [ChosenPerson("ProbeToolQueryChoosingWhoActsHandler checks the caller may act as the approver the model names")] ProbePersonId ApprovedBy) : IQuery<Result<string>>;

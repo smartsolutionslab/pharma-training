@@ -340,7 +340,7 @@ public sealed class ConfirmedCommandTests
 
     private static Dispatcher Dispatcher(RecordWordsHandler handler) =>
         new(new ServiceCollection()
-            .AddSingleton<ICommandHandler<RecordWords, Result<int, ApiError>>>(handler)
+            .AddSingleton<ICommandHandler<RecordWords, Result<int>>>(handler)
             .BuildServiceProvider()
             .GetRequiredService);
 }
