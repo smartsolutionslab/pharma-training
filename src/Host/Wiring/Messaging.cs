@@ -222,7 +222,9 @@ public static class Messaging
     /// <summary>The module's name as its assemblies carry it: <c>Organisation</c> of <c>….Modules.Organisation.Api</c>.</summary>
     private static string ModuleNameOf(IModule module)
     {
-        var segments = module.GetType().Assembly.GetName().Name!.Split('.');
+        var assembly = module.GetType().Assembly.GetName().Name
+            ?? throw new InvalidOperationException($"The assembly of {module.GetType()} has no name.");
+        var segments = assembly.Split('.');
         return segments[^2];
     }
 }

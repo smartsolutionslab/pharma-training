@@ -35,8 +35,10 @@ public static class MessagingTopology
     /// </summary>
     public static (IReadOnlyList<string> Consumed, IReadOnlyList<string> Published) Of(string module) =>
         Of(module, [.. typeof(MessagingTopology).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .Where(attribute => attribute.Key == MetadataKey && !string.IsNullOrEmpty(attribute.Value))
-            .Select(attribute => attribute.Value!)]);
+            .Where(attribute => attribute.Key == MetadataKey)
+            .Select(attribute => attribute.Value)
+            .OfType<string>()
+            .Where(value => value.Length > 0)]);
 
     /// <summary>
     /// What <see cref="Of(string)"/> answers, read from the given assemblies instead of those the AppHost's build recorded:
@@ -80,10 +82,11 @@ public static class MessagingTopology
             .ToList();
         var owned = events
             .Where(type => string.Equals(type.Namespace, own, StringComparison.OrdinalIgnoreCase))
-            .Select(type => type.FullName!)
+            .Select(type => type.FullName)
+            .OfType<string>()
             .ToHashSet(StringComparer.Ordinal);
         // Only an integration event ever has a topic: a helper named like a handler, or a typo in one, grants nothing.
-        var integrationEvents = events.Select(type => type.FullName!).ToHashSet(StringComparer.Ordinal);
+        var integrationEvents = events.Select(type => type.FullName).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var consumed = application.GetExportedTypes()
             .Where(type => type.Name.EndsWith(
                 "Consumer",

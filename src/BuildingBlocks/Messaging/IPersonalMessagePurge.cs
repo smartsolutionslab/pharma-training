@@ -19,7 +19,7 @@ public interface IPersonalMessagePurge
     /// of the same database holds the sweep's lock and this pass was skipped (#482: a skipped pass is not a pass that found
     /// nothing). The outbox and envelopes still waiting are never touched.
     /// </summary>
-    Task<Option<int>> PurgeErasedAsync(
+    Task<int?> PurgeErasedAsync(
         string erasedPersonsSchema,
         IReadOnlyCollection<Type> types,
         CancellationToken cancellationToken);

@@ -320,9 +320,10 @@ internal sealed class UseCaseFunction : AIFunction
 
         foreach (var property in typeInfo.Properties.Where(property => IsActingPerson(property) && DispatcherTool.IsGuidValueObject(property.PropertyType)))
         {
-            property.CustomConverter = (JsonConverter)Activator.CreateInstance(typeof(ValueObjectJsonConverter<,>).MakeGenericType(
+            property.CustomConverter = (JsonConverter?)Activator.CreateInstance(typeof(ValueObjectJsonConverter<,>).MakeGenericType(
                 property.PropertyType,
-                typeof(Guid)))!;
+                typeof(Guid)))
+                ?? throw new InvalidOperationException($"No value-object converter could be made for {property.PropertyType}.");
         }
     }
 

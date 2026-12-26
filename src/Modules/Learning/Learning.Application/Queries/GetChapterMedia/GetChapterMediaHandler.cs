@@ -43,8 +43,10 @@ public sealed class GetChapterMediaHandler(
         }
 
         var name = ChapterMedia.NameFor(CourseVersionId.From(placement.CourseVersionId), chapter, placement.Kind);
-        var copied = await blobs.FindAsync(name, cancellationToken);
-        if (!copied.HasValue) return LearningMediaFailures.NotReady(query.ChapterId);
+        if (await blobs.FindAsync(name, cancellationToken) is null)
+        {
+            return LearningMediaFailures.NotReady(query.ChapterId);
+        }
 
         var url = await urls.CreateReadUrlAsync(
             name,

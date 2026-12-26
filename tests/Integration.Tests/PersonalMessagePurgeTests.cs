@@ -256,7 +256,7 @@ public class PersonalMessagePurgeTests(AspireFixture aspire)
 
         var skipped = await PurgeErasedAsync(cancellationToken);
 
-        skipped.HasValue.ShouldBeFalse("a pass that could not take the sweep's lock ran nothing, and must not say it removed 0 rows");
+        skipped.ShouldBeNull("a pass that could not take the sweep's lock ran nothing, and must not say it removed 0 rows");
         (await WolverineStorageRows.CountAsync(
             connection,
             "wolverine_dead_letters",
@@ -289,7 +289,7 @@ public class PersonalMessagePurgeTests(AspireFixture aspire)
         await new PersonalMessagePurge(dataSource).PurgeAsync(person, MembershipNames, cancellationToken);
     }
 
-    private async Task<Option<int>> PurgeErasedAsync(CancellationToken cancellationToken)
+    private async Task<int?> PurgeErasedAsync(CancellationToken cancellationToken)
     {
         var connectionString = await aspire.App.GetConnectionStringAsync("compliance-database", cancellationToken)
             ?? throw new InvalidOperationException("Compliance's database has no connection string.");
@@ -305,7 +305,7 @@ public class PersonalMessagePurgeTests(AspireFixture aspire)
     {
         for (var attempt = 0; attempt < 100; attempt++)
         {
-            if ((await PurgeErasedAsync(cancellationToken)).HasValue) return;
+            if (await PurgeErasedAsync(cancellationToken) is not null) return;
 
             await Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken);
         }

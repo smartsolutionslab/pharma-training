@@ -87,9 +87,9 @@ public class CertificationCertificatesTests(AspireFixture aspire)
         var stored = await blobs.FindAsync(
             BlobName.From(certificate.DocumentLocation.ShouldNotBeNull()),
             cancellationToken);
-        stored.HasValue.ShouldBeTrue("the PDF lies in Certification's own container");
-        stored.Value.ContentType.ShouldBe("application/pdf");
-        var start = await blobs.ReadStartAsync(stored.Value, 5, cancellationToken);
+        stored.ShouldNotBeNull("the PDF lies in Certification's own container");
+        stored.ContentType.ShouldBe("application/pdf");
+        var start = await blobs.ReadStartAsync(stored, 5, cancellationToken);
         Encoding.ASCII.GetString(start.Span).ShouldBe("%PDF-");
     }
 

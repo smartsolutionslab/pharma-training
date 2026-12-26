@@ -44,7 +44,7 @@ public class RetryLaterFailureTests
         var later = error.ShouldBeOfType<RetryLaterFailure>();
         later.Error.ShouldBe(refused);
         later.RetryAt.ShouldBe(RetryAt);
-        later.RefusedAt.ShouldBe(Option<DateTimeOffset>.Some(RefusedAt));
+        later.RefusedAt.ShouldBe(RefusedAt);
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public class RetryLaterFailureTests
     {
         var later = ApiError.RetryLater(new RenewedTooSoon(), RetryAt).ShouldBeOfType<RetryLaterFailure>();
 
-        later.RefusedAt.ShouldBe(Option<DateTimeOffset>.None);
+        later.RefusedAt.ShouldBeNull();
     }
 
     [Fact]

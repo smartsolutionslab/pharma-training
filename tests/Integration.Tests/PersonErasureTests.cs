@@ -651,7 +651,7 @@ public class PersonErasureTests(AspireFixture aspire)
         {
             (await blobs.FindAsync(
                 CertificatePdf(certificate.Id),
-                cancellationToken)).HasValue.ShouldBeTrue($"the PDF of {certificate.Id} was not planted");
+                cancellationToken)).ShouldNotBeNull($"the PDF of {certificate.Id} was not planted");
         }
 
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
@@ -666,7 +666,7 @@ public class PersonErasureTests(AspireFixture aspire)
                 cancellationToken)).ShouldBe(0, $"the row of {removed.Id} is still there");
             (await blobs.FindAsync(
                 CertificatePdf(removed.Id),
-                cancellationToken)).HasValue.ShouldBeFalse($"the PDF of {removed.Id} is still there");
+                cancellationToken)).ShouldBeNull($"the PDF of {removed.Id} is still there");
             using var refused = await anonymous.GetAsync(Verify(removed.VerificationCode), cancellationToken);
             var body = await refused.Content.ReadAsStringAsync(cancellationToken);
             refused.StatusCode.ShouldBe(HttpStatusCode.NotFound, body);
@@ -676,7 +676,7 @@ public class PersonErasureTests(AspireFixture aspire)
 
         (await blobs.FindAsync(
             CertificatePdf(planted.Retained.Id),
-            cancellationToken)).HasValue.ShouldBeTrue("a retained certificate keeps its PDF");
+            cancellationToken)).ShouldNotBeNull("a retained certificate keeps its PDF");
         using (var verified = await anonymous.GetAsync(Verify(planted.Retained.VerificationCode), cancellationToken))
         {
             var body = await verified.Content.ReadAsStringAsync(cancellationToken);
@@ -769,7 +769,7 @@ public class PersonErasureTests(AspireFixture aspire)
         await ShouldVerifyAsync(anonymous, retained.VerificationCode, cancellationToken);
         (await blobs.FindAsync(
             CertificatePdf(retained.Id),
-            cancellationToken)).HasValue.ShouldBeTrue("the retained certificate's PDF was not there before the purge");
+            cancellationToken)).ShouldNotBeNull("the retained certificate's PDF was not there before the purge");
 
         await SetRetentionPeriodAsync(developer, pharmacy, 5, cancellationToken);
 
@@ -781,7 +781,7 @@ public class PersonErasureTests(AspireFixture aspire)
             cancellationToken);
         (await blobs.FindAsync(
             CertificatePdf(retained.Id),
-            cancellationToken)).HasValue.ShouldBeFalse("the purged certificate's PDF is still there");
+            cancellationToken)).ShouldBeNull("the purged certificate's PDF is still there");
         using (var refused = await anonymous.GetAsync(Verify(retained.VerificationCode), cancellationToken))
         {
             var body = await refused.Content.ReadAsStringAsync(cancellationToken);
@@ -797,7 +797,7 @@ public class PersonErasureTests(AspireFixture aspire)
             cancellationToken)).ShouldBe(1, "the colleague was never erased");
         (await blobs.FindAsync(
             CertificatePdf(colleagues.Id),
-            cancellationToken)).HasValue.ShouldBeTrue("the colleague's PDF is gone");
+            cancellationToken)).ShouldNotBeNull("the colleague's PDF is gone");
         await ShouldVerifyAsync(anonymous, colleagues.VerificationCode, cancellationToken);
     }
 

@@ -23,7 +23,7 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
 
     private readonly TimerSignallingTimeProvider time = new(Start);
     private readonly List<TaskCompletionSource<Pass>> passes = [];
-    private readonly List<Func<CancellationToken, Task<Result<Unit, ApiError>>>> behaviours = [];
+    private readonly List<Func<CancellationToken, Task<Result<Unit>>>> behaviours = [];
     private readonly Lock gate = new();
     private readonly ServiceProvider provider;
     private int sent;
@@ -81,7 +81,7 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
     public async Task A_pass_that_throws_is_logged_and_the_next_interval_runs_again()
     {
         var broken = new InvalidOperationException("The event store is gone.");
-        var first = Expect(_ => Task.FromException<Result<Unit, ApiError>>(broken));
+        var first = Expect(_ => Task.FromException<Result<Unit>>(broken));
         var second = Expect();
         await StartAsync();
 
@@ -106,7 +106,7 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
             PostgresErrorCodes.UniqueViolation,
             constraintName: "pk_announced_events");
         var lostRace = new DbUpdateException("An error occurred while saving the entity changes.", postgresException);
-        var first = Expect(_ => Task.FromException<Result<Unit, ApiError>>(lostRace));
+        var first = Expect(_ => Task.FromException<Result<Unit>>(lostRace));
         var second = Expect();
         await StartAsync();
 
@@ -132,7 +132,7 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
             PostgresErrorCodes.UniqueViolation,
             constraintName: "pk_wolverine_outgoing_envelopes");
         var other = new DbUpdateException("An error occurred while saving the entity changes.", postgresException);
-        var first = Expect(_ => Task.FromException<Result<Unit, ApiError>>(other));
+        var first = Expect(_ => Task.FromException<Result<Unit>>(other));
         var second = Expect();
         await StartAsync();
 
@@ -169,7 +169,7 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
         var running = Expect(async cancellationToken =>
         {
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
-            return Success(Unit.Value);
+            return Unit.Value;
         });
         await StartAsync();
         time.Advance(Interval);
@@ -199,13 +199,13 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
     }
 
     /// <summary>The next pass, which completes when the service sends its command; <paramref name="behaviour"/> answers it, by default with success.</summary>
-    private Task<Pass> Expect(Func<CancellationToken, Task<Result<Unit, ApiError>>>? behaviour = null)
+    private Task<Pass> Expect(Func<CancellationToken, Task<Result<Unit>>>? behaviour = null)
     {
         var pass = new TaskCompletionSource<Pass>(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (gate)
         {
             passes.Add(pass);
-            behaviours.Add(behaviour ?? (_ => Task.FromResult<Result<Unit, ApiError>>(Success(Unit.Value))));
+            behaviours.Add(behaviour ?? (_ => Task.FromResult<Result<Unit>>(Unit.Value)));
         }
 
         return pass.Task.WaitAsync(PassTimeout, Token);
@@ -214,22 +214,22 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
     private IDispatcher NewDispatcher()
     {
         var dispatcher = Substitute.For<IDispatcher>();
-        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>())
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit>>>(), Arg.Any<CancellationToken>())
             .Returns(call => Send(
                 dispatcher,
-                call.ArgAt<ICommand<Result<Unit, ApiError>>>(0),
+                call.ArgAt<ICommand<Result<Unit>>>(0),
                 call.ArgAt<CancellationToken>(1)));
         return dispatcher;
     }
 
-    private Task<Result<Unit, ApiError>> Send(
+    private Task<Result<Unit>> Send(
         IDispatcher dispatcher,
-        ICommand<Result<Unit, ApiError>> command,
+        ICommand<Result<Unit>> command,
         CancellationToken cancellationToken)
     {
         command.ShouldBeOfType<Tick>();
         TaskCompletionSource<Pass> pass;
-        Func<CancellationToken, Task<Result<Unit, ApiError>>> behaviour;
+        Func<CancellationToken, Task<Result<Unit>>> behaviour;
         lock (gate)
         {
             var number = sent++;
@@ -249,7 +249,7 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
     private IReadOnlyList<FakeLogRecord> Logs() => provider.GetFakeLogCollector().GetSnapshot();
 
     /// <summary>The command a test's sweep sends: no data, like a module's.</summary>
-    public sealed record Tick : ICommand<Result<Unit, ApiError>>;
+    public sealed record Tick : ICommand<Result<Unit>>;
 
     /// <summary>A pass as the dispatcher saw it: when, and through which scope's dispatcher.</summary>
     private sealed record Pass(

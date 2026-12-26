@@ -52,20 +52,22 @@ public static partial class AgentRuns
 
         // A confirmation in resume is verified against the history before the model or any tool sees the run, and the
         // browser's declared tools are dropped, so the model reaches data only through the module's use cases.
-        var confirmed = AgentConfirmations.Verify(input, request.HttpContext);
-        if (!confirmed.IsSuccess) return confirmed.Error.ToProblem();
+        var verified = AgentConfirmations.Verify(input, request.HttpContext);
+        if (verified is ApiError refused) return refused.ToProblem();
+        if (verified is not ConfirmedRun confirmed)
+        {
+            throw new InvalidOperationException("A verified run holds its confirmed run or an error.");
+        }
 
         var logger = loggers.CreateLogger(typeof(AgentRuns).FullName ?? nameof(AgentRuns));
-        var converted = Conversation(confirmed.Value.Input, logger);
-        if (!converted.HasValue) return new AgentRunInvalid().ToProblem();
+        if (Conversation(confirmed.Input, logger) is not { } context) return new AgentRunInvalid().ToProblem();
 
         // The agent's own instructions are its module's: the browser's system and developer messages are not passed on.
         // A tool call an earlier run left unanswered gets a result saying it was interrupted, or that the user did not
         // confirm it, or the provider refuses the history.
-        var context = converted.Value;
         List<ChatMessage> sent = [.. context.Messages.Where(message => message.Role != ChatRole.System && message.Role.Value != "developer")];
-        var messages = sent.WithInterruptedCallsAnswered(confirmed.Value.Results);
-        if (AgentRunLimits.Refusal(messages) is { HasValue: true } refusal) return refusal.Value.ToProblem();
+        var messages = sent.WithInterruptedCallsAnswered(confirmed.Results);
+        if (AgentRunLimits.Refusal(messages) is { } refusal) return refusal.ToProblem();
 
         var result = await dispatcher.QueryAsync(conversation.Start(messages, input.State), cancellationToken);
         return result switch
@@ -100,13 +102,13 @@ public static partial class AgentRuns
     /// JSON <see cref="JsonException"/>. Each is the caller's mistake, refused with one message; the exception's text
     /// never reaches the caller, and nothing the run holds reaches the model.
     /// </summary>
-    private static Option<ChatRequestContext> Conversation(
+    private static ChatRequestContext? Conversation(
         RunAgentInput input,
         ILogger logger)
     {
         try
         {
-            return Option<ChatRequestContext>.Some(input.ToChatRequestContext(Json));
+            return input.ToChatRequestContext(Json);
         }
         catch (Exception exception) when (exception is InvalidOperationException
             or FormatException
@@ -117,7 +119,7 @@ public static partial class AgentRuns
             var refused = exception.GetType();
             Unconvertible(logger, refused);
 
-            return Option<ChatRequestContext>.None;
+            return null;
         }
     }
 

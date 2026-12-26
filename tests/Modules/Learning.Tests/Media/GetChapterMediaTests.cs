@@ -34,13 +34,13 @@ public class GetChapterMediaTests
     {
         memberships.Hold(MembershipCopyRows.Started(learner));
         stored.FindAsync(Arg.Any<BlobName>(), Arg.Any<CancellationToken>())
-            .Returns(call => Option<StoredBlob>.Some(new StoredBlob(
+            .Returns(call => new StoredBlob(
                 call.Arg<BlobName>(),
                 "application/octet-stream",
                 1024,
                 true,
                 "\"0x8DC\"",
-                IsCopy: true)));
+                IsCopy: true));
         urls.CreateReadUrlAsync(
             Arg.Any<BlobName>(),
             Arg.Any<BlobUrlLifetime>(),
@@ -237,7 +237,7 @@ public class GetChapterMediaTests
         var chapter = Guid.CreateVersion7();
         var version = Hold(1, (chapter, ChapterKind.Pdf));
         await StartAsync(version);
-        stored.FindAsync(Arg.Any<BlobName>(), Arg.Any<CancellationToken>()).Returns(Option<StoredBlob>.None);
+        stored.FindAsync(Arg.Any<BlobName>(), Arg.Any<CancellationToken>()).Returns((StoredBlob?)null);
 
         var media = await Handler().HandleAsync(
             new GetChapterMedia(chapter, learner.Value),

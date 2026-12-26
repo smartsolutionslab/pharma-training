@@ -15,4 +15,4 @@ public sealed record ProbeToolQueryNamingNoOne(
     int MemberCount,
     Guid Membership,
     Guid Remember,
-    string SortBy) : IQuery<Result<string, ApiError>>;
+    string SortBy) : IQuery<Result<string>>;

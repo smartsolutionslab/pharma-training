@@ -72,7 +72,7 @@ public class AgentRunLimitsTests
         [
             new ChatMessage(ChatRole.User, "one two three"),
         ];
-        AgentRunLimits.Refusal(messages).HasValue.ShouldBeFalse();
+        AgentRunLimits.Refusal(messages).ShouldBeNull();
     }
 
     [Fact]
@@ -86,8 +86,8 @@ public class AgentRunLimitsTests
 
         var refusal = AgentRunLimits.Refusal(messages);
 
-        refusal.HasValue.ShouldBeTrue();
-        refusal.Value.Code.ShouldBe("agents.run-too-large");
+        refusal.ShouldNotBeNull();
+        refusal.Code.ShouldBe("agents.run-too-large");
     }
 
     [Fact]
@@ -99,8 +99,8 @@ public class AgentRunLimitsTests
         ];
         var refusal = AgentRunLimits.Refusal(messages);
 
-        refusal.HasValue.ShouldBeTrue();
-        refusal.Value.Code.ShouldBe("agents.run-too-large");
+        refusal.ShouldNotBeNull();
+        refusal.Code.ShouldBe("agents.run-too-large");
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public class AgentRunLimitsTests
             new(ChatRole.Tool, aiContents),
         ];
 
-        AgentRunLimits.Refusal(messages).HasValue.ShouldBeTrue();
+        AgentRunLimits.Refusal(messages).ShouldNotBeNull();
     }
 
     [Fact]
@@ -137,8 +137,8 @@ public class AgentRunLimitsTests
 
         var refusal = AgentRunLimits.Refusal(messages);
 
-        refusal.HasValue.ShouldBeTrue("an approved call's arguments reach the tool and the model like any other call's");
-        refusal.Value.Code.ShouldBe("agents.run-too-large");
+        refusal.ShouldNotBeNull("an approved call's arguments reach the tool and the model like any other call's");
+        refusal.Code.ShouldBe("agents.run-too-large");
     }
 
     [Theory]
@@ -160,9 +160,9 @@ public class AgentRunLimitsTests
         ];
         var refusal = AgentRunLimits.Refusal(messages);
 
-        refusal.HasValue.ShouldBeTrue($"{kind} is not what the host takes, whatever it counts");
-        refusal.Value.Code.ShouldBe("agents.unsupported-content");
-        refusal.Value.Status.ShouldBe(HttpStatusCode.BadRequest);
+        refusal.ShouldNotBeNull($"{kind} is not what the host takes, whatever it counts");
+        refusal.Code.ShouldBe("agents.unsupported-content");
+        refusal.Status.ShouldBe(HttpStatusCode.BadRequest);
     }
 
     [Theory]
@@ -173,9 +173,9 @@ public class AgentRunLimitsTests
     {
         var refusal = AgentRunLimits.Refusal(Answered(Result(kind)));
 
-        refusal.HasValue.ShouldBeTrue($"a tool result of {kind} is not text, whatever its ToString() counts");
-        refusal.Value.Code.ShouldBe("agents.unsupported-content");
-        refusal.Value.Status.ShouldBe(HttpStatusCode.BadRequest);
+        refusal.ShouldNotBeNull($"a tool result of {kind} is not text, whatever its ToString() counts");
+        refusal.Code.ShouldBe("agents.unsupported-content");
+        refusal.Status.ShouldBe(HttpStatusCode.BadRequest);
     }
 
     [Theory]
@@ -184,7 +184,7 @@ public class AgentRunLimitsTests
     [InlineData(null)]
     public void A_tool_result_of_text_or_nothing_is_taken(string? result)
     {
-        AgentRunLimits.Refusal(Answered(result)).HasValue.ShouldBeFalse();
+        AgentRunLimits.Refusal(Answered(result)).ShouldBeNull();
     }
 
     [Fact]
@@ -200,8 +200,8 @@ public class AgentRunLimitsTests
 
         var refusal = AgentRunLimits.Refusal(messages);
 
-        refusal.HasValue.ShouldBeTrue();
-        refusal.Value.Code.ShouldBe("agents.unsupported-content");
+        refusal.ShouldNotBeNull();
+        refusal.Code.ShouldBe("agents.unsupported-content");
     }
 
     [Fact]
@@ -210,9 +210,9 @@ public class AgentRunLimitsTests
         var small = AgentRunLimits.Refusal(Approved(Call("one two three")));
         var refusal = AgentRunLimits.Refusal(Approved(Call(new string('x', (AgentRunLimits.MaxCharacters / 2) + 1))));
 
-        small.HasValue.ShouldBeFalse("a confirmed command's run holds both");
-        refusal.HasValue.ShouldBeTrue("the approval's request and its answer each carry the call");
-        refusal.Value.Code.ShouldBe("agents.run-too-large");
+        small.ShouldBeNull("a confirmed command's run holds both");
+        refusal.ShouldNotBeNull("the approval's request and its answer each carry the call");
+        refusal.Code.ShouldBe("agents.run-too-large");
     }
 
     [Fact]
@@ -237,7 +237,7 @@ public class AgentRunLimitsTests
         var input = JsonSerializer.Deserialize<RunAgentInput>(body, Json).ShouldNotBeNull();
         List<ChatMessage> conversation = [.. input.ToChatRequestContext(Json).Messages];
 
-        AgentRunLimits.Refusal(conversation).HasValue.ShouldBeFalse("the conversation is at the bound, not over it");
+        AgentRunLimits.Refusal(conversation).ShouldBeNull("the conversation is at the bound, not over it");
         Encoding.UTF8.GetByteCount(body).ShouldBeLessThanOrEqualTo(AgentRunLimits.MaxBodyBytes);
     }
 

@@ -28,11 +28,11 @@ public sealed partial class ReannounceContentCompletionsHandler(
     [FromKeyedServices(typeof(ReannounceContentCompletions))] AnnouncementSweepSettings settings,
     TimeProvider time,
     ILogger<ReannounceContentCompletionsHandler> logger)
-    : ICommandHandler<ReannounceContentCompletions, Result<Unit, ApiError>>
+    : ICommandHandler<ReannounceContentCompletions, Result<Unit>>
 {
     private const string EventType = nameof(Domain.LearningSessions.Events.ContentCompleted);
 
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         ReannounceContentCompletions command,
         CancellationToken cancellationToken)
     {

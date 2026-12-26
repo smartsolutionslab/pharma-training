@@ -9,4 +9,4 @@ namespace SmartSolutionsLab.PharmaTraining.Agents.Tests;
 /// </summary>
 public sealed record RecordWords(
     string Text,
-    [ActingPerson] Guid RecordedBy) : ICommand<Result<int, ApiError>>;
+    [ActingPerson] Guid RecordedBy) : ICommand<Result<int>>;

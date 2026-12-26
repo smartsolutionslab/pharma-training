@@ -79,12 +79,12 @@ internal sealed class InMemoryStoredBlobs : IStoredBlobs
     /// <summary>The blob under the name as a lookup would answer it now, without counting a lookup.</summary>
     public StoredBlob Current(string name) => blobs[BlobName.From(name)];
 
-    public Task<Option<StoredBlob>> FindAsync(
+    public Task<StoredBlob?> FindAsync(
         BlobName name,
         CancellationToken cancellationToken)
     {
         Lookups++;
-        var found = blobs.TryGetValue(name, out var blob) ? Option<StoredBlob>.Some(blob) : Option<StoredBlob>.None;
+        var found = blobs.GetValueOrDefault(name);
         var change = afterNextLookup;
         afterNextLookup = null;
         change?.Invoke();

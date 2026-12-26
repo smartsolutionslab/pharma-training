@@ -9,4 +9,4 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Probes;
 public sealed record ProbeToolQueryTakingTheActorFromTheModel(
     ProbePersonId By,
     ProbePersonId ApprovedBy,
-    string SortBy) : IQuery<Result<string, ApiError>>;
+    string SortBy) : IQuery<Result<string>>;
