@@ -31,7 +31,8 @@ public static class ClientRateSubject
     {
         if (headers.Count == 0) return null;
 
-        var last = headers[headers.Count - 1] ?? string.Empty;
+        if (headers[headers.Count - 1] is not { } last) return null;
+
         var rightmost = last[(last.LastIndexOf(',') + 1)..].Trim();
         if (IPAddress.TryParse(rightmost, out var address)) return address;
 

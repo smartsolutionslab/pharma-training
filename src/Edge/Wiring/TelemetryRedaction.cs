@@ -42,7 +42,7 @@ public static class TelemetryRedaction
     /// <summary>The path up to the module: <c>/api/certification/…</c> under the web app's prefix, else <c>/certification/…</c>.</summary>
     private static string ModuleOf(string? path)
     {
-        var first = (path ?? string.Empty).TrimStart('/').Split('/')[0];
+        var first = path?.TrimStart('/').Split('/')[0];
         return RequestPaths.Leading(path, string.Equals(first, ApiSegment, StringComparison.Ordinal) ? 2 : 1);
     }
 }

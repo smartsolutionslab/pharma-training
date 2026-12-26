@@ -136,10 +136,13 @@ public static class SpaHosting
         var request = context.Request;
         if (request.PathBase.HasValue || ProbePaths.Any(probe => request.Path.StartsWithSegments(probe))) return false;
 
-        var path = request.Path.Value ?? string.Empty;
-        if (path[(path.LastIndexOf('/') + 1)..].Contains('.', StringComparison.Ordinal)) return false;
+        if (request.Path.Value is { } path && IsAFile(path)) return false;
 
         var endpoint = context.GetEndpoint();
         return endpoint is null || endpoint.Metadata.GetMetadata<RouteModel>() is not null;
     }
+
+    /// <summary>Whether the path's last segment names a file: it holds a dot.</summary>
+    private static bool IsAFile(string path) =>
+        path[(path.LastIndexOf('/') + 1)..].Contains('.', StringComparison.Ordinal);
 }
