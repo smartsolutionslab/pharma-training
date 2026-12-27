@@ -85,7 +85,7 @@ and a path that makes the run full makes it full.
 | `src/Modules/<M>/**`, `src/Services/<M>/**`, `tests/Modules/<M>.Tests/**` | backend of module `M` |
 | `tests/Integration.Tests/<Class>.cs` (a test class) | that class, in the integration job |
 | `web/app/src/modules/<m>/**` | the web app, plus the end-to-end specs tagged `@<m>` |
-| `web/app/e2e/<name>.spec.ts` | the web app's checks are not needed; that spec runs |
+| `web/app/e2e/<name>.spec.ts` | the web app, whose lint, format and tag check cover the spec (#786), plus that spec |
 | `web/app/openapi.json` | the web app, plus the tests that read it (below) |
 | any other file under `web/` | the web app, plus every end-to-end spec, plus the tests that read it (below) |
 | Markdown under `docs/`, or at the root | only the tests that read it (below); none if no test names it |
