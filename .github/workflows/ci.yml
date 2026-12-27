@@ -122,17 +122,23 @@ jobs:
     runs-on: ubuntu-latest
     needs: changes
     if: ${{ needs.changes.outputs.backend == 'true' }}
-    # Measured (#519): about 6 minutes; twice that, with room.
+    # Measured (#519): about 6 minutes; twice that, with room. On a pull request the format check takes seconds of it.
     timeout-minutes: 15
     steps:
+      # Two commits: on a pull request HEAD is its merge into the base branch, and HEAD^1 that branch.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
       # The AppHost uses the Aspire CLI bundle (DCP and dashboard); set it up before anything builds the AppHost.
       - run: dnx --yes aspire.cli@17.0.1 -- setup --install-path "$HOME/.aspire"
       - name: Check formatting
-        run: bash .github/scripts/format.sh --verify-no-changes
+        run: bash .github/scripts/format.sh --verify-no-changes ${SINCE:+--since "$SINCE"}
+        # A pull request's own files; everything on any other event (docs/adr/0067).
+        env:
+          SINCE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
       - run: dotnet build build.proj -c Release
       # Once, here: every shard of integration runs the same code.
       - name: Wolverine's generated code is current
@@ -280,9 +286,36 @@ jobs:
           for shard in $(jq -r '.[]' <<<"$SHARDS"); do
             [ -s "coverage/Integration.Tests-$shard.cobertura.xml" ] || { echo "::error title=integration::shard $shard of $SHARDS left no coverage report, so its classes did not run."; exit 1; }
           done
+      # The gate checks the assemblies the reports hold, so a module whose own tests left none would pass it unseen; the
+      # architecture tests' report names every module and proves nothing.
+      - name: Every module in scope left its report
+        if: needs.changes.outputs.backend == 'true'
+        env:
+          SCOPE: ${{ needs.changes.outputs.scope }}
+          MODULES: ${{ needs.changes.outputs.modules }}
+        run: |
+          jq -e 'type == "array"' <<<"$MODULES" > /dev/null || { echo "::error title=coverage::changes gave no list of modules: '$MODULES'."; exit 1; }
+          modules="$(jq -r '.[]' <<<"$MODULES")"
+          [ "$SCOPE" = partial ] || [ -n "$modules" ] || { echo "::error title=coverage::A full run names no module, so none would be checked."; exit 1; }
+          for module in $modules; do
+            grep -qsE "<package [^>]*name=\"[^\"]*\.Modules\.$module\.(Domain|Application)\"" "coverage/$module.Tests.cobertura.xml" \
+              || { echo "::error title=coverage::$module is in scope, but $module.Tests left no coverage report of its Domain or Application."; exit 1; }
+          done
+      # A partial run checks the modules in scope and not the Kernel; a full one, or one without a module, everything
+      # (docs/adr/0067).
       - name: Coverage gate
         if: needs.changes.outputs.backend == 'true'
-        run: dotnet msbuild .github/scripts/coverage-gate.proj -nologo -p:CoverageDirectory="$PWD/coverage"
+        env:
+          SCOPE: ${{ needs.changes.outputs.scope }}
+          MODULES: ${{ needs.changes.outputs.modules }}
+        run: |
+          modules=""
+          if [ "$SCOPE" = partial ]; then
+            # A ; would end the property on msbuild's command line; %3B is one inside it.
+            modules="$(jq -r 'join("%3B")' <<<"$MODULES")"
+          fi
+          # Given even when it is empty: MSBuild reads the step's MODULES as the property otherwise, and checks nothing.
+          dotnet msbuild .github/scripts/coverage-gate.proj -nologo -p:CoverageDirectory="$PWD/coverage" -p:Modules="$modules"
 
   frontend:
     runs-on: ubuntu-latest
