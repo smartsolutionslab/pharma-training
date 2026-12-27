@@ -23,7 +23,7 @@ public sealed partial class PublishedBicep
     public static PublishedBicep Read(string directory)
     {
         var files = Directory.Exists(directory)
-            ? Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
+            ? FilesUnder(directory)
                 .ToDictionary(
                     path => Path.GetRelativePath(directory, path).Replace(Path.DirectorySeparatorChar, '/'),
                     File.ReadAllText,
@@ -31,6 +31,13 @@ public sealed partial class PublishedBicep
             : [];
         return new PublishedBicep(files);
     }
+
+    /// <summary>
+    /// Every file, whatever its name, without a pattern: affected.sh takes a source that lists by one for a reader of
+    /// every document it fits (docs/adr/0066).
+    /// </summary>
+    private static IEnumerable<string> FilesUnder(string directory) =>
+        Directory.EnumerateFiles(directory).Concat(Directory.EnumerateDirectories(directory).SelectMany(FilesUnder));
 
     /// <summary>The module a resource was written to, <c>&lt;resource&gt;/&lt;resource&gt;.bicep</c>.</summary>
     public string Module(string resource)

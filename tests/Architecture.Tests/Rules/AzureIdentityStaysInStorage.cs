@@ -21,6 +21,8 @@ public sealed class AzureIdentityStaysInStorage : IArchitectureRule
 
     private const string ScannedTree = "src";
 
+    private static readonly string[] ScannedFiles = ["*.cs", "*.*proj", "*.props", "*.targets"];
+
     public string Description => $"Only {AllowedNamespace} (and the namespaces under it) uses {AzureIdentity}; nothing else, BuildingBlocks.Llm least of all, takes a credential of its own.";
 
     public IEnumerable<string> Violations(ArchitectureModel model)
@@ -31,7 +33,8 @@ public sealed class AzureIdentityStaysInStorage : IArchitectureRule
         var tree = Path.Combine(root, ScannedTree);
         if (!Directory.Exists(tree)) return [];
 
-        var files = Directory.EnumerateFiles(tree, "*", SearchOption.AllDirectories)
+        var files = ScannedFiles
+            .SelectMany(pattern => Directory.EnumerateFiles(tree, pattern, SearchOption.AllDirectories))
             .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
             .Where(path => !path.Contains(
                 "/bin/",
@@ -44,9 +47,7 @@ public sealed class AzureIdentityStaysInStorage : IArchitectureRule
             {
                 violations.AddRange(Violations(path, File.ReadAllText(Path.Combine(root, path))));
             }
-            else if (path.EndsWith("proj", StringComparison.Ordinal) || path.EndsWith(
-                ".props",
-                StringComparison.Ordinal) || path.EndsWith(".targets", StringComparison.Ordinal))
+            else
             {
                 violations.AddRange(ProjectViolations(path, File.ReadAllText(Path.Combine(root, path))));
             }

@@ -93,7 +93,7 @@ describe('what Markdown is for still renders', () => {
   });
 
   test('strong text is a strong element', () => {
-    const fragment = rendered('**b**');
+    const fragment = rendered('a **b**');
 
     expect(fragment.querySelector('strong')?.textContent).toBe('b');
   });
