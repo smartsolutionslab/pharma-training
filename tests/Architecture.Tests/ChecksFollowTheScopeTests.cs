@@ -112,7 +112,9 @@ public class ChecksFollowTheScopeTests
         output.ShouldContain("Learning", Case.Sensitive, output);
     }
 
-    /// <summary>A pull request's merge ref has the base branch as HEAD^1; any other event has none and checks all.</summary>
+    /// <summary>
+    /// A pull request's merge ref has the base branch as HEAD^1; any other event has none and checks all.
+    /// </summary>
     [Theory]
     [InlineData("HEAD^1", "--verify-no-changes --since HEAD^1")]
     [InlineData("", "--verify-no-changes")]
@@ -144,10 +146,10 @@ public class ChecksFollowTheScopeTests
     private static Dictionary<string, string> Scope(
         string scope,
         string modules) => new(StringComparer.Ordinal)
-    {
-        ["needs.changes.outputs.scope"] = scope,
-        ["needs.changes.outputs.modules"] = modules,
-    };
+        {
+            ["needs.changes.outputs.scope"] = scope,
+            ["needs.changes.outputs.modules"] = modules,
+        };
 
     private static string Read(string file) => File.ReadAllText(Path.Combine(Repository.Root, file));
 
