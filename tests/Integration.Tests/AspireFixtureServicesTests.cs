@@ -33,27 +33,16 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
     public async Task A_service_that_stops_is_recorded_with_its_state_and_exit_code()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var stopsBefore = aspire.ServiceStops.Count(stop => stop.Service == ComplianceResource);
         try
         {
-            var stopped = await aspire.App.ResourceCommands.ExecuteCommandAsync(
-                ComplianceResource,
-                KnownResourceCommands.StopCommand,
-                cancellationToken);
-            stopped.Success.ShouldBeTrue($"Compliance did not stop: {stopped.Message}");
+            var stop = await StopComplianceAsync(cancellationToken);
 
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(30));
-            while (aspire.ServiceStops.Count(stop => stop.Service == ComplianceResource) == stopsBefore)
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(200), timeout.Token);
-            }
-
-            var stop = aspire.ServiceStops.Last(stop => stop.Service == ComplianceResource);
             stop.State.ShouldBeOneOf(
                 KnownResourceStates.Exited,
                 KnownResourceStates.Finished,
                 KnownResourceStates.FailedToStart);
+            // Not its value: 0 for a host that shut down in time, -1 for one DCP killed after 15 seconds.
+            stop.ExitCode.ShouldNotBeNull("The stop carries the host's exit code.");
         }
         finally
         {
@@ -266,11 +255,7 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
         CancellationToken cancellationToken)
     {
         var stopsBefore = aspire.ServiceStops.Count(stop => stop.Service == resource);
-        var stopped = await aspire.App.ResourceCommands.ExecuteCommandAsync(
-            resource,
-            KnownResourceCommands.StopCommand,
-            cancellationToken);
-        stopped.Success.ShouldBeTrue($"{resource} did not stop: {stopped.Message}");
+        await aspire.App.StopResourceAsync(resource, ResourceStop.Limit, cancellationToken);
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
