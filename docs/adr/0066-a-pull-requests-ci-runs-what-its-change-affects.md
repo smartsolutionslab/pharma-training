@@ -4,7 +4,9 @@
 smartsolutionslab/software-fabric#980 gives it (U6 of [docs/plans/fabric-alignment.md](../plans/fabric-alignment.md)).
 The release that carries software-fabric#980 replaces it, and this ADR's job wiring with it. Amended for #838: a pull
 request against another branch than the default one runs everything. Amended for #784: the integration tests run the
-classes a change needs; their traits have the names software-fabric#984 proposes, ahead of the generator.
+classes a change needs; their traits have the names software-fabric#984 proposes, ahead of the generator. Amended for
+#786: a changed end-to-end spec reaches the web app's checks too (row 6), and `frontend` and `e2e` follow the scope
+([ADR 0068](0068-the-web-checks-follow-the-scope.md)).
 
 ## Context
 
@@ -56,7 +58,7 @@ new one and a deletion counts too. For each changed path the first row that matc
 | 3 | `tests/Modules/<M>.Tests/…` | true | | | `modules` += M |
 | 4 | `tests/Integration.Tests/<Name>Tests.cs`, directly in that folder | true | | | `integration-classes` += `<Name>Tests` |
 | 5 | `web/app/src/modules/<m>/…`, `<m>` being M ignoring case and `-` | | true | true | `modules` += M |
-| 6 | `web/app/e2e/<name>.spec.ts`, directly in `e2e/` | | | true | `e2e-specs` += the spec |
+| 6 | `web/app/e2e/<name>.spec.ts`, directly in `e2e/` | | true | true | `e2e-specs` += the spec |
 | 7 | `web/app/openapi.json` | | true | | its readers |
 | 8 | any other path under `web/` | | true | true | `e2e-specs` += every `web/app/e2e/*.spec.ts`; its readers |
 | 9 | `*.md` at the root or under `docs/` | | | | its readers |
@@ -88,6 +90,8 @@ new one and a deletion counts too. For each changed path the first row that matc
   or a message (`(AGENTS.md)`, `docs/adr/0059`), is not a read.
 - **Rows 1 and 2 set `e2e`, row 3 does not:** a module's end-to-end specs see its code change, not a change to its unit
   tests alone.
+- **Row 6 sets `web` too** (#786): `frontend` lints, formats and type-checks the specs and checks their tags, so a pull
+  request that changes only a spec would otherwise merge without any of it.
 - **Row 4, and a reader under `tests/` in rows 7 to 9, set `backend`,** because `unit` and `integration` run only when
   it is set: otherwise a pull request that changes only an integration test class, or a file a .NET test reads, would
   never run that test.
@@ -191,8 +195,7 @@ script on a merge made as GitHub makes a pull request's merge ref.
   `integration` is.
 - **`web-image` needs `changes` and always runs, but builds the image only when `web` is `true`.** Its first step, with
   no `if:`, fails unless `web` is exactly `true` or `false`, so an empty or odd output cannot skip the build and pass;
-  the next says that nothing is built, on `false` only. `frontend` is generated and fails unless `web-image` succeeded,
-  so skipping `web-image` as a job would fail every pull request that does not reach the web app.
+  the next says that nothing is built, on `false` only. `frontend` fails unless `web-image` succeeded.
 - **`backend`, the check to read, needs `changes`, `unit` and `integration`, and runs `always()`.** Its first step fails
   unless `changes` succeeded; with `backend=true`, unless `unit` succeeded; with `backend=false`, if either test job was
   cancelled or failed (skipped or succeeded passes). With `integration=true` it fails unless `integration` succeeded and
@@ -208,14 +211,13 @@ script on a merge made as GitHub makes a pull request's merge ref.
 - **Fail-closed.** A failed label read, a failure of the script or any other failure fails `changes`. `unit` and
   `integration` are then skipped, `backend` fails, `web-image` is skipped and `frontend` fails. A `web` output other
   than `true` or `false` fails `web-image`, and with it `frontend`.
-- **`frontend` and `e2e` are unchanged** and run on every push until #786 takes their gating from software-fabric#980.
+- **`frontend` and `e2e` follow the scope** as [ADR 0068](0068-the-web-checks-follow-the-scope.md) says (#786).
 - **The nightly run** starts at 00:41 UTC, before software-fabric's nightly matrix (02:23 UTC) on the same runners.
 
 ## Consequences
 
-- A pull request that changes only documents no test reads runs `changes`, `web-image` (building nothing), `backend`
-  (in seconds), `frontend` and `e2e`; `unit` and `integration` are skipped. Once #786 lands, `frontend` and `e2e`
-  follow the scope too.
+- A pull request that changes only documents no test reads runs `changes`, `web-image` (building nothing) and `backend`
+  (in seconds); `unit`, `integration`, `frontend` and `e2e` are skipped.
 - `unit` and `integration` start about 20 seconds later, after `changes`.
 - A stacked pull request runs every job on every push, a document-only one too, until it is retargeted to `main` and
   pushed to again.
@@ -239,9 +241,8 @@ script on a merge made as GitHub makes a pull request's merge ref.
 - A red nightly run notifies whoever last edited the `cron` line, as GitHub does for scheduled workflows.
 - A new kind of path stays full until it has a row in `affected.sh` and a case in `AffectedScopeTests`.
 - What stays for later issues: `unit` running only the affected test projects, side by side (#785, after
-  software-fabric#985; its coverage gate per module and format check per changed file are ADR 0067's); `frontend` and
-  `e2e` by scope and tagged specs (#786, after software-fabric#980 and software-fabric#983); `publish` only when the
-  published model can change (#783); and measuring the result (#787).
+  software-fabric#985; its coverage gate per module and format check per changed file are ADR 0067's); `publish` only
+  when the published model can change (#783); and measuring the result (#787).
 
 ## Alternatives considered
 
@@ -260,8 +261,7 @@ script on a merge made as GitHub makes a pull request's merge ref.
 - **A `labeled` trigger for `ci:full`:** every other label added to a pull request would cancel its running CI.
 - **An `edited` trigger, to run again when the base changes:** GitHub sends `edited` for every change of the title or
   the description too, and with `cancel-in-progress` each would cancel the pull request's running CI.
-- **Skipping `web-image` as a job:** it would fail `frontend`, a generated job this project does not change ahead of
-  software-fabric#980.
+- **Skipping `web-image` as a job:** it would fail `frontend`, which until #786 ran on every push.
 - **Letting the script write `$GITHUB_OUTPUT` itself:** a test that runs the script inside a CI job would write into
   that job's outputs. The step appends the script's stdout, as software-fabric's own CI does with its profile script
   (`complete-profiles.sh >> "$GITHUB_OUTPUT"`).

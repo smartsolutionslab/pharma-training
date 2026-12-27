@@ -73,72 +73,78 @@ async function prepare(request: APIRequestContext, authorization: string, id: st
   await call(request, authorization, 'POST', `${id}/questions/${question}/approve`);
 }
 
-test('an editor sets a description and a PNG thumbnail, the preview renders, and the version is submitted', async ({
-  page,
-}) => {
-  const { id, authorization } = await startCourse(page, `E2E Beschreibung ${Date.now()}`);
-  await prepare(page.request, authorization, id);
-  await page.reload();
+test(
+  'an editor sets a description and a PNG thumbnail, the preview renders, and the version is submitted',
+  { tag: '@editorial' },
+  async ({ page }) => {
+    const { id, authorization } = await startCourse(page, `E2E Beschreibung ${Date.now()}`);
+    await prepare(page.request, authorization, id);
+    await page.reload();
 
-  const details = page.getByRole('region', { name: 'Beschreibung und Vorschaubild' });
-  await details.getByRole('textbox', { name: 'Beschreibung' }).fill('Hände richtig waschen.\n\nMit Übungen.');
-  await details.getByRole('button', { name: 'Beschreibung speichern' }).click();
-  await expect(page.getByRole('status').filter({ hasText: /Beschreibung/ })).toBeVisible();
+    const details = page.getByRole('region', { name: 'Beschreibung und Vorschaubild' });
+    await details.getByRole('textbox', { name: 'Beschreibung' }).fill('Hände richtig waschen.\n\nMit Übungen.');
+    await details.getByRole('button', { name: 'Beschreibung speichern' }).click();
+    await expect(page.getByRole('status').filter({ hasText: /Beschreibung/ })).toBeVisible();
 
-  const putting = page.waitForRequest((request) => request.method() === 'PUT' && request.url().includes('sp=c'));
-  const stored = page.waitForResponse(
-    (response) => response.request().method() === 'PUT' && response.url().includes('sp=c'),
-  );
-  await details
-    .getByLabel('Vorschaubild')
-    .setInputFiles({ name: 'bild.png', mimeType: 'image/png', buffer: onePixelPng });
+    const putting = page.waitForRequest((request) => request.method() === 'PUT' && request.url().includes('sp=c'));
+    const stored = page.waitForResponse(
+      (response) => response.request().method() === 'PUT' && response.url().includes('sp=c'),
+    );
+    await details
+      .getByLabel('Vorschaubild')
+      .setInputFiles({ name: 'bild.png', mimeType: 'image/png', buffer: onePixelPng });
 
-  const headers = await (await putting).allHeaders();
-  expect(headers['x-ms-blob-type']).toBe('BlockBlob');
-  expect(headers['content-type']).toBe('image/png');
-  expect(headers.authorization).toBeUndefined();
-  expect((await stored).status()).toBe(201);
+    const headers = await (await putting).allHeaders();
+    expect(headers['x-ms-blob-type']).toBe('BlockBlob');
+    expect(headers['content-type']).toBe('image/png');
+    expect(headers.authorization).toBeUndefined();
+    expect((await stored).status()).toBe(201);
 
-  const preview = details.getByRole('img', { name: 'Aktuelles Vorschaubild' });
-  await expect(preview).toBeVisible();
-  const src = (await preview.getAttribute('src')) ?? '';
-  expect(new URL(src).searchParams.get('rscd')).toBe('attachment');
-  await expect
-    .poll(() => preview.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth))
-    .toBeGreaterThan(0);
+    const preview = details.getByRole('img', { name: 'Aktuelles Vorschaubild' });
+    await expect(preview).toBeVisible();
+    const src = (await preview.getAttribute('src')) ?? '';
+    expect(new URL(src).searchParams.get('rscd')).toBe('attachment');
+    await expect
+      .poll(() => preview.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth))
+      .toBeGreaterThan(0);
 
-  await page.reload();
-  await expect(details.getByRole('textbox', { name: 'Beschreibung' })).toHaveValue(
-    'Hände richtig waschen.\n\nMit Übungen.',
-  );
-  await expect(details.getByRole('img', { name: 'Aktuelles Vorschaubild' })).toBeVisible();
+    await page.reload();
+    await expect(details.getByRole('textbox', { name: 'Beschreibung' })).toHaveValue(
+      'Hände richtig waschen.\n\nMit Übungen.',
+    );
+    await expect(details.getByRole('img', { name: 'Aktuelles Vorschaubild' })).toBeVisible();
 
-  const workflow = page.getByRole('region', { name: 'Prüfung und Veröffentlichung' });
-  await workflow.getByRole('button', { name: 'Zur Prüfung einreichen' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Version 1 ist zur Prüfung eingereicht.' })).toBeVisible();
-  await expect(details.getByRole('textbox')).toHaveCount(0);
-  await expect(details.getByText('Hände richtig waschen.')).toBeVisible();
-});
+    const workflow = page.getByRole('region', { name: 'Prüfung und Veröffentlichung' });
+    await workflow.getByRole('button', { name: 'Zur Prüfung einreichen' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Version 1 ist zur Prüfung eingereicht.' })).toBeVisible();
+    await expect(details.getByRole('textbox')).toHaveCount(0);
+    await expect(details.getByText('Hände richtig waschen.')).toBeVisible();
+  },
+);
 
-test('a draft without a description is refused when submitted, in the translated words', async ({ page }) => {
-  const { id, authorization } = await startCourse(page, `E2E Ohne Beschreibung ${Date.now()}`);
-  await prepare(page.request, authorization, id);
-  await page.reload();
+test(
+  'a draft without a description is refused when submitted, in the translated words',
+  { tag: '@editorial' },
+  async ({ page }) => {
+    const { id, authorization } = await startCourse(page, `E2E Ohne Beschreibung ${Date.now()}`);
+    await prepare(page.request, authorization, id);
+    await page.reload();
 
-  const workflow = page.getByRole('region', { name: 'Prüfung und Veröffentlichung' });
-  await expect(
-    workflow.getByRole('listitem').filter({ hasText: 'Die Schulung braucht eine Beschreibung.' }),
-  ).toContainText('Offen:');
-  const submitted = page.waitForResponse(
-    (response) => response.request().method() === 'POST' && response.url().endsWith(`/course-versions/${id}/submit`),
-  );
-  await workflow.getByRole('button', { name: 'Zur Prüfung einreichen' }).click();
+    const workflow = page.getByRole('region', { name: 'Prüfung und Veröffentlichung' });
+    await expect(
+      workflow.getByRole('listitem').filter({ hasText: 'Die Schulung braucht eine Beschreibung.' }),
+    ).toContainText('Offen:');
+    const submitted = page.waitForResponse(
+      (response) => response.request().method() === 'POST' && response.url().endsWith(`/course-versions/${id}/submit`),
+    );
+    await workflow.getByRole('button', { name: 'Zur Prüfung einreichen' }).click();
 
-  expect((await submitted).status()).toBe(409);
-  await expect(
-    page.getByRole('alert').filter({
-      hasText: 'Eine Schulung braucht eine Beschreibung, bevor sie eingereicht oder veröffentlicht wird.',
-    }),
-  ).toBeVisible();
-  await expect(page.getByText('Entwurf', { exact: true })).toBeVisible();
-});
+    expect((await submitted).status()).toBe(409);
+    await expect(
+      page.getByRole('alert').filter({
+        hasText: 'Eine Schulung braucht eine Beschreibung, bevor sie eingereicht oder veröffentlicht wird.',
+      }),
+    ).toBeVisible();
+    await expect(page.getByText('Entwurf', { exact: true })).toBeVisible();
+  },
+);

@@ -28,7 +28,7 @@
 #    3  tests/Modules/M.Tests/...                backend, modules += M
 #    4  tests/Integration.Tests/<Name>Tests.cs   backend, integration-classes += <Name>Tests
 #    5  web/app/src/modules/<m>/...              web, e2e, modules += M, where <m> is M ignoring case and '-'
-#    6  web/app/e2e/<name>.spec.ts               e2e, e2e-specs += that spec
+#    6  web/app/e2e/<name>.spec.ts               web, e2e, e2e-specs += that spec
 #    7  web/app/openapi.json                     web, and what its readers run, doc-tests += them
 #    8  any other path under web/                web, e2e, e2e-specs += every spec in web/app/e2e, and what its readers
 #                                                run, doc-tests += them
@@ -260,12 +260,14 @@ classify() {
           return
           ;;
       esac
+      # frontend lints, formats and type-checks the specs, and checks their tags.
+      web=true
       e2e=true
       if at_head "$path"; then
         specs+=("$path")
-        note "$path" "e2e, this spec"
+        note "$path" "web, e2e, this spec"
       else
-        note "$path" "e2e (gone at HEAD, so no spec is listed)"
+        note "$path" "web, e2e (gone at HEAD, so no spec is listed)"
       fi
       ;;
     web/app/openapi.json)

@@ -19,27 +19,31 @@ for (const viewport of [
     test.use({ viewport });
 
     for (const address of ['/', '/certification']) {
-      test(`on ${address} the header's controls stay inside the window`, async ({ page }) => {
-        await signIn(page);
-        await page.goto(address);
-        await expect(userButton(page)).toBeVisible();
-        await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeVisible();
+      test(
+        `on ${address} the header's controls stay inside the window`,
+        { tag: ['@app', '@certification'] },
+        async ({ page }) => {
+          await signIn(page);
+          await page.goto(address);
+          await expect(userButton(page)).toBeVisible();
+          await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeVisible();
 
-        const banner = await page.getByRole('banner').boundingBox();
-        const user = await userButton(page).boundingBox();
-        const search = await page
-          .getByRole('banner')
-          .getByRole('button', { name: /^Seite suchen/ })
-          .boundingBox();
-        expect(banner).not.toBeNull();
-        expect(user).not.toBeNull();
-        expect(search).not.toBeNull();
-        const right = (banner?.x ?? 0) + (banner?.width ?? 0);
-        expect(right).toBeLessThanOrEqual(viewport.width);
-        expect((user?.x ?? 0) + (user?.width ?? 0)).toBeLessThanOrEqual(right);
-        expect((search?.x ?? 0) + (search?.width ?? 0)).toBeLessThanOrEqual(user?.x ?? 0);
-        expect(await scrollsSideways(page)).toBe(false);
-      });
+          const banner = await page.getByRole('banner').boundingBox();
+          const user = await userButton(page).boundingBox();
+          const search = await page
+            .getByRole('banner')
+            .getByRole('button', { name: /^Seite suchen/ })
+            .boundingBox();
+          expect(banner).not.toBeNull();
+          expect(user).not.toBeNull();
+          expect(search).not.toBeNull();
+          const right = (banner?.x ?? 0) + (banner?.width ?? 0);
+          expect(right).toBeLessThanOrEqual(viewport.width);
+          expect((user?.x ?? 0) + (user?.width ?? 0)).toBeLessThanOrEqual(right);
+          expect((search?.x ?? 0) + (search?.width ?? 0)).toBeLessThanOrEqual(user?.x ?? 0);
+          expect(await scrollsSideways(page)).toBe(false);
+        },
+      );
     }
   });
 }

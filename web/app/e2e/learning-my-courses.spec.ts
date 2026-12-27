@@ -81,121 +81,135 @@ async function expectContrastInBothThemes(page: Page, firstTitle: string) {
   expect(await contrastViolations(page)).toEqual([]);
 }
 
-test('the developer reads their courses by due date, each starting at its version, in both themes', async ({
-  page,
-}) => {
-  const later = { title: courseTitle('Meine Schulungen'), dueDate: daysAhead(30) };
-  const sooner = { title: courseTitle('Meine Schulungen'), dueDate: daysAhead(10) };
-  const { name, pharmacy } = await assignedCourses(page, 'Meine Schulungen', [later, sooner]);
-  const soonerVersion = versionOf(await assignmentOf(page, pharmacy, sooner.title));
-  const laterVersion = versionOf(await assignmentOf(page, pharmacy, later.title));
+test(
+  'the developer reads their courses by due date, each starting at its version, in both themes',
+  { tag: ['@catalog', '@compliance', '@editorial', '@learning', '@organisation'] },
+  async ({ page }) => {
+    const later = { title: courseTitle('Meine Schulungen'), dueDate: daysAhead(30) };
+    const sooner = { title: courseTitle('Meine Schulungen'), dueDate: daysAhead(10) };
+    const { name, pharmacy } = await assignedCourses(page, 'Meine Schulungen', [later, sooner]);
+    const soonerVersion = versionOf(await assignmentOf(page, pharmacy, sooner.title));
+    const laterVersion = versionOf(await assignmentOf(page, pharmacy, later.title));
 
-  await signInTo(page, name);
-  await page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link', { name: 'Meine Schulungen' }).click();
-  await expect(page).toHaveURL(/\/learning$/);
-  await expect(page.getByRole('heading', { name: 'Meine Schulungen', level: 1 })).toBeVisible();
+    await signInTo(page, name);
+    await page.getByRole('navigation', { name: 'Bereiche' }).getByRole('link', { name: 'Meine Schulungen' }).click();
+    await expect(page).toHaveURL(/\/learning$/);
+    await expect(page.getByRole('heading', { name: 'Meine Schulungen', level: 1 })).toBeVisible();
 
-  // The host's order: the course due sooner first, though it was assigned second.
-  await expect(listOf(page).getByRole('heading', { level: 3 })).toHaveText([sooner.title, later.title]);
-  for (const [course, version] of [
-    [sooner, soonerVersion],
-    [later, laterVersion],
-  ] as const) {
+    // The host's order: the course due sooner first, though it was assigned second.
+    await expect(listOf(page).getByRole('heading', { level: 3 })).toHaveText([sooner.title, later.title]);
+    for (const [course, version] of [
+      [sooner, soonerVersion],
+      [later, laterVersion],
+    ] as const) {
+      const item = itemOf(page, course.title);
+      // #504: each course is a card with its description.
+      await expect(item.getByText(publishedDescription, { exact: true })).toBeVisible();
+      await expect(item.getByText('Offen', { exact: true })).toBeVisible();
+      await expect(item.getByText(`Fällig am ${germanDate(course.dueDate)}`, { exact: true })).toBeVisible();
+      const start = item.getByRole('link', { name: `Starten: ${course.title}` });
+      await expect(start).toHaveText('Starten');
+      await expect(start).toHaveAttribute('href', `/learning/courses/${version}`);
+    }
+
+    await expectContrastInBothThemes(page, sooner.title);
+
+    // Start leads to the player's address on that version; the player itself is #44's.
+    await itemOf(page, sooner.title)
+      .getByRole('link', { name: `Starten: ${sooner.title}` })
+      .click();
+    await expect(page).toHaveURL(coursePlayerAddress(soonerVersion));
+  },
+);
+
+test(
+  'a course whose session is running reads Continue',
+  { tag: ['@catalog', '@compliance', '@editorial', '@learning', '@organisation'] },
+  async ({ page }) => {
+    const course = { title: courseTitle('Fortsetzen'), dueDate: daysAhead(10) };
+    const { name, pharmacy } = await assignedCourses(page, 'Fortsetzen', [course]);
+    const version = versionOf(await assignmentOf(page, pharmacy, course.title));
+
+    // Learning learns of the version and of the membership through events: until it has both, it refuses the start.
+    const authorization = await accessToken(page.request, 'developer');
+    await expect
+      .poll(
+        async () => {
+          const response = await page.request.post('/api/learning/sessions', {
+            headers: { Authorization: authorization },
+            data: { courseVersionId: version },
+          });
+          return response.ok() ? 'started' : `${response.status()}: ${await response.text()}`;
+        },
+        { message: `Learning starts a session on ${version}`, timeout: 30_000 },
+      )
+      .toBe('started');
+    // Compliance learns of the start from LearningSessionStartedV1.
+    await expect
+      .poll(async () => (await assignmentOf(page, pharmacy, course.title)).continuesSession, {
+        message: `Compliance knows the session on ${course.title} runs`,
+        timeout: 30_000,
+      })
+      .toBe(true);
+
+    await signInTo(page, name);
+    await page.goto('/learning');
     const item = itemOf(page, course.title);
-    // #504: each course is a card with its description.
-    await expect(item.getByText(publishedDescription, { exact: true })).toBeVisible();
-    await expect(item.getByText('Offen', { exact: true })).toBeVisible();
-    await expect(item.getByText(`Fällig am ${germanDate(course.dueDate)}`, { exact: true })).toBeVisible();
-    const start = item.getByRole('link', { name: `Starten: ${course.title}` });
-    await expect(start).toHaveText('Starten');
-    await expect(start).toHaveAttribute('href', `/learning/courses/${version}`);
-  }
+    await expect(item.getByText('In Bearbeitung', { exact: true })).toBeVisible();
+    const resume = item.getByRole('link', { name: `Fortsetzen: ${course.title}` });
+    await expect(resume).toHaveText('Fortsetzen');
+    await expect(resume).toHaveAttribute('href', `/learning/courses/${version}`);
+  },
+);
 
-  await expectContrastInBothThemes(page, sooner.title);
+test(
+  'an overdue course comes first, highlighted, in both themes',
+  { tag: ['@catalog', '@compliance', '@editorial', '@learning', '@organisation'] },
+  async ({ page }) => {
+    const sooner = { title: courseTitle('Überfällig'), dueDate: daysAhead(10) };
+    const later = { title: courseTitle('Überfällig'), dueDate: daysAhead(30) };
+    const { name, pharmacy } = await assignedCourses(page, 'Überfällig', [sooner, later]);
 
-  // Start leads to the player's address on that version; the player itself is #44's.
-  await itemOf(page, sooner.title)
-    .getByRole('link', { name: `Starten: ${sooner.title}` })
-    .click();
-  await expect(page).toHaveURL(coursePlayerAddress(soonerVersion));
-});
+    // The course due last becomes overdue: Compliance derives the state from the due date on every read.
+    const overdueOn = daysAhead(-3);
+    setDueDate((await assignmentOf(page, pharmacy, later.title)).assignmentId, overdueOn);
+    await expect
+      .poll(async () => (await myAssignmentsThroughApi(page.request, pharmacy)).map((item) => item.state))
+      .toEqual(['Overdue', 'Open']);
 
-test('a course whose session is running reads Continue', async ({ page }) => {
-  const course = { title: courseTitle('Fortsetzen'), dueDate: daysAhead(10) };
-  const { name, pharmacy } = await assignedCourses(page, 'Fortsetzen', [course]);
-  const version = versionOf(await assignmentOf(page, pharmacy, course.title));
+    await signInTo(page, name);
+    await page.goto('/learning');
+    await expect(listOf(page).getByRole('heading', { level: 3 })).toHaveText([later.title, sooner.title]);
+    const overdue = itemOf(page, later.title);
+    await expect(overdue.getByText('Überfällig', { exact: true })).toBeVisible();
+    await expect(overdue.getByText(`War fällig am ${germanDate(overdueOn)}`, { exact: true })).toBeVisible();
+    await expect(overdue.getByRole('link', { name: `Starten: ${later.title}` })).toBeVisible();
+    const open = itemOf(page, sooner.title);
+    await expect(open.getByText('Offen', { exact: true })).toBeVisible();
+    await expect(open.getByText(`Fällig am ${germanDate(sooner.dueDate)}`, { exact: true })).toBeVisible();
 
-  // Learning learns of the version and of the membership through events: until it has both, it refuses the start.
-  const authorization = await accessToken(page.request, 'developer');
-  await expect
-    .poll(
-      async () => {
-        const response = await page.request.post('/api/learning/sessions', {
-          headers: { Authorization: authorization },
-          data: { courseVersionId: version },
-        });
-        return response.ok() ? 'started' : `${response.status()}: ${await response.text()}`;
-      },
-      { message: `Learning starts a session on ${version}`, timeout: 30_000 },
-    )
-    .toBe('started');
-  // Compliance learns of the start from LearningSessionStartedV1.
-  await expect
-    .poll(async () => (await assignmentOf(page, pharmacy, course.title)).continuesSession, {
-      message: `Compliance knows the session on ${course.title} runs`,
-      timeout: 30_000,
-    })
-    .toBe(true);
+    await expectContrastInBothThemes(page, later.title);
+  },
+);
 
-  await signInTo(page, name);
-  await page.goto('/learning');
-  const item = itemOf(page, course.title);
-  await expect(item.getByText('In Bearbeitung', { exact: true })).toBeVisible();
-  const resume = item.getByRole('link', { name: `Fortsetzen: ${course.title}` });
-  await expect(resume).toHaveText('Fortsetzen');
-  await expect(resume).toHaveAttribute('href', `/learning/courses/${version}`);
-});
+test(
+  'on a phone, the page never scrolls sideways, and Start stays in reach',
+  { tag: ['@catalog', '@compliance', '@editorial', '@learning', '@organisation'] },
+  async ({ page }) => {
+    const course = { title: courseTitle('Meine Schulungen Telefon'), dueDate: daysAhead(10) };
+    const { name } = await assignedCourses(page, 'Meine Schulungen Telefon', [course]);
 
-test('an overdue course comes first, highlighted, in both themes', async ({ page }) => {
-  const sooner = { title: courseTitle('Überfällig'), dueDate: daysAhead(10) };
-  const later = { title: courseTitle('Überfällig'), dueDate: daysAhead(30) };
-  const { name, pharmacy } = await assignedCourses(page, 'Überfällig', [sooner, later]);
-
-  // The course due last becomes overdue: Compliance derives the state from the due date on every read.
-  const overdueOn = daysAhead(-3);
-  setDueDate((await assignmentOf(page, pharmacy, later.title)).assignmentId, overdueOn);
-  await expect
-    .poll(async () => (await myAssignmentsThroughApi(page.request, pharmacy)).map((item) => item.state))
-    .toEqual(['Overdue', 'Open']);
-
-  await signInTo(page, name);
-  await page.goto('/learning');
-  await expect(listOf(page).getByRole('heading', { level: 3 })).toHaveText([later.title, sooner.title]);
-  const overdue = itemOf(page, later.title);
-  await expect(overdue.getByText('Überfällig', { exact: true })).toBeVisible();
-  await expect(overdue.getByText(`War fällig am ${germanDate(overdueOn)}`, { exact: true })).toBeVisible();
-  await expect(overdue.getByRole('link', { name: `Starten: ${later.title}` })).toBeVisible();
-  const open = itemOf(page, sooner.title);
-  await expect(open.getByText('Offen', { exact: true })).toBeVisible();
-  await expect(open.getByText(`Fällig am ${germanDate(sooner.dueDate)}`, { exact: true })).toBeVisible();
-
-  await expectContrastInBothThemes(page, later.title);
-});
-
-test('on a phone, the page never scrolls sideways, and Start stays in reach', async ({ page }) => {
-  const course = { title: courseTitle('Meine Schulungen Telefon'), dueDate: daysAhead(10) };
-  const { name } = await assignedCourses(page, 'Meine Schulungen Telefon', [course]);
-
-  // Signed in on the desktop, where signInTo reads the sidebar (a phone folds it away), then read on a phone.
-  await signInTo(page, name);
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto('/learning');
-  await expect(page.getByRole('heading', { name: 'Meine Schulungen', level: 1 })).toBeVisible();
-  const start = itemOf(page, course.title).getByRole('link', { name: `Starten: ${course.title}` });
-  await expect(start).toBeVisible();
-  await expect(start).toBeInViewport();
-  expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(375);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(
-    false,
-  );
-});
+    // Signed in on the desktop, where signInTo reads the sidebar (a phone folds it away), then read on a phone.
+    await signInTo(page, name);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/learning');
+    await expect(page.getByRole('heading', { name: 'Meine Schulungen', level: 1 })).toBeVisible();
+    const start = itemOf(page, course.title).getByRole('link', { name: `Starten: ${course.title}` });
+    await expect(start).toBeVisible();
+    await expect(start).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(375);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(
+      false,
+    );
+  },
+);

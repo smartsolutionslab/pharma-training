@@ -38,37 +38,39 @@ async function signInToTwoPharmacies(page: Page) {
 const scrollsSideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 
-test('on a tablet the user chooses a pharmacy, switches to another, and it stays chosen after a reload', async ({
-  page,
-}) => {
-  await signInToTwoPharmacies(page);
+test(
+  'on a tablet the user chooses a pharmacy, switches to another, and it stays chosen after a reload',
+  { tag: ['@app', '@learning'] },
+  async ({ page }) => {
+    await signInToTwoPharmacies(page);
 
-  await page
-    .getByRole('region', { name: 'Wählen Sie Ihre Apotheke' })
-    .getByRole('button', { name: /Apotheke am Markt/ })
-    .click();
-  const navigation = page.getByRole('navigation', { name: 'Bereiche' });
-  await expect(navigation.getByRole('link', { name: 'Mitglieder' })).toBeVisible();
-  expect(await scrollsSideways(page)).toBe(false);
+    await page
+      .getByRole('region', { name: 'Wählen Sie Ihre Apotheke' })
+      .getByRole('button', { name: /Apotheke am Markt/ })
+      .click();
+    const navigation = page.getByRole('navigation', { name: 'Bereiche' });
+    await expect(navigation.getByRole('link', { name: 'Mitglieder' })).toBeVisible();
+    expect(await scrollsSideways(page)).toBe(false);
 
-  await page.getByRole('button', { name: 'Apotheke: Apotheke am Markt' }).click();
-  await page
-    .getByRole('menu', { name: 'Apotheken' })
-    .getByRole('menuitemradio', { name: /Apotheke am Dom/ })
-    .click();
-  await expect(page.getByRole('button', { name: 'Apotheke: Apotheke am Dom' })).toBeVisible();
-  await expect(navigation.getByRole('link', { name: 'Mitglieder' })).toBeHidden();
-  await expect(navigation.getByRole('link', { name: 'Meine Schulungen' })).toBeVisible();
+    await page.getByRole('button', { name: 'Apotheke: Apotheke am Markt' }).click();
+    await page
+      .getByRole('menu', { name: 'Apotheken' })
+      .getByRole('menuitemradio', { name: /Apotheke am Dom/ })
+      .click();
+    await expect(page.getByRole('button', { name: 'Apotheke: Apotheke am Dom' })).toBeVisible();
+    await expect(navigation.getByRole('link', { name: 'Mitglieder' })).toBeHidden();
+    await expect(navigation.getByRole('link', { name: 'Meine Schulungen' })).toBeVisible();
 
-  await page.reload();
-  await expect(page.getByRole('button', { name: 'Apotheke: Apotheke am Dom' })).toBeVisible();
-  await expect(navigation.getByRole('link', { name: 'Meine Schulungen' })).toBeVisible();
-  expect(await scrollsSideways(page)).toBe(false);
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Apotheke: Apotheke am Dom' })).toBeVisible();
+    await expect(navigation.getByRole('link', { name: 'Meine Schulungen' })).toBeVisible();
+    expect(await scrollsSideways(page)).toBe(false);
 
-  await navigation.getByRole('link', { name: 'Meine Schulungen' }).click();
-  await expect(page).toHaveURL(/\/learning$/);
-  // The page itself, not the gate: an employee of Apotheke am Dom may learn.
-  await expect(page.getByRole('heading', { level: 1, name: 'Meine Schulungen' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Nicht verfügbar' })).toBeHidden();
-  expect(await scrollsSideways(page)).toBe(false);
-});
+    await navigation.getByRole('link', { name: 'Meine Schulungen' }).click();
+    await expect(page).toHaveURL(/\/learning$/);
+    // The page itself, not the gate: an employee of Apotheke am Dom may learn.
+    await expect(page.getByRole('heading', { level: 1, name: 'Meine Schulungen' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nicht verfügbar' })).toBeHidden();
+    expect(await scrollsSideways(page)).toBe(false);
+  },
+);

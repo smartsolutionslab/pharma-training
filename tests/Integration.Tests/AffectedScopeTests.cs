@@ -130,7 +130,7 @@ public class AffectedScopeTests
     [InlineData("10: a helper of the integration tests", "tests/Integration.Tests/Fixture.cs", Full)]
     [InlineData("10: a class in a folder of the integration tests", "tests/Integration.Tests/Sub/XTests.cs", Full)]
     [InlineData("5: a module's page", "web/app/src/modules/billing/BillingPage.vue", """scope=partial web=true e2e=true modules=["Billing"]""")]
-    [InlineData("6: an end-to-end spec", "web/app/e2e/billing.spec.ts", """scope=partial e2e=true e2e-specs=["web/app/e2e/billing.spec.ts"]""")]
+    [InlineData("6: an end-to-end spec", "web/app/e2e/billing.spec.ts", """scope=partial web=true e2e=true e2e-specs=["web/app/e2e/billing.spec.ts"]""")]
     [InlineData("8: a spec in a folder of e2e/", "web/app/e2e/sub/x.spec.ts", "scope=partial web=true e2e=true " + BothSpecs)]
     [InlineData("7: the OpenAPI document", OpenApi, "scope=partial web=true")]
     [InlineData("8: the web app's shell", AppShell, "scope=partial web=true e2e=true " + BothSpecs)]
@@ -420,7 +420,7 @@ public class AffectedScopeTests
             "HEAD^1");
 
         run.ExitCode.ShouldBe(0, run.ToString());
-        run.Output.ShouldBe(Lines("scope=partial e2e=true"), run.ToString());
+        run.Output.ShouldBe(Lines("scope=partial web=true e2e=true"), run.ToString());
         run.Error.ShouldContain("affected.sh: web/app/e2e/shell.spec.ts: ", Case.Sensitive, run.ToString());
     }
 

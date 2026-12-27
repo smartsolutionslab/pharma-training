@@ -8,18 +8,22 @@ async function openInbox(page: Page) {
   await expect(page.getByRole('heading', { name: 'Redaktion', level: 1 })).toBeVisible();
 }
 
-test('an editor finds the inbox with its three statuses, the drafts chosen', async ({ page }) => {
-  await openInbox(page);
+test(
+  'an editor finds the inbox with its three statuses, the drafts chosen',
+  { tag: '@editorial' },
+  async ({ page }) => {
+    await openInbox(page);
 
-  await expect(page.getByRole('heading', { name: 'Eingang', level: 2 })).toBeVisible();
-  const statuses = page.getByRole('tablist', { name: 'Status' });
-  await expect(statuses.getByRole('tab')).toHaveText(['Entwurf', 'In Prüfung', 'Veröffentlicht']);
-  await expect(statuses.getByRole('tab', { name: 'Entwurf' })).toHaveAttribute('aria-selected', 'true');
-  // The generated sample is gone from the editorial page.
-  await expect(page.getByRole('heading', { name: 'Beispiele' })).toHaveCount(0);
-});
+    await expect(page.getByRole('heading', { name: 'Eingang', level: 2 })).toBeVisible();
+    const statuses = page.getByRole('tablist', { name: 'Status' });
+    await expect(statuses.getByRole('tab')).toHaveText(['Entwurf', 'In Prüfung', 'Veröffentlicht']);
+    await expect(statuses.getByRole('tab', { name: 'Entwurf' })).toHaveAttribute('aria-selected', 'true');
+    // The generated sample is gone from the editorial page.
+    await expect(page.getByRole('heading', { name: 'Beispiele' })).toHaveCount(0);
+  },
+);
 
-test('an empty Published tab says there are no published versions', async ({ page }) => {
+test('an empty Published tab says there are no published versions', { tag: '@editorial' }, async ({ page }) => {
   // The host's published list answers empty, whatever other runs published.
   await page.route(/\/api\/editorial\/course-versions\?(.*&)?status=Published(&|$)/, (route) =>
     route.fulfill({ json: { items: [], totalCount: 0, page: 1, pageSize: 20 } }),
@@ -53,33 +57,37 @@ async function expectInInbox(page: Page, title: string) {
   await expect(link).toBeVisible();
 }
 
-test('an editor starts a course, lands on its first version, and finds it under Entwurf', async ({ page }) => {
-  const title = `E2E ${Date.now()}`;
-  await openInbox(page);
+test(
+  'an editor starts a course, lands on its first version, and finds it under Entwurf',
+  { tag: '@editorial' },
+  async ({ page }) => {
+    const title = `E2E ${Date.now()}`;
+    await openInbox(page);
 
-  await page.getByRole('button', { name: 'Neue Schulung' }).first().click();
-  const dialog = page.getByRole('dialog', { name: 'Neue Schulung anlegen' });
-  await dialog.getByRole('textbox', { name: 'Titel' }).fill(title);
-  await dialog.getByRole('button', { name: 'Anlegen', exact: true }).click();
+    await page.getByRole('button', { name: 'Neue Schulung' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Neue Schulung anlegen' });
+    await dialog.getByRole('textbox', { name: 'Titel' }).fill(title);
+    await dialog.getByRole('button', { name: 'Anlegen', exact: true }).click();
 
-  await expect(page.getByRole('status').filter({ hasText: `Die Schulung ${title} wurde angelegt.` })).toBeVisible();
-  await expect(page).toHaveURL(/\/editorial\/versions\/[0-9a-f-]{36}$/);
-  // The version's page (T6): its title, its number and its status.
-  await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
-  await expect(page.getByText('Version 1', { exact: true })).toBeVisible();
-  await expect(page.getByText('Entwurf', { exact: true })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: `Die Schulung ${title} wurde angelegt.` })).toBeVisible();
+    await expect(page).toHaveURL(/\/editorial\/versions\/[0-9a-f-]{36}$/);
+    // The version's page (T6): its title, its number and its status.
+    await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
+    await expect(page.getByText('Version 1', { exact: true })).toBeVisible();
+    await expect(page.getByText('Entwurf', { exact: true })).toBeVisible();
 
-  await page.goBack();
+    await page.goBack();
 
-  await expect(page).toHaveURL(/\/editorial(\?.*)?$/);
-  await expect(page.getByRole('tablist', { name: 'Status' }).getByRole('tab', { name: 'Entwurf' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-  await expectInInbox(page, title);
-});
+    await expect(page).toHaveURL(/\/editorial(\?.*)?$/);
+    await expect(page.getByRole('tablist', { name: 'Status' }).getByRole('tab', { name: 'Entwurf' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expectInInbox(page, title);
+  },
+);
 
-test('a blank title is refused in the dialog and no course is started', async ({ page }) => {
+test('a blank title is refused in the dialog and no course is started', { tag: '@editorial' }, async ({ page }) => {
   await openInbox(page);
 
   await page.getByRole('button', { name: 'Neue Schulung' }).first().click();
