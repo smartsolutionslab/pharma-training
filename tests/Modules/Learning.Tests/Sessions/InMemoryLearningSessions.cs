@@ -57,7 +57,7 @@ internal sealed class InMemoryLearningSessions : ILearningAggregateStore, ILearn
     public List<string> Steps { get; } = [];
 
     public Task<TAggregate?> LoadAsync<TAggregate>(
-        IAggregateId id,
+        IAggregateIdentifier id,
         CancellationToken cancellationToken)
         where TAggregate : class, IEventSourced
     {

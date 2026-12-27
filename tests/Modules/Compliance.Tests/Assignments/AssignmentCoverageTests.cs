@@ -28,7 +28,7 @@ public class AssignmentCoverageTests
             DueInDays(30),
             RecurrenceInterval.Yearly,
             Manager,
-            Monday).Value;
+            Monday).ShouldSucceed();
 
         assignment.Id.ShouldBe(id);
         assignment.Learner.ShouldBe(Anna);
@@ -215,7 +215,7 @@ public class AssignmentCoverageTests
         assignment.Complete(Certificate(), Later(10));
         var id = AssignmentId.New();
 
-        var next = assignment.FollowUp(id, Later(10)).Value;
+        var next = assignment.FollowUp(id, Later(10)).ShouldNotBeNull();
 
         next.Id.ShouldBe(id);
         next.Learner.ShouldBe(Anna);
@@ -303,7 +303,15 @@ public class AssignmentCoverageTests
     private static Assignment Assign(
         DueDate dueDate,
         RecurrenceInterval? recurrence = null) =>
-        Assignment.Assign(AssignmentId.New(), Anna, Pharmacy, Hygiene, dueDate, recurrence, Manager, Monday).Value;
+        Assignment.Assign(
+            AssignmentId.New(),
+            Anna,
+            Pharmacy,
+            Hygiene,
+            dueDate,
+            recurrence,
+            Manager,
+            Monday).ShouldSucceed();
 
     private static DueDate DueInDays(int days) => DueDate.On(Day(days));
 

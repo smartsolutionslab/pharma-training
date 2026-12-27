@@ -23,7 +23,7 @@ public class AssignmentTests
     [Fact]
     public void An_assignment_starts_open_and_announces_itself()
     {
-        var assignment = Assign(DueInDays(30)).Value;
+        var assignment = Assign(DueInDays(30)).ShouldSucceed();
 
         assignment.Status.ShouldBe(AssignmentStatus.Open);
         assignment.DomainEvents.ShouldHaveSingleItem().ShouldBeOfType<CourseAssigned>();
@@ -44,7 +44,7 @@ public class AssignmentTests
     [Fact]
     public void Opening_the_course_puts_the_assignment_in_progress_once()
     {
-        var assignment = Assign(DueInDays(30)).Value;
+        var assignment = Assign(DueInDays(30)).ShouldSucceed();
 
         assignment.MarkStarted(Monday);
         assignment.MarkStarted(Later(2)); // redelivered event
@@ -56,7 +56,7 @@ public class AssignmentTests
     [Fact]
     public void A_certificate_completes_an_assignment_that_never_saw_the_start()
     {
-        var assignment = Assign(DueInDays(30)).Value;
+        var assignment = Assign(DueInDays(30)).ShouldSucceed();
 
         (assignment.Complete(
             Certificate(),
@@ -68,7 +68,7 @@ public class AssignmentTests
     [Fact]
     public void The_same_certificate_twice_changes_nothing()
     {
-        var assignment = Assign(DueInDays(30)).Value;
+        var assignment = Assign(DueInDays(30)).ShouldSucceed();
         var certificate = Certificate();
         assignment.Complete(certificate, Later(1));
         assignment.ClearDomainEvents();
@@ -81,7 +81,7 @@ public class AssignmentTests
     [Fact]
     public void A_certificate_from_before_the_assignment_does_not_fulfil_it()
     {
-        var assignment = Assign(DueInDays(30)).Value;
+        var assignment = Assign(DueInDays(30)).ShouldSucceed();
 
         var refused = assignment.Complete(Certificate(), Later(-1));
         refused.ShouldBeRefused().Value.ShouldBeOfType<CertificatePredatesAssignment>();
@@ -90,7 +90,7 @@ public class AssignmentTests
     [Fact]
     public void A_completed_assignment_cannot_be_cancelled()
     {
-        var assignment = Assign(DueInDays(30)).Value;
+        var assignment = Assign(DueInDays(30)).ShouldSucceed();
         assignment.Complete(Certificate(), Later(1));
 
         assignment.Cancel(
@@ -102,7 +102,7 @@ public class AssignmentTests
     [Fact]
     public void Cancelling_twice_is_harmless_because_membership_ended_may_arrive_twice()
     {
-        var assignment = Assign(DueInDays(30)).Value;
+        var assignment = Assign(DueInDays(30)).ShouldSucceed();
         assignment.Cancel(Manager, ChangeReason.MembershipEnded, Later(1));
 
         (assignment.Cancel(Manager, ChangeReason.MembershipEnded, Later(1)) is Unit).ShouldBeTrue();
@@ -111,7 +111,7 @@ public class AssignmentTests
     [Fact]
     public void Moving_the_due_date_leaves_a_trace_in_the_history()
     {
-        var assignment = Assign(DueInDays(30)).Value;
+        var assignment = Assign(DueInDays(30)).ShouldSucceed();
 
         (assignment.ChangeDueDate(
             DueInDays(60),
@@ -134,7 +134,7 @@ public class AssignmentTests
         int daysFromMonday,
         AssignmentState expected)
     {
-        var assignment = Assign(DueInDays(30)).Value;
+        var assignment = Assign(DueInDays(30)).ShouldSucceed();
 
         assignment.StateOn(Day(daysFromMonday)).ShouldBe(expected);
     }
@@ -142,7 +142,7 @@ public class AssignmentTests
     [Fact]
     public void Three_failed_attempts_show_as_locked_until_the_learner_relearns_the_content()
     {
-        var assignment = Assign(DueInDays(30)).Value;
+        var assignment = Assign(DueInDays(30)).ShouldSucceed();
         assignment.MarkStarted(Monday);
 
         assignment.MarkLocked(Later(1));
@@ -158,7 +158,7 @@ public class AssignmentTests
     [Fact]
     public void Completing_after_the_due_date_shows_as_completed_late()
     {
-        var assignment = Assign(DueInDays(30)).Value;
+        var assignment = Assign(DueInDays(30)).ShouldSucceed();
 
         assignment.Complete(Certificate(), Later(35));
 
@@ -168,10 +168,10 @@ public class AssignmentTests
     [Fact]
     public void A_yearly_assignment_follows_up_due_one_year_after_completion()
     {
-        var assignment = Assign(DueInDays(30), RecurrenceInterval.Yearly).Value;
+        var assignment = Assign(DueInDays(30), RecurrenceInterval.Yearly).ShouldSucceed();
         assignment.Complete(Certificate(), Later(10));
 
-        var next = assignment.FollowUp(AssignmentId.New(), Later(10)).Value;
+        var next = assignment.FollowUp(AssignmentId.New(), Later(10)).ShouldNotBeNull();
 
         next.DueDate.ShouldBe(DueDate.On(Day(10).Plus(RecurrenceInterval.Yearly)));
         next.Status.ShouldBe(AssignmentStatus.Open);
@@ -180,7 +180,7 @@ public class AssignmentTests
     [Fact]
     public void A_one_off_assignment_has_no_follow_up()
     {
-        var assignment = Assign(DueInDays(30)).Value;
+        var assignment = Assign(DueInDays(30)).ShouldSucceed();
         assignment.Complete(Certificate(), Later(10));
 
         assignment.FollowUp(AssignmentId.New(), Later(10)).ShouldBeNull();
@@ -189,10 +189,10 @@ public class AssignmentTests
     [Fact]
     public void A_follow_up_records_the_assignment_it_follows()
     {
-        var assignment = Assign(DueInDays(30), RecurrenceInterval.Yearly).Value;
+        var assignment = Assign(DueInDays(30), RecurrenceInterval.Yearly).ShouldSucceed();
         assignment.Complete(Certificate(), Later(10));
 
-        var next = assignment.FollowUp(AssignmentId.New(), Later(10)).Value;
+        var next = assignment.FollowUp(AssignmentId.New(), Later(10)).ShouldNotBeNull();
 
         next.Follows.ShouldBe(assignment.Id);
         assignment.Follows.ShouldBeNull();
@@ -201,11 +201,11 @@ public class AssignmentTests
     [Fact]
     public void A_follow_up_is_never_assigned_before_the_completion_it_follows()
     {
-        var assignment = Assign(DueInDays(30), RecurrenceInterval.Yearly).Value;
+        var assignment = Assign(DueInDays(30), RecurrenceInterval.Yearly).ShouldSucceed();
         assignment.Complete(Certificate(), Later(10));
 
         // Compliance's clock behind Certification's: the follow-up is taken a day before the certificate was issued.
-        var next = assignment.FollowUp(AssignmentId.New(), Later(9)).Value;
+        var next = assignment.FollowUp(AssignmentId.New(), Later(9)).ShouldNotBeNull();
 
         next.AssignedAt.ShouldBe(Later(10));
     }
@@ -213,10 +213,10 @@ public class AssignmentTests
     [Fact]
     public void The_certificate_that_completed_an_assignment_does_not_complete_its_follow_up()
     {
-        var assignment = Assign(DueInDays(30), RecurrenceInterval.Yearly).Value;
+        var assignment = Assign(DueInDays(30), RecurrenceInterval.Yearly).ShouldSucceed();
         var certificate = Certificate();
         assignment.Complete(certificate, Later(10));
-        var next = assignment.FollowUp(AssignmentId.New(), Later(10)).Value;
+        var next = assignment.FollowUp(AssignmentId.New(), Later(10)).ShouldNotBeNull();
 
         var completed = next.Complete(certificate, Later(10));
 
@@ -229,9 +229,9 @@ public class AssignmentTests
     [Fact]
     public void A_later_certificate_completes_the_follow_up()
     {
-        var assignment = Assign(DueInDays(30), RecurrenceInterval.Yearly).Value;
+        var assignment = Assign(DueInDays(30), RecurrenceInterval.Yearly).ShouldSucceed();
         assignment.Complete(Certificate(), Later(10));
-        var next = assignment.FollowUp(AssignmentId.New(), Later(10)).Value;
+        var next = assignment.FollowUp(AssignmentId.New(), Later(10)).ShouldNotBeNull();
 
         (next.Complete(Certificate(), Later(11)) is Unit).ShouldBeTrue();
 
@@ -250,11 +250,11 @@ public class AssignmentTests
         int months,
         string due)
     {
-        var assignment = Assign(DueInDays(30), RecurrenceInterval.From(months)).Value;
+        var assignment = Assign(DueInDays(30), RecurrenceInterval.From(months)).ShouldSucceed();
         var at = Timestamp.From(DateTimeOffset.Parse(completedAt, CultureInfo.InvariantCulture));
         assignment.Complete(Certificate(), at);
 
-        var next = assignment.FollowUp(AssignmentId.New(), at).Value;
+        var next = assignment.FollowUp(AssignmentId.New(), at).ShouldNotBeNull();
 
         next.DueDate.ShouldBe(DueDate.From(DateOnly.Parse(due, CultureInfo.InvariantCulture)));
     }

@@ -67,15 +67,12 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
     }
 
     /// <summary>
-    /// A run AG-UI's types read but cannot turn into a conversation (#750): a message of a role it knows no chat role
-    /// for, media it cannot decode, of no media type or whose source it does not know, a link that is not one, a tool
+    /// A run AG-UI's types read but cannot turn into a conversation (#750): media it cannot decode, of no media type or whose source it does not know, a link that is not one, a tool
     /// call whose arguments are not JSON, or a null for the messages, a message, a tool call or its function. Each is
     /// the caller's mistake, refused with the code for a body that is not a run and its one message, never with the
     /// library's exception text, and nothing is dispatched.
     /// </summary>
     [Theory]
-    [InlineData("reasoning")]
-    [InlineData("activity")]
     [InlineData("invalid-base64")]
     [InlineData("data-without-media-type")]
     [InlineData("unknown-source")]
@@ -201,8 +198,6 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
     /// <summary>The messages of a run AG-UI reads but cannot turn into a conversation, of the kind named.</summary>
     private static string Malformed(string kind) => kind switch
     {
-        "reasoning" => """[{ "id": "message-1", "role": "reasoning", "content": "Thinking it over." }]""",
-        "activity" => """[{ "id": "message-1", "role": "activity", "activityType": "progress", "content": { "step": 1 } }]""",
         "invalid-base64" => UserSaying("""{ "type": "image", "source": { "type": "data", "value": "not base64!", "mimeType": "image/png" } }"""),
         "data-without-media-type" => UserSaying("""{ "type": "image", "source": { "type": "data", "value": "AAAA" } }"""),
         "unknown-source" => UserSaying("""{ "type": "image", "source": { "type": "pigeon", "value": "x-ray.png" } }"""),

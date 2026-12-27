@@ -9,7 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessi
 /// and a run has the id <see cref="For"/> derives from them, so two concurrent first starts collide on one stream
 /// (docs/adr/0010). An empty Guid is never one.
 /// </summary>
-public sealed record LearningSessionId : IValueObject<Guid>, IAggregateId
+public sealed record LearningSessionId : IValueObject<Guid>, IAggregateIdentifier
 {
     // Learning's namespace for derived session ids (RFC 9562, section 5.8). It must never change: every stored
     // session's id was derived with it.

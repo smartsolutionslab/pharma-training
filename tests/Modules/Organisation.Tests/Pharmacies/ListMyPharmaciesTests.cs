@@ -72,7 +72,7 @@ public class ListMyPharmaciesTests
         var expected = new MyPharmacyDto(
             pharmacy.Id.Value,
             "Stadt-Apotheke",
-            pharmacy.ActiveMembershipOf(Owner).Value.Id.Value,
+            pharmacy.ActiveMembershipOf(Owner).ShouldNotBeNull().Id.Value,
             OrganisationMembershipRole.Manager,
             OrganisationJobFunction.Pharmacist,
             CanManageMembers: true,
@@ -133,7 +133,7 @@ public class ListMyPharmaciesTests
     {
         var token = Invite(pharmacy);
         (pharmacy.AcceptInvitation(token, Anna, DisplayName.From("Anna Berger"), AnnaMail, Now) is Unit).ShouldBeTrue();
-        return pharmacy.ActiveMembershipOf(Anna).Value.Id;
+        return pharmacy.ActiveMembershipOf(Anna).ShouldNotBeNull().Id;
     }
 
     private static Page PageOf(int value) =>

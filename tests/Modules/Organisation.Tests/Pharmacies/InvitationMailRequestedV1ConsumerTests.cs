@@ -346,8 +346,7 @@ public partial class InvitationMailRequestedV1ConsumerTests
                 PersonId.From(Guid.CreateVersion7()),
                 DisplayName.From("Anna Berger"),
                 Anna,
-                Timestamp.From(time.GetUtcNow()))
-            .IsSuccess;
+                Timestamp.From(time.GetUtcNow())) is Unit;
 
     private static InvitationMailRequestedV1 Revoked(
         Pharmacy pharmacy,

@@ -113,7 +113,7 @@ public class InvitationRecipientTests
 
         var mailed = Should.NotThrow(() => recipient.RequestMail(At(Start), TenMinutes));
 
-        mailed.IsSuccess.ShouldBeTrue($"a mail stored {minutesBeforeTheEnd} minutes before the end of the calendar locked the address out");
+        (mailed is Unit).ShouldBeTrue($"a mail stored {minutesBeforeTheEnd} minutes before the end of the calendar locked the address out");
         recipient.LastMailedAt.ShouldBe(At(Start), "a stored instant at the end of the calendar was kept");
     }
 

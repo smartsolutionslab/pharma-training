@@ -113,7 +113,6 @@
     <Project Path="tests/BuildingBlocks/Storage.Tests/Storage.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Kernel/">
-    <Project Path="tests/Kernel/Absence.Tests/Absence.Tests.csproj" />
     <Project Path="tests/Kernel/Guards.Tests/Guards.Tests.csproj" />
     <Project Path="tests/Kernel/Paging.Tests/Paging.Tests.csproj" />
     <Project Path="tests/Kernel/Results.Tests/Results.Tests.csproj" />

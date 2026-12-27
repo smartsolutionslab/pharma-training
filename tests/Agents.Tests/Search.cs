@@ -2,7 +2,7 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 
 namespace SmartSolutionsLab.PharmaTraining.Agents.Tests;
 
-/// <summary>An Option argument with a constructor default: a tool still requires it, and null means None.</summary>
+/// <summary>An argument that may be null, with a constructor default: the model may leave it out.</summary>
 public sealed record Search(
     string Text,
-    Option<int> Limit = default) : IQuery<Result<int>>;
+    int? Limit = null) : IQuery<Result<int>>;

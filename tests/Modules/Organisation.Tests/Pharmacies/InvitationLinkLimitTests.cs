@@ -114,7 +114,7 @@ public class InvitationLinkLimitTests
             PersonId.From(Guid.CreateVersion7()),
             DisplayName.From("Anna Berger"),
             Anna,
-            Now()).IsSuccess;
+            Now()) is Unit;
 
     private InvitationMailRequestedV1Consumer Consumer() => BothClocks.Consumer(store, mails, Links(), time, logger);
 }

@@ -20,11 +20,14 @@
          reference here. -->
     <Compile Include="../../src/Host/Agents/**/*.cs" Link="Host/Agents/%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="../../src/Host/Wiring/Agent*.cs" Link="Host/Wiring/%(Filename)%(Extension)" />
+    <Compile Include="../../src/Host/Shared/ApiAudiences.cs" Link="Host/ApiAudiences.cs" />
     <Compile Include="../../src/Host/Wiring/ServiceModule.cs" Link="Host/Wiring/ServiceModule.cs" />
     <AssemblyMetadata Include="ModuleName" Value="sample" />
     <!-- The edge's routes, which forward a run to the service. -->
     <Compile Include="../../src/Edge/Agents/AgentRouteTable.cs" Link="Edge/Agents/%(Filename)%(Extension)" />
     <Compile Include="../../src/Edge/Wiring/ModuleRoutes.cs" Link="Edge/Wiring/%(Filename)%(Extension)" />
+    <Compile Include="../../src/Edge/Wiring/ForwardedBodies.cs" Link="Edge/Wiring/%(Filename)%(Extension)" />
+    <Compile Include="../../src/Edge/Forwarding/*.cs" Link="Edge/Forwarding/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- What the web SDK imports into the host's files. -->

@@ -31,7 +31,7 @@ public class CourseValidityTests
     {
         var first = Version(1, 12);
         var second = Version(2, 36);
-        var published = PublishedCourse.Of(course, [first, second], []).Value;
+        var published = PublishedCourse.Of(course, [first, second], []).ShouldNotBeNull();
 
         published.ValidityOf(first.Id).ShouldBe(ValidityMonths.From(12));
     }
@@ -39,7 +39,7 @@ public class CourseValidityTests
     [Fact]
     public void Without_a_certified_version_the_latest_versions_validity_counts()
     {
-        var published = PublishedCourse.Of(course, [Version(1, 12), Version(2, 36)], []).Value;
+        var published = PublishedCourse.Of(course, [Version(1, 12), Version(2, 36)], []).ShouldNotBeNull();
 
         published.ValidityOf(null).ShouldBe(ValidityMonths.From(36));
     }
@@ -47,7 +47,7 @@ public class CourseValidityTests
     [Fact]
     public void A_certified_version_that_has_not_arrived_counts_the_latest_versions_validity()
     {
-        var published = PublishedCourse.Of(course, [Version(1, 12)], []).Value;
+        var published = PublishedCourse.Of(course, [Version(1, 12)], []).ShouldNotBeNull();
 
         published.ValidityOf(CourseVersionId.From(Guid.CreateVersion7()))
             .ShouldBe(ValidityMonths.From(12));

@@ -579,7 +579,7 @@ public class ListMyAssignmentsTests
             DueDate.From(dueDate),
             null,
             Manager,
-            Earlier).Value;
+            Earlier).ShouldSucceed();
         assignments.Stored.Add(assignment);
         return assignment;
     }

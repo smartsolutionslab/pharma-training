@@ -16,7 +16,7 @@ public sealed record ProbeToolQueryNamingPeopleByGuid(
     Guid PharmacyMember,
     Guid LearnerId,
     Guid Caller,
-    Option<Guid> Approver,
+    Guid? Approver,
     Guid UserId,
     Guid Manager,
     Guid Editor,

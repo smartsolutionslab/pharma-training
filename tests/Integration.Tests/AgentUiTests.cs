@@ -156,7 +156,7 @@ public class AgentUiTests(AspireFixture aspire)
     public async Task A_body_one_byte_over_the_runs_limit_is_refused_as_too_large_before_it_is_read()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        // Only the body limit's tests run the agent as editor-c, so the budget the others count on is untouched
+        // Only the limits' tests run the agent as editor-c, so the budget the others count on is untouched
         // (AspireFixture.AgentRunLimit); each request counts one run.
         using var caller = await aspire.CreateHostClientAsync("editor-c");
 
@@ -233,13 +233,13 @@ public class AgentUiTests(AspireFixture aspire)
             await EdgeTokenAsync(cancellationToken));
 
         using var agents = await edge.GetAsync(new Uri("/assistant/agents", UriKind.Relative), cancellationToken);
-        using var words = await edge.GetAsync(
-            new Uri("/assistant/words/count?text=one", UriKind.Relative),
+        using var courses = await edge.GetAsync(
+            new Uri("/assistant/courses", UriKind.Relative),
             cancellationToken);
 
         agents.StatusCode.ShouldBe(HttpStatusCode.OK);
-        words.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        (await words.Content.ReadAsStringAsync(cancellationToken)).ShouldContain("assistant.identity-incomplete");
+        courses.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await courses.Content.ReadAsStringAsync(cancellationToken)).ShouldContain("assistant.identity-incomplete");
     }
 
     [Fact]
@@ -258,7 +258,7 @@ public class AgentUiTests(AspireFixture aspire)
     public async Task A_conversation_that_is_too_long_is_refused_with_its_code()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        using var caller = await aspire.CreateHostClientAsync("developer");
+        using var caller = await aspire.CreateHostClientAsync("editor-c");
         var run = JsonNode.Parse(Run)!.AsObject();
         var messages = run["messages"]!.AsArray();
         var message = messages[0]!;

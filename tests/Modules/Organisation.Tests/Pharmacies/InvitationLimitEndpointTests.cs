@@ -316,6 +316,7 @@ public class InvitationLimitEndpointTests
             limits,
             recipientAndSender ?? RecipientAndSenderMailLimits.Default));
         builder.Services.AddSingleton<TimeProvider>(time);
+        builder.Services.AddAuthorization();
 
         // The module maps every endpoint of its group, accept among them, which names the module's per-user limit.
         builder.Services.AddUserRateLimit(OrganisationLimits.AcceptFrom(new ConfigurationBuilder().Build()));

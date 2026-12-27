@@ -174,7 +174,7 @@ public class LearningProgressConsumerTests
         (recurring.Complete(CertificateId.From(Guid.CreateVersion7()), Timestamp.From(At(2))) is Unit).ShouldBeTrue();
         var openedSince = opened switch
         {
-            "follow-up" => Store(recurring.FollowUp(AssignmentId.New(), Timestamp.From(At(3))).Value),
+            "follow-up" => Store(recurring.FollowUp(AssignmentId.New(), Timestamp.From(At(3))).ShouldNotBeNull()),
             "assigned again" => Assign(anna, hygiene, assignedAt: At(3)),
             _ => throw new InvalidOperationException($"No assignment opens by {opened}."),
         };
@@ -367,7 +367,7 @@ public class LearningProgressConsumerTests
             DueDate.On(CalendarDate.From(new DateOnly(2027, 3, 31))),
             recurrence,
             Manager,
-            Timestamp.From(assignedAt ?? Monday)).Value);
+            Timestamp.From(assignedAt ?? Monday)).ShouldSucceed());
 
     /// <summary>Stores the assignment, as a commit that added it would.</summary>
     private Assignment Store(Assignment assignment)

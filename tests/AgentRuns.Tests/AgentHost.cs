@@ -54,6 +54,7 @@ public sealed class AgentHost : IAsyncDisposable
             (messages, state) => new SampleConversation(messages, state));
         builder.Services.AddSingleton<IDispatcher>(dispatcher);
         builder.Services.AddSingleton(sample);
+        builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddAgentUi(builder.Configuration, builder.Environment);
         builder.Services.AddAuthentication(SignedInByHeader.Name)
             .AddScheme<AuthenticationSchemeOptions, SignedInByHeader>(SignedInByHeader.Name, null);

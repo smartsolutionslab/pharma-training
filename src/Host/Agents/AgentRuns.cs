@@ -50,6 +50,11 @@ public static partial class AgentRuns
 
         if (input is null || !HoldsNoNull(input)) return new AgentRunInvalid().ToProblem();
 
+        // The bounds count every message the browser sent, those left out here included. They go before the confirmations
+        // are verified, so that none of them stands between a turn's calls and their results.
+        var arrived = input.Messages.Count;
+        input.Messages = WithoutReasoningAndActivities(input.Messages);
+
         // A confirmation in resume is verified against the history before the model or any tool sees the run, and the
         // browser's declared tools are dropped, so the model reaches data only through the module's use cases.
         var verified = AgentConfirmations.Verify(input, request.HttpContext);
@@ -67,7 +72,7 @@ public static partial class AgentRuns
         // confirm it, or the provider refuses the history.
         List<ChatMessage> sent = [.. context.Messages.Where(message => message.Role != ChatRole.System && message.Role.Value != "developer")];
         var messages = sent.WithInterruptedCallsAnswered(confirmed.Results);
-        if (AgentRunLimits.Refusal(input.Messages.Count, messages) is { } refusal) return refusal.ToProblem();
+        if (AgentRunLimits.Refusal(arrived, messages) is { } refusal) return refusal.ToProblem();
 
         var result = await dispatcher.QueryAsync(conversation.Start(messages, input.State), cancellationToken);
         return result switch
@@ -94,8 +99,15 @@ public static partial class AgentRuns
         });
 
     /// <summary>
+    /// The messages an agent can be sent. AG-UI's client keeps what a model streams as reasoning as a message and sends
+    /// it back with the next question; the SDK reads it, but cannot convert it, nor a message about an activity.
+    /// </summary>
+    private static List<AGUIMessage> WithoutReasoningAndActivities(IEnumerable<AGUIMessage> messages) =>
+        [.. messages.Where(message => message is not (AGUIReasoningMessage or AGUIActivityMessage))];
+
+    /// <summary>
     /// The run as chat messages, or none for a run AG-UI's types read but cannot convert (#750): a message of a role
-    /// with no chat role (<c>reasoning</c>, <c>activity</c>) throws <see cref="InvalidOperationException"/>, media
+    /// with no chat role throws <see cref="InvalidOperationException"/>, media
     /// that does not decode <see cref="FormatException"/> (a link that does not parse,
     /// <see cref="UriFormatException"/>, is one), media without a media type <see cref="ArgumentException"/>, a
     /// source the library does not convert <see cref="NotSupportedException"/> and a tool call whose arguments are not

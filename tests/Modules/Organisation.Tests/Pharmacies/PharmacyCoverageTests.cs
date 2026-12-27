@@ -286,7 +286,7 @@ public class PharmacyCoverageTests
     {
         var pharmacy = Register();
 
-        pharmacy.ActiveMembershipOf(Owner).Value.ShouldBe(pharmacy.Memberships.Single());
+        pharmacy.ActiveMembershipOf(Owner).ShouldNotBeNull().ShouldBe(pharmacy.Memberships.Single());
         pharmacy.ActiveMembershipOf(PersonId.From(Guid.CreateVersion7())).ShouldBeNull();
     }
 

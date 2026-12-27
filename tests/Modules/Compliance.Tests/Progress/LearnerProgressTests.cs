@@ -122,8 +122,8 @@ public class LearnerProgressTests
             [.. Enumerable.Reverse(starts)],
             [.. Enumerable.Reverse(certificates)]).RunningSession();
 
-        inOrder.Value.ShouldBeSameAs(greaterAtFour);
-        reversed.Value.ShouldBeSameAs(greaterAtFour);
+        inOrder.ShouldNotBeNull().ShouldBeSameAs(greaterAtFour);
+        reversed.ShouldNotBeNull().ShouldBeSameAs(greaterAtFour);
     }
 
     [Theory]
