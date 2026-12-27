@@ -74,117 +74,117 @@ async function invite(page: Page, email: string) {
   return dialog;
 }
 
-test('a manager invites, resends and revokes, cannot leave as the last manager, and changes and ends a member', async ({
-  page,
-  request,
-  browser,
-}) => {
-  const pharmacy = `E2E Team ${unique('t')}`;
-  const invited = `${unique('e2e')}@example.com`;
+test(
+  'a manager invites, resends and revokes, cannot leave as the last manager, and changes and ends a member',
+  { tag: '@organisation' },
+  async ({ page, request, browser }) => {
+    const pharmacy = `E2E Team ${unique('t')}`;
+    const invited = `${unique('e2e')}@example.com`;
 
-  await signIn(page);
-  await register(page, pharmacy);
-  await choose(page, pharmacy);
-  await expect(page.getByRole('heading', { name: 'Mitglieder', level: 1 })).toBeVisible();
-  const members = page.getByRole('region', { name: 'Aktive Mitglieder' });
-  const invitations = page.getByRole('region', { name: 'Einladungen' });
+    await signIn(page);
+    await register(page, pharmacy);
+    await choose(page, pharmacy);
+    await expect(page.getByRole('heading', { name: 'Mitglieder', level: 1 })).toBeVisible();
+    const members = page.getByRole('region', { name: 'Aktive Mitglieder' });
+    const invitations = page.getByRole('region', { name: 'Einladungen' });
 
-  // The developer is listed as the pharmacy's manager, as themself.
-  await expect(row(members, `${developer} (Sie)`)).toContainText('Apothekenleiter');
+    // The developer is listed as the pharmacy's manager, as themself.
+    await expect(row(members, `${developer} (Sie)`)).toContainText('Apothekenleiter');
 
-  // An invitation is listed as open, with the day it expires.
-  const dialog = await invite(page, invited);
-  await expect(toast(page, `Die Einladung an ${invited} wurde gesendet.`)).toBeVisible();
-  await expect(dialog).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Einladen', exact: true })).toBeFocused();
-  const invitation = row(invitations, invited);
-  await expect(invitation).toContainText('Offen');
-  await expect(invitation).toContainText(/\d{2}\.\d{2}\.\d{4}/);
+    // An invitation is listed as open, with the day it expires.
+    const dialog = await invite(page, invited);
+    await expect(toast(page, `Die Einladung an ${invited} wurde gesendet.`)).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Einladen', exact: true })).toBeFocused();
+    const invitation = row(invitations, invited);
+    await expect(invitation).toContainText('Offen');
+    await expect(invitation).toContainText(/\d{2}\.\d{2}\.\d{4}/);
 
-  // The same address again is refused in the dialog, which stays open.
-  const again = await invite(page, invited);
-  await expect(again.getByRole('alert')).toHaveText('Diese Adresse ist schon Mitglied oder eingeladen.');
-  await expect(again).toBeVisible();
-  await again.getByRole('button', { name: 'Abbrechen' }).click();
-  await expect(again).toBeHidden();
+    // The same address again is refused in the dialog, which stays open.
+    const again = await invite(page, invited);
+    await expect(again.getByRole('alert')).toHaveText('Diese Adresse ist schon Mitglied oder eingeladen.');
+    await expect(again).toBeVisible();
+    await again.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(again).toBeHidden();
 
-  // Resending right after inviting is refused by the cooldown (#158: 10 minutes after the invitation's latest mail),
-  // and the invitation stays listed as open. A renewal that succeeds needs the cooldown to have passed, which only the
-  // backend's integration tests can reach with time travel (OrganisationInvitationLimitsTests).
-  await invitations.getByRole('button', { name: `Einladung an ${invited} neu senden` }).click();
-  await expect(
-    alertToast(page, 'Diese Einladung wurde gerade erst gesendet. Sie können sie in einigen Minuten erneut senden.'),
-  ).toBeVisible();
-  await expect(invitation).toContainText('Offen');
+    // Resending right after inviting is refused by the cooldown (#158: 10 minutes after the invitation's latest mail),
+    // and the invitation stays listed as open. A renewal that succeeds needs the cooldown to have passed, which only the
+    // backend's integration tests can reach with time travel (OrganisationInvitationLimitsTests).
+    await invitations.getByRole('button', { name: `Einladung an ${invited} neu senden` }).click();
+    await expect(
+      alertToast(page, 'Diese Einladung wurde gerade erst gesendet. Sie können sie in einigen Minuten erneut senden.'),
+    ).toBeVisible();
+    await expect(invitation).toContainText('Offen');
 
-  await invitations.getByRole('button', { name: `Einladung an ${invited} zurückziehen` }).click();
-  const revoke = page.getByRole('dialog', { name: `Einladung an ${invited} zurückziehen?` });
-  await revoke.getByRole('button', { name: 'Zurückziehen' }).click();
-  await expect(toast(page, `Die Einladung an ${invited} wurde zurückgezogen.`)).toBeVisible();
-  await expect(invitation).toHaveCount(0);
-  await expect(invitations.getByRole('heading', { name: 'Einladungen', level: 2 })).toBeFocused();
+    await invitations.getByRole('button', { name: `Einladung an ${invited} zurückziehen` }).click();
+    const revoke = page.getByRole('dialog', { name: `Einladung an ${invited} zurückziehen?` });
+    await revoke.getByRole('button', { name: 'Zurückziehen' }).click();
+    await expect(toast(page, `Die Einladung an ${invited} wurde zurückgezogen.`)).toBeVisible();
+    await expect(invitation).toHaveCount(0);
+    await expect(invitations.getByRole('heading', { name: 'Einladungen', level: 2 })).toBeFocused();
 
-  // The last manager can neither end their membership nor become an employee.
-  await members.getByRole('button', { name: `${developer} austragen` }).click();
-  const end = page.getByRole('dialog', { name: `${developer} austragen?` });
-  await end.getByRole('button', { name: 'Austragen' }).click();
-  await expect(end).toBeHidden();
-  await expect(members.getByRole('alert')).toHaveText(lastManager);
-  await expect(members.getByRole('heading', { name: 'Aktive Mitglieder', level: 2 })).toBeFocused();
-  await expect(row(members, `${developer} (Sie)`)).toBeVisible();
+    // The last manager can neither end their membership nor become an employee.
+    await members.getByRole('button', { name: `${developer} austragen` }).click();
+    const end = page.getByRole('dialog', { name: `${developer} austragen?` });
+    await end.getByRole('button', { name: 'Austragen' }).click();
+    await expect(end).toBeHidden();
+    await expect(members.getByRole('alert')).toHaveText(lastManager);
+    await expect(members.getByRole('heading', { name: 'Aktive Mitglieder', level: 2 })).toBeFocused();
+    await expect(row(members, `${developer} (Sie)`)).toBeVisible();
 
-  await members.getByRole('button', { name: `Tätigkeit und Rolle von ${developer} ändern` }).click();
-  const demote = page.getByRole('dialog', { name: 'Tätigkeit und Rolle ändern' });
-  await demote.getByRole('combobox', { name: 'Rolle' }).selectOption({ label: 'Mitarbeiter' });
-  await demote.getByRole('button', { name: 'Speichern' }).click();
-  await expect(demote.getByRole('alert')).toHaveText(lastManager);
-  await expect(demote).toBeVisible();
-  await demote.getByRole('button', { name: 'Abbrechen' }).click();
-  await expect(demote).toBeHidden();
-  await expect(members.getByRole('button', { name: `Tätigkeit und Rolle von ${developer} ändern` })).toBeFocused();
-  await expect(row(members, `${developer} (Sie)`)).toContainText('Apothekenleiter');
+    await members.getByRole('button', { name: `Tätigkeit und Rolle von ${developer} ändern` }).click();
+    const demote = page.getByRole('dialog', { name: 'Tätigkeit und Rolle ändern' });
+    await demote.getByRole('combobox', { name: 'Rolle' }).selectOption({ label: 'Mitarbeiter' });
+    await demote.getByRole('button', { name: 'Speichern' }).click();
+    await expect(demote.getByRole('alert')).toHaveText(lastManager);
+    await expect(demote).toBeVisible();
+    await demote.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(demote).toBeHidden();
+    await expect(members.getByRole('button', { name: `Tätigkeit und Rolle von ${developer} ändern` })).toBeFocused();
+    await expect(row(members, `${developer} (Sie)`)).toContainText('Apothekenleiter');
 
-  // employee-b accepts an invitation through its mail, in a browser of their own.
-  await invite(page, employeeAddress);
-  await expect(toast(page, `Die Einladung an ${employeeAddress} wurde gesendet.`)).toBeVisible();
-  await expect(row(invitations, employeeAddress)).toContainText('Offen');
-  const link = invitationLink(await mailText(request, employeeAddress, pharmacy));
-  const context = await browser.newContext({ locale: 'de-DE' });
-  try {
-    const invitee = await context.newPage();
-    const accepted = recordAcceptances(invitee);
-    await invitee.goto(link);
-    await submitSignIn(invitee, 'employee-b');
-    await acceptOn(invitee, pharmacy, link.slice(link.indexOf('#token=') + '#token='.length), accepted);
-    await expect(toast(invitee, `Sie sind jetzt Mitglied der Apotheke ${pharmacy}.`)).toBeVisible({
-      timeout: 15_000,
-    });
-  } finally {
-    await context.close();
-  }
+    // employee-b accepts an invitation through its mail, in a browser of their own.
+    await invite(page, employeeAddress);
+    await expect(toast(page, `Die Einladung an ${employeeAddress} wurde gesendet.`)).toBeVisible();
+    await expect(row(invitations, employeeAddress)).toContainText('Offen');
+    const link = invitationLink(await mailText(request, employeeAddress, pharmacy));
+    const context = await browser.newContext({ locale: 'de-DE' });
+    try {
+      const invitee = await context.newPage();
+      const accepted = recordAcceptances(invitee);
+      await invitee.goto(link);
+      await submitSignIn(invitee, 'employee-b');
+      await acceptOn(invitee, pharmacy, link.slice(link.indexOf('#token=') + '#token='.length), accepted);
+      await expect(toast(invitee, `Sie sind jetzt Mitglied der Apotheke ${pharmacy}.`)).toBeVisible({
+        timeout: 15_000,
+      });
+    } finally {
+      await context.close();
+    }
 
-  // Back as the developer: they are a member and their invitation is gone; their job function changes, then they leave.
-  await page.reload();
-  const member = row(members, employee);
-  await expect(member).toContainText('PTA');
-  await expect(row(invitations, employeeAddress)).toHaveCount(0);
+    // Back as the developer: they are a member and their invitation is gone; their job function changes, then they leave.
+    await page.reload();
+    const member = row(members, employee);
+    await expect(member).toContainText('PTA');
+    await expect(row(invitations, employeeAddress)).toHaveCount(0);
 
-  await members.getByRole('button', { name: `Tätigkeit und Rolle von ${employee} ändern` }).click();
-  const change = page.getByRole('dialog', { name: 'Tätigkeit und Rolle ändern' });
-  await change
-    .getByRole('combobox', { name: 'Tätigkeit' })
-    .selectOption({ label: 'PKA (pharmazeutisch-kaufmännischer Angestellter)' });
-  await change.getByRole('button', { name: 'Speichern' }).click();
-  await expect(toast(page, `Tätigkeit und Rolle von ${employee} wurden geändert.`)).toBeVisible();
-  await expect(change).toBeHidden();
-  await expect(member).toContainText('PKA');
+    await members.getByRole('button', { name: `Tätigkeit und Rolle von ${employee} ändern` }).click();
+    const change = page.getByRole('dialog', { name: 'Tätigkeit und Rolle ändern' });
+    await change
+      .getByRole('combobox', { name: 'Tätigkeit' })
+      .selectOption({ label: 'PKA (pharmazeutisch-kaufmännischer Angestellter)' });
+    await change.getByRole('button', { name: 'Speichern' }).click();
+    await expect(toast(page, `Tätigkeit und Rolle von ${employee} wurden geändert.`)).toBeVisible();
+    await expect(change).toBeHidden();
+    await expect(member).toContainText('PKA');
 
-  await members.getByRole('button', { name: `${employee} austragen` }).click();
-  await page
-    .getByRole('dialog', { name: `${employee} austragen?` })
-    .getByRole('button', { name: 'Austragen' })
-    .click();
-  await expect(toast(page, `${employee} wurde ausgetragen.`)).toBeVisible();
-  await expect(member).toHaveCount(0);
-  await expect(row(members, `${developer} (Sie)`)).toBeVisible();
-});
+    await members.getByRole('button', { name: `${employee} austragen` }).click();
+    await page
+      .getByRole('dialog', { name: `${employee} austragen?` })
+      .getByRole('button', { name: 'Austragen' })
+      .click();
+    await expect(toast(page, `${employee} wurde ausgetragen.`)).toBeVisible();
+    await expect(member).toHaveCount(0);
+    await expect(row(members, `${developer} (Sie)`)).toBeVisible();
+  },
+);

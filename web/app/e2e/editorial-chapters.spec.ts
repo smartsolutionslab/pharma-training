@@ -37,70 +37,82 @@ async function addTextChapter(page: Page, title: string, text: string) {
   ).toBeVisible();
 }
 
-test('an editor adds a text chapter, edits its title and deletes it; a reload shows each step', async ({ page }) => {
-  await startCourse(page, `E2E Kapitel ${Date.now()}`);
-  await expect(page.getByText('Diese Version hat noch keine Kapitel.')).toBeVisible();
+test(
+  'an editor adds a text chapter, edits its title and deletes it; a reload shows each step',
+  { tag: '@editorial' },
+  async ({ page }) => {
+    await startCourse(page, `E2E Kapitel ${Date.now()}`);
+    await expect(page.getByText('Diese Version hat noch keine Kapitel.')).toBeVisible();
 
-  await addTextChapter(page, 'Einleitung', '# Willkommen\n\nDas ist **wichtig**.');
+    await addTextChapter(page, 'Einleitung', '# Willkommen\n\nDas ist **wichtig**.');
 
-  await expect(chapters(page)).toHaveCount(1);
-  await expect(chapters(page).first()).toContainText('Kapitel 1');
-  await expect(chapters(page).first()).toContainText('Einleitung');
-  await expect(chapters(page).first()).toContainText('Text');
-  await page.reload();
-  await expect(chapters(page)).toHaveCount(1);
-  await expect(chapters(page).first()).toContainText('Einleitung');
+    await expect(chapters(page)).toHaveCount(1);
+    await expect(chapters(page).first()).toContainText('Kapitel 1');
+    await expect(chapters(page).first()).toContainText('Einleitung');
+    await expect(chapters(page).first()).toContainText('Text');
+    await page.reload();
+    await expect(chapters(page)).toHaveCount(1);
+    await expect(chapters(page).first()).toContainText('Einleitung');
 
-  await page.getByRole('button', { name: /^„Einleitung. bearbeiten$/ }).click();
-  const editing = page.getByRole('dialog', { name: 'Kapitel bearbeiten' });
-  await expect(editing.getByRole('textbox', { name: 'Inhalt (Markdown)' })).toHaveValue(
-    '# Willkommen\n\nDas ist **wichtig**.',
-  );
-  await fillChapter(editing, { title: 'Einführung' });
+    await page.getByRole('button', { name: /^„Einleitung. bearbeiten$/ }).click();
+    const editing = page.getByRole('dialog', { name: 'Kapitel bearbeiten' });
+    await expect(editing.getByRole('textbox', { name: 'Inhalt (Markdown)' })).toHaveValue(
+      '# Willkommen\n\nDas ist **wichtig**.',
+    );
+    await fillChapter(editing, { title: 'Einführung' });
 
-  await expect(chapters(page).first()).toContainText('Einführung');
-  await page.reload();
-  await expect(chapters(page).first()).toContainText('Einführung');
-  await expect(page.getByText('Einleitung', { exact: true })).toHaveCount(0);
+    await expect(chapters(page).first()).toContainText('Einführung');
+    await page.reload();
+    await expect(chapters(page).first()).toContainText('Einführung');
+    await expect(page.getByText('Einleitung', { exact: true })).toHaveCount(0);
 
-  await page.getByRole('button', { name: /^„Einführung. löschen$/ }).click();
-  const confirming = page
-    .getByRole('alertdialog', { name: 'Kapitel löschen?' })
-    .or(page.getByRole('dialog', { name: 'Kapitel löschen?' }));
-  await expect(confirming.getByText(/^„Einführung. wird gelöscht\.$/)).toBeVisible();
-  await confirming.getByRole('button', { name: 'Löschen', exact: true }).click();
+    await page.getByRole('button', { name: /^„Einführung. löschen$/ }).click();
+    const confirming = page
+      .getByRole('alertdialog', { name: 'Kapitel löschen?' })
+      .or(page.getByRole('dialog', { name: 'Kapitel löschen?' }));
+    await expect(confirming.getByText(/^„Einführung. wird gelöscht\.$/)).toBeVisible();
+    await confirming.getByRole('button', { name: 'Löschen', exact: true }).click();
 
-  await expect(page.getByRole('status').filter({ hasText: /Das Kapitel „Einführung. wurde gelöscht\./ })).toBeVisible();
-  await expect(page.getByText('Diese Version hat noch keine Kapitel.')).toBeVisible();
-  // The delete button went with the chapter: the focus is on the chapters' heading, not on the body (#688).
-  await expect(page.getByRole('heading', { level: 2, name: 'Kapitel', exact: true })).toBeFocused();
-  await page.reload();
-  await expect(page.getByText('Diese Version hat noch keine Kapitel.')).toBeVisible();
-});
+    await expect(
+      page.getByRole('status').filter({ hasText: /Das Kapitel „Einführung. wurde gelöscht\./ }),
+    ).toBeVisible();
+    await expect(page.getByText('Diese Version hat noch keine Kapitel.')).toBeVisible();
+    // The delete button went with the chapter: the focus is on the chapters' heading, not on the body (#688).
+    await expect(page.getByRole('heading', { level: 2, name: 'Kapitel', exact: true })).toBeFocused();
+    await page.reload();
+    await expect(page.getByText('Diese Version hat noch keine Kapitel.')).toBeVisible();
+  },
+);
 
-test("the preview shows an editor's Markdown rendered, and a script in it as text", async ({ page }) => {
-  await startCourse(page, `E2E Vorschau ${Date.now()}`);
-  const ran: string[] = [];
-  page.on('dialog', async (dialog) => {
-    ran.push(dialog.message());
-    await dialog.dismiss();
-  });
+test(
+  "the preview shows an editor's Markdown rendered, and a script in it as text",
+  { tag: '@editorial' },
+  async ({ page }) => {
+    await startCourse(page, `E2E Vorschau ${Date.now()}`);
+    const ran: string[] = [];
+    page.on('dialog', async (dialog) => {
+      ran.push(dialog.message());
+      await dialog.dismiss();
+    });
 
-  await page.getByRole('button', { name: 'Kapitel hinzufügen' }).first().click();
-  const dialog = page.getByRole('dialog', { name: 'Neues Kapitel' });
-  await dialog.getByRole('textbox', { name: 'Titel' }).fill('Sicherheit');
-  await dialog
-    .getByRole('textbox', { name: 'Inhalt (Markdown)' })
-    .fill('# Willkommen\n\n<script>alert(1)</script>\n\n<img src=x onerror=alert(2)>\n\n[Klick](javascript:alert(3))');
-  await dialog.getByRole('button', { name: 'Vorschau' }).click();
+    await page.getByRole('button', { name: 'Kapitel hinzufügen' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Neues Kapitel' });
+    await dialog.getByRole('textbox', { name: 'Titel' }).fill('Sicherheit');
+    await dialog
+      .getByRole('textbox', { name: 'Inhalt (Markdown)' })
+      .fill(
+        '# Willkommen\n\n<script>alert(1)</script>\n\n<img src=x onerror=alert(2)>\n\n[Klick](javascript:alert(3))',
+      );
+    await dialog.getByRole('button', { name: 'Vorschau' }).click();
 
-  await expect(dialog.getByRole('button', { name: 'Vorschau' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(dialog.getByRole('heading', { name: 'Willkommen', level: 3 })).toBeVisible();
-  await expect(dialog.getByText('<script>alert(1)</script>')).toBeVisible();
-  await expect(dialog.locator('.markdown img')).toHaveCount(0);
-  await expect(dialog.locator('.markdown a[href^="javascript:"]')).toHaveCount(0);
-  expect(ran).toEqual([]);
-});
+    await expect(dialog.getByRole('button', { name: 'Vorschau' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(dialog.getByRole('heading', { name: 'Willkommen', level: 3 })).toBeVisible();
+    await expect(dialog.getByText('<script>alert(1)</script>')).toBeVisible();
+    await expect(dialog.locator('.markdown img')).toHaveCount(0);
+    await expect(dialog.locator('.markdown a[href^="javascript:"]')).toHaveCount(0);
+    expect(ran).toEqual([]);
+  },
+);
 
 /** The chapters' titles in the order the list shows them. */
 const titlesShown = async (page: Page, titles: string[]) =>
@@ -126,88 +138,100 @@ function hostHasOrder(page: Page, titles: string[]) {
   });
 }
 
-test('an editor moves the third chapter to the top with its button; a reload keeps the order', async ({ page }) => {
-  await startCourse(page, `E2E Reihenfolge ${Date.now()}`);
-  for (const title of ['Erstes', 'Zweites', 'Drittes']) {
-    await addTextChapter(page, title, `# ${title}`);
-  }
-  await titlesShown(page, ['Erstes', 'Zweites', 'Drittes']);
+test(
+  'an editor moves the third chapter to the top with its button; a reload keeps the order',
+  { tag: '@editorial' },
+  async ({ page }) => {
+    await startCourse(page, `E2E Reihenfolge ${Date.now()}`);
+    for (const title of ['Erstes', 'Zweites', 'Drittes']) {
+      await addTextChapter(page, title, `# ${title}`);
+    }
+    await titlesShown(page, ['Erstes', 'Zweites', 'Drittes']);
 
-  const up = page.getByRole('button', { name: /^„Drittes. nach oben verschieben$/ });
-  await up.click();
-  await expect(page.getByText(/^„Drittes. steht jetzt an Position 2 von 3\.$/)).toBeAttached();
-  await titlesShown(page, ['Erstes', 'Drittes', 'Zweites']);
-  // The button keeps the focus, so a keyboard user presses it again.
-  await expect(up).toBeFocused();
-  const saved = hostHasOrder(page, ['Drittes', 'Erstes', 'Zweites']);
-  await page.keyboard.press('Enter');
-  await expect(page.getByText(/^„Drittes. steht jetzt an Position 1 von 3\.$/)).toBeAttached();
-  await titlesShown(page, ['Drittes', 'Erstes', 'Zweites']);
-  await expect(up).toBeDisabled();
+    const up = page.getByRole('button', { name: /^„Drittes. nach oben verschieben$/ });
+    await up.click();
+    await expect(page.getByText(/^„Drittes. steht jetzt an Position 2 von 3\.$/)).toBeAttached();
+    await titlesShown(page, ['Erstes', 'Drittes', 'Zweites']);
+    // The button keeps the focus, so a keyboard user presses it again.
+    await expect(up).toBeFocused();
+    const saved = hostHasOrder(page, ['Drittes', 'Erstes', 'Zweites']);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(/^„Drittes. steht jetzt an Position 1 von 3\.$/)).toBeAttached();
+    await titlesShown(page, ['Drittes', 'Erstes', 'Zweites']);
+    await expect(up).toBeDisabled();
 
-  await saved;
-  await page.reload();
-  await titlesShown(page, ['Drittes', 'Erstes', 'Zweites']);
-  await expect(chapters(page).first()).toContainText('Kapitel 1');
-});
+    await saved;
+    await page.reload();
+    await titlesShown(page, ['Drittes', 'Erstes', 'Zweites']);
+    await expect(chapters(page).first()).toContainText('Kapitel 1');
+  },
+);
 
-test('an editor drags the first chapter by its handle onto the last; a reload keeps the order', async ({ page }) => {
-  await startCourse(page, `E2E Ziehen ${Date.now()}`);
-  for (const title of ['Erstes', 'Zweites', 'Drittes']) {
-    await addTextChapter(page, title, `# ${title}`);
-  }
+test(
+  'an editor drags the first chapter by its handle onto the last; a reload keeps the order',
+  { tag: '@editorial' },
+  async ({ page }) => {
+    await startCourse(page, `E2E Ziehen ${Date.now()}`);
+    for (const title of ['Erstes', 'Zweites', 'Drittes']) {
+      await addTextChapter(page, title, `# ${title}`);
+    }
 
-  // Both ends of the drag in view before it starts: a page scrolled during a native drag drops nothing, and the list
-  // may start below the fold, under the version's return history (#201).
-  await chapters(page).last().scrollIntoViewIfNeeded();
-  await expect(chapters(page).first()).toBeInViewport();
-  const saved = hostHasOrder(page, ['Zweites', 'Drittes', 'Erstes']);
-  await chapters(page)
-    .filter({ hasText: 'Erstes' })
-    .getByTitle('Zum Verschieben ziehen')
-    .dragTo(chapters(page).filter({ hasText: 'Drittes' }));
+    // Both ends of the drag in view before it starts: a page scrolled during a native drag drops nothing, and the list
+    // may start below the fold, under the version's return history (#201).
+    await chapters(page).last().scrollIntoViewIfNeeded();
+    await expect(chapters(page).first()).toBeInViewport();
+    const saved = hostHasOrder(page, ['Zweites', 'Drittes', 'Erstes']);
+    await chapters(page)
+      .filter({ hasText: 'Erstes' })
+      .getByTitle('Zum Verschieben ziehen')
+      .dragTo(chapters(page).filter({ hasText: 'Drittes' }));
 
-  await titlesShown(page, ['Zweites', 'Drittes', 'Erstes']);
-  await saved;
-  await page.reload();
-  await titlesShown(page, ['Zweites', 'Drittes', 'Erstes']);
-});
+    await titlesShown(page, ['Zweites', 'Drittes', 'Erstes']);
+    await saved;
+    await page.reload();
+    await titlesShown(page, ['Zweites', 'Drittes', 'Erstes']);
+  },
+);
 
-test('leaving while a move is being saved asks first; once it is saved, a reload keeps it', async ({ page }) => {
-  await startCourse(page, `E2E Verlassen ${Date.now()}`);
-  for (const title of ['Erstes', 'Zweites', 'Drittes']) {
-    await addTextChapter(page, title, `# ${title}`);
-  }
-  await titlesShown(page, ['Erstes', 'Zweites', 'Drittes']);
+test(
+  'leaving while a move is being saved asks first; once it is saved, a reload keeps it',
+  { tag: '@editorial' },
+  async ({ page }) => {
+    await startCourse(page, `E2E Verlassen ${Date.now()}`);
+    for (const title of ['Erstes', 'Zweites', 'Drittes']) {
+      await addTextChapter(page, title, `# ${title}`);
+    }
+    await titlesShown(page, ['Erstes', 'Zweites', 'Drittes']);
 
-  // The order's save is held until the test lets it go; every dialog is recorded and dismissed, which stays on the page.
-  let release: () => void = () => undefined;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route('**/chapters/order', async (route) => {
-    await held;
-    await route.continue();
-  });
-  const dialogs: string[] = [];
-  page.on('dialog', (dialog) => {
-    dialogs.push(dialog.type());
-    void dialog.dismiss();
-  });
+    // The order's save is held until the test lets it go; every dialog is recorded and dismissed, which stays on the page.
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/chapters/order', async (route) => {
+      await held;
+      await route.continue();
+    });
+    const dialogs: string[] = [];
+    page.on('dialog', (dialog) => {
+      dialogs.push(dialog.type());
+      void dialog.dismiss();
+    });
 
-  const saved = hostHasOrder(page, ['Erstes', 'Drittes', 'Zweites']);
-  // Handled here so that a check failing before it is awaited reports that failure, not the page closing under it.
-  saved.catch(() => undefined);
-  await page.getByRole('button', { name: /^„Drittes. nach oben verschieben$/ }).click();
-  await titlesShown(page, ['Erstes', 'Drittes', 'Zweites']);
+    const saved = hostHasOrder(page, ['Erstes', 'Drittes', 'Zweites']);
+    // Handled here so that a check failing before it is awaited reports that failure, not the page closing under it.
+    saved.catch(() => undefined);
+    await page.getByRole('button', { name: /^„Drittes. nach oben verschieben$/ }).click();
+    await titlesShown(page, ['Erstes', 'Drittes', 'Zweites']);
 
-  await page.close({ runBeforeUnload: true });
-  await expect.poll(() => dialogs).toEqual(['beforeunload']);
-  expect(page.isClosed()).toBe(false);
+    await page.close({ runBeforeUnload: true });
+    await expect.poll(() => dialogs).toEqual(['beforeunload']);
+    expect(page.isClosed()).toBe(false);
 
-  release();
-  await saved;
-  await page.reload();
-  await titlesShown(page, ['Erstes', 'Drittes', 'Zweites']);
-  expect(dialogs).toEqual(['beforeunload']);
-});
+    release();
+    await saved;
+    await page.reload();
+    await titlesShown(page, ['Erstes', 'Drittes', 'Zweites']);
+    expect(dialogs).toEqual(['beforeunload']);
+  },
+);

@@ -24,16 +24,20 @@ const userButton = (page: Page) => page.getByRole('banner').getByRole('button', 
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
-test("the user menu is painted above the certificates' table", async ({ page }) => {
-  await signIn(page);
-  await page.goto('/certification');
-  await expect(page.getByRole('table')).toBeVisible();
+test(
+  "the user menu is painted above the certificates' table",
+  { tag: ['@app', '@certification'] },
+  async ({ page }) => {
+    await signIn(page);
+    await page.goto('/certification');
+    await expect(page.getByRole('table')).toBeVisible();
 
-  await userButton(page).click();
-  const menu = page.getByRole('banner').getByRole('menu', { name: 'Angemeldet als developer' });
-  await expect(menu.getByRole('menuitem', { name: 'Abmelden' })).toBeVisible();
+    await userButton(page).click();
+    const menu = page.getByRole('banner').getByRole('menu', { name: 'Angemeldet als developer' });
+    await expect(menu.getByRole('menuitem', { name: 'Abmelden' })).toBeVisible();
 
-  for (const item of await menu.getByRole('menuitem').all()) {
-    expect(await paintedOnTop(item), (await item.textContent()) ?? undefined).toBe(true);
-  }
-});
+    for (const item of await menu.getByRole('menuitem').all()) {
+      expect(await paintedOnTop(item), (await item.textContent()) ?? undefined).toBe(true);
+    }
+  },
+);

@@ -83,43 +83,44 @@ test.beforeAll(() => {
 test.describe('on a phone', () => {
   test.use(pageOptionsOf(devices['Pixel 7']));
 
-  test('a signed-out visitor sees the certificate is valid, on the app, without scrolling sideways, in both themes', async ({
-    page,
-    baseURL,
-  }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto(`/verify/${validCode}`);
+  test(
+    'a signed-out visitor sees the certificate is valid, on the app, without scrolling sideways, in both themes',
+    { tag: '@certification' },
+    async ({ page, baseURL }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto(`/verify/${validCode}`);
 
-    const main = page.getByRole('main');
-    await expect(page.getByRole('heading', { level: 1, name: 'Bestätigung prüfen' })).toBeVisible();
-    await expect(main.getByRole('heading', { level: 2, name: 'Gültig' })).toBeVisible();
-    expect(new URL(page.url()).origin).toBe(new URL(baseURL ?? '').origin);
-    expect(new URL(page.url()).pathname).toBe(`/verify/${validCode}`);
-    await expect(main.getByText(holderName, { exact: true })).toBeVisible();
-    await expect(main.getByText(validCourse, { exact: true })).toBeVisible();
-    await expect(main.getByText(german(issuedOn), { exact: true })).toBeVisible();
-    await expect(main.getByText(german(validUntil), { exact: true })).toBeVisible();
+      const main = page.getByRole('main');
+      await expect(page.getByRole('heading', { level: 1, name: 'Bestätigung prüfen' })).toBeVisible();
+      await expect(main.getByRole('heading', { level: 2, name: 'Gültig' })).toBeVisible();
+      expect(new URL(page.url()).origin).toBe(new URL(baseURL ?? '').origin);
+      expect(new URL(page.url()).pathname).toBe(`/verify/${validCode}`);
+      await expect(main.getByText(holderName, { exact: true })).toBeVisible();
+      await expect(main.getByText(validCourse, { exact: true })).toBeVisible();
+      await expect(main.getByText(german(issuedOn), { exact: true })).toBeVisible();
+      await expect(main.getByText(german(validUntil), { exact: true })).toBeVisible();
 
-    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(
-      false,
-    );
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth),
+      ).toBe(false);
 
-    const html = page.locator('html');
-    await expect(html).not.toHaveClass(/\bdark\b/);
-    expect(await contrastViolations(page)).toEqual([]);
+      const html = page.locator('html');
+      await expect(html).not.toHaveClass(/\bdark\b/);
+      expect(await contrastViolations(page)).toEqual([]);
 
-    await page.evaluate(() => {
-      localStorage.setItem('theme', 'dark');
-    });
-    await page.reload();
-    await expect(html).toHaveClass(/\bdark\b/);
-    await expect(main.getByRole('heading', { level: 2, name: 'Gültig' })).toBeVisible();
-    expect(new URL(page.url()).origin).toBe(new URL(baseURL ?? '').origin);
-    expect(await contrastViolations(page)).toEqual([]);
-  });
+      await page.evaluate(() => {
+        localStorage.setItem('theme', 'dark');
+      });
+      await page.reload();
+      await expect(html).toHaveClass(/\bdark\b/);
+      await expect(main.getByRole('heading', { level: 2, name: 'Gültig' })).toBeVisible();
+      expect(new URL(page.url()).origin).toBe(new URL(baseURL ?? '').origin);
+      expect(await contrastViolations(page)).toEqual([]);
+    },
+  );
 });
 
-test('an expired certificate reads Abgelaufen', async ({ page }) => {
+test('an expired certificate reads Abgelaufen', { tag: '@certification' }, async ({ page }) => {
   await page.goto(`/verify/${expiredCode}`);
 
   const main = page.getByRole('main');
@@ -128,13 +129,13 @@ test('an expired certificate reads Abgelaufen', async ({ page }) => {
   await expect(main.getByText(german(yesterday), { exact: true })).toBeVisible();
 });
 
-test('an unknown code reads Nicht prüfbar', async ({ page }) => {
+test('an unknown code reads Nicht prüfbar', { tag: '@certification' }, async ({ page }) => {
   await page.goto(`/verify/${newVerificationCode()}`);
 
   await expect(page.getByRole('main').getByRole('heading', { level: 2, name: 'Nicht prüfbar' })).toBeVisible();
 });
 
-test('English in the header switches the page to English', async ({ page }) => {
+test('English in the header switches the page to English', { tag: '@certification' }, async ({ page }) => {
   await page.goto(`/verify/${validCode}`);
   await expect(page.getByRole('main').getByRole('heading', { level: 2, name: 'Gültig' })).toBeVisible();
 
@@ -149,17 +150,21 @@ test('English in the header switches the page to English', async ({ page }) => {
 test.describe('at 320 px', () => {
   test.use({ viewport: { width: 320, height: 640 } });
 
-  test('a long course title and holder name wrap, without scrolling sideways', async ({ page }) => {
-    await page.goto(`/verify/${longCode}`);
+  test(
+    'a long course title and holder name wrap, without scrolling sideways',
+    { tag: '@certification' },
+    async ({ page }) => {
+      await page.goto(`/verify/${longCode}`);
 
-    const main = page.getByRole('main');
-    await expect(main.getByRole('heading', { level: 2, name: 'Gültig' })).toBeVisible();
-    await expect(main.getByText(longCourse, { exact: true })).toBeVisible();
-    await expect(main.getByText(longHolderName, { exact: true })).toBeVisible();
+      const main = page.getByRole('main');
+      await expect(main.getByRole('heading', { level: 2, name: 'Gültig' })).toBeVisible();
+      await expect(main.getByText(longCourse, { exact: true })).toBeVisible();
+      await expect(main.getByText(longHolderName, { exact: true })).toBeVisible();
 
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(
-      false,
-    );
-  });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth),
+      ).toBe(false);
+    },
+  );
 });
