@@ -1,6 +1,7 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Contracts;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.InvitationRecipients;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.InvitationSenders;
@@ -268,6 +269,12 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         return Task.FromResult(Lookup(id));
     }
 
+    /// <summary>The stored pharmacy with everyone's memberships: a caller that reads another's is caught against PostgreSQL only.</summary>
+    public Task<Pharmacy?> FindWithoutOtherMembersAsync(
+        PharmacyId id,
+        PersonId person,
+        CancellationToken cancellationToken) => FindAsync(id, cancellationToken);
+
     /// <summary>The stored pharmacy itself, so what a command changes on it is what the next read finds once committed.</summary>
     public Task<Pharmacy?> LoadAsync(
         PharmacyId id,
@@ -279,7 +286,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         CancellationToken cancellationToken) =>
         Task.FromResult(Stored.SingleOrDefault(pharmacy => pharmacy.Memberships.Any(membership => membership.InvitationLinks.Any(link => link.Hash == hash))));
 
-    public Task<PagedResult<Pharmacy>> ListWithActiveMemberAsync(
+    public Task<PagedResult<MyPharmacyDto>> ListWithActiveMemberAsync(
         PersonId person,
         Page page,
         PageSize pageSize,
@@ -289,33 +296,36 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
             .Where(pharmacy => pharmacy.Memberships.Any(membership => membership.Person() == person && membership.Status == MembershipStatus.Active))
             .OrderBy(pharmacy => pharmacy.Name.Value, StringComparer.Ordinal)
             .ThenBy(pharmacy => pharmacy.Id.Value)];
-        List<Pharmacy> items = [.. members.Skip(page.Skip(pageSize)).Take(pageSize.Value)];
-        return Task.FromResult(new PagedResult<Pharmacy>(items, members.Count, page.Value, pageSize.Value));
+        List<MyPharmacyDto> mine = [.. members
+            .Select(pharmacy => pharmacy.ToMyPharmacyDto(pharmacy.ActiveMembershipOf(person).ShouldNotBeNull()))];
+        return Task.FromResult(PageOf(mine, page, pageSize));
     }
 
     /// <summary>The pharmacy's Active memberships, by name (ordinal), then id, a page at a time, with how many it has.</summary>
-    public Task<PagedResult<Membership>> ListActiveMembershipsAsync(
+    public Task<PagedResult<PharmacyMemberDto>> ListActiveMembershipsAsync(
         PharmacyId pharmacy,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken)
     {
-        List<Membership> members = [.. MembershipsOf(pharmacy, MembershipStatus.Active)
+        List<PharmacyMemberDto> members = [.. MembershipsOf(pharmacy, MembershipStatus.Active)
             .OrderBy(membership => membership.Active().Name.Value, StringComparer.Ordinal)
-            .ThenBy(membership => membership.Id.Value)];
+            .ThenBy(membership => membership.Id.Value)
+            .Select(membership => membership.ToPharmacyMemberDto())];
         return Task.FromResult(PageOf(members, page, pageSize));
     }
 
     /// <summary>The pharmacy's Invited memberships, open or run out, by expiry, then id, a page at a time, with how many it has.</summary>
-    public Task<PagedResult<Membership>> ListInvitedMembershipsAsync(
+    public Task<PagedResult<PharmacyInvitationDto>> ListInvitedMembershipsAsync(
         PharmacyId pharmacy,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken)
     {
-        List<Membership> invited = [.. MembershipsOf(pharmacy, MembershipStatus.Invited)
+        List<PharmacyInvitationDto> invited = [.. MembershipsOf(pharmacy, MembershipStatus.Invited)
             .OrderBy(membership => membership.Invited().ExpiresAt)
-            .ThenBy(membership => membership.Id.Value)];
+            .ThenBy(membership => membership.Id.Value)
+            .Select(membership => membership.ToPharmacyInvitationDto())];
         return Task.FromResult(PageOf(invited, page, pageSize));
     }
 
@@ -408,13 +418,13 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
 
     private Erasure? LookupErasure(ErasureId id) => StoredErasures.SingleOrDefault(erasure => erasure.Id == id);
 
-    private static PagedResult<Membership> PageOf(
-        List<Membership> all,
+    private static PagedResult<TItem> PageOf<TItem>(
+        List<TItem> all,
         Page page,
         PageSize pageSize)
     {
-        List<Membership> items = [.. all.Skip(page.Skip(pageSize)).Take(pageSize.Value)];
-        return new PagedResult<Membership>(items, all.Count, page.Value, pageSize.Value);
+        List<TItem> items = [.. all.Skip(page.Skip(pageSize)).Take(pageSize.Value)];
+        return new PagedResult<TItem>(items, all.Count, page.Value, pageSize.Value);
     }
 
     private IEnumerable<Membership> MembershipsOf(

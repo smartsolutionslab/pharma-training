@@ -15,6 +15,7 @@ public sealed class MembershipConfiguration : IEntityTypeConfiguration<Membershi
     internal const string InvitationExpiresAt = "InvitationExpiresAt";
     internal const string Person = "Person";
     internal const string Name = "Name";
+    internal const string StartedAt = "StartedAt";
 
     /// <summary>The shadow foreign key from an invitation link to the membership that holds it.</summary>
     private const string MembershipId = "MembershipId";
@@ -51,7 +52,7 @@ public sealed class MembershipConfiguration : IEntityTypeConfiguration<Membershi
         builder.Property(membership => membership.JobFunction).HasColumnName("job_function").HasConversion<string>().HasMaxLength(EnumLength).IsRequired();
         builder.Property(membership => membership.Role).HasColumnName("role").HasConversion<string>().HasMaxLength(EnumLength).IsRequired();
         builder.Property(membership => membership.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(EnumLength).IsRequired();
-        builder.Property<Timestamp?>("StartedAt").HasColumnName("started_at");
+        builder.Property<Timestamp?>(StartedAt).HasColumnName("started_at");
         builder.Property<Timestamp?>("EndedAt").HasColumnName("ended_at");
 
         builder.HasIndex(Person);
