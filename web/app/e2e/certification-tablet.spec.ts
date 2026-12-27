@@ -15,20 +15,24 @@ const certificates = ['Bestätigung', 'Export', 'Test bestehen'].map((label, ind
   documentReady: true,
 }));
 
-test('on a tablet the certificates with ready PDFs fit beside the sidebar', async ({ page }) => {
-  await page.route(/\/api\/certification\/me\/certificates(\?|$)/, (route) =>
-    route.fulfill({ json: { items: certificates, totalCount: certificates.length, page: 1, pageSize: 20 } }),
-  );
-  await signIn(page);
-  await page.goto('/certification');
-  await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeVisible();
+test(
+  'on a tablet the certificates with ready PDFs fit beside the sidebar',
+  { tag: '@certification' },
+  async ({ page }) => {
+    await page.route(/\/api\/certification\/me\/certificates(\?|$)/, (route) =>
+      route.fulfill({ json: { items: certificates, totalCount: certificates.length, page: 1, pageSize: 20 } }),
+    );
+    await signIn(page);
+    await page.goto('/certification');
+    await expect(page.getByRole('navigation', { name: 'Bereiche' })).toBeVisible();
 
-  const open = page.getByRole('button', { name: `PDF öffnen für ${certificates[2]?.courseTitle ?? ''}` });
-  await expect(open).toBeAttached();
-  const box = await open.boundingBox();
-  expect(box).not.toBeNull();
-  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(768);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(
-    false,
-  );
-});
+    const open = page.getByRole('button', { name: `PDF öffnen für ${certificates[2]?.courseTitle ?? ''}` });
+    await expect(open).toBeAttached();
+    const box = await open.boundingBox();
+    expect(box).not.toBeNull();
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(768);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(
+      false,
+    );
+  },
+);

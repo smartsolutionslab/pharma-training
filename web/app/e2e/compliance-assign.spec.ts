@@ -60,39 +60,12 @@ async function assign(page: Page, course: string, options: { yearly: boolean }):
   return result;
 }
 
-test('the developer assigns a published course to themself, and assigning it again names them as already assigned', async ({
-  page,
-}) => {
-  const course = courseTitle();
-  const pharmacy = pharmacyName('Apotheke');
-  await publishCourse(page.request, course);
-  await registerPharmacy(page.request, pharmacy);
-  await signInTo(page, pharmacy);
-
-  await page.goto('/compliance/assign');
-  await expect(page.getByRole('heading', { name: 'Schulung zuweisen', level: 1 })).toBeVisible();
-
-  const first = await assign(page, course, { yearly: false });
-  await expect(first.getByText('Die Schulung wurde einer Person zugewiesen.', { exact: true })).toBeVisible();
-  await expect(first.getByRole('list', { name: 'Nicht zugewiesen' })).toHaveCount(0);
-
-  await first.getByRole('button', { name: 'Weitere Schulung zuweisen' }).click();
-  await expect(page.getByRole('heading', { name: 'Schulung wählen', level: 2 })).toBeFocused();
-
-  const again = await assign(page, course, { yearly: false });
-  await expect(again.getByText('Die Schulung wurde niemandem zugewiesen.', { exact: true })).toBeVisible();
-  await expect(again.getByRole('list', { name: 'Nicht zugewiesen' }).getByRole('listitem')).toHaveText([
-    `${developer}: Diese Schulung ist bereits zugewiesen.`,
-  ]);
-});
-
-test.describe('on a tablet held upright', () => {
-  // The desktop sidebar's breakpoint (docs/domain/README.md, "Geräte").
-  test.use({ viewport: { width: 768, height: 1024 } });
-
-  test('the developer assigns a published course to themself, repeated yearly', async ({ page }) => {
+test(
+  'the developer assigns a published course to themself, and assigning it again names them as already assigned',
+  { tag: ['@catalog', '@compliance', '@editorial', '@organisation'] },
+  async ({ page }) => {
     const course = courseTitle();
-    const pharmacy = pharmacyName('Tablet');
+    const pharmacy = pharmacyName('Apotheke');
     await publishCourse(page.request, course);
     await registerPharmacy(page.request, pharmacy);
     await signInTo(page, pharmacy);
@@ -100,66 +73,101 @@ test.describe('on a tablet held upright', () => {
     await page.goto('/compliance/assign');
     await expect(page.getByRole('heading', { name: 'Schulung zuweisen', level: 1 })).toBeVisible();
 
-    const result = await assign(page, course, { yearly: true });
-    await expect(result.getByText('Die Schulung wurde einer Person zugewiesen.', { exact: true })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(
-      false,
-    );
-  });
+    const first = await assign(page, course, { yearly: false });
+    await expect(first.getByText('Die Schulung wurde einer Person zugewiesen.', { exact: true })).toBeVisible();
+    await expect(first.getByRole('list', { name: 'Nicht zugewiesen' })).toHaveCount(0);
+
+    await first.getByRole('button', { name: 'Weitere Schulung zuweisen' }).click();
+    await expect(page.getByRole('heading', { name: 'Schulung wählen', level: 2 })).toBeFocused();
+
+    const again = await assign(page, course, { yearly: false });
+    await expect(again.getByText('Die Schulung wurde niemandem zugewiesen.', { exact: true })).toBeVisible();
+    await expect(again.getByRole('list', { name: 'Nicht zugewiesen' }).getByRole('listitem')).toHaveText([
+      `${developer}: Diese Schulung ist bereits zugewiesen.`,
+    ]);
+  },
+);
+
+test.describe('on a tablet held upright', () => {
+  // The desktop sidebar's breakpoint (docs/domain/README.md, "Geräte").
+  test.use({ viewport: { width: 768, height: 1024 } });
+
+  test(
+    'the developer assigns a published course to themself, repeated yearly',
+    { tag: ['@catalog', '@compliance', '@editorial', '@organisation'] },
+    async ({ page }) => {
+      const course = courseTitle();
+      const pharmacy = pharmacyName('Tablet');
+      await publishCourse(page.request, course);
+      await registerPharmacy(page.request, pharmacy);
+      await signInTo(page, pharmacy);
+
+      await page.goto('/compliance/assign');
+      await expect(page.getByRole('heading', { name: 'Schulung zuweisen', level: 1 })).toBeVisible();
+
+      const result = await assign(page, course, { yearly: true });
+      await expect(result.getByText('Die Schulung wurde einer Person zugewiesen.', { exact: true })).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth),
+      ).toBe(false);
+    },
+  );
 });
 
 // #504's verify: on the course step, a course's Choose button stays within its card, whatever the title's length (it
 // was 331 px wide in a 288 px card, its label cut off by the card), and choosing it never scrolls the card's contents
 // sideways.
-test('a course with a long title has its Choose button within its card, before and after choosing it', async ({
-  page,
-}) => {
-  const course = courseTitle('Händedesinfektion und Flächenreinigung in der öffentlichen Apotheke');
-  const pharmacy = pharmacyName('Lange Titel');
-  await publishCourse(page.request, course);
-  await registerPharmacy(page.request, pharmacy);
-  await signInTo(page, pharmacy);
+test(
+  'a course with a long title has its Choose button within its card, before and after choosing it',
+  { tag: ['@catalog', '@compliance', '@editorial', '@organisation'] },
+  async ({ page }) => {
+    const course = courseTitle('Händedesinfektion und Flächenreinigung in der öffentlichen Apotheke');
+    const pharmacy = pharmacyName('Lange Titel');
+    await publishCourse(page.request, course);
+    await registerPharmacy(page.request, pharmacy);
+    await signInTo(page, pharmacy);
 
-  for (const viewport of [
-    { width: 1280, height: 800 },
-    { width: 375, height: 812 },
-  ]) {
-    await page.setViewportSize(viewport);
-    await page.goto('/compliance/assign');
-    const courseStep = stepRegion(page, 'Schulung wählen');
-    const item = courseStep
-      .getByRole('listitem')
-      .filter({ has: page.getByRole('heading', { name: course, level: 3 }) });
-    const card = item.locator('[data-slot="card"]');
-    const choose = item.getByRole('button', { name: `${course} wählen` });
-    await expect(choose).toBeVisible();
+    for (const viewport of [
+      { width: 1280, height: 800 },
+      { width: 375, height: 812 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/compliance/assign');
+      const courseStep = stepRegion(page, 'Schulung wählen');
+      const item = courseStep
+        .getByRole('listitem')
+        .filter({ has: page.getByRole('heading', { name: course, level: 3 }) });
+      const card = item.locator('[data-slot="card"]');
+      const choose = item.getByRole('button', { name: `${course} wählen` });
+      await expect(choose).toBeVisible();
 
-    const within = async (moment: string) => {
-      const [cardBox, buttonBox] = [await card.boundingBox(), await choose.boundingBox()];
-      expect(cardBox, 'the card has a box').not.toBeNull();
-      expect(buttonBox, 'the button has a box').not.toBeNull();
-      const [outer, inner] = [
-        cardBox ?? { x: 0, y: 0, width: 0, height: 0 },
-        buttonBox ?? { x: 0, y: 0, width: 0, height: 0 },
-      ];
-      const where = `at ${viewport.width} px ${moment}: button ${inner.x}+${inner.width} in card ${outer.x}+${outer.width}`;
-      expect(inner.x, where).toBeGreaterThanOrEqual(outer.x - 0.5);
-      expect(inner.x + inner.width, where).toBeLessThanOrEqual(outer.x + outer.width + 0.5);
-      expect(inner.y, where).toBeGreaterThanOrEqual(outer.y - 0.5);
-      expect(inner.y + inner.height, where).toBeLessThanOrEqual(outer.y + outer.height + 0.5);
-      // Neither the card nor anything in it has scrolled sideways to bring the button into view.
-      const scrolled = await card.evaluate((element) =>
-        [element, ...Array.from(element.querySelectorAll('*'))]
-          .map((each) => each.scrollLeft)
-          .filter((left) => left !== 0),
-      );
-      expect(scrolled, `${where}: sideways scroll in the card`).toEqual([]);
-    };
+      const within = async (moment: string) => {
+        const [cardBox, buttonBox] = [await card.boundingBox(), await choose.boundingBox()];
+        expect(cardBox, 'the card has a box').not.toBeNull();
+        expect(buttonBox, 'the button has a box').not.toBeNull();
+        const [outer, inner] = [
+          cardBox ?? { x: 0, y: 0, width: 0, height: 0 },
+          buttonBox ?? { x: 0, y: 0, width: 0, height: 0 },
+        ];
+        const where = `at ${viewport.width} px ${moment}: button ${inner.x}+${inner.width} in card ${outer.x}+${outer.width}`;
+        expect(inner.x, where).toBeGreaterThanOrEqual(outer.x - 0.5);
+        expect(inner.x + inner.width, where).toBeLessThanOrEqual(outer.x + outer.width + 0.5);
+        expect(inner.y, where).toBeGreaterThanOrEqual(outer.y - 0.5);
+        expect(inner.y + inner.height, where).toBeLessThanOrEqual(outer.y + outer.height + 0.5);
+        // Neither the card nor anything in it has scrolled sideways to bring the button into view.
+        const scrolled = await card.evaluate((element) =>
+          [element, ...Array.from(element.querySelectorAll('*'))]
+            .map((each) => each.scrollLeft)
+            .filter((left) => left !== 0),
+        );
+        expect(scrolled, `${where}: sideways scroll in the card`).toEqual([]);
+      };
 
-    await within('before choosing');
-    await choose.click();
-    await expect(choose).toHaveAttribute('aria-pressed', 'true');
-    await expect(choose).toBeFocused();
-    await within('after choosing');
-  }
-});
+      await within('before choosing');
+      await choose.click();
+      await expect(choose).toHaveAttribute('aria-pressed', 'true');
+      await expect(choose).toBeFocused();
+      await within('after choosing');
+    }
+  },
+);

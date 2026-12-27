@@ -73,7 +73,7 @@ async function addSingleChoiceQuestion(page: Page, text: string, options: [strin
 /** The question cards, the list's own items (each card holds a list of its options too). */
 const questions = (page: Page) => page.getByRole('list', { name: 'Fragen', exact: true }).locator(':scope > li');
 
-test('the blueprint is saved and shown', async ({ page }) => {
+test('the blueprint is saved and shown', { tag: '@editorial' }, async ({ page }) => {
   const title = `E2E Testvorgaben ${Date.now()}`;
   await startCourse(page, title);
   await openTest(page, title);
@@ -93,86 +93,92 @@ test('the blueprint is saved and shown', async ({ page }) => {
 /** The approval line of a hand-written question the realm's editor, Emma Editor, approved. */
 const approvedByEmma = /Von Hand geschrieben, geprüft von Emma Editor am \d{2}\.\d{2}\.\d{4}/;
 
-test('a hand-written question is added, marked unreviewed, approved and counted', async ({ page }) => {
-  const title = `E2E Fragen ${Date.now()}`;
-  await startCourse(page, title);
-  await addTextChapter(page, 'Einleitung', '# Willkommen\n\nHände werden **30 Sekunden** gewaschen.');
-  await openTest(page, title);
-  await setBlueprint(page, '2', '80', '12');
+test(
+  'a hand-written question is added, marked unreviewed, approved and counted',
+  { tag: '@editorial' },
+  async ({ page }) => {
+    const title = `E2E Fragen ${Date.now()}`;
+    await startCourse(page, title);
+    await addTextChapter(page, 'Einleitung', '# Willkommen\n\nHände werden **30 Sekunden** gewaschen.');
+    await openTest(page, title);
+    await setBlueprint(page, '2', '80', '12');
 
-  await addSingleChoiceQuestion(page, 'Wie lange waschen Sie die Hände?', ['30 Sekunden', '5 Sekunden']);
+    await addSingleChoiceQuestion(page, 'Wie lange waschen Sie die Hände?', ['30 Sekunden', '5 Sekunden']);
 
-  await expect(questions(page)).toHaveCount(1);
-  await expect(questions(page).first()).toContainText('Wie lange waschen Sie die Hände?');
-  await expect(questions(page).first()).toContainText('Ungeprüft');
-  await expect(questions(page).first()).toContainText('Von Hand geschrieben, noch nicht geprüft');
-  await expect(page.getByText('0 von 2 Fragen geprüft')).toBeVisible();
-  await expect(questions(page).first()).not.toContainText('geprüft von');
+    await expect(questions(page)).toHaveCount(1);
+    await expect(questions(page).first()).toContainText('Wie lange waschen Sie die Hände?');
+    await expect(questions(page).first()).toContainText('Ungeprüft');
+    await expect(questions(page).first()).toContainText('Von Hand geschrieben, noch nicht geprüft');
+    await expect(page.getByText('0 von 2 Fragen geprüft')).toBeVisible();
+    await expect(questions(page).first()).not.toContainText('geprüft von');
 
-  await page.getByRole('button', { name: 'Frage 1 freigeben' }).click();
+    await page.getByRole('button', { name: 'Frage 1 freigeben' }).click();
 
-  await expect(page.getByRole('status').filter({ hasText: 'Frage 1 ist freigegeben.' })).toBeVisible();
-  await expect(questions(page).first()).toContainText('Geprüft');
-  await expect(questions(page).first()).not.toContainText('Ungeprüft');
-  await expect(page.getByText('1 von 2 Fragen geprüft')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Frage 1 freigeben' })).toHaveCount(0);
-  // Who approved it, and when: the realm's editor, on the day the browser is in.
-  await expect(questions(page).first()).toContainText(approvedByEmma);
-  await page.reload();
-  await expect(questions(page).first()).toContainText('Geprüft');
-  await expect(questions(page).first()).toContainText(approvedByEmma);
-  await expect(page.getByText('1 von 2 Fragen geprüft')).toBeVisible();
-});
+    await expect(page.getByRole('status').filter({ hasText: 'Frage 1 ist freigegeben.' })).toBeVisible();
+    await expect(questions(page).first()).toContainText('Geprüft');
+    await expect(questions(page).first()).not.toContainText('Ungeprüft');
+    await expect(page.getByText('1 von 2 Fragen geprüft')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Frage 1 freigeben' })).toHaveCount(0);
+    // Who approved it, and when: the realm's editor, on the day the browser is in.
+    await expect(questions(page).first()).toContainText(approvedByEmma);
+    await page.reload();
+    await expect(questions(page).first()).toContainText('Geprüft');
+    await expect(questions(page).first()).toContainText(approvedByEmma);
+    await expect(page.getByText('1 von 2 Fragen geprüft')).toBeVisible();
+  },
+);
 
-test('an AI draft asks first, warns about the unreviewed question and, refused without a model, changes nothing', async ({
-  page,
-}) => {
-  const title = `E2E KI-Entwurf ${Date.now()}`;
-  await startCourse(page, title);
-  await addTextChapter(page, 'Einleitung', '# Willkommen\n\nHände werden **30 Sekunden** gewaschen.');
-  await openTest(page, title);
-  await setBlueprint(page, '1', '80', '12');
-  await addSingleChoiceQuestion(page, 'Wie lange waschen Sie die Hände?', ['30 Sekunden', '5 Sekunden']);
-  await expect(questions(page)).toHaveCount(1);
-  // The host's answer without a model, given in the browser: the request never leaves it.
-  let intercepted = 0;
-  await page.route('**/api/editorial/course-versions/*/test-draft', async (route) => {
-    intercepted += 1;
-    await route.fulfill({
-      status: 503,
-      contentType: 'application/problem+json',
-      body: JSON.stringify({
-        type: 'https://tools.ietf.org/html/rfc9110#section-15.6.4',
-        title: 'No language model is configured.',
+test(
+  'an AI draft asks first, warns about the unreviewed question and, refused without a model, changes nothing',
+  { tag: '@editorial' },
+  async ({ page }) => {
+    const title = `E2E KI-Entwurf ${Date.now()}`;
+    await startCourse(page, title);
+    await addTextChapter(page, 'Einleitung', '# Willkommen\n\nHände werden **30 Sekunden** gewaschen.');
+    await openTest(page, title);
+    await setBlueprint(page, '1', '80', '12');
+    await addSingleChoiceQuestion(page, 'Wie lange waschen Sie die Hände?', ['30 Sekunden', '5 Sekunden']);
+    await expect(questions(page)).toHaveCount(1);
+    // The host's answer without a model, given in the browser: the request never leaves it.
+    let intercepted = 0;
+    await page.route('**/api/editorial/course-versions/*/test-draft', async (route) => {
+      intercepted += 1;
+      await route.fulfill({
         status: 503,
-        code: 'model-not-configured',
-      }),
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          type: 'https://tools.ietf.org/html/rfc9110#section-15.6.4',
+          title: 'No language model is configured.',
+          status: 503,
+          code: 'model-not-configured',
+        }),
+      });
     });
-  });
-  const drafted = page.waitForResponse('**/api/editorial/course-versions/*/test-draft');
+    const drafted = page.waitForResponse('**/api/editorial/course-versions/*/test-draft');
 
-  await page.getByRole('button', { name: 'KI-Entwurf erstellen', exact: true }).click();
-  const confirming = page
-    .getByRole('alertdialog', { name: 'KI-Entwurf erstellen?' })
-    .or(page.getByRole('dialog', { name: 'KI-Entwurf erstellen?' }));
-  await expect(confirming.getByText('Die KI entwirft eine Frage. Geprüfte Fragen bleiben erhalten.')).toBeVisible();
-  await expect(
-    confirming.getByText('Eine ungeprüfte Frage wird ersetzt, auch wenn sie von Hand geschrieben ist.'),
-  ).toBeVisible();
-  await confirming.getByRole('button', { name: 'Entwurf erstellen' }).click();
-  expect((await drafted).status()).toBe(503);
+    await page.getByRole('button', { name: 'KI-Entwurf erstellen', exact: true }).click();
+    const confirming = page
+      .getByRole('alertdialog', { name: 'KI-Entwurf erstellen?' })
+      .or(page.getByRole('dialog', { name: 'KI-Entwurf erstellen?' }));
+    await expect(confirming.getByText('Die KI entwirft eine Frage. Geprüfte Fragen bleiben erhalten.')).toBeVisible();
+    await expect(
+      confirming.getByText('Eine ungeprüfte Frage wird ersetzt, auch wenn sie von Hand geschrieben ist.'),
+    ).toBeVisible();
+    await confirming.getByRole('button', { name: 'Entwurf erstellen' }).click();
+    expect((await drafted).status()).toBe(503);
 
-  await expect(
-    page.getByRole('alert').filter({
-      hasText: 'Es ist kein Sprachmodell eingerichtet; KI-Funktionen stehen nicht zur Verfügung.',
-    }),
-  ).toBeVisible();
-  // Every draft the page asked for was answered by the route above: none reached the host.
-  expect(intercepted).toBe(1);
-  await expect(questions(page)).toHaveCount(1);
-  await expect(questions(page).first()).toContainText('Wie lange waschen Sie die Hände?');
-  await page.reload();
-  await expect(questions(page)).toHaveCount(1);
-  await expect(questions(page).first()).toContainText('Wie lange waschen Sie die Hände?');
-  await expect(questions(page).first()).toContainText('Ungeprüft');
-});
+    await expect(
+      page.getByRole('alert').filter({
+        hasText: 'Es ist kein Sprachmodell eingerichtet; KI-Funktionen stehen nicht zur Verfügung.',
+      }),
+    ).toBeVisible();
+    // Every draft the page asked for was answered by the route above: none reached the host.
+    expect(intercepted).toBe(1);
+    await expect(questions(page)).toHaveCount(1);
+    await expect(questions(page).first()).toContainText('Wie lange waschen Sie die Hände?');
+    await page.reload();
+    await expect(questions(page)).toHaveCount(1);
+    await expect(questions(page).first()).toContainText('Wie lange waschen Sie die Hände?');
+    await expect(questions(page).first()).toContainText('Ungeprüft');
+  },
+);

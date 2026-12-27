@@ -11,25 +11,29 @@ async function contrastViolations(page: Page, selector: string) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`in the ${theme} theme the frosted header, sidebar and command palette have AA contrast`, async ({ page }) => {
-    // Without motion the dialog opens at once, so axe never reads it halfway through its animation.
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.addInitScript((choice) => {
-      localStorage.setItem('theme', choice);
-    }, theme);
-    await signIn(page);
-    const html = page.locator('html');
-    if (theme === 'dark') {
-      await expect(html).toHaveClass(/\bdark\b/);
-    } else {
-      await expect(html).not.toHaveClass(/\bdark\b/);
-    }
+  test(
+    `in the ${theme} theme the frosted header, sidebar and command palette have AA contrast`,
+    { tag: '@app' },
+    async ({ page }) => {
+      // Without motion the dialog opens at once, so axe never reads it halfway through its animation.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.addInitScript((choice) => {
+        localStorage.setItem('theme', choice);
+      }, theme);
+      await signIn(page);
+      const html = page.locator('html');
+      if (theme === 'dark') {
+        await expect(html).toHaveClass(/\bdark\b/);
+      } else {
+        await expect(html).not.toHaveClass(/\bdark\b/);
+      }
 
-    expect(await contrastViolations(page, 'header')).toEqual([]);
-    expect(await contrastViolations(page, '[data-slot="sidebar-container"]')).toEqual([]);
+      expect(await contrastViolations(page, 'header')).toEqual([]);
+      expect(await contrastViolations(page, '[data-slot="sidebar-container"]')).toEqual([]);
 
-    await page.keyboard.press('ControlOrMeta+K');
-    await expect(page.getByRole('dialog')).toBeVisible();
-    expect(await contrastViolations(page, '[role="dialog"]')).toEqual([]);
-  });
+      await page.keyboard.press('ControlOrMeta+K');
+      await expect(page.getByRole('dialog')).toBeVisible();
+      expect(await contrastViolations(page, '[role="dialog"]')).toEqual([]);
+    },
+  );
 }
