@@ -195,7 +195,7 @@ All are lane `infra`. P1 to P3 depend on no upstream issue and can start at once
 | P1 | The `changes` job and `affected.sh` under the name and path F1 gives them (U6), with its table test. `unit`, `integration` and `web-image` take their scope; `backend` passes for a job that was not needed. The label `ci:full`. An ADR records D1 to D3. Done: #794, ADR 0066. | |
 | P2 | Traits on every integration test class, the test that fails a class without one, selection and the shard count in `integration-shard.sh` and the `integration` matrix (section 4.3). The integration classes of every `doc-tests` entry are selected too. Built in #784, ADR 0066. | P1 |
 | P3 | `publish` only when the published model can change, both environments in one job. Done: #793. | |
-| P4 | Take F2 and F3 byte-identical (ADR ahead of the generator); `unit` runs only the affected test projects, side by side, with the gate per module and the format check per changed file. The test project of every `doc-tests` entry runs too; `Integration.Tests` never runs in `unit`. | P1, F2, F3 |
+| P4 | Take F2 and F3 byte-identical (ADR ahead of the generator); `unit` runs only the affected test projects, side by side, with the gate per module and the format check per changed file. The test project of every `doc-tests` entry runs too; `Integration.Tests` never runs in `unit`. F3 and the gate are taken (ADR 0067); `test.sh` waits for F6, whose parts leave out `Integration.Tests` and keep the reports. | P1, F2, F3, F5, F6 |
 | P5 | Take F1's gating of `frontend` and `e2e`, and F4, byte-identical. Tag every end-to-end spec. Measure 3 and 4 Playwright workers, and keep the faster one that stays green on three full runs. | P1, F1, F4 |
 | P6 | After P1 to P5: the median run time and jobs per push over ten pull-request runs, against section 1, recorded in the ADR. Refresh `shard-weights.txt`. | P2 to P5 |
 
@@ -229,6 +229,6 @@ Created on 2026-12-10. Upstream issues are public and stand alone (U8). Project 
 | P1 `changes` job, `affected.sh`, skipping the project's own jobs | #782 | |
 | P2 Integration selection and shard count | #784 | #782 |
 | P3 `publish` by path, one job | #783 | |
-| P4 `unit`: affected projects side by side, gate per module, format per file | #785 | #782, software-fabric#981, #982 |
+| P4 `unit`: affected projects side by side, gate per module, format per file | #785 | #782, software-fabric#981, #982, #984, #985 |
 | P5 `frontend` and `e2e` by scope, spec tags, Playwright workers | #786 | #782, software-fabric#980, #983 |
 | P6 Measure and record | #787 | #783 to #786 |
