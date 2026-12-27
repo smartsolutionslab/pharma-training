@@ -51,6 +51,8 @@ jobs:
       integration: ${{ steps.integration.outputs.integration }}
       integration-shards: ${{ steps.integration.outputs.integration-shards }}
       integration-selection: ${{ steps.integration.outputs.integration-selection }}
+      # What unit gives test.sh, and what backend's coverage gate follows (#785).
+      test-selection: ${{ steps.tests.outputs.test-selection }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,10 +113,30 @@ jobs:
           bash .github/scripts/integration-shard.sh select "$RUNNER_TEMP/affected" > "$RUNNER_TEMP/integration"
           cat "$RUNNER_TEMP/integration"
           cat "$RUNNER_TEMP/integration" >> "$GITHUB_OUTPUT"
+      # test.sh's arguments: the modules in scope, and the changed or reading test sources under tests/, whose projects
+      # run too. [] runs every test project: a full run, or a partial one that names neither (docs/adr/0067).
+      - id: tests
+        name: The test projects the change needs
+        shell: bash
+        env:
+          SCOPE: ${{ steps.affected.outputs.scope }}
+          MODULES: ${{ steps.affected.outputs.modules }}
+          CLASSES: ${{ steps.affected.outputs.integration-classes }}
+          DOC_TESTS: ${{ steps.affected.outputs.doc-tests }}
+        run: |
+          selection='[]'
+          if [ "$SCOPE" = partial ]; then
+            selection="$(jq -cn --argjson modules "$MODULES" --argjson classes "$CLASSES" --argjson sources "$DOC_TESTS" \
+              '(if $modules == [] then [] else ["--modules", ($modules | join(","))] end)
+                + ([($classes[] | "tests/Integration.Tests/\(.).cs"), ($sources[] | select(startswith("tests/")))]
+                  | map("--source", .))')"
+          fi
+          echo "test-selection=$selection" | tee -a "$GITHUB_OUTPUT"
 
   # The backend's tests run in parallel jobs (#519): one job alone came up against its 25 minutes, Integration.Tests
-  # taking 15 of them. unit runs the format check and every test project but Integration.Tests; integration runs that in
-  # shards (.github/scripts/integration-shard.sh); backend, the check branch protection requires, waits for both and
+  # taking 15 of them. unit runs the format check and every test project but Integration.Tests, on a pull request only
+  # those the change reaches (test.sh --part unit, docs/adr/0067); integration runs that in shards
+  # (.github/scripts/integration-shard.sh); backend, the check branch protection requires, waits for both and
   # runs the coverage gate over all of their reports, as test.sh does in one run locally. unit runs only when the change
   # reaches the backend, integration only when it needs an integration test class, and then only those classes
   # (docs/adr/0066); backend passes for the jobs the change did not need.
@@ -144,11 +166,15 @@ jobs:
       - name: Wolverine's generated code is current
         run: bash .github/scripts/codegen.sh --verify-no-changes
       - name: Test
-        run: bash .github/scripts/test.sh --reports coverage --no-gate --skip tests/Integration.Tests/Integration.Tests.csproj
+        env:
+          SELECTION: ${{ needs.changes.outputs.test-selection }}
+        run: |
+          mapfile -t selection < <(jq -r '.[]' <<<"$SELECTION")
+          bash .github/scripts/test.sh "${selection[@]}" --part unit
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-unit
-          path: coverage/
+          path: TestResults/coverage/
           if-no-files-found: error
 
   integration:
@@ -301,18 +327,24 @@ jobs:
             grep -qsE "<package [^>]*name=\"[^\"]*\.Modules\.$module\.(Domain|Application)\"" "coverage/$module.Tests.cobertura.xml" \
               || { echo "::error title=coverage::$module is in scope, but $module.Tests left no coverage report of its Domain or Application."; exit 1; }
           done
-      # A partial run checks the modules in scope and not the Kernel; a full one, or one without a module, everything
-      # (docs/adr/0067).
+      # A partial run checks the modules in scope and not the Kernel, a full one everything. Without a module, unit ran the
+      # selected test sources' projects alone, so there is nothing to check; with no selection either it ran them all, and
+      # everything is checked (docs/adr/0067).
       - name: Coverage gate
         if: needs.changes.outputs.backend == 'true'
         env:
           SCOPE: ${{ needs.changes.outputs.scope }}
           MODULES: ${{ needs.changes.outputs.modules }}
+          SELECTION: ${{ needs.changes.outputs.test-selection }}
         run: |
           modules=""
           if [ "$SCOPE" = partial ]; then
             # A ; would end the property on msbuild's command line; %3B is one inside it.
             modules="$(jq -r 'join("%3B")' <<<"$MODULES")"
+            if [ -z "$modules" ] && jq -e 'type == "array" and length > 0' <<<"$SELECTION" > /dev/null; then
+              echo "No module is in scope, and unit ran the selected tests alone ($SELECTION): there is no coverage to check."
+              exit 0
+            fi
           fi
           # Given even when it is empty: MSBuild reads the step's MODULES as the property otherwise, and checks nothing.
           dotnet msbuild .github/scripts/coverage-gate.proj -nologo -p:CoverageDirectory="$PWD/coverage" -p:Modules="$modules"

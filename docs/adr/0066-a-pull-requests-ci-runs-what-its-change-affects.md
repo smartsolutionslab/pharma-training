@@ -221,10 +221,9 @@ script on a merge made as GitHub makes a pull request's merge ref.
 - `unit` and `integration` start about 20 seconds later, after `changes`.
 - A stacked pull request runs every job on every push, a document-only one too, until it is retargeted to `main` and
   pushed to again.
-- Until #785 selects them, a partial run with `backend=true` (a `README.md` change included, through its readers) still
-  runs every unit test project. The coverage gate holds with fewer integration classes: the unit tests alone keep each
-  module above its thresholds (measured for #784). It checks the modules in scope
-  ([ADR 0067](0067-the-format-check-and-the-coverage-gate-follow-the-scope.md)).
+- A partial run with `backend=true` runs the unit test projects the change reaches (#785). The coverage gate holds with
+  fewer integration classes: the unit tests alone keep each module above its thresholds (measured for #784). It checks
+  the modules in scope ([ADR 0067](0067-the-format-check-and-the-coverage-gate-follow-the-scope.md)).
 - A new integration test class needs a trait, and one that comes to depend on another module needs that module's too.
   Nothing finds a missing second module but review; the break shows in the full run on `main`.
 - **A file name quoted in a test counts, which errs towards running more.** A test that writes a file's whole name in
@@ -240,9 +239,8 @@ script on a merge made as GitHub makes a pull request's merge ref.
 - `.claude/**` counts as full under row 10. A narrower row is possible later.
 - A red nightly run notifies whoever last edited the `cron` line, as GitHub does for scheduled workflows.
 - A new kind of path stays full until it has a row in `affected.sh` and a case in `AffectedScopeTests`.
-- What stays for later issues: `unit` running only the affected test projects, side by side (#785, after
-  software-fabric#985; its coverage gate per module and format check per changed file are ADR 0067's); `publish` only
-  when the published model can change (#783); and measuring the result (#787).
+- What stays for later issues: `publish` only when the published model can change (#783); and measuring the result
+  (#787).
 
 ## Alternatives considered
 
