@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -9,10 +8,9 @@ using Npgsql;
 namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.Tests;
 
 /// <summary>
-/// A module's announcement sweep (#277) is a command without data that a hosted service sends every interval of the
-/// module's <c>AnnouncementSweep</c> settings, through the dispatcher of a scope of its own, starting one interval after
-/// start. A pass that throws never stops the host: a unique violation (another writer announced the event first) is
-/// logged at Information, anything else at Error, and the next interval runs again. The clock is a
+/// A periodic command is a command without data that a hosted service sends every interval, through the dispatcher of a
+/// scope of its own, starting one interval after start. A pass that throws never stops the host: it is logged at Error,
+/// and the next interval runs again. The clock is a
 /// <see cref="TimerSignallingTimeProvider"/>, moved by hand; each pass completes a task the test awaits.
 /// </summary>
 public sealed class PeriodicCommandServiceTests : IAsyncDisposable
@@ -30,18 +28,11 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
 
     public PeriodicCommandServiceTests()
     {
-        IEnumerable<KeyValuePair<string, string?>> initialData =
-        [
-            new KeyValuePair<string, string?>("Test:AnnouncementSweep:Interval", "00:00:10"),
-        ];
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(initialData)
-            .Build();
         var services = new ServiceCollection();
         services.AddFakeLogging();
         services.AddSingleton<TimeProvider>(time);
         services.AddScoped(_ => NewDispatcher());
-        services.AddAnnouncementSweep<Tick>(configuration, "Test");
+        services.AddPeriodicCommand<Tick>(Interval);
         provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
         Service = provider.GetServices<IHostedService>().OfType<PeriodicCommandService<Tick>>().ShouldHaveSingleItem();
     }
@@ -94,32 +85,6 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
         logged.Level.ShouldBe(LogLevel.Error);
         logged.Exception.ShouldBeSameAs(broken);
         Service.ExecuteTask.ShouldNotBeNull().IsCompleted.ShouldBeFalse("the loop ended after a pass threw");
-    }
-
-    [Fact]
-    public async Task A_pass_ending_on_a_unique_violation_is_logged_as_information()
-    {
-        var postgresException = new PostgresException(
-            "duplicate key value violates unique constraint \"pk_announced_events\"",
-            "ERROR",
-            "ERROR",
-            PostgresErrorCodes.UniqueViolation,
-            constraintName: "pk_announced_events");
-        var lostRace = new DbUpdateException("An error occurred while saving the entity changes.", postgresException);
-        var first = Expect(_ => Task.FromException<Result<Unit>>(lostRace));
-        var second = Expect();
-        await StartAsync();
-
-        time.Advance(Interval);
-        await first;
-        time.Advance(Interval);
-        await second;
-
-        Logs().ShouldNotContain(
-            record => record.Level >= LogLevel.Warning,
-            "a pass that lost the race to another writer was logged as a failure");
-        Logs().ShouldContain(record => record.Level == LogLevel.Information);
-        Service.ExecuteTask.ShouldNotBeNull().IsCompleted.ShouldBeFalse("the loop ended after a unique violation");
     }
 
     [Fact]
@@ -248,7 +213,7 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
 
     private IReadOnlyList<FakeLogRecord> Logs() => provider.GetFakeLogCollector().GetSnapshot();
 
-    /// <summary>The command a test's sweep sends: no data, like a module's.</summary>
+    /// <summary>The command a test's service sends: no data, like a module's.</summary>
     public sealed record Tick : ICommand<Result<Unit>>;
 
     /// <summary>A pass as the dispatcher saw it: when, and through which scope's dispatcher.</summary>

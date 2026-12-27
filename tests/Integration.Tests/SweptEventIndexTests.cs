@@ -7,89 +7,51 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>
-/// The partial index an announcement sweep reads through (#277, #337, docs/adr/0016) is built concurrently by the
-/// MigrationRunner, so appends from the replicas still running during a rolling deploy never wait for it. A concurrent
-/// build that fails leaves an invalid index of its name behind, which <c>if not exists</c> would keep for good; the next
-/// run drops it and builds it again. Run against the Aspire PostgreSQL, in databases each test makes and drops again,
-/// through the MigrationRunner as a service's init container runs it.
+/// The partial indexes the announcement sweeps of earlier releases read through (#277, #337, docs/adr/0016) are dropped
+/// concurrently by the MigrationRunner now that no sweep is left (#732), so the replicas still running during a rolling
+/// deploy never wait for it; and a second run waits at the migration gate without holding up a concurrent build of the
+/// first. Run against the Aspire PostgreSQL, in databases each test makes and drops again, through the MigrationRunner as
+/// a service's init container runs it.
 /// </summary>
 [Trait("Module", "Assessment")]
 [Trait("Module", "Learning")]
 public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposable
 {
-    /// <summary>A transaction that wrote to the event table and was left open: a build waits for it before it starts.</summary>
-    private const string OpenWriter = "begin; lock table learning.mt_events in row exclusive mode";
-
-    /// <summary>A transaction that read the event table and was left open: a build waits for its snapshot once built.</summary>
-    private const string OlderSnapshot = "begin isolation level repeatable read; select count(*) from learning.mt_events";
-
-    /// <summary>The runner's lock timeout for a test that waits for one, so that it waits a second and not thirty.</summary>
-    private static readonly Dictionary<string, string> ShortLockTimeout = new() { [IndexLockTimeout.Setting] = "00:00:01" };
+    private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(40);
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
 
     private readonly List<string> databases = [];
 
+    /// <summary>Planted as the release before #732 builds it, valid or left invalid by a build that failed.</summary>
     [Theory]
-    [InlineData("learning", "content_completed")]
-    [InlineData("learning", "session_started")]
-    [InlineData("assessment", "examination_passed")]
-    [InlineData("assessment", "examination_exhausted")]
-    public async Task Running_the_migration_runner_twice_keeps_the_swept_event_index_valid(
+    [InlineData("learning", "content_completed", true)]
+    [InlineData("learning", "content_completed", false)]
+    [InlineData("learning", "session_started", true)]
+    [InlineData("assessment", "attempt_submitted", true)]
+    [InlineData("assessment", "examination_passed", true)]
+    [InlineData("assessment", "examination_exhausted", true)]
+    public async Task An_index_a_sweep_of_an_earlier_release_read_is_gone_after_one_run(
         string module,
-        string storedType)
+        string storedType,
+        bool valid)
     {
         var administrator = await DatabaseAsync();
-
+        var index = SweptEventIndex.NameOf(storedType);
         await RunTheMigrationRunnerAsync(module, administrator);
-        await RunTheMigrationRunnerAsync(module, administrator);
-
-        (await IndexesAsync(administrator, module)).ShouldContain(SweptEventIndex.NameOf(storedType));
-        (await IsValidAsync(administrator, module, storedType)).ShouldBe(
-            true,
-            $"{module}.{SweptEventIndex.NameOf(storedType)} is invalid after a second run.");
-    }
-
-    /// <summary>
-    /// The line before a build is there to say why a run waits (#351); a run that finds the index valid builds nothing, so
-    /// it says nothing of a build either.
-    /// </summary>
-    [Fact]
-    public async Task A_run_logs_the_index_build_only_when_it_builds_the_index()
-    {
-        var administrator = await DatabaseAsync();
-        var line = $"Building the index {SweptEventIndex.NameOf("content_completed")}";
-
-        var building = await RunTheMigrationRunnerAsync("learning", administrator);
-        var valid = await RunTheMigrationRunnerAsync("learning", administrator);
-
-        building.ShouldContain(line, Case.Sensitive, $"The first run built the index without logging it:\n{building}");
-        valid.ShouldNotContain(
-            line,
-            Case.Sensitive,
-            $"The second run found the index valid and still logged a build:\n{valid}");
-    }
-
-    [Fact]
-    public async Task An_invalid_swept_event_index_a_failed_build_left_behind_is_built_again()
-    {
-        var administrator = await DatabaseAsync();
-        await RunTheMigrationRunnerAsync("learning", administrator);
-        // What a concurrent build that failed leaves behind: the index in the catalog, marked invalid, never used.
         await ExecuteAsync(
             administrator,
-            $"update pg_catalog.pg_index set indisvalid = false where indexrelid = 'learning.{SweptEventIndex.NameOf("content_completed")}'::regclass");
-        (await IsValidAsync(administrator, "learning", "content_completed")).ShouldBe(
-            false,
-            "The index is still valid; the test proves nothing.");
+            $"create index concurrently if not exists {index} on {module}.mt_events (timestamp) where type = '{storedType}'");
+        await ExecuteAsync(
+            administrator,
+            $"update pg_catalog.pg_index set indisvalid = {valid} where indexrelid = '{module}.{index}'::regclass");
 
-        var rebuilt = await RunTheMigrationRunnerAsync("learning", administrator);
+        var dropping = await RunTheMigrationRunnerAsync(module, administrator);
 
-        rebuilt.ShouldContain(
-            $"Building the index {SweptEventIndex.NameOf("content_completed")}",
+        dropping.ShouldContain(
+            $"Dropping the index {index}",
             Case.Sensitive,
-            $"The run rebuilt the index without logging it:\n{rebuilt}");
-        (await IsValidAsync(administrator, "learning", "content_completed")).ShouldBe(
-            true,
-            "The second run kept the invalid index a failed concurrent build left behind; it must drop it and build it again.");
+            $"The run did not log the drop:\n{dropping}");
+        (await IndexesAsync(administrator, module)).ShouldNotContain(index);
     }
 
     /// <summary>
@@ -107,7 +69,7 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
         try
         {
             second = MigrationGate.EnterAsync(administrator, TestContext.Current.CancellationToken);
-            await AnnouncementSweeps.WaitUntilAsync(
+            await WaitUntilAsync(
                 async () => await GateSessionsAsync(administrator) >= 2,
                 "The second run did not reach the gate",
                 TestContext.Current.CancellationToken);
@@ -129,89 +91,9 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
     }
 
     /// <summary>
-    /// A concurrent build also waits for every session left idle in a transaction that holds a snapshot (#351). Without a
-    /// bound it would wait for good, and the new revision's init container would hang without a word; with
-    /// <c>lock_timeout</c> on the build's connection the run fails, and its log says which index it was building. The bound
-    /// is the runner's setting <c>Migrations:IndexLockTimeout</c> (#359), here a second.
-    /// </summary>
-    [Fact]
-    public async Task A_session_idle_in_a_transaction_fails_the_index_build_after_the_lock_timeout_with_a_log_line()
-    {
-        var administrator = await DatabaseAsync();
-        var index = SweptEventIndex.NameOf("content_completed");
-        await RunTheMigrationRunnerAsync("learning", administrator);
-        await ExecuteAsync(administrator, $"drop index learning.{index}");
-        await using var idle = await IdleInATransactionAsync(administrator, OlderSnapshot);
-
-        var (exitCode, output) = await MigrationRunnerProcess.RunAsync(
-            "learning",
-            administrator,
-            string.Empty,
-            ShortLockTimeout,
-            TestContext.Current.CancellationToken);
-
-        exitCode.ShouldNotBe(
-            0,
-            $"The MigrationRunner built {index} although a session held an older snapshot:\n{output}");
-        output.ShouldContain(
-            $"Building the index {index}",
-            Case.Sensitive,
-            $"The run did not log the build before it waited:\n{output}");
-        output.ShouldContain(
-            "at most 00:00:01 each",
-            Case.Sensitive,
-            $"The run did not wait for the lock timeout it was given:\n{output}");
-        output.ShouldContain("lock timeout", Case.Insensitive, $"The run did not fail on the lock timeout:\n{output}");
-    }
-
-    /// <summary>
-    /// A build that failed on its lock timeout leaves an invalid index behind (#359): behind a writer left open it fails in
-    /// its first wait, before the index is ready for writes (<c>indisready = false</c>); behind an older snapshot it fails
-    /// after the build, ready but never valid. Once the session ends, the next run drops it and builds it again.
-    /// </summary>
-    [Theory]
-    [InlineData(OpenWriter, false)]
-    [InlineData(OlderSnapshot, true)]
-    public async Task A_run_after_a_lock_timeout_builds_the_index_again_once_the_idle_session_ends(
-        string idleTransaction,
-        bool readyAfterTheTimeout)
-    {
-        var administrator = await DatabaseAsync();
-        var index = SweptEventIndex.NameOf("content_completed");
-        await RunTheMigrationRunnerAsync("learning", administrator);
-        await ExecuteAsync(administrator, $"drop index learning.{index}");
-        await using (var idle = await IdleInATransactionAsync(administrator, idleTransaction))
-        {
-            var (exitCode, output) = await MigrationRunnerProcess.RunAsync(
-                "learning",
-                administrator,
-                string.Empty,
-                ShortLockTimeout,
-                TestContext.Current.CancellationToken);
-            exitCode.ShouldNotBe(
-                0,
-                $"The MigrationRunner built {index} although a session stood in its way; the test proves nothing:\n{output}");
-        }
-
-        (await StateAsync(administrator, "learning", "content_completed")).ShouldBe(
-            (Valid: false, Ready: readyAfterTheTimeout),
-            "The build that timed out did not leave the invalid index this test recovers from.");
-
-        var rebuilt = await RunTheMigrationRunnerAsync("learning", administrator);
-
-        rebuilt.ShouldContain(
-            $"Building the index {index}",
-            Case.Sensitive,
-            $"The run rebuilt the index without logging it:\n{rebuilt}");
-        (await IsValidAsync(administrator, "learning", "content_completed")).ShouldBe(
-            true,
-            "The run after the lock timeout kept the invalid index the failed build left behind; it must drop it and build it again.");
-    }
-
-    /// <summary>
-    /// The index of a type no sweep reads any more (#709) is dropped as the others are built, concurrently and after
-    /// Marten's own changes: Marten would drop it with a plain <c>drop index</c>, which waits for every session that read
-    /// the event table and holds up each read and append that comes after it.
+    /// The index of a type no sweep reads any more (#709) is dropped concurrently and after Marten's own changes:
+    /// Marten would drop it with a plain <c>drop index</c>, which waits for every session that read the event table and
+    /// holds up each read and append that comes after it.
     /// </summary>
     [Fact]
     public async Task A_retired_swept_event_index_is_dropped_without_blocking_the_event_table()
@@ -232,7 +114,7 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
                 string.Empty,
                 new Dictionary<string, string> { [IndexLockTimeout.Setting] = "00:00:05" },
                 TestContext.Current.CancellationToken);
-            await AnnouncementSweeps.WaitUntilAsync(
+            await WaitUntilAsync(
                 () => WaitsToDropAsync(administrator, index),
                 $"The run did not wait to drop {index} behind the open transaction",
                 TestContext.Current.CancellationToken);
@@ -254,7 +136,7 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
 
         var indexes = await IndexesAsync(administrator, "assessment");
         indexes.ShouldNotContain(index);
-        indexes.ShouldContain(SweptEventIndex.NameOf("examination_exhausted"));
+        indexes.ShouldNotContain(SweptEventIndex.NameOf("examination_exhausted"));
     }
 
     /// <summary>
@@ -275,7 +157,7 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
             for (var tries = 1; tries <= 3; tries++)
             {
                 var timers = tries;
-                await AnnouncementSweeps.WaitUntilAsync(
+                await WaitUntilAsync(
                     () => Task.FromResult(time.Timers >= timers),
                     $"The second run did not wait for its try {timers + 1} on the time provider it was given",
                     TestContext.Current.CancellationToken);
@@ -289,7 +171,7 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
             await first.DisposeAsync();
         }
 
-        await AnnouncementSweeps.WaitUntilAsync(
+        await WaitUntilAsync(
             () =>
             {
                 time.Advance(TimeSpan.FromSeconds(1));
@@ -350,49 +232,19 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
         return indexes;
     }
 
-    private static async Task<bool> IsValidAsync(
-        string connectionString,
-        string schema,
-        string storedType)
+    /// <summary>Reads the condition again until it holds, and fails naming <paramref name="what"/> once <see cref="WaitTimeout"/> has passed.</summary>
+    private static async Task WaitUntilAsync(
+        Func<Task<bool>> condition,
+        string what,
+        CancellationToken cancellationToken)
     {
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await using var command = new NpgsqlCommand(
-            """
-            select i.indisvalid
-              from pg_catalog.pg_index i
-              join pg_catalog.pg_class c on c.oid = i.indexrelid
-              join pg_catalog.pg_namespace n on n.oid = c.relnamespace
-             where n.nspname = @schema and c.relname = @name
-            """,
-            connection);
-        command.Parameters.AddWithValue("schema", schema);
-        command.Parameters.AddWithValue("name", SweptEventIndex.NameOf(storedType));
-        return await command.ExecuteScalarAsync(TestContext.Current.CancellationToken) is true;
-    }
-
-    /// <summary>Whether the index is valid and whether it is ready for writes, as the catalog has it.</summary>
-    private static async Task<(bool Valid, bool Ready)> StateAsync(
-        string connectionString,
-        string schema,
-        string storedType)
-    {
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await using var command = new NpgsqlCommand(
-            """
-            select i.indisvalid, i.indisready
-              from pg_catalog.pg_index i
-              join pg_catalog.pg_class c on c.oid = i.indexrelid
-              join pg_catalog.pg_namespace n on n.oid = c.relnamespace
-             where n.nspname = @schema and c.relname = @name
-            """,
-            connection);
-        command.Parameters.AddWithValue("schema", schema);
-        command.Parameters.AddWithValue("name", SweptEventIndex.NameOf(storedType));
-        await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
-        (await reader.ReadAsync(TestContext.Current.CancellationToken)).ShouldBeTrue($"{schema}.{SweptEventIndex.NameOf(storedType)} does not exist.");
-        return (reader.GetBoolean(0), reader.GetBoolean(1));
+        var held = await Eventually.UntilAsync(
+            _ => condition(),
+            holds => holds,
+            WaitTimeout,
+            PollInterval,
+            cancellationToken);
+        held.ShouldBeTrue($"{what} within {WaitTimeout.TotalSeconds} s.");
     }
 
     /// <summary>A session that ran <paramref name="transaction"/> and stays idle in it until it is disposed.</summary>

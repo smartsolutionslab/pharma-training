@@ -1,6 +1,6 @@
 # 0016: Lost appends to a stream answer 409 through the use case
 
-**Status:** Accepted (#40); amended for #277: a sweep announces a stored completion or pass whose announcement never left; amended for #307 (owner decision of 2026-11-24, option A): Assessment's failures and locks are swept the same way; amended for #679 (owner decision of 2026-12-09, option A): Learning's session starts are swept the same way, and (owner decision of 2026-12-10) a start whose copy Compliance holds changes nothing there; amended for #676 (fabric 0.12.0): events, integration events and markers commit in one transaction, at the end; amended for #709: Assessment's failures are no longer swept.
+**Status:** Accepted (#40); amended for #277: a sweep announces a stored completion or pass whose announcement never left; amended for #307 (owner decision of 2026-11-24, option A): Assessment's failures and locks are swept the same way; amended for #679 (owner decision of 2026-12-09, option A): Learning's session starts are swept the same way, and (owner decision of 2026-12-10) a start whose copy Compliance holds changes nothing there; amended for #676 (fabric 0.12.0): events, integration events and markers commit in one transaction, at the end; amended for #709: Assessment's failures are no longer swept; amended for #732: no announcement is swept any more, and the markers are written for the release before.
 
 ## Context
 
@@ -104,3 +104,28 @@ this holds:
   the timeout fails the run, as it does for a build, and the next run drops the index. An earlier release needs the
   index for speed only, and its own MigrationRunner builds it again on a rollback. A type stays in the list until every
   environment ran a release that lists it.
+
+## Amendment (#732): the sweeps are gone
+
+The sweeps stayed after #676 for one reason: the events a revision before it stored without announcing them. Once a
+release with #676 has run in an environment and its sweeps have passed, none is left, and no later revision adds one.
+Where this ADR describes a sweep above, it now describes the releases before #732:
+
+- **No event is announced again.** `ReannounceContentCompletions`, `ReannounceSessionStarts`, `ReannounceTestPasses` and
+  `ReannounceExhaustions` are gone, with their jobs, their finders and the settings `<module>:AnnouncementSweep`. An
+  announcement leaves with its event's commit or not at all, and what Wolverine stored with that commit it delivers and
+  retries.
+- **The markers are still written**, in the same commit as before, for the release before this one. Its sweeps read
+  every stored event of the last seven days (`Lookback`) and announce each one without a marker under a new
+  `EventIdentifier`, beside this release during a rolling deploy or alone after a rollback (ADR 0062); Learning would
+  count such an `AttemptsExhaustedV1` as a second lock (ADR 0025). The release after this one stops writing them, and
+  the one after that drops `announced_events`: each step stays compatible with the release before it.
+- **The runner drops all five indexes** and builds none. Each module's aggregate store lists the types in
+  `RetiredSweptEventTypes`: `content_completed` and `session_started` in Learning; `attempt_submitted`,
+  `examination_passed` and `examination_exhausted` in Assessment. The drop is #709's, under the same
+  `Migrations:IndexLockTimeout`, and an index a failed build left invalid goes the same way. The earlier release needs
+  the indexes for speed only, and its MigrationRunner builds them again after a rollback.
+- **A release with #676 must have run in an environment first**, one at or after `a85ccb4`, until its sweeps have passed:
+  deployed straight over an earlier revision, this release never announces what that revision stored and did not
+  announce. The same holds after a rollback past #676: deploy a release that has both #676 and the sweeps before this one.
+  The README's "Deploy the release that removes the sweeps" has the steps.

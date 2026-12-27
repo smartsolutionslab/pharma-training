@@ -46,12 +46,6 @@ public sealed partial class AspireFixture : IAsyncLifetime
     /// <summary>How many invitation mails one user may send a UTC day in this run (#265), raised from the default 100.</summary>
     public const int InvitationMailsPerSenderPerDay = 1000;
 
-    /// <summary>How often Learning's and Assessment's announcement sweeps run in this run (#277), lowered from the default minute.</summary>
-    public static readonly TimeSpan AnnouncementSweepInterval = TimeSpan.FromSeconds(1);
-
-    /// <summary>How long the sweeps leave a stored event to its handler in this run (#277), lowered from the default two minutes.</summary>
-    public static readonly TimeSpan AnnouncementGracePeriod = TimeSpan.FromSeconds(5);
-
     /// <summary>How often Compliance's, Learning's and Certification's sweeps of erased persons' messages run in this run (#439), lowered from the default minute.</summary>
     public static readonly TimeSpan ErasedPersonMessageSweepInterval = TimeSpan.FromSeconds(1);
 
@@ -231,23 +225,6 @@ public sealed partial class AspireFixture : IAsyncLifetime
         organisation.WithEnvironment(
             "Organisation__InvitationLimits__MailsPerSenderPerDay",
             InvitationMailsPerSenderPerDay.ToString(CultureInfo.InvariantCulture));
-
-        // The announcement sweeps (#277) announce a stored ContentCompleted or ExaminationPassed whose announcement never
-        // left once it is older than the grace period, every interval. The defaults (a minute, two minutes) would keep
-        // LearningAnnouncementSweepTests and AssessmentAnnouncementSweepTests waiting for minutes, so the run sweeps every
-        // AnnouncementSweepInterval after AnnouncementGracePeriod. Five seconds is still far above the milliseconds a
-        // report or submit takes between its append and its outbox commit, even under CI load, so no other test's
-        // announcement is ever taken for a lost one.
-        foreach (var (service, module) in new[] { ("learning", "Learning"), ("assessment", "Assessment") })
-        {
-            var sweeping = builder.CreateResourceBuilder(builder.Resources.OfType<DotnetProjectResource>().Single(resource => resource.Name == service));
-            sweeping.WithEnvironment(
-                $"{module}__AnnouncementSweep__Interval",
-                AnnouncementSweepInterval.ToString("c", CultureInfo.InvariantCulture));
-            sweeping.WithEnvironment(
-                $"{module}__AnnouncementSweep__GracePeriod",
-                AnnouncementGracePeriod.ToString("c", CultureInfo.InvariantCulture));
-        }
 
         // The sweeps of erased persons' messages (#439) remove the dead letters and handled envelopes of a tombstoned
         // person's membership messages every interval. The default minute would keep ErasedPersonMessageSweepTests

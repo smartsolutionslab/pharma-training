@@ -13,7 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 /// and leaving logs that and never throws over the run's own failure.
 /// The second asks for the lock once a second with <c>pg_try_advisory_lock</c> rather than waiting in
 /// <c>pg_advisory_lock</c> (#337): a statement waiting for the lock holds a snapshot, and a concurrent index build of the
-/// first run (<c>SweptEventIndex</c>) waits for every older snapshot of the database, so the two runs would wait for each
+/// first run would wait for every older snapshot of the database, so the two runs would wait for each
 /// other for good. Between its tries the second's session holds nothing.
 /// </summary>
 public sealed partial class MigrationGate : IAsyncDisposable

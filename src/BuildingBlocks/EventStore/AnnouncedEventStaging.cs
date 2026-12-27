@@ -2,9 +2,8 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventStore;
 
 /// <summary>
 /// Puts the marker of an announced event (#277, docs/adr/0016) into the transaction that commits the announcement: the
-/// module's unit of work commits what is staged together with the integration events. So a marker exists exactly when the
-/// announcement was committed, and of two writers that announce one event the marker's primary key rolls one back with
-/// its announcement.
+/// module's unit of work commits what is staged together with the integration events. Only the sweeps of a release before
+/// #732 read it, beside this one or after a rollback, and announce nothing that has one.
 /// </summary>
 public static class AnnouncedEventStaging
 {

@@ -61,7 +61,7 @@ public class ErasedPersonMessageSweepSettingsTests
         var configuration = Settings(
             ("Compliance:ErasedPersonMessageSweep:Interval", "00:00:05"),
             ("Certification:ErasedPersonMessageSweep:Interval", "soon"),
-            ("Learning:AnnouncementSweep:Interval", "00:00:09"));
+            ("Learning:ErasedCertificatePurge:Interval", "00:00:09"));
 
         ErasedPersonMessageSweepSettings.From(configuration, "Learning").Interval.ShouldBe(TimeSpan.FromMinutes(1));
         ErasedPersonMessageSweepSettings.From(configuration, "Compliance").Interval.ShouldBe(TimeSpan.FromSeconds(5));

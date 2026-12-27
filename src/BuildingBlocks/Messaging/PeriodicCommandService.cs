@@ -1,18 +1,14 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Npgsql;
 
 namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 
 /// <summary>
 /// Sends <typeparamref name="TCommand"/>, a command without data, every interval, through the dispatcher of a scope of
-/// its own; the first pass runs one interval after start, never at start. It runs a module's announcement sweep (#277,
-/// docs/adr/0016) and Certification's purge of erased persons' certificates (#115, slice 5). A pass that throws never
-/// stops the host: one that ends on a unique violation of the marker's primary key (another writer, a replica's sweep or
-/// the late handler, committed the marker first) is logged at Information, anything else at Error, a unique violation of
-/// another constraint, a refusal and an answer nobody set included, and the next interval runs again. Stopping the host
-/// ends the loop quietly.
+/// its own; the first pass runs one interval after start, never at start. It runs Certification's purge of erased persons'
+/// certificates (#115, slice 5). A pass that throws never stops the host: it is logged at Error, as are a refusal and an
+/// answer nobody set, and the next interval runs again. Stopping the host ends the loop quietly.
 /// </summary>
 [ResolvesAtRunTime("each pass sends its command in a scope of its own")]
 public sealed partial class PeriodicCommandService<TCommand> : BackgroundService
@@ -55,14 +51,6 @@ public sealed partial class PeriodicCommandService<TCommand> : BackgroundService
         }
     }
 
-    private static bool IsUniqueViolation(Exception exception) => exception switch
-    {
-        PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: AnnouncedEventMarker.PrimaryKey } => true,
-        AggregateException aggregate => aggregate.InnerExceptions.Any(IsUniqueViolation),
-        { InnerException: { } inner } => IsUniqueViolation(inner),
-        _ => false,
-    };
-
     private static bool IsStopping(
         Exception exception,
         CancellationToken stoppingToken) =>
@@ -88,20 +76,11 @@ public sealed partial class PeriodicCommandService<TCommand> : BackgroundService
                 LogRefused(logger, command, refusal.Code);
             }
         }
-        catch (Exception exception) when (IsUniqueViolation(exception))
-        {
-            LogLostRace(logger, command);
-        }
         catch (Exception exception) when (!IsStopping(exception, stoppingToken))
         {
             LogFailed(logger, command, exception);
         }
     }
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "A pass of {Command} ended on a unique violation: another writer announced the event first. The next pass finds its marker.")]
-    private static partial void LogLostRace(
-        ILogger logger,
-        string command);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "A pass of {Command} failed; the next interval runs it again.")]
     private static partial void LogFailed(

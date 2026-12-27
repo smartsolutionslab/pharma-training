@@ -4,13 +4,12 @@ using Microsoft.Extensions.Configuration;
 namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventStore;
 
 /// <summary>
-/// How long each lock the MigrationRunner's build and drop of a <see cref="SweptEventIndex"/> wait for may keep them waiting
-/// (#351): the transactions that write to <c>mt_events</c>, and every transaction holding a snapshot older than the build's,
-/// a session idle in one, a <c>pg_dump</c> or a long report included. Unbounded, such a session would hold the runner, and
-/// with it the new revision, for good, without a word; bounded, the run fails on the lock timeout and the next run builds
-/// again. The build itself has no time limit. It is the runner's setting <c>Migrations:IndexLockTimeout</c> (#359), read
-/// once as the run starts: a blank or absent value takes 30 s; a value that does not parse in the invariant <c>c</c>
-/// format (<c>[d.]hh:mm:ss[.fff]</c>) or lies outside one second to one hour fails the run, naming the key and the value.
+/// How long each lock the MigrationRunner's drop of a <see cref="SweptEventIndex"/> waits for may keep it waiting (#351):
+/// the transactions that used <c>mt_events</c>, a session idle in one included. Unbounded, such a session would hold the
+/// runner, and with it the new revision, for good, without a word; bounded, the run fails on the lock timeout and the next
+/// run drops the index. It is the runner's setting <c>Migrations:IndexLockTimeout</c> (#359), read once as the run starts:
+/// a blank or absent value takes 30 s; a value that does not parse in the invariant <c>c</c> format
+/// (<c>[d.]hh:mm:ss[.fff]</c>) or lies outside one second to one hour fails the run, naming the key and the value.
 /// </summary>
 public sealed record IndexLockTimeout
 {

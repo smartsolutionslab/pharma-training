@@ -8,4 +8,7 @@ public sealed class LearningAggregateStore(ILearningEventStore store)
 {
     /// <summary>The module's event store lives in this schema, the one its DbContext uses.</summary>
     public const string Schema = "learning";
+
+    /// <summary>The stored event types a sweep once read and none does any more; the MigrationRunner drops their index (docs/adr/0016).</summary>
+    public static readonly IReadOnlyList<string> RetiredSweptEventTypes = ["content_completed", "session_started"];
 }

@@ -125,9 +125,9 @@ public static partial class EventStoreRegistration
     extension(IServiceProvider services)
     {
         /// <summary>
-        /// Creates or updates the tables of one module's event store, in its service's own database: streams, events, the
-        /// projections' read models and the partial indexes its announcement sweep reads through (#277), and drops those of
-        /// the types no sweep reads any more (#709); <paramref name="lockTimeout"/> bounds the lock waits of both (#359). Nothing when the module has no event store.
+        /// Creates or updates the tables of one module's event store, in its service's own database: streams, events and
+        /// the projections' read models, and drops the indexes of the announcement sweeps earlier releases ran (#709, #732);
+        /// <paramref name="lockTimeout"/> bounds the drop's lock waits (#359). Nothing when the module has no event store.
         /// </summary>
         public async Task ApplyEventStoreSchemasAsync(
             Assembly infrastructure,
@@ -146,14 +146,11 @@ public static partial class EventStoreRegistration
                 AutoCreate.CreateOrUpdate));
             await store.Storage.ApplyAllConfiguredChangesToDatabaseAsync();
 
-            // After Marten's changes, which make mt_events on a fresh database: Marten writes objects of its own after a
-            // module's, so an index of the module's on its event table cannot be one of them.
-            if (module.SweptEventIndexes.Count == 0 && module.RetiredSweptEventIndexes.Count == 0) return;
+            if (module.RetiredSweptEventIndexes.Count == 0) return;
 
-            // Concurrently (#337), so on a large event table the appends of replicas still running are not held up for the
-            // build: outside a transaction, and without a command timeout, since the build takes as long as the table needs.
-            // Its lock waits are bounded, though (#351), by the runner's setting (#359): a session left idle in a transaction
-            // would otherwise hold it for good.
+            // Concurrently (#709), so the reads and appends of replicas still running are not held up: outside a transaction,
+            // and without a command timeout. Its lock waits are bounded, though (#351), by the runner's setting (#359): a
+            // session left idle in a transaction would otherwise hold it for good.
             var logger = services.GetService<ILoggerFactory>()?.CreateLogger(typeof(SweptEventIndex).FullName ?? nameof(SweptEventIndex)) ?? NullLogger.Instance;
             await using var connection = store.Storage.Database.CreateConnection();
             await connection.OpenAsync();
@@ -162,33 +159,6 @@ public static partial class EventStoreRegistration
                 await boundLockWaits.ExecuteNonQueryAsync();
             }
 
-            foreach (var index in module.SweptEventIndexes)
-            {
-                // Nothing to drop or build, so nothing to wait for or to say: the line is there for a run that may wait.
-                await using (var isValid = new NpgsqlCommand(index.IsValidQuery, connection))
-                {
-                    if (await isValid.ExecuteScalarAsync() is true) continue;
-                }
-
-                LogBuilding(logger, index.Name, index.Schema, lockTimeout.Value);
-                await using (var isInvalid = new NpgsqlCommand(index.IsInvalidQuery, connection))
-                {
-                    if (await isInvalid.ExecuteScalarAsync() is true)
-                    {
-                        // A concurrent build that failed left it behind; "if not exists" would keep it, unused, for good.
-                        await using var drop = new NpgsqlCommand(
-                            index.DropStatement,
-                            connection)
-                        { CommandTimeout = 0 };
-                        await drop.ExecuteNonQueryAsync();
-                    }
-                }
-
-                await using var create = new NpgsqlCommand(index.CreateStatement, connection) { CommandTimeout = 0 };
-                await create.ExecuteNonQueryAsync();
-            }
-
-            // After the builds, so a drop that times out leaves no sweep without its index.
             foreach (var index in module.RetiredSweptEventIndexes)
             {
                 if (!await AnswersYesAsync(connection, index.IsValidQuery)
@@ -216,15 +186,6 @@ public static partial class EventStoreRegistration
         Level = LogLevel.Information,
         Message = "Dropping the index {Index} on {Schema}.mt_events concurrently, which no sweep reads any more: it waits for the transactions that used the table, a session idle in a transaction included, at most {LockTimeout} each, and the run fails on a lock timeout.")]
     private static partial void LogDropping(
-        ILogger logger,
-        string index,
-        string schema,
-        TimeSpan lockTimeout);
-
-    [LoggerMessage(
-        Level = LogLevel.Information,
-        Message = "Building the index {Index} on {Schema}.mt_events concurrently: it waits for the transactions writing to the table and for every older snapshot, a session idle in a transaction included, at most {LockTimeout} each, and the run fails on a lock timeout.")]
-    private static partial void LogBuilding(
         ILogger logger,
         string index,
         string schema,

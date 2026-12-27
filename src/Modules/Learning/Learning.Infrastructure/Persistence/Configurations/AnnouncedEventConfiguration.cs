@@ -6,8 +6,8 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// One row per stored event Learning announced (#277); its primary key lets one of the report, the sweep and every
-/// replica's sweep commit the announcement of an event, and rolls the others back with their envelope.
+/// One row per stored event Learning announced (#277), for the sweeps of a release before #732, which announce every event
+/// without one; its primary key lets one of the report and such a sweep commit the announcement of an event.
 /// </summary>
 public sealed class AnnouncedEventConfiguration : IEntityTypeConfiguration<AnnouncedEvent>
 {

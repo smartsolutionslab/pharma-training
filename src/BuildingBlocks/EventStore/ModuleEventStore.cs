@@ -10,9 +10,9 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventStore;
 
 /// <summary>
 /// One module's Marten store, found from its Infrastructure assembly: its own schema of the project's database (the one
-/// its DbContext uses), its domain events, the projections of its Infrastructure project, run inline, and a partial index
-/// on the stored time of each event type an adapter declares as <c>SweptEventType</c> (#277). The host and
-/// the MigrationRunner configure the store the same way; only the runner changes the schema.
+/// its DbContext uses), its domain events, the projections of its Infrastructure project, run inline, and the indexes of
+/// the announcement sweeps earlier releases ran (#732), which the runner drops. The host and the MigrationRunner configure
+/// the store the same way; only the runner changes the schema.
 /// </summary>
 public sealed class ModuleEventStore
 {
@@ -21,11 +21,7 @@ public sealed class ModuleEventStore
     // <Module>AggregateStore.Schema, rendered from the module's name as its DbContext's schema is.
     private const string SchemaConstant = "Schema";
 
-    // Marten's stored name of the events an adapter sweeps for (#277), declared by the finder of the module's
-    // announcement sweep: each gets a partial index on its stored time (SweptEventIndex).
-    private const string SweptEventTypeConstant = "SweptEventType";
-
-    // The stored names of the types no adapter sweeps for any more (#709), declared by <Module>AggregateStore.
+    // The stored names of the types a sweep of an earlier release read (#709, #732), declared by <Module>AggregateStore.
     private const string RetiredSweptEventTypesField = "RetiredSweptEventTypes";
 
     private readonly string schema;
@@ -38,7 +34,6 @@ public sealed class ModuleEventStore
         IReadOnlyList<Type> adapters,
         IReadOnlyList<Type> domainEvents,
         IReadOnlyList<Type> projections,
-        IReadOnlyList<string> sweptEventTypes,
         IReadOnlyList<string> retiredSweptEventTypes)
     {
         this.schema = schema;
@@ -46,7 +41,6 @@ public sealed class ModuleEventStore
         Adapters = adapters;
         this.domainEvents = domainEvents;
         this.projections = projections;
-        SweptEventIndexes = [.. sweptEventTypes.Select(sweptEventType => new SweptEventIndex(schema, sweptEventType))];
         RetiredSweptEventIndexes = [.. retiredSweptEventTypes.Select(retired => new SweptEventIndex(schema, retired))];
     }
 
@@ -59,10 +53,7 @@ public sealed class ModuleEventStore
     /// </summary>
     public IReadOnlyList<Type> Adapters { get; }
 
-    /// <summary>The partial index on the stored time of each event type an adapter sweeps for (#277).</summary>
-    public IReadOnlyList<SweptEventIndex> SweptEventIndexes { get; }
-
-    /// <summary>The index of each event type a sweep once read and none does any more (#709), which the runner drops.</summary>
+    /// <summary>The index of each event type a sweep once read and none does any more (#709, #732), which the runner drops.</summary>
     public IReadOnlyList<SweptEventIndex> RetiredSweptEventIndexes { get; }
 
     /// <summary>The module's event store, or null when its Infrastructure project has no adapter over one.</summary>
@@ -105,14 +96,6 @@ public sealed class ModuleEventStore
             .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(IProjectionSource<IDocumentOperations, IQuerySession>).IsAssignableFrom(type))
             .ToList();
 
-        var sweptEventTypes = adapters
-            .Select(adapter => adapter.GetField(
-                SweptEventTypeConstant,
-                BindingFlags.Public | BindingFlags.Static)?.GetRawConstantValue())
-            .OfType<string>()
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-
         var retiredSweptEventTypes = adapters
             .Select(adapter => adapter.GetField(
                 RetiredSweptEventTypesField,
@@ -127,7 +110,6 @@ public sealed class ModuleEventStore
             adapters,
             domainEvents,
             projections,
-            sweptEventTypes,
             retiredSweptEventTypes);
     }
 
@@ -160,10 +142,10 @@ public sealed class ModuleEventStore
         });
         options.AutoCreateSchemaObjects = schemaChanges;
         options.Events.AddEventTypes(domainEvents);
-        foreach (var index in SweptEventIndexes.Concat(RetiredSweptEventIndexes))
+        foreach (var index in RetiredSweptEventIndexes)
         {
-            // Not Marten's own: the runner makes it after the event tables, and drops a retired one. Marten's migrations
-            // must do neither: their plain drop holds up every read and append of the event table while it waits (#709).
+            // Not Marten's own: an earlier release's runner made it, and this one's drops it. Marten's migrations must not:
+            // their plain drop holds up every read and append of the event table while it waits (#709).
             options.Events.IgnoreIndex(index.Name);
         }
 

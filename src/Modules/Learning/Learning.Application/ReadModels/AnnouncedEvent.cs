@@ -1,9 +1,10 @@
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadModels;
 
 /// <summary>
-/// A stored event Learning announced (#277, docs/adr/0016): the marker is written in the same outbox commit as the
-/// announcement, so it exists exactly when the announcement left. The sweep announces every stored ContentCompleted
-/// without one. Keyed by the stream and Marten's version of the event in it, counted from 1.
+/// A stored event Learning announced (#277, docs/adr/0016): the marker is written in the same commit as the event and its
+/// announcement. No sweep of this release reads it (#732). A replica of a release before it, beside this one during a
+/// rolling deploy or alone after a rollback, announces every stored ContentCompleted and SessionStarted without one a
+/// second time. Keyed by the stream and Marten's version of the event in it, counted from 1.
 /// </summary>
 public sealed class AnnouncedEvent
 {

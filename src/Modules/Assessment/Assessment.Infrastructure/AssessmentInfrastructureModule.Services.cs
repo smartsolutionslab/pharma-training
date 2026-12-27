@@ -1,6 +1,4 @@
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application;
-using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Commands.ReannounceExhaustions;
-using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Commands.ReannounceTestPasses;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -16,9 +14,5 @@ public static partial class AssessmentInfrastructureModule
             .AddDatabaseErrorDetailGuard(configuration)
             .AddModuleBlobStorage(configuration)
             // Over the event store's staged events, not the DbContext, so no convention finds it.
-            .AddScoped<IAnnouncedEvents, AnnouncedEvents>()
-            // Announces a stored test pass or lock whose announcement never left (#277, #307, docs/adr/0016),
-            // each sweep on its own interval, all under Assessment:AnnouncementSweep.
-            .AddAnnouncementSweep<ReannounceTestPasses>(configuration, "Assessment")
-            .AddAnnouncementSweep<ReannounceExhaustions>(configuration, "Assessment");
+            .AddScoped<IAnnouncedEvents, AnnouncedEvents>();
 }
