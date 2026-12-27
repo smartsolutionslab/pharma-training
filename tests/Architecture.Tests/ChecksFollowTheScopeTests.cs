@@ -13,20 +13,24 @@ public class ChecksFollowTheScopeTests
 
     private const string Since = "github.event_name == 'pull_request' && 'HEAD^1' || ''";
 
+    private const string Selection = "needs.changes.outputs.test-selection";
+
     /// <summary>
     /// The reports hold every assembly the architecture tests load, so one whose tests did not run shows no covered
     /// line: here Organisation's Domain and the Kernel. Only a module in scope counts, and everything in a full run or
     /// when no module is in scope.
     /// </summary>
     [Theory]
-    [InlineData("partial", """["Learning"]""", null)]
-    [InlineData("partial", """["Learning","Catalog"]""", "Catalog.Domain: 50.0 %")]
-    [InlineData("partial", """["Learning","Organisation"]""", "Organisation.Domain: 0.0 %")]
-    [InlineData("partial", "[]", "Kernel: 0.0 %")]
-    [InlineData("full", """["Catalog","Learning","Organisation"]""", "Kernel: 0.0 %")]
+    [InlineData("partial", """["Learning"]""", """["--modules","Learning"]""", null)]
+    [InlineData("partial", """["Learning","Catalog"]""", """["--modules","Learning,Catalog"]""", "Catalog.Domain: 50.0 %")]
+    [InlineData("partial", """["Learning","Organisation"]""", """["--modules","Learning,Organisation"]""", "Organisation.Domain: 0.0 %")]
+    [InlineData("partial", "[]", "[]", "Kernel: 0.0 %")]
+    [InlineData("partial", "[]", "", "Kernel: 0.0 %")]
+    [InlineData("full", """["Catalog","Learning","Organisation"]""", "[]", "Kernel: 0.0 %")]
     public async Task The_coverage_gate_checks_the_modules_in_scope_and_everything_in_a_full_run(
         string scope,
         string modules,
+        string selection,
         string? tooLittle)
     {
         Dictionary<string, string> files = new(StringComparer.Ordinal)
@@ -39,7 +43,7 @@ public class ChecksFollowTheScopeTests
             ["coverage/Kernel.Tests.cobertura.xml"] = Report("SmartSolutionsLab.PharmaTraining.Kernel", covered: 0),
         };
 
-        var (exitCode, output) = await StepAsync("backend", "Coverage gate", Scope(scope, modules), files);
+        var (exitCode, output) = await StepAsync("backend", "Coverage gate", Scope(scope, modules, selection), files);
 
         (exitCode == 0).ShouldBe(tooLittle is null, output);
         output.ShouldContain("Learning.Domain: 100.0 %", Case.Sensitive, output);
@@ -52,6 +56,131 @@ public class ChecksFollowTheScopeTests
         if (tooLittle is null)
         {
             output.ShouldNotContain("Organisation", Case.Sensitive, output);
+        }
+    }
+
+    /// <summary>
+    /// Without a module in scope, unit ran the projects of the changed or reading tests alone, and the architecture
+    /// tests' report shows every module with hardly a line covered: there is nothing to check, and the step says so.
+    /// </summary>
+    [Fact]
+    public async Task The_coverage_gate_has_nothing_to_check_when_only_test_sources_were_selected()
+    {
+        Dictionary<string, string> files = new(StringComparer.Ordinal)
+        {
+            [".github/scripts/coverage-gate.proj"] = Read(".github/scripts/coverage-gate.proj"),
+            ["tests/coverage.props"] = Read("tests/coverage.props"),
+            ["coverage/Architecture.Tests.cobertura.xml"] = Report($"{Modules}.Organisation.Domain", covered: 0),
+        };
+        var scope = Scope("partial", "[]", """["--source","tests/Integration.Tests/HostTests.cs"]""");
+
+        var (exitCode, output) = await StepAsync("backend", "Coverage gate", scope, files);
+
+        exitCode.ShouldBe(0, output);
+        output.ShouldContain("No module is in scope", Case.Sensitive, output);
+    }
+
+    /// <summary>
+    /// The arguments test.sh gets: the modules in scope, the changed integration test classes and the tests under
+    /// <c>tests/</c> that read a changed file. None means everything, as on a full run.
+    /// </summary>
+    [Theory]
+    [InlineData("full", """["Catalog","Learning"]""", "[]", "[]", "[]")]
+    [InlineData("partial", """["Catalog","Learning"]""", "[]", "[]", """["--modules","Catalog,Learning"]""")]
+    [InlineData(
+        "partial",
+        """["Learning"]""",
+        """["HostTests"]""",
+        """["tests/Contracts.Tests/A.cs","web/app/src/b.test.ts"]""",
+        """["--modules","Learning","--source","tests/Integration.Tests/HostTests.cs","--source","tests/Contracts.Tests/A.cs"]""")]
+    [InlineData(
+        "partial",
+        "[]",
+        """["HostTests"]""",
+        "[]",
+        """["--source","tests/Integration.Tests/HostTests.cs"]""")]
+    [InlineData("partial", "[]", "[]", "[]", "[]")]
+    public async Task Changes_selects_the_modules_and_the_test_sources_the_change_reaches(
+        string scope,
+        string modules,
+        string classes,
+        string readers,
+        string expected)
+    {
+        Dictionary<string, string> values = new(StringComparer.Ordinal)
+        {
+            ["steps.affected.outputs.scope"] = scope,
+            ["steps.affected.outputs.modules"] = modules,
+            ["steps.affected.outputs.integration-classes"] = classes,
+            ["steps.affected.outputs.doc-tests"] = readers,
+        };
+
+        var (exitCode, output) = await StepAsync("changes", "The test projects the change needs", values, []);
+
+        exitCode.ShouldBe(0, output);
+        output.ShouldContain($"test-selection={expected}\n", Case.Sensitive, output);
+    }
+
+    [Theory]
+    [InlineData("[]", "--part unit")]
+    [InlineData("""["--modules","Catalog,Learning"]""", "--modules Catalog,Learning --part unit")]
+    public async Task Unit_runs_the_selected_test_projects_without_the_integration_tests(
+        string selection,
+        string expected)
+    {
+        Dictionary<string, string> values = new(StringComparer.Ordinal) { [Selection] = selection };
+        Dictionary<string, string> files = new(StringComparer.Ordinal)
+        {
+            [".github/scripts/test.sh"] = """echo "$*" """,
+        };
+
+        var (exitCode, output) = await StepAsync("unit", "Test", values, files);
+
+        exitCode.ShouldBe(0, output);
+        output.Trim().ShouldBe(expected);
+    }
+
+    /// <summary>
+    /// test.sh itself, on this repository, with a dotnet that only prints what it is asked: a module's own tests and
+    /// the architecture tests run, those of a module it does not reach do not, and Integration.Tests, which the
+    /// integration job runs, never does.
+    /// </summary>
+    [Theory]
+    [InlineData("--modules Learning", "Architecture.Tests Learning.Tests", "Editorial.Tests Kernel Integration.Tests")]
+    [InlineData("--source tests/Integration.Tests/HostTests.cs", "Architecture.Tests", "Learning.Tests Integration.Tests")]
+    [InlineData("", "Architecture.Tests Learning.Tests Editorial.Tests Guards.Tests Rag.Tests", "Integration.Tests")]
+    public async Task The_unit_part_runs_what_the_selection_reaches_and_never_the_integration_tests(
+        string arguments,
+        string runs,
+        string leavesOut)
+    {
+        var tools = Directory.CreateTempSubdirectory("tools-").FullName;
+        try
+        {
+            var script = $"""
+                printf '%s\n' '#!/usr/bin/env bash' 'echo "dotnet $*"' > "$TOOLS/dotnet"
+                chmod +x "$TOOLS/dotnet"
+                PATH="$TOOLS:$PATH" bash .github/scripts/test.sh {arguments} --part unit
+                """;
+            var (exitCode, output) = await WorkflowSteps.RunBashAsync(
+                Repository.Root,
+                script,
+                new(StringComparer.Ordinal) { ["TOOLS"] = tools });
+
+            exitCode.ShouldBe(0, output);
+            foreach (var project in runs.Split(' '))
+            {
+                output.ShouldContain($"/{project}.csproj -c Release", Case.Sensitive, output);
+            }
+
+            foreach (var project in leavesOut.Split(' '))
+            {
+                output.ShouldNotContain($"/{project}", Case.Sensitive, output);
+            }
+        }
+        finally
+        {
+            Directory.Delete(tools, recursive: true);
         }
     }
 
@@ -145,10 +274,12 @@ public class ChecksFollowTheScopeTests
 
     private static Dictionary<string, string> Scope(
         string scope,
-        string modules) => new(StringComparer.Ordinal)
+        string modules,
+        string selection = "[]") => new(StringComparer.Ordinal)
         {
             ["needs.changes.outputs.scope"] = scope,
             ["needs.changes.outputs.modules"] = modules,
+            [Selection] = selection,
         };
 
     private static string Read(string file) => File.ReadAllText(Path.Combine(Repository.Root, file));
@@ -189,10 +320,9 @@ public class ChecksFollowTheScopeTests
                 await File.WriteAllTextAsync(path, content);
             }
 
-            return await WorkflowSteps.RunBashAsync(
-                directory,
-                Workflows.Scalar(step, "run")!,
-                WorkflowSteps.Filled(step, values));
+            var environment = WorkflowSteps.Filled(step, values);
+            environment["GITHUB_OUTPUT"] = Path.Combine(directory, "output");
+            return await WorkflowSteps.RunBashAsync(directory, Workflows.Scalar(step, "run")!, environment);
         }
         finally
         {
