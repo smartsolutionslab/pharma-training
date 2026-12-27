@@ -25,6 +25,8 @@ release that carries both replaces this ADR but for what "Not byte-identical" li
   test of the shell on a module's page carries both.
 - **A module without a tagged test fails `frontend`** (`web/app/src/e2eModules.test.ts`). The step gives Playwright
   `--pass-with-no-tests`, so such a module's change would run no end-to-end test and be green.
+- **Playwright keeps 2 workers**, its own choice on a runner of 4 cores, so `playwright.config.ts` names no count. More
+  workers save less than a minute; see the measurement below.
 
 **Not byte-identical**, so the upgrade merges them:
 
@@ -39,6 +41,25 @@ release that carries both replaces this ADR but for what "Not byte-identical" li
   finds more readers of a document, and would start the backend for changes that need none here; #747 takes it.
 
 `WebChecksFollowTheScopeTests` holds the two jobs' conditions and runs their steps.
+
+### The worker count, measured
+
+One full run of #786's pull request ran the 100 tests in seven jobs beside each other, on 2026-12-27. For 2 workers, the
+last six green runs on `main` and #785's pull request are listed too; they logged no memory.
+
+| Workers | Playwright, minutes | Median | Least memory available | Highest load (4 cores) |
+|---|---|---|---|---|
+| 2, `main` and #785 | 5.9, 5.9, 6.1, 6.2, 6.4, 7.1, 9.0 | 6.2 | not logged | not logged |
+| 2 | 8.7 | | 5.0 GB | 13.7 |
+| 3 | 5.5, 5.7, 6.7 | 5.7 | 3.9 GB | 16.6 |
+| 4 | 5.6, 5.9, 6.5 | 5.9 | 3.7 GB | 20.9 |
+
+- Every job passed 100 of 100 tests (no retries are configured), and the kernel stopped nothing. Memory pressure
+  (`some avg10`) stayed under 2 %.
+- All eight runs with 2 workers have a median of 6.3 minutes, so 3 workers save 0.6 and 4 save 0.4, while the same 2
+  workers take from 5.9 to 9.0 depending on the run. Already with 2 the load is over three times the 4 cores.
+- That is not worth more load and less free memory beside the services (#543, #580). Measure again when the runner has
+  more cores or the application needs less of them.
 
 ## Consequences
 

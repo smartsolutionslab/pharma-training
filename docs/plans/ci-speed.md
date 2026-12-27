@@ -119,7 +119,7 @@ and a path that makes the run full makes it full.
 | `backend` | always | Fails unless `changes` succeeded and `unit` and `integration` succeeded or were not needed for the scope. |
 | `frontend` | `web` | It still fails first when `web-image` did not succeed, as today. |
 | `web-image` | `web` | |
-| `e2e` | `e2e` | Runs only the selected specs: those tagged with an affected module, and with a web change outside the modules, all of them. Workers go up from 2 to 3 or 4, whichever the measurement shows the runner holds next to the application. |
+| `e2e` | `e2e` | Runs only the selected specs: those tagged with an affected module, and with a web change outside the modules, all of them. Workers stay at 2: 3 and 4 save less than a minute next to the application (measured in #786, ADR 0068). |
 | `publish` | on a pull request, through the workflow's own `paths:` filter, when the published model can change; on `main`, always | What the published model is built from (checked in #783):<br>• `src/AppHost`, `src/Services`, `src/Edge`, `src/MigrationRunner`;<br>• `src/Contracts` and the modules' `*Consumer.cs` files, since each event is a topic and each consumer a subscription with role assignments (ADR 0053);<br>• the root `Directory.*`, `global.json`, `aspire.config.json`;<br>• `publish.yml`, `deploy.yml`, `.github/scripts/check-deploy-*`.<br>Every other module file stays out. Both environments run in one job, which builds the AppHost once. |
 
 - **A job that is not needed is skipped, and a skipped job reports success.** That is safe only because of two rules:
@@ -196,7 +196,7 @@ All are lane `infra`. P1 to P3 depend on no upstream issue and can start at once
 | P2 | Traits on every integration test class, the test that fails a class without one, selection and the shard count in `integration-shard.sh` and the `integration` matrix (section 4.3). The integration classes of every `doc-tests` entry are selected too. Built in #784, ADR 0066. | P1 |
 | P3 | `publish` only when the published model can change, both environments in one job. Done: #793. | |
 | P4 | Take F2 and F3 byte-identical (ADR ahead of the generator); `unit` runs only the affected test projects, side by side, with the gate per module and the format check per changed file. The test project of every `doc-tests` entry runs too; `Integration.Tests` never runs in `unit`. F3 and the gate are taken (ADR 0067); `test.sh` waits for F6, whose parts leave out `Integration.Tests` and keep the reports. | P1, F2, F3, F5, F6 |
-| P5 | Take F1's gating of `frontend` and `e2e`, and F4, byte-identical. Tag every end-to-end spec. Measure 3 and 4 Playwright workers, and keep the faster one that stays green on three full runs. | P1, F1, F4 |
+| P5 | Take F1's gating of `frontend` and `e2e`, and F4, byte-identical. Tag every end-to-end spec. Measure 3 and 4 Playwright workers, and keep the faster one that stays green on three full runs. Built in #786, ADR 0068: 3 and 4 workers save less than a minute, so Playwright keeps 2. | P1, F1, F4 |
 | P6 | After P1 to P5: the median run time and jobs per push over ten pull-request runs, against section 1, recorded in the ADR. Refresh `shard-weights.txt`. | P2 to P5 |
 
 ## 7. Risks
@@ -206,7 +206,7 @@ All are lane `infra`. P1 to P3 depend on no upstream issue and can start at once
 - **A class tagged too narrowly.** Its tests then do not run for a change that alters what it checks. The rule for
   doubt is `All`, and the full runs still execute every class.
 - **More Playwright workers next to the whole application.** CPU and memory are shared with the AppHost's services
-  (#543, #580). P5 measures before raising the count, and keeps the job's memory diagnostics.
+  (#543, #580). P5 measured before raising the count, and kept 2 (ADR 0068).
 - **Taking a template change ahead of the release.** The project's copy must stay byte-identical to the template's
   output. The upgrade that carries the release then has nothing to merge in those files.
 
