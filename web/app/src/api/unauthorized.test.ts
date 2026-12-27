@@ -137,30 +137,31 @@ test('requests the host refuses at once share one renewal', async () => {
   expect(host).toHaveBeenCalledTimes(4);
 });
 
-test('a 401 that arrives after another request renewed the token is asked again with that token, not renewed again', async () => {
+test('a late 401 to a token renewed meanwhile is asked again with the new token, without a renewal', async () => {
   sessionStorage.setItem(
     `oidc.user:${oidcConfig.authority}:${oidcConfig.client_id}`,
     JSON.stringify({ access_token: 'refused', token_type: 'Bearer', profile: { sub: 'developer' } }),
   );
-  let refuseLate = () => {};
-  const late = new Promise<void>((resolve) => (refuseLate = resolve));
+  let refuse = () => {};
+  const refused = new Promise<void>((resolve) => (refuse = resolve));
   host.mockImplementation(async (url, init) => {
     if (new Headers(init?.headers).get('Authorization') === 'Bearer renewed') {
       return Response.json({ name: 'developer' });
     }
     if (url === '/api/late') {
-      await late;
+      await refused;
     }
     return new Response('Expired', { status: 401 });
   });
   renewing();
 
-  const delayed = apiFetch('/late', { method: 'GET' });
+  const late = apiFetch('/late', { method: 'GET' });
   await apiFetch('/me', { method: 'GET' });
   identity.renew.mockResolvedValue(false);
-  refuseLate();
+  refuse();
 
-  await expect(delayed).resolves.toEqual({ name: 'developer' });
+  await expect(late).resolves.toEqual({ name: 'developer' });
   expect(identity.renew).toHaveBeenCalledTimes(1);
   expect(identity.signIn).not.toHaveBeenCalled();
+  expect(host).toHaveBeenCalledTimes(4);
 });

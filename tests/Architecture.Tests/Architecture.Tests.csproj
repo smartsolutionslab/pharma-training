@@ -18,6 +18,8 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="WolverineFx.RuntimeCompilation" />
+
     <ProjectReference Include="../../src/Services/*/Host/Host.csproj" />
 
     <ProjectReference Include="../../src/Edge/Edge.csproj" Aliases="Edge" />

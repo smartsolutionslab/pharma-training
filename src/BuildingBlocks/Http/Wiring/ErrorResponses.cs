@@ -7,16 +7,19 @@ namespace Microsoft.Extensions.DependencyInjection;
 
 public static partial class ErrorResponses
 {
+    /// <summary>The code, title and status of a 400 the caller's input earned before any use case saw it.</summary>
+    private static readonly InvalidArgument Refusal = new();
+
     extension(IServiceCollection services)
     {
         /// <summary>
         /// Problem details for every error the host answers: a failed guard (<see cref="GuardException"/>) is a 400
         /// with the code of <see cref="InvalidArgument"/>; a request the endpoint cannot read or bind
-        /// (<see cref="BadHttpRequestException"/>) answers its own status, a 400; any other exception, an
-        /// <see cref="ArgumentException"/> included, is a 500 that says nothing about itself.
+        /// (<see cref="BadHttpRequestException"/>) answers its own status, a 400 with the same code; any other exception,
+        /// an <see cref="ArgumentException"/> included, is a 500 that says nothing about itself.
         /// </summary>
         public IServiceCollection AddErrorResponses() =>
-            services.AddProblemDetails()
+            services.AddProblemDetails(options => options.CustomizeProblemDetails = NameBadRequest)
                 .Configure<ExceptionHandlerOptions>(options => options.StatusCodeSelector = StatusOf)
                 .AddExceptionHandler<GuardExceptionHandler>();
     }
@@ -28,6 +31,15 @@ public static partial class ErrorResponses
     private static int StatusOf(Exception exception) =>
         exception is BadHttpRequestException badRequest ? badRequest.StatusCode : StatusCodes.Status500InternalServerError;
 
+    /// <summary>A request the host could not read or bind has no error of its own to name it; an <c>ApiError</c> keeps its code.</summary>
+    private static void NameBadRequest(ProblemDetailsContext context)
+    {
+        if (context.ProblemDetails.Status == StatusCodes.Status400BadRequest)
+        {
+            context.ProblemDetails.Extensions.TryAdd("code", Refusal.Code);
+        }
+    }
+
     /// <summary>
     /// The backstop for preconditions. A <see cref="GuardException"/> that escapes an endpoint was thrown by
     /// <c>Ensure.That</c> in a guard or a value object's factory on the caller's input, so it answers 400 problem details.
@@ -38,17 +50,14 @@ public static partial class ErrorResponses
         IProblemDetailsService problemDetails,
         ILogger<GuardExceptionHandler> logger) : ProblemExceptionHandler(problemDetails)
     {
-        /// <summary>The code, title and status of every problem a failed guard answers.</summary>
-        private static readonly InvalidArgument Refusal = new();
-
         protected override bool Recognises(Exception exception) => exception is GuardException;
 
         protected override Problem Describe(Exception exception)
         {
             var guard = (GuardException)exception;
-            LogRejected(logger, guard.ParamName, guard.Message);
 
-            // The guard's own message may be German or name the rejected value; it is logged above, never sent (ADR 0027).
+            // The guard's own message may be German or quote what the caller sent: neither logged nor sent (ADR 0027).
+            LogRejected(logger, guard.ParamName);
             return new Problem(
                 (int)Refusal.Status,
                 Refusal.Code,
@@ -56,10 +65,9 @@ public static partial class ErrorResponses
                 Refusal.Message);
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "A guard rejected the request's {Parameter}: {Reason}")]
+        [LoggerMessage(Level = LogLevel.Information, Message = "A guard rejected the request's {Parameter}; answered 400")]
         private static partial void LogRejected(
             ILogger logger,
-            string? parameter,
-            string reason);
+            string? parameter);
     }
 }

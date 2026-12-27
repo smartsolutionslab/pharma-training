@@ -5,6 +5,8 @@ public sealed class EditorialReportOnlyRules : IModuleReportOnlyRules
 {
     public IReadOnlyList<(string Rule, string Release)> EnforcedFrom { get; } =
     [
+        ("EditorialModelsHoldNoPrimitives", "0.15.0"),
         ("EditorialOnlyMappingsBuildDtos", "0.13.0"),
+        ("EditorialQueriesHoldNoPrimitives", "0.15.0"),
     ];
 }

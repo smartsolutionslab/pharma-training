@@ -29,7 +29,7 @@ public abstract class MartenAggregateStore<TStore>(TStore store) : IAggregateSto
     }
 
     public async Task<TAggregate?> LoadAsync<TAggregate>(
-        IAggregateId id,
+        IAggregateIdentifier id,
         CancellationToken cancellationToken)
         where TAggregate : class, IEventSourced
     {

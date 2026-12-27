@@ -9,7 +9,7 @@ import { toTypedSchema } from '@/forms/toTypedSchema';
 import type { MessageKey } from '@/i18n';
 import { messageText } from '@/i18n/errorText';
 import type { DescribeArgument } from './describeArgument';
-import { useAgent, type Confirmation } from './useAgent';
+import { putBack, useAgent, type Confirmation } from './useAgent';
 
 /** What the panel shows of one message: the user's text, or the agent's text and tool calls; tool results go with their calls. */
 type Entry =
@@ -77,7 +77,9 @@ watch(running, (now, before) => {
 
 const submit = handleSubmit(async (values) => {
   resetForm();
-  await send(values.message);
+  if (!(await send(values.message))) {
+    message.value = putBack(values.message, message.value);
+  }
 });
 
 /**
@@ -231,7 +233,7 @@ const entries = computed(() => {
       :aria-labelledby="`${field}-confirm-${confirmation.toolCallId}`"
       data-confirmation
       tabindex="-1"
-      class="flex flex-col gap-3 rounded-md border bg-card outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 p-4 text-card-foreground shadow-elevation-1"
+      class="flex flex-col gap-3 rounded-md border bg-card outline-none focus-visible:ring-[3px] focus-visible:ring-ring p-4 text-card-foreground shadow-elevation-1"
     >
       <h2 :id="`${field}-confirm-${confirmation.toolCallId}`" class="text-body font-medium">
         {{ t('agents.confirmTitle', { tool: confirmation.name }) }}
@@ -282,7 +284,7 @@ const entries = computed(() => {
         rows="3"
         :aria-invalid="errors.message ? true : undefined"
         :aria-describedby="errors.message ? `${field}-error` : undefined"
-        class="flex field-sizing-content min-h-16 w-full rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-body shadow-elevation-1 motion-safe:transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:ring-destructive/40"
+        class="flex field-sizing-content min-h-16 w-full rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-body shadow-elevation-1 motion-safe:transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive dark:bg-input/30"
       />
       <p v-if="errors.message" :id="`${field}-error`" role="alert" class="text-body text-destructive">
         {{ t(errors.message) }}

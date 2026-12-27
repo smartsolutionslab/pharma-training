@@ -1,0 +1,14 @@
+namespace SmartSolutionsLab.PharmaTraining.DataClassification;
+
+/// <summary>
+/// The project's data classifications. There is one: personal data, which <c>AddServiceDefaults()</c> erases from every
+/// log entry in every environment.
+/// </summary>
+public static class DataTaxonomy
+{
+    /// <summary>Anything that names or reaches a person: a name, an e-mail address, a phone number, an address.</summary>
+    // The type's full name, since DataClassification alone is this project's namespace.
+    public static Microsoft.Extensions.Compliance.Classification.DataClassification PersonalData { get; } = new(
+        "SmartSolutionsLab.PharmaTraining",
+        nameof(PersonalData));
+}

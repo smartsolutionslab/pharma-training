@@ -111,11 +111,12 @@ test('a target that cannot take focus is passed over for the next one', async ()
   await waitFor(() => expect(screen.getByRole('heading', { name: 'People' })).toHaveFocus());
 });
 
-test('focuses nothing once the component has gone', async () => {
-  // An element that outlives the component, so only its being gone keeps the focus from moving.
-  const elsewhere = document.createElement('button');
-  document.body.append(elsewhere);
-  onTestFinished(() => elsewhere.remove());
+test('once its component has gone it leaves focus where it is', async () => {
+  // On the page that follows: only the component's being gone keeps focus from moving here.
+  const next = document.createElement('button');
+  next.id = 'next';
+  document.body.append(next);
+  onTestFinished(() => next.remove());
   let focusAfter: ReturnType<typeof useFocusAfter> = async () => {};
   const { unmount } = render(
     defineComponent({
@@ -126,9 +127,9 @@ test('focuses nothing once the component has gone', async () => {
     }),
   );
 
-  const focusing = focusAfter(elsewhere);
+  const focusing = focusAfter('next');
   unmount();
   await focusing;
 
-  expect(elsewhere).not.toHaveFocus();
+  expect(next).not.toHaveFocus();
 });

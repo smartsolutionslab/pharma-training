@@ -35,6 +35,27 @@ public class SubjectIdTests
         User(("name", "developer")).SubjectId().ShouldBeNull();
     }
 
+    [Theory]
+    [InlineData("preferred_username", "service-account-billing-sync")]
+    [InlineData("client_id", "billing-sync")]
+    public void An_applications_own_token_names_no_person(
+        string type,
+        string value)
+    {
+        var application = User(("sub", "0198c8a8-6a4e-7d0c-9c55-0c4f3a1e2b7d"), (type, value));
+
+        application.IsApplication().ShouldBeTrue();
+        application.SubjectId().ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_person_is_no_application()
+    {
+        var person = User(("sub", $"{Person}"), ("preferred_username", "developer"), ("azp", "shop-web"));
+
+        person.IsApplication().ShouldBeFalse();
+    }
+
     private static ClaimsPrincipal User(params (string Type, string Value)[] claims) =>
         new(new ClaimsIdentity(claims.Select(claim => new Claim(claim.Type, claim.Value)), "test"));
 }

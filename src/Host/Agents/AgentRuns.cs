@@ -67,7 +67,7 @@ public static partial class AgentRuns
         // confirm it, or the provider refuses the history.
         List<ChatMessage> sent = [.. context.Messages.Where(message => message.Role != ChatRole.System && message.Role.Value != "developer")];
         var messages = sent.WithInterruptedCallsAnswered(confirmed.Results);
-        if (AgentRunLimits.Refusal(messages) is { } refusal) return refusal.ToProblem();
+        if (AgentRunLimits.Refusal(input.Messages.Count, messages) is { } refusal) return refusal.ToProblem();
 
         var result = await dispatcher.QueryAsync(conversation.Start(messages, input.State), cancellationToken);
         return result switch

@@ -9,7 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Samples;
 /// readable (#507's review): the module is event-sourced, and a stored event is never removed (AGENTS.md). Nothing
 /// creates, lists or reads a sample any more: no endpoint, handler, store, projection or table is left (docs/adr/0055).
 /// </summary>
-public sealed class Sample : EventSourcedAggregate<SampleId>
+public sealed class Sample : EventSourcedAggregate<SampleIdentifier>
 {
     // Filled by the sample's first event, which loading replays before anything reads it.
     [AllowNull]
@@ -24,7 +24,7 @@ public sealed class Sample : EventSourcedAggregate<SampleId>
 
     /// <summary>A new sample: what happened is raised as <see cref="SampleCreated"/> and applied by <see cref="Apply"/>.</summary>
     public static Sample Create(
-        SampleId id,
+        SampleIdentifier id,
         SampleName name)
     {
         Ensure.That(id).IsNotNull();

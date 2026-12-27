@@ -7,7 +7,7 @@ public static class AgentRouteEndpoints
     extension(WebApplication app)
     {
         /// <summary>
-        /// <c>POST /agents/{name}</c> for a name no service lists, for signed-in users: 404, with the problem details and code
+        /// <c>POST /agents/{name}</c> for a name no service lists, for signed-in callers: 404, with the problem details and code
         /// the owning service answers an unknown agent with (<see cref="AgentNotFound"/>). Every name a service lists
         /// has a route of its own (AgentRoutes), which is more specific and wins.
         /// </summary>

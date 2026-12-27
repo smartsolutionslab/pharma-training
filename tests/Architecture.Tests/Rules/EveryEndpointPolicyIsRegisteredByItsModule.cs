@@ -23,6 +23,11 @@ public sealed class EveryEndpointPolicyIsRegisteredByItsModule : IArchitectureRu
 
     public string Description => "Every policy a module's endpoint names is registered by that module's IModulePolicies, and by no other module.";
 
+    public RuleScope Scope(ArchitectureModel model) =>
+        ServiceHostEntryPoints.Scope
+            .And(MappedHosts.EndpointsOf(model, ServiceHostEntryPoints.All))
+            .And(RuleScope.OfModules(model, "Api"));
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
@@ -51,10 +56,7 @@ public sealed class EveryEndpointPolicyIsRegisteredByItsModule : IArchitectureRu
         List<string> violations = [];
         foreach (var endpoint in services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>())
         {
-            if (endpoint.Metadata.GetMetadata<MethodInfo>()?.DeclaringType?.Assembly is not { } assembly || Module(assembly) is not { } owner)
-            {
-                continue;
-            }
+            if (MappedHosts.MappedBy(endpoint) is not { } assembly || Module(assembly) is not { } owner) continue;
 
             foreach (var policy in endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(data => data.Policy).OfType<string>())
             {

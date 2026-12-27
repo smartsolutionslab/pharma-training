@@ -5,6 +5,7 @@
     <Project Path="src/BuildingBlocks.EventSourcing/BuildingBlocks.EventSourcing.csproj" />
     <Project Path="src/BuildingBlocks/BuildingBlocks.csproj" />
     <Project Path="src/Contracts/Contracts.csproj" />
+    <Project Path="src/DataClassification/DataClassification.csproj" />
     <Project Path="src/DemoSeeder/DemoSeeder.csproj" />
     <Project Path="src/Edge/Edge.csproj" />
     <Project Path="src/Kernel/Kernel.csproj" />
@@ -86,12 +87,14 @@
   <Folder Name="/tests/">
     <Project Path="tests/AdvisoryLocks.Tests/AdvisoryLocks.Tests.csproj" />
     <Project Path="tests/Architecture.Tests/Architecture.Tests.csproj" />
+    <Project Path="tests/AgentRuns.Tests/AgentRuns.Tests.csproj" />
     <Project Path="tests/Agents.Tests/Agents.Tests.csproj" />
     <Project Path="tests/Contracts.Tests/Contracts.Tests.csproj" />
     <Project Path="tests/DemoSeeder.Tests/DemoSeeder.Tests.csproj" />
     <Project Path="tests/Edge.Tests/Edge.Tests.csproj" />
     <Project Path="tests/Evals.Tests/Evals.Tests.csproj" />
     <Project Path="tests/Evals/Evals.csproj" />
+    <Project Path="tests/Fakes/Fakes.csproj" />
     <Project Path="tests/Fakes.Tests/Fakes.Tests.csproj" />
     <Project Path="tests/Host.Tests/Host.Tests.csproj" />
     <Project Path="tests/Identity.Tests/Identity.Tests.csproj" />
@@ -114,6 +117,7 @@
     <Project Path="tests/Kernel/Guards.Tests/Guards.Tests.csproj" />
     <Project Path="tests/Kernel/Paging.Tests/Paging.Tests.csproj" />
     <Project Path="tests/Kernel/Results.Tests/Results.Tests.csproj" />
+    <Project Path="tests/Kernel/ValueObjects.Tests/ValueObjects.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Modules/">
     <Project Path="tests/Modules/Assessment.Tests/Assessment.Tests.csproj" />

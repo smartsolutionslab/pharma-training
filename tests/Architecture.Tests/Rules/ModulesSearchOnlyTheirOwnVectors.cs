@@ -29,6 +29,8 @@ public sealed class ModulesSearchOnlyTheirOwnVectors : IArchitectureRule
 
     public string Description => "A module uses ModuleVectorIndex<TContext> only with its own DbContext, never over a generic parameter, and passes no other module's DbContext to a generic type or method: no module searches another module's vectors.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

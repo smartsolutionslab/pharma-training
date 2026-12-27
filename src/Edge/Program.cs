@@ -4,7 +4,7 @@ builder.AddServiceDefaults();
 builder.Services.AddPathRedactedTelemetry();
 builder.Services.AddModuleRoutes(builder.Configuration);
 
-builder.Services.AddOpenApi(options => options.DescribeAsOpenApi31().DescribePaging());
+builder.Services.AddOpenApi(options => options.DescribeAsOpenApi31().DescribeValueObjects().DescribePaging());
 builder.Services.AddKeycloakAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddKeycloakRoles();
 builder.Services.AddErrorResponses();
@@ -13,6 +13,7 @@ builder.Services.AddAgentRoutes(builder.Configuration);
 var app = builder.Build();
 
 app.UseExceptionHandler();
+app.UseBadRequestResponses();
 // What every answer tells the browser: nosniff, a strict Referrer-Policy and, deployed, HTTPS alone.
 app.UseSecurityHeaders();
 // The web app calls the edge under /api; published, the edge serves the app's build, page loads before the modules' routes.

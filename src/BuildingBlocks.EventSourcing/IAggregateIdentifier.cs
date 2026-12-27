@@ -1,0 +1,7 @@
+namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
+
+/// <summary>An event-sourced aggregate's identity, a strongly typed record over the id of its event stream: <c>InvoiceIdentifier(Guid Value)</c>.</summary>
+public interface IAggregateIdentifier
+{
+    Guid Value { get; }
+}

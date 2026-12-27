@@ -27,6 +27,8 @@ public sealed class LostConcurrentWritesAnswer409 : IArchitectureRule
 
     public string Description => $"Every host answers a write PostgreSQL refused for a concurrent one (40001, 40P01, 55P03) with 409 {Code}.";
 
+    public RuleScope Scope(ArchitectureModel model) => ServiceHostEntryPoints.Scope;
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

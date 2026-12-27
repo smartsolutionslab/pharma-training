@@ -7,5 +7,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.Samples.Event
 /// readable (#507's review, docs/adr/0055): a stored event is never edited or removed.
 /// </summary>
 public sealed record SampleCreated(
-    SampleId Id,
+    SampleIdentifier Id,
     SampleName Name) : IDomainEvent;

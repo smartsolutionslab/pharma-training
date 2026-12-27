@@ -57,9 +57,8 @@ public static class Messaging
 
             services.AddWolverine(options =>
             {
-                // Compiled into each host, this class names the host's assembly, where its generated handler code is. Left to
-                // itself, Wolverine takes the one Marten settled on first in the process, BuildingBlocks, and an event-sourced
-                // service does not start outside development.
+                // The host's own assembly, which holds the code below. Unset, it is the first one that registered
+                // Wolverine or a library of its family: BuildingBlocks, with an event store on Marten.
                 options.ApplicationAssembly = typeof(Messaging).Assembly;
 
                 // In development the handler code is generated as the host starts. Anywhere else the host runs the code
@@ -158,6 +157,9 @@ public static class Messaging
                 }
                 // Made by a factory, so a consumer takes it from the container rather than Wolverine building it.
                 options.CodeGeneration.AlwaysUseServiceLocationFor<IPersonalMessagePurge>();
+
+                // Every consumer run writes the use case's entry and Activity; requests keep the dispatcher's.
+                options.LogConsumers();
                 options.ResolveDispatcherFromScope()
                     .ResolveModuleServicesFromScope(modules)
                     .UseConsumerTimeouts();
