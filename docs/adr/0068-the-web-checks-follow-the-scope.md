@@ -1,9 +1,10 @@
-# 0068: The web checks and the end-to-end tests follow the scope, ahead of the generator
+# 0068: The web checks and the end-to-end tests follow the scope
 
-**Status:** Accepted (#786). Ahead of the generator under D2 of
+**Status:** Accepted (#786); fabric 0.14.0 carries the parts taken ahead of it (#747), which are the generator's now. They
+were ahead of the generator under D2 of
 [ADR 0066](0066-a-pull-requests-ci-runs-what-its-change-affects.md): the gating of `frontend` and `e2e` is
-smartsolutionslab/software-fabric#980, `e2e.sh`'s arguments and the tags are smartsolutionslab/software-fabric#983. The
-release that carries both replaces this ADR but for what "Not byte-identical" lists (#747).
+smartsolutionslab/software-fabric#980, `e2e.sh`'s arguments and the tags are smartsolutionslab/software-fabric#983. What
+"The project's own" lists, the tags of the project's tests and the worker count stay decided here.
 
 ## Context
 
@@ -28,7 +29,7 @@ release that carries both replaces this ADR but for what "Not byte-identical" li
 - **Playwright keeps 2 workers**, its own choice on a runner of 4 cores, so `playwright.config.ts` names no count. More
   workers save less than a minute; see the measurement below.
 
-**Not byte-identical**, so the upgrade merges them:
+**The project's own**, which an upgrade merges:
 
 - **`frontend` is skipped only when `web` is `false`.** The generator's `if: needs.changes.outputs.web == 'true'` would
   skip it when `changes` failed, and cannot fail it when `web-image` did (#568). Here it needs both and has
@@ -36,9 +37,9 @@ release that carries both replaces this ADR but for what "Not byte-identical" li
   `frontend` runs and its first step fails.
 - **`e2e.sh`** takes the generator's two lines (its usage comment and `pnpm e2e "$@"`) and keeps the project's own
   argument that turns the demo seed off (ADR 0056).
-- **`affected.sh` stays the project's**, with one row changed: a changed spec sets `web` too (row 6), as the generator's
-  does, since `frontend` lints, formats and type-checks the specs and checks their tags. The generator's whole script
-  finds more readers of a document, and would start the backend for changes that need none here; #747 takes it.
+
+`affected.sh` is the generator's since #747 (ADR 0066). A changed spec sets `web` too (row 6), since `frontend` lints,
+formats and type-checks the specs and checks their tags.
 
 `WebChecksFollowTheScopeTests` holds the two jobs' conditions and runs their steps.
 
@@ -76,4 +77,3 @@ last six green runs on `main` and #785's pull request are listed too; they logge
 - **Tags for what a test checks alone, without its set-up:** fewer tests per change, but a module's change that breaks
   another module's set-up would show only on `main`.
 - **Tags on files instead of tests:** Playwright has none; a `describe` around each file indents it all the same.
-- **The generator's `affected.sh` now:** see above.

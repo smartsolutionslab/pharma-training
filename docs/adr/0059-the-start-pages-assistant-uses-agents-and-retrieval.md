@@ -5,7 +5,8 @@ to `agent-framework`, `backend.llm.extras` from `[evals]` to `[rag, evals]`, `ba
 `azure-openai`, and `frontend.agent-ui` (new) to `ag-ui`. The packs bring the module `assistant`, its service host, the
 agent wiring on the edge and in every host, the vector index and the agent panel. ADRs 0001 and 0006 apply to embeddings
 as they do to chat. Amended for #677 (owner, 2026-12-09): Editorial's course content index holds the text chapters of
-published versions alone, never a PDF's extracted text, and its search serves nothing else.
+published versions alone, never a PDF's extracted text, and its search serves nothing else. Amended for #747 (owner,
+2026-12, with fabric 0.14.0): what a run may hold, "Amended for #747" below.
 
 ## Context
 
@@ -187,6 +188,22 @@ published versions alone, never a PDF's extracted text, and its search serves no
     404 `agents.not-found`, from the service and from the edge's `POST /agents/{name}` alike. Both are `ApiError`
     records in `src/BuildingBlocks/Agents` (`AgentRunInvalid`, `AgentNotFound`), exported to `error-codes.json` with
     one message each (ADR 0027): no exception text and no agent name reaches the caller.
+  - **Amended for #747 (fabric 0.14.0).** The generator now writes these bounds itself, and the project takes its
+    version in these points:
+    - **A message with the role `reasoning` or `activity` is left out of the run**, no longer refused with 400
+      `agents.invalid-input`. The model never gets it, and nothing logs it. It still counts as a message that arrived.
+    - **A `cancelled` answer that names no call is refused with 400 `agents.unsupported-content`**, no longer with
+      `agents.invalid-confirmation`.
+    - **A run holds at most 200 contents** (`AgentRunLimits.MaxContents`, twice the messages) beside its 100 messages
+      and 32,000 characters: a content is one text, call, result or approval, an empty one included.
+    - **Messages count as they arrived**, before the conversion merges the calls of consecutive messages into one, and
+      again as the agent gets them; the larger number decides.
+    - **`MaxBodyBytes` is computed from the bounds** in code; it is still 131,072.
+  - **The body limit stays the project's for now (#747).** The generator limits the body in an endpoint filter instead
+    of `RequestSizeLimitAttribute`, and its tests expect the edge to send a run's body to a service that never answers
+    `Expect: 100-continue`. ADR 0021 decided the opposite: the edge waits without a timeout and answers `504`, the body
+    never sent. The owner's condition for taking the filter, that this test passes with it, is not met, so
+    `LimitAgentRunBody()` (`src/Host/Wiring/AgentRunBodies.cs`) keeps the attribute until the owner decides.
 - **The agent panel speaks AG-UI** at `POST /<module>/agents/{name}` on the module's service, forwarded by the edge.
   The web app's `src/agents/connectAgent.ts` is the one call to the host written by hand, since the generated client
   cannot read a server-sent event stream; lint refuses any other.
