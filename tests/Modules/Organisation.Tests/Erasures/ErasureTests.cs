@@ -21,8 +21,8 @@ public class ErasureTests
         erasure.Id.ShouldBe(id);
         erasure.RequestedBy.ShouldBe(Support);
         erasure.RequestedAt.ShouldBe(RequestedAt);
-        erasure.Confirmation.ShouldBe(ErasureConfirmation.Pending);
-        erasure.ConfirmationHandledAt.ShouldBeNull();
+        erasure.Confirmation().ShouldBe(ErasureConfirmation.Pending);
+        erasure.ConfirmationHandledAt().ShouldBeNull();
         erasure.Steps.ShouldBeEmpty();
     }
 
@@ -32,7 +32,7 @@ public class ErasureTests
     {
         var erasure = Erasure.Request(ErasureId.New(), Person, Support, RequestedAt);
 
-        erasure.Person.ShouldBe(Person);
+        erasure.Pending().Person.ShouldBe(Person);
     }
 
     /// <summary>
@@ -49,7 +49,7 @@ public class ErasureTests
 
         erasure.ConfirmationHandled(confirmation, RequestedAt.PlusDays(1));
 
-        erasure.Person.ShouldBe(Person);
+        erasure.Pending().Person.ShouldBe(Person);
     }
 
     /// <summary>#539: the account's step, <c>keycloak</c>, is the one that forgets the person.</summary>
@@ -61,7 +61,7 @@ public class ErasureTests
 
         erasure.CompleteStep(ErasureModule.Keycloak, RequestedAt.PlusDays(2));
 
-        erasure.Person.ShouldBeNull();
+        erasure.Person().ShouldBeNull();
     }
 
     /// <summary>#539: any other module's step leaves the person held.</summary>
@@ -78,7 +78,7 @@ public class ErasureTests
 
         erasure.CompleteStep(ErasureModule.From(module), RequestedAt.PlusDays(2));
 
-        erasure.Person.ShouldBe(Person);
+        erasure.Pending().Person.ShouldBe(Person);
     }
 
     [Fact]
@@ -89,8 +89,8 @@ public class ErasureTests
 
         erasure.ConfirmationHandled(ErasureConfirmation.NoAddress, RequestedAt.PlusDays(2));
 
-        erasure.Confirmation.ShouldBe(ErasureConfirmation.Mailed);
-        erasure.ConfirmationHandledAt.ShouldBe(RequestedAt.PlusDays(1));
+        erasure.Handled().Outcome.ShouldBe(ErasureConfirmation.Mailed);
+        erasure.Handled().HandledAt.ShouldBe(RequestedAt.PlusDays(1));
     }
 
     [Fact]
@@ -125,8 +125,8 @@ public class ErasureTests
         erasure.ConfirmationHandled(ErasureConfirmation.Mailed, RequestedAt.PlusDays(1));
         erasure.ConfirmationHandled(ErasureConfirmation.NoAddress, RequestedAt.PlusDays(2));
 
-        erasure.Confirmation.ShouldBe(ErasureConfirmation.Mailed);
-        erasure.ConfirmationHandledAt.ShouldBe(RequestedAt.PlusDays(1));
+        erasure.Handled().Outcome.ShouldBe(ErasureConfirmation.Mailed);
+        erasure.Handled().HandledAt.ShouldBe(RequestedAt.PlusDays(1));
     }
 
     [Theory]

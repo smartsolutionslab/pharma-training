@@ -52,14 +52,14 @@ public class AccountDeletionRequestedV1ConsumerTests
     public async Task Recording_the_keycloak_step_forgets_the_person()
     {
         var erasure = Forgotten();
-        erasure.Person.ShouldBe(person, "the erasure holds its person until the account's step completes");
+        erasure.Pending().Person.ShouldBe(person, "the erasure holds its person until the account's step completes");
         accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(AnAccount());
 
         await Consumer().HandleAsync(
             new AccountDeletionRequestedV1(erasure.Id.Value, person.Value),
             TestContext.Current.CancellationToken);
 
-        erasure.Person.ShouldBeNull();
+        erasure.Person().ShouldBeNull();
         store.Commits.ShouldBe(1);
     }
 
@@ -132,7 +132,7 @@ public class AccountDeletionRequestedV1ConsumerTests
         erasure.Steps.Select(step => step.Module).ShouldBe(
             [ErasureModule.Organisation],
             "the rest of the erasure stays as it was");
-        erasure.Person.ShouldBe(
+        erasure.Pending().Person.ShouldBe(
             person,
             "while the account's step is open the person may not accept or register (#539)");
         store.Commits.ShouldBe(0);

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Domain;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 
@@ -21,7 +23,7 @@ public sealed class Erasure : AggregateRoot<ErasureId>
         Timestamp requestedAt)
         : base(id)
     {
-        Person = person;
+        State = new PendingErasure(person);
         RequestedBy = requestedBy;
         RequestedAt = requestedAt;
     }
@@ -30,14 +32,47 @@ public sealed class Erasure : AggregateRoot<ErasureId>
 
     public Timestamp RequestedAt { get; }
 
-    public ErasureConfirmation Confirmation { get; private set; } = ErasureConfirmation.Pending;
+    /// <summary>
+    /// The person while the erasure is pending, read from its row and written back to it; none once the step
+    /// <c>keycloak</c> is completed.
+    /// </summary>
+    public ErasureState State
+    {
+        get => Person is { } person ? new PendingErasure(person) : new CompletedErasure();
 
-    public Timestamp? ConfirmationHandledAt { get; private set; }
+        private set => Person = value switch
+        {
+            PendingErasure pending => pending.Person,
+            CompletedErasure => null,
+        };
+    }
 
-    /// <summary>The person whose erasure this is, while it is pending; none once the step <c>keycloak</c> is completed.</summary>
-    public PersonId? Person { get; private set; }
+    /// <summary>
+    /// What became of the confirmation mail, read from its row and written back to it. A handled row without the instant
+    /// it was handled is one the Domain never writes, and reading its state throws.
+    /// </summary>
+    public ErasureConfirmationState ConfirmationState
+    {
+        get => Confirmation == ErasureConfirmation.Pending
+            ? new PendingConfirmation()
+            : new HandledConfirmation(Confirmation, Stored(ConfirmationHandledAt));
+
+        private set => (Confirmation, ConfirmationHandledAt) = value switch
+        {
+            PendingConfirmation => (ErasureConfirmation.Pending, (Timestamp?)null),
+            HandledConfirmation handled => (handled.Outcome, handled.HandledAt),
+        };
+    }
 
     public IReadOnlyList<ErasureStep> Steps => steps;
+
+    // The states' columns, which EF Core reads and writes by these names (ErasureConfiguration); everyone else reads
+    // State and ConfirmationState.
+    private ErasureConfirmation Confirmation { get; set; } = ErasureConfirmation.Pending;
+
+    private Timestamp? ConfirmationHandledAt { get; set; }
+
+    private PersonId? Person { get; set; }
 
     /// <summary>Logs the person's erasure, pending until the step <c>keycloak</c> completes; it holds the person until then.</summary>
     public static Erasure Request(
@@ -68,8 +103,7 @@ public sealed class Erasure : AggregateRoot<ErasureId>
 
         if (Confirmation != ErasureConfirmation.Pending) return;
 
-        Confirmation = confirmation;
-        ConfirmationHandledAt = now;
+        ConfirmationState = new HandledConfirmation(confirmation, now);
     }
 
     /// <summary>Whether the module's part is recorded as done.</summary>
@@ -95,7 +129,13 @@ public sealed class Erasure : AggregateRoot<ErasureId>
         steps.Add(ErasureStep.Completed(module, now));
         if (module == ErasureModule.Keycloak)
         {
-            Person = null;
+            State = new CompletedErasure();
         }
     }
+
+    private T Stored<T>(
+        T? value,
+        [CallerArgumentExpression(nameof(value))] string column = "")
+        where T : class =>
+        value ?? throw new UnreachableException($"Erasure {Id.Value} is {Confirmation} but holds no {column}.");
 }
