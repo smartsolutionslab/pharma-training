@@ -32,13 +32,25 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var complianceErasureCompletedV1 = (SmartSolutionsLab.PharmaTraining.Contracts.Compliance.ComplianceErasureCompletedV1)context.Envelope.Message;
 
-            SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ComplianceErasureCompletedV1Consumer");
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ComplianceErasureCompletedV1Consumer");
-            var complianceErasureCompletedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ComplianceErasureCompletedV1Consumer(erasureStore, organisationUnitOfWork, _timeProvider, _loggerOfComplianceErasureCompletedV1Consumer);
-            
-            // The actual message execution
-            await complianceErasureCompletedV1Consumer.HandleAsync(complianceErasureCompletedV1, cancellation).ConfigureAwait(false);
+            var consumerEntry = SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.ConsumerEntry.Start(context.Runtime, "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ComplianceErasureCompletedV1Consumer.HandleAsync(ComplianceErasureCompletedV1)", "ComplianceErasureCompletedV1Consumer", cancellation);
+            try
+            {
+                SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ComplianceErasureCompletedV1Consumer");
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ComplianceErasureCompletedV1Consumer");
+                var complianceErasureCompletedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ComplianceErasureCompletedV1Consumer(erasureStore, organisationUnitOfWork, _timeProvider, _loggerOfComplianceErasureCompletedV1Consumer);
+                
+                // The actual message execution
+                await complianceErasureCompletedV1Consumer.HandleAsync(complianceErasureCompletedV1, cancellation).ConfigureAwait(false);
+            }
+            catch (System.Exception consumerException) when (consumerEntry.Threw(consumerException))
+            {
+                throw;
+            }
+            finally
+            {
+                consumerEntry.Dispose();
+            }
         }
     }
 

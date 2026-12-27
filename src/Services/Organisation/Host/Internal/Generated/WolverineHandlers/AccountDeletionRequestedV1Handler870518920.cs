@@ -34,13 +34,25 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var accountDeletionRequestedV1 = (SmartSolutionsLab.PharmaTraining.Contracts.Organisation.AccountDeletionRequestedV1)context.Envelope.Message;
 
-            SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.AccountDeletionRequestedV1Consumer");
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.AccountDeletionRequestedV1Consumer");
-            var accountDeletionRequestedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.AccountDeletionRequestedV1Consumer(erasureStore, accounts, organisationUnitOfWork, _timeProvider, _loggerOfAccountDeletionRequestedV1Consumer);
-            
-            // The actual message execution
-            await accountDeletionRequestedV1Consumer.HandleAsync(accountDeletionRequestedV1, cancellation).ConfigureAwait(false);
+            var consumerEntry = SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.ConsumerEntry.Start(context.Runtime, "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.AccountDeletionRequestedV1Consumer.HandleAsync(AccountDeletionRequestedV1)", "AccountDeletionRequestedV1Consumer", cancellation);
+            try
+            {
+                SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.AccountDeletionRequestedV1Consumer");
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.AccountDeletionRequestedV1Consumer");
+                var accountDeletionRequestedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.AccountDeletionRequestedV1Consumer(erasureStore, accounts, organisationUnitOfWork, _timeProvider, _loggerOfAccountDeletionRequestedV1Consumer);
+                
+                // The actual message execution
+                await accountDeletionRequestedV1Consumer.HandleAsync(accountDeletionRequestedV1, cancellation).ConfigureAwait(false);
+            }
+            catch (System.Exception consumerException) when (consumerEntry.Threw(consumerException))
+            {
+                throw;
+            }
+            finally
+            {
+                consumerEntry.Dispose();
+            }
         }
     }
 

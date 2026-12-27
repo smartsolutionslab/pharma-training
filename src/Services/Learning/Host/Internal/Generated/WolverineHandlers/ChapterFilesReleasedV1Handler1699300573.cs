@@ -20,13 +20,25 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var chapterFilesReleasedV1 = (SmartSolutionsLab.PharmaTraining.Contracts.Editorial.ChapterFilesReleasedV1)context.Envelope.Message;
 
-            SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.ChapterFilesReleasedV1Consumer");
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.ChapterFilesReleasedV1Consumer");
-            var chapterFilesReleasedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.ChapterFilesReleasedV1Consumer(_blobCopies);
-            
-            // The actual message execution
-            await chapterFilesReleasedV1Consumer.HandleAsync(chapterFilesReleasedV1, cancellation).ConfigureAwait(false);
+            var consumerEntry = SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.ConsumerEntry.Start(context.Runtime, "SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.ChapterFilesReleasedV1Consumer.HandleAsync(ChapterFilesReleasedV1)", "ChapterFilesReleasedV1Consumer", cancellation);
+            try
+            {
+                SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.ChapterFilesReleasedV1Consumer");
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.ChapterFilesReleasedV1Consumer");
+                var chapterFilesReleasedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.ChapterFilesReleasedV1Consumer(_blobCopies);
+                
+                // The actual message execution
+                await chapterFilesReleasedV1Consumer.HandleAsync(chapterFilesReleasedV1, cancellation).ConfigureAwait(false);
+            }
+            catch (System.Exception consumerException) when (consumerEntry.Threw(consumerException))
+            {
+                throw;
+            }
+            finally
+            {
+                consumerEntry.Dispose();
+            }
         }
     }
 

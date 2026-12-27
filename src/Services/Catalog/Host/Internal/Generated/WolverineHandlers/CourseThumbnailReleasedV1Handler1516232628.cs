@@ -29,13 +29,25 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var courseThumbnailReleasedV1 = (SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseThumbnailReleasedV1)context.Envelope.Message;
 
-            SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Consumers.CourseThumbnailReleasedV1Consumer");
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Consumers.CourseThumbnailReleasedV1Consumer");
-            var courseThumbnailReleasedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Consumers.CourseThumbnailReleasedV1Consumer(courseVersionStore, catalogUnitOfWork, _blobCopies);
-            
-            // The actual message execution
-            await courseThumbnailReleasedV1Consumer.HandleAsync(courseThumbnailReleasedV1, cancellation).ConfigureAwait(false);
+            var consumerEntry = SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.ConsumerEntry.Start(context.Runtime, "SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Consumers.CourseThumbnailReleasedV1Consumer.HandleAsync(CourseThumbnailReleasedV1)", "CourseThumbnailReleasedV1Consumer", cancellation);
+            try
+            {
+                SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Consumers.CourseThumbnailReleasedV1Consumer");
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Consumers.CourseThumbnailReleasedV1Consumer");
+                var courseThumbnailReleasedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Consumers.CourseThumbnailReleasedV1Consumer(courseVersionStore, catalogUnitOfWork, _blobCopies);
+                
+                // The actual message execution
+                await courseThumbnailReleasedV1Consumer.HandleAsync(courseThumbnailReleasedV1, cancellation).ConfigureAwait(false);
+            }
+            catch (System.Exception consumerException) when (consumerEntry.Threw(consumerException))
+            {
+                throw;
+            }
+            finally
+            {
+                consumerEntry.Dispose();
+            }
         }
     }
 
