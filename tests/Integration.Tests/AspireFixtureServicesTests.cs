@@ -18,6 +18,11 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
     private const string ComplianceResource = "compliance";
     private const string EdgeResource = "host";
 
+    private const string OtlpEndpoint = "OTEL_EXPORTER_OTLP_ENDPOINT";
+
+    /// <summary>A third of the 15 seconds DCP waits before it kills a host; a host that exports nothing ends in well under one.</summary>
+    private static readonly TimeSpan StopWellWithinTheGracePeriod = TimeSpan.FromSeconds(5);
+
     [Fact]
     public void Every_service_host_is_watched_and_no_one_shot_runner_is()
     {
@@ -47,6 +52,59 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
         finally
         {
             await StartComplianceAsync();
+        }
+    }
+
+    /// <summary>
+    /// #862: a stopped service ends well within the 15 seconds DCP gives it before it kills it. Each host's OpenTelemetry
+    /// exporters flush once more as it ends; while the run gave them an endpoint no collector answers, they retried that
+    /// export for about ten seconds after the host had stopped, and DCP killed some of them.
+    /// </summary>
+    [Fact]
+    public async Task A_service_that_is_stopped_ends_well_within_the_grace_period()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        try
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var stop = await StopComplianceAsync(cancellationToken);
+
+            clock.Elapsed.ShouldBeLessThan(
+                StopWellWithinTheGracePeriod,
+                $"Compliance took {clock.Elapsed.TotalSeconds:0.0} s to end; DCP kills a host after 15 s.");
+            stop.ExitCode.ShouldBe(0, "Compliance shut down by itself, not killed.");
+        }
+        finally
+        {
+            await StartComplianceAsync();
+        }
+    }
+
+    /// <summary>
+    /// #862: the run has no collector for telemetry (the dashboard is off), so no service host is given an endpoint to
+    /// export to, and none waits for one as it ends.
+    /// </summary>
+    [Fact]
+    public async Task No_service_host_exports_telemetry_in_the_test_run()
+    {
+        var model = aspire.App.Services.GetRequiredService<DistributedApplicationModel>();
+        var execution = aspire.App.Services.GetRequiredService<DistributedApplicationExecutionContext>();
+
+        foreach (var service in aspire.Services)
+        {
+            var resource = model.Resources.OfType<DotnetProjectResource>().Single(each => each.Name == service);
+            var context = new EnvironmentCallbackContext(
+                execution,
+                resource,
+                cancellationToken: TestContext.Current.CancellationToken);
+            foreach (var callback in resource.Annotations.OfType<EnvironmentCallbackAnnotation>())
+            {
+                await callback.Callback(context);
+            }
+
+            context.EnvironmentVariables.ShouldNotContainKey(
+                OtlpEndpoint,
+                $"{service} exports telemetry to an endpoint no collector answers in the test run.");
         }
     }
 

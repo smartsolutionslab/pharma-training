@@ -97,6 +97,9 @@ public sealed partial class AspireFixture : IAsyncLifetime
     /// </summary>
     private const string ReceiveLogCategory = "SmartSolutionsLab.PharmaTraining.Host.Messaging.ReceivedEnvelopeLog";
 
+    /// <summary>The variable that gives a host's OpenTelemetry exporters their endpoint; ServiceDefaults adds none without it.</summary>
+    private const string OtlpEndpoint = "OTEL_EXPORTER_OTLP_ENDPOINT";
+
     /// <summary>Each time a service stopped during the run, as the fixture saw it.</summary>
     public IReadOnlyCollection<ServiceStop> ServiceStops => [.. serviceStops];
 
@@ -297,7 +300,11 @@ public sealed partial class AspireFixture : IAsyncLifetime
                 .WithEnvironment("DOTNET_DbgMiniDumpName", Path.Combine(DumpDirectory, "%e.%p.%t.dmp"))
                 // Every envelope the host takes from Service Bus, logged before its inbox stores it, so an inbox wait that
                 // times out can say whether the envelope was ever received (#590). This run only; no committed setting does.
-                .WithEnvironment($"Logging__LogLevel__{ReceiveLogCategory}", "Debug");
+                .WithEnvironment($"Logging__LogLevel__{ReceiveLogCategory}", "Debug")
+                // The run has no dashboard, so nothing answers the OTLP endpoint Aspire still gives every host. Without one,
+                // ServiceDefaults adds no exporter: a host whose exporters had one retried its last export for about ten
+                // seconds after it stopped, and DCP killed some of them at 15 (#862).
+                .WithEnvironment(context => context.EnvironmentVariables.Remove(OtlpEndpoint));
         }
 
         // Asked for by PHARMA_SERVICE_BUS_TRACE alone: an EventPipe trace of each service host's Service Bus receive links
