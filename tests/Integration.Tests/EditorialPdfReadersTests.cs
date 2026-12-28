@@ -85,7 +85,10 @@ public class EditorialPdfReadersTests(AspireFixture aspire)
         }
         finally
         {
-            await FreeTheReadersAsync(client, await EditorialWorkflow.CreateCourseAsync(client, cancellationToken), cancellationToken);
+            await FreeTheReadersAsync(
+                client,
+                await EditorialWorkflow.CreateCourseAsync(client, cancellationToken),
+                cancellationToken);
         }
     }
 

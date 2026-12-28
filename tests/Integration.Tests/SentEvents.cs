@@ -29,7 +29,7 @@ internal static class SentEvents
             TimeProvider.System.GetUtcNow(),
             NewMetadata());
 
-    /// <summary>The first version of the course, published now with <see cref="TextChapter"/>, valid for 24 months.</summary>
+    /// <summary>The course's first version, published now with <see cref="TextChapter"/>, valid 24 months.</summary>
     public static PublishedEvent Published(Guid courseId)
     {
         IReadOnlyList<SentChapter> chapters = [TextChapter()];

@@ -81,7 +81,10 @@ internal static class EditorialWorkflow
         return new WorkflowDraft(id, version.CourseId, chapter, question);
     }
 
-    /// <summary>A new course, titled the stem and a Guid; answers the id of its first version, a draft without content.</summary>
+    /// <summary>
+    /// A new course, titled <see cref="CourseTitleStem"/> and a Guid; answers the id of its first version, a draft without
+    /// content.
+    /// </summary>
     public static async Task<Guid> CreateCourseAsync(
         HttpClient client,
         CancellationToken cancellationToken)
