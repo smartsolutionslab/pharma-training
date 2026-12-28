@@ -22,7 +22,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Attempts;
 /// </summary>
 public class ExaminationStartEndpointTests
 {
-    private const string StartPattern = "/examinations/{id:guid}/attempts";
+    private const string StartPattern = "/examinations/{id}/attempts";
 
     [Fact]
     public async Task A_submit_landing_between_the_start_and_its_read_still_answers_201_with_the_started_attempt()

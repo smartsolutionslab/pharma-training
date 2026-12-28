@@ -22,14 +22,14 @@ public sealed class ExaminationEndpoints : IEndpoint
     {
         Ensure.That(endpoints).IsNotNull();
 
-        endpoints.MapGet("/examinations/by-session/{sessionId:guid}", ReadBySessionAsync).RequireAuthorization();
+        endpoints.MapGet("/examinations/by-session/{sessionId}", ReadBySessionAsync).RequireAuthorization();
 
         // 201 with the attempt; its location is the examination read by session, which holds it as the current attempt.
-        endpoints.MapPost("/examinations/{id:guid}/attempts", StartAsync).RequireAuthorization();
+        endpoints.MapPost("/examinations/{id}/attempts", StartAsync).RequireAuthorization();
         endpoints.MapPut(
-            "/examinations/{id:guid}/attempts/current/answers/{questionId:guid}",
+            "/examinations/{id}/attempts/current/answers/{questionId}",
             AnswerAsync).RequireAuthorization();
-        endpoints.MapPost("/examinations/{id:guid}/attempts/current/submit", SubmitAsync).RequireAuthorization();
+        endpoints.MapPost("/examinations/{id}/attempts/current/submit", SubmitAsync).RequireAuthorization();
     }
 
     private static async Task<Results<Ok<AssessmentExaminationDto>, ProblemHttpResult>> ReadBySessionAsync(
