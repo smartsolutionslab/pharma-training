@@ -253,7 +253,7 @@ in minutes and are medians, with the range in brackets:
   and 31 % above its upper end. The estimate counted four
   integration shards and more Playwright workers; #784 kept three shards and ADR 0068 kept two workers. The longest
   shard took 13.6 minutes (12.3 to 15.0) and `e2e` 12.7 (10.9 to 16.3), so the full run is no faster than before.
-  #<follow-up> names the integration shard as the step to shorten.
+  #886 names the integration shard as the step to shorten.
 - **Jobs per push** are three above the estimates for a scoped change: the review runs four jobs, not three, and
   `red-first` ran twice on some pushes. A full run starts 17, one more than before.
 - **`tests/Integration.Tests/shard-weights.txt`** was measured again from a full run of the integration tests (#787).
