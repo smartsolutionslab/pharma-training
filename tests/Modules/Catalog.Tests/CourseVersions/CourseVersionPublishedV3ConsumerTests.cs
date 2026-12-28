@@ -117,7 +117,9 @@ public class CourseVersionPublishedV3ConsumerTests
             new InMemoryCourseVersionStore(),
             new FailingCatalogUnitOfWork(),
             claimChecks,
-            NullLogger<CourseVersionPublishedV3Consumer>.Instance).HandleAsync(first, TestContext.Current.CancellationToken)
+            NullLogger<CourseVersionPublishedV3Consumer>.Instance).HandleAsync(
+                first,
+                TestContext.Current.CancellationToken)
             .ShouldThrowAsync<InvalidOperationException>();
         await Consumer().HandleAsync(again, TestContext.Current.CancellationToken);
 

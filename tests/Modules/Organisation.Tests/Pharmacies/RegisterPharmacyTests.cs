@@ -57,7 +57,12 @@ public class RegisterPharmacyTests
         var time = new FakeTimeProvider(Start);
         time.Advance(TimeSpan.FromMinutes(5));
 
-        var registered = await new RegisterPharmacyHandler(store, store, store, time, NullLogger<RegisterPharmacyHandler>.Instance)
+        var registered = await new RegisterPharmacyHandler(
+            store,
+            store,
+            store,
+            time,
+            NullLogger<RegisterPharmacyHandler>.Instance)
             .HandleAsync(Command("Stadt-Apotheke", JobFunction.Pharmacist), TestContext.Current.CancellationToken);
 
         var pharmacy = store.Stored.ShouldHaveSingleItem();

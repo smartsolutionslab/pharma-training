@@ -260,20 +260,33 @@ public class OrganisationBusinessEventsTests
         (await changeAsync() is ApiError).ShouldBeTrue("the lost commit was answered as a success");
     }
 
-    private Task<Result<PharmacyIdentifier>> RegisterAsync() =>
-        new RegisterPharmacyHandler(store, store, store, time, Logger<RegisterPharmacyHandler>()).HandleAsync(
-            new RegisterPharmacy(
-                PharmacyName.From("Stadt-Apotheke"),
-                JobFunction.Pharmacist,
-                Owner,
-                DisplayName.From("Olaf Owner"),
-                AccountEmail.From(EmailAddress.From("owner@example.org"), EmailVerification.Verified)),
-            TestContext.Current.CancellationToken);
+    private Task<Result<PharmacyIdentifier>> RegisterAsync()
+    {
+        var register = new RegisterPharmacy(
+            PharmacyName.From("Stadt-Apotheke"),
+            JobFunction.Pharmacist,
+            Owner,
+            DisplayName.From("Olaf Owner"),
+            AccountEmail.From(EmailAddress.From("owner@example.org"), EmailVerification.Verified));
+        return new RegisterPharmacyHandler(
+            store,
+            store,
+            store,
+            time,
+            Logger<RegisterPharmacyHandler>()).HandleAsync(register, TestContext.Current.CancellationToken);
+    }
 
     private Task<Result<MembershipIdentifier>> InviteAsync(
         Pharmacy pharmacy,
-        string address = "anna@example.org") =>
-        new InviteMemberHandler(
+        string address = "anna@example.org")
+    {
+        var invite = new InviteMember(
+            pharmacy.Id,
+            Owner,
+            EmailAddress.From(address),
+            JobFunction.Pta,
+            MembershipRole.Employee);
+        return new InviteMemberHandler(
             store,
             store,
             store,
@@ -282,14 +295,8 @@ public class OrganisationBusinessEventsTests
             new FakeDatabaseClock(time),
             InvitationMailLimits.Default,
             RecipientAndSenderMailLimits.Default,
-            Logger<InviteMemberHandler>()).HandleAsync(
-            new InviteMember(
-                pharmacy.Id,
-                Owner,
-                EmailAddress.From(address),
-                JobFunction.Pta,
-                MembershipRole.Employee),
-            TestContext.Current.CancellationToken);
+            Logger<InviteMemberHandler>()).HandleAsync(invite, TestContext.Current.CancellationToken);
+    }
 
     private Task<Result<Unit>> RenewAsync(
         Pharmacy pharmacy,
@@ -323,18 +330,17 @@ public class OrganisationBusinessEventsTests
         // The invitation as its mail left it: renewed at the time the test accepts it at, and its link issued.
         _ = pharmacy.RenewInvitation(membership, now, InvitationMailLimits.Default);
         (pharmacy.IssueInvitationLink(membership, token, now) is Timestamp).ShouldBeTrue();
+        var accept = new AcceptInvitation(
+            token,
+            Anna,
+            DisplayName.From("Anna Berger"),
+            AccountEmail.From(AnnaMail, EmailVerification.Verified));
         return new AcceptInvitationHandler(
             store,
             store,
             store,
             new FakeDatabaseClock(time),
-            Logger<AcceptInvitationHandler>()).HandleAsync(
-            new AcceptInvitation(
-                token,
-                Anna,
-                DisplayName.From("Anna Berger"),
-                AccountEmail.From(AnnaMail, EmailVerification.Verified)),
-            TestContext.Current.CancellationToken);
+            Logger<AcceptInvitationHandler>()).HandleAsync(accept, TestContext.Current.CancellationToken);
     }
 
     private Task<Result<Unit>> ChangeAsync(

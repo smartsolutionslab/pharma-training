@@ -17,7 +17,10 @@ public class CourseVersionRetiredV1ConsumerTests
         var courseVersionId = Guid.CreateVersion7();
         await PublishedVersions.PublishAsync(store, courseId, courseVersionId, 1, "Hygiene");
 
-        await new CourseVersionRetiredV1Consumer(store, store, NullLogger<CourseVersionRetiredV1Consumer>.Instance).HandleAsync(
+        await new CourseVersionRetiredV1Consumer(
+            store,
+            store,
+            NullLogger<CourseVersionRetiredV1Consumer>.Instance).HandleAsync(
             CourseVersionEvents.Retired(courseId, courseVersionId),
             TestContext.Current.CancellationToken);
 
@@ -31,7 +34,10 @@ public class CourseVersionRetiredV1ConsumerTests
     public async Task A_retirement_delivered_twice_is_stored_once_and_nothing_more_is_committed()
     {
         var store = new InMemoryCourseVersionStore();
-        var consumer = new CourseVersionRetiredV1Consumer(store, store, NullLogger<CourseVersionRetiredV1Consumer>.Instance);
+        var consumer = new CourseVersionRetiredV1Consumer(
+            store,
+            store,
+            NullLogger<CourseVersionRetiredV1Consumer>.Instance);
         var retired = CourseVersionEvents.Retired(Guid.CreateVersion7(), Guid.CreateVersion7());
 
         await consumer.HandleAsync(retired, TestContext.Current.CancellationToken);
@@ -49,7 +55,10 @@ public class CourseVersionRetiredV1ConsumerTests
     public async Task A_retirement_already_stored_is_left_alone_whatever_the_identifier_of_the_event_announcing_it()
     {
         var store = new InMemoryCourseVersionStore();
-        var consumer = new CourseVersionRetiredV1Consumer(store, store, NullLogger<CourseVersionRetiredV1Consumer>.Instance);
+        var consumer = new CourseVersionRetiredV1Consumer(
+            store,
+            store,
+            NullLogger<CourseVersionRetiredV1Consumer>.Instance);
         var courseId = Guid.CreateVersion7();
         var courseVersionId = Guid.CreateVersion7();
         var first = CourseVersionEvents.Retired(courseId, courseVersionId);
@@ -70,7 +79,10 @@ public class CourseVersionRetiredV1ConsumerTests
         var courseId = Guid.CreateVersion7();
         var courseVersionId = Guid.CreateVersion7();
 
-        await new CourseVersionRetiredV1Consumer(store, store, NullLogger<CourseVersionRetiredV1Consumer>.Instance).HandleAsync(
+        await new CourseVersionRetiredV1Consumer(
+            store,
+            store,
+            NullLogger<CourseVersionRetiredV1Consumer>.Instance).HandleAsync(
             CourseVersionEvents.Retired(courseId, courseVersionId),
             TestContext.Current.CancellationToken);
         store.Retirements.ShouldHaveSingleItem().Id.Value.ShouldBe(courseVersionId);
@@ -95,7 +107,10 @@ public class CourseVersionRetiredV1ConsumerTests
             emptyCourse ? Guid.Empty : Guid.CreateVersion7(),
             emptyVersion ? Guid.Empty : Guid.CreateVersion7());
 
-        await Should.ThrowAsync<GuardException>(() => new CourseVersionRetiredV1Consumer(store, store, NullLogger<CourseVersionRetiredV1Consumer>.Instance).HandleAsync(
+        await Should.ThrowAsync<GuardException>(() => new CourseVersionRetiredV1Consumer(
+            store,
+            store,
+            NullLogger<CourseVersionRetiredV1Consumer>.Instance).HandleAsync(
             retired,
             TestContext.Current.CancellationToken));
 
