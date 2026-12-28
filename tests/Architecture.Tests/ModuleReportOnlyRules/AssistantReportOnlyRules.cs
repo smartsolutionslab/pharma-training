@@ -5,6 +5,8 @@ public sealed class AssistantReportOnlyRules : IModuleReportOnlyRules
 {
     public IReadOnlyList<(string Rule, string Release)> EnforcedFrom { get; } =
     [
+        ("AssistantModelsHoldNoPrimitives", "0.15.0"),
         ("AssistantOnlyMappingsBuildDtos", "0.13.0"),
+        ("AssistantQueriesHoldNoPrimitives", "0.15.0"),
     ];
 }

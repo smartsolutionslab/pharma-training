@@ -310,13 +310,6 @@ Agents coordinate through GitHub only: issues, labels, branches and the board. T
 - A reaction runs in its own scope with its own DbContext: it may load, change and save aggregates. If it throws, the failure is logged as an error and the caller's changes stay committed; the caller is not told and nothing retries it. Work that must not be lost, or that another module needs, is an integration event, not a domain-event reaction.
 - A reaction takes what it needs by constructor, like a handler; the dispatch creates it in a scope of its own. Never take an `IServiceProvider` in one.
 
-## Module style: CRUD
-
-- Entities are plain classes in the module's Domain project, one file each: an identifier and properties. No aggregate roots, domain events or entity base classes.
-- Map each entity in Infrastructure with an `IEntityTypeConfiguration<T>` under `Persistence/Configurations/`; never put EF Core or ASP.NET Core attributes on an entity. An architecture rule fails the build if the Domain project references either.
-- Validate the request in the use case before creating or changing an entity; there are no invariants hidden inside the entity.
-- A module whose rules outgrow this (invariants across entities, restricted state changes) needs another module style; escalate with `needs:decision`.
-
 ## Module style: event-sourced
 
 - An aggregate derives from `EventSourcedAggregate<TId>`, its id is a record implementing `IAggregateIdentifier` (`InvoiceIdentifier(Guid Value)`, named after what it identifies, followed by `Identifier`, never by a name ending in `Id`; the members of events and DTOs keep their names), and it has a private parameterless constructor for loading.
