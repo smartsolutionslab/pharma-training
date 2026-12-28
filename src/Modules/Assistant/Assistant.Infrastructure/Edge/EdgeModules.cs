@@ -115,11 +115,7 @@ public sealed class EdgeModules(
         return await GetAsync<CoursesAnswer>(path, cancellationToken) switch
         {
             ApiError error => error,
-            CoursesAnswer courses => new PagedResult<AssistantCourseDto>(
-                [.. courses.Items.Select(course => course.ToAssistantCourseDto())],
-                courses.TotalCount,
-                courses.Page,
-                courses.PageSize),
+            CoursesAnswer courses => courses.ToAssistantCoursePage(),
         };
     }
 
@@ -139,11 +135,7 @@ public sealed class EdgeModules(
         return await GetAsync<MembersAnswer>(path, cancellationToken) switch
         {
             ApiError error => error,
-            MembersAnswer members => new PagedResult<PharmacyMember>(
-                [.. members.Items.Select(member => member.ToPharmacyMember())],
-                members.TotalCount,
-                members.Page,
-                members.PageSize),
+            MembersAnswer members => members.ToPharmacyMemberPage(),
         };
     }
 
@@ -189,21 +181,13 @@ public sealed class EdgeModules(
             courses.Add(assignment.ToAssistantOpenCourseDto(state));
         }
 
-        return new PagedResult<AssistantOpenCourseDto>(
-            courses,
-            assignments.TotalCount,
-            assignments.Page,
-            assignments.PageSize);
+        return assignments.ToAssistantOpenCoursePage(courses);
     }
 
     /// <summary>The matrix's page, keeping only the members' overdue courses, unless the matrix broke its contract.</summary>
     private static Result<AssistantTeamOverdueDto> TeamOverdue(MatrixAnswer matrix)
     {
-        var titles = new Dictionary<Guid, string>();
-        foreach (var course in matrix.Courses)
-        {
-            titles[course.CourseId] = course.Title;
-        }
+        var titles = matrix.ToCourseTitles();
 
         // A cell in a state Compliance does not name: the contract broke, before anything is taken for not overdue.
         var cells = matrix.Members.Items.SelectMany(member => member.Cells);
