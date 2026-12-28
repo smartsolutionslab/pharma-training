@@ -4,9 +4,12 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Endpoints;
+namespace SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 
-/// <summary>Signs a request in with the subject its <c>X-Test-Subject</c> header names, or without one where the header is blank.</summary>
+/// <summary>
+/// Signs a request in with the subject its <c>X-Test-Subject</c> header names, or without one where the header is blank,
+/// under the name its <c>X-Test-Name</c> header gives and holding the realm role its <c>X-Test-Role</c> header names.
+/// </summary>
 public sealed class ClaimsHeaderAuthentication(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
@@ -16,6 +19,9 @@ public sealed class ClaimsHeaderAuthentication(
 
     public const string Header = "X-Test-Subject";
 
+    /// <summary>The token's <c>name</c>, where the request gives one.</summary>
+    public const string NameHeader = "X-Test-Name";
+
     /// <summary>The realm role the token holds, where the request names one.</summary>
     public const string RoleHeader = "X-Test-Role";
 
@@ -24,7 +30,11 @@ public sealed class ClaimsHeaderAuthentication(
         if (!Request.Headers.TryGetValue(Header, out var header)) return Task.FromResult(AuthenticateResult.NoResult());
 
         var identity = new ClaimsIdentity(Name);
-        identity.AddClaim(new Claim("name", "Emma Editor"));
+        if (Request.Headers.TryGetValue(NameHeader, out var name))
+        {
+            identity.AddClaim(new Claim("name", name.ToString()));
+        }
+
         var subject = header.ToString();
         if (subject.Length > 0)
         {
@@ -36,7 +46,8 @@ public sealed class ClaimsHeaderAuthentication(
             identity.AddClaim(new Claim(identity.RoleClaimType, role.ToString()));
         }
 
-        var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), Name);
+        var principal = new ClaimsPrincipal(identity);
+        var ticket = new AuthenticationTicket(principal, Name);
         return Task.FromResult(AuthenticateResult.Success(ticket));
     }
 }
