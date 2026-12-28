@@ -34,6 +34,7 @@ public sealed partial class LearningErasureCompletedV1Consumer(
             time,
             ErasureModule.Learning,
             message.ToErasureIdentifier(),
+            logger,
             cancellationToken);
         if (!recorded)
         {

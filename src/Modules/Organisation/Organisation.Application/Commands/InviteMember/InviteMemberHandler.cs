@@ -15,7 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 /// pharmacy it answers 409 (<see cref="ErasurePending"/>, #513), checked after the capability and before anything is
 /// counted; the address is held first, so an erasure request of it and this invitation commit one after the other.
 /// </summary>
-public sealed class InviteMemberHandler(
+public sealed partial class InviteMemberHandler(
     IPharmacyStore pharmacies,
     IErasureStore erasures,
     IInvitationRecipientStore recipients,
@@ -107,6 +107,13 @@ public sealed class InviteMemberHandler(
             return PharmacyFailures.LostRace(lostSave, command.Pharmacy);
         }
 
+        LogInvited(logger, command.Pharmacy.Value, membership.Value);
         return membership;
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Membership {Membership} is invited to pharmacy {Pharmacy}.")]
+    private static partial void LogInvited(
+        ILogger logger,
+        Guid pharmacy,
+        Guid membership);
 }

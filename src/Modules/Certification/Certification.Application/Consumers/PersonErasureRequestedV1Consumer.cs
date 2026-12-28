@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Contracts.Certification;
@@ -32,7 +33,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Con
 /// Organisation records once.
 /// </para>
 /// </summary>
-public sealed class PersonErasureRequestedV1Consumer(
+public sealed partial class PersonErasureRequestedV1Consumer(
     ICertificateStore certificates,
     IMembershipStore memberships,
     IPharmacyRetentionStore retention,
@@ -40,7 +41,8 @@ public sealed class PersonErasureRequestedV1Consumer(
     IBlobDeletes blobs,
     IPersonalMessagePurge purge,
     ICertificationUnitOfWork unitOfWork,
-    TimeProvider time)
+    TimeProvider time,
+    ILogger<PersonErasureRequestedV1Consumer> logger)
 {
     private readonly ICertificateStore certificates = certificates;
     private readonly IMembershipStore memberships = memberships;
@@ -50,6 +52,7 @@ public sealed class PersonErasureRequestedV1Consumer(
     private readonly IPersonalMessagePurge purge = purge;
     private readonly ICertificationUnitOfWork unitOfWork = unitOfWork;
     private readonly TimeProvider time = time;
+    private readonly ILogger<PersonErasureRequestedV1Consumer> logger = logger;
 
     public async Task HandleAsync(
         PersonErasureRequestedV1 message,
@@ -66,7 +69,8 @@ public sealed class PersonErasureRequestedV1Consumer(
         // Held before anything of the person is read, so a membership, passed test or render running at the same time
         // either commits before these reads (and is erased here) or waits and then finds the tombstone.
         await erased.HoldAsync(person, cancellationToken);
-        if (!await erased.IsErasedAsync(person, cancellationToken))
+        var erasedBefore = await erased.IsErasedAsync(person, cancellationToken);
+        if (!erasedBefore)
         {
             erased.Add(ErasedPerson.Of(person, now));
         }
@@ -93,5 +97,17 @@ public sealed class PersonErasureRequestedV1Consumer(
 
         await unitOfWork.PublishAsync(new CertificationErasureCompletedV1(message.ErasureId));
         await unitOfWork.CommitAsync(cancellationToken);
+        // A redelivery finds the person tombstoned and announces again, but it is no second erasure.
+        if (!erasedBefore)
+        {
+            CertificatesErased(logger, message.ErasureId, removed.Count, held.Count - removed.Count);
+        }
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Erasure {Erasure} removed {Removed} certificates and retained {Retained}.")]
+    private static partial void CertificatesErased(
+        ILogger logger,
+        Guid erasure,
+        int removed,
+        int retained);
 }

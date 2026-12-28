@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
@@ -278,7 +279,8 @@ public class GetChapterMediaTests
             sessions,
             sessions,
             new InMemoryAnnouncedEvents(sessions.Steps),
-            time);
+            time,
+            NullLogger<StartLearningSessionHandler>.Instance);
         var started = await handler.HandleAsync(
             new StartLearningSession(learner, version.Id),
             TestContext.Current.CancellationToken);

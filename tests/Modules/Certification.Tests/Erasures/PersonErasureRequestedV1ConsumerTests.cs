@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Contracts.Certification;
@@ -385,7 +386,8 @@ public class PersonErasureRequestedV1ConsumerTests
         blobs,
         purge,
         unitOfWork,
-        time);
+        time,
+        NullLogger<PersonErasureRequestedV1Consumer>.Instance);
 
     private PersonErasureRequestedV1 Requested(PersonIdentifier erasedPerson) => new(erasure, erasedPerson.Value);
 

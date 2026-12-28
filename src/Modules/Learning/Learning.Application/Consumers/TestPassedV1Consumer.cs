@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
 using SmartSolutionsLab.PharmaTraining.Contracts.Assessment;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
@@ -12,9 +13,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumer
 /// never dropped: a malformed message, an unknown session, one whose learner, course or version differs, or an append
 /// that lost its race, whose retry reloads the stream. Nothing is published.
 /// </summary>
-public sealed class TestPassedV1Consumer(
+public sealed partial class TestPassedV1Consumer(
     ILearningAggregateStore sessions,
-    ILearningUnitOfWork unitOfWork)
+    ILearningUnitOfWork unitOfWork,
+    ILogger<TestPassedV1Consumer> logger)
 {
     public async Task HandleAsync(
         TestPassedV1 message,
@@ -34,6 +36,12 @@ public sealed class TestPassedV1Consumer(
         {
             await sessions.SaveAsync(session, cancellationToken);
             await unitOfWork.CommitAsync(cancellationToken);
+            LogFinished(logger, message.SessionId);
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Learning session {Session} is finished: its test is passed.")]
+    private static partial void LogFinished(
+        ILogger logger,
+        Guid session);
 }

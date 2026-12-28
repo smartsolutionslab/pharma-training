@@ -34,6 +34,7 @@ public sealed partial class EditorialErasureCompletedV1Consumer(
             time,
             ErasureModule.Editorial,
             message.ToErasureIdentifier(),
+            logger,
             cancellationToken);
         if (!recorded)
         {

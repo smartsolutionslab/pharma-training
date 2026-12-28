@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
 using System.Text.Json;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
@@ -78,7 +79,7 @@ public class GetCourseVersionTests
         var courseId = Guid.CreateVersion7();
         var courseVersionId = Guid.CreateVersion7();
         await PublishedVersions.PublishAsync(store, courseId, courseVersionId, 1, "Hygiene");
-        await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(
+        await new CourseVersionRetiredV1Consumer(store, store, NullLogger<CourseVersionRetiredV1Consumer>.Instance).HandleAsync(
             CourseVersionEvents.Retired(courseId, courseVersionId),
             TestContext.Current.CancellationToken);
 
@@ -161,7 +162,7 @@ public class GetCourseVersionTests
             await PublishAsync(store, courseId, Guid.CreateVersion7(), 2);
         }
 
-        await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(
+        await new CourseVersionRetiredV1Consumer(store, store, NullLogger<CourseVersionRetiredV1Consumer>.Instance).HandleAsync(
             CourseVersionEvents.Retired(courseId, v1),
             TestContext.Current.CancellationToken);
 
@@ -179,7 +180,7 @@ public class GetCourseVersionTests
         var v2 = Guid.CreateVersion7();
         await PublishAsync(store, courseId, v1, 1);
         await PublishAsync(store, courseId, v2, 2);
-        await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(
+        await new CourseVersionRetiredV1Consumer(store, store, NullLogger<CourseVersionRetiredV1Consumer>.Instance).HandleAsync(
             CourseVersionEvents.Retired(courseId, v2),
             TestContext.Current.CancellationToken);
 
@@ -266,7 +267,7 @@ public class GetCourseVersionTests
         await PublishAsync(store, courseId, Guid.CreateVersion7(), 2);
         if (retired)
         {
-            await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(
+            await new CourseVersionRetiredV1Consumer(store, store, NullLogger<CourseVersionRetiredV1Consumer>.Instance).HandleAsync(
                 CourseVersionEvents.Retired(courseId, v1),
                 TestContext.Current.CancellationToken);
         }

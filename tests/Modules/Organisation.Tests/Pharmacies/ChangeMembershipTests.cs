@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
 using SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Commands.ChangeMembership;
@@ -259,5 +260,8 @@ public class ChangeMembershipTests
         store.Commits.ShouldBe(0);
     }
 
-    private static ChangeMembershipHandler Handler(InMemoryPharmacyStore store) => new(store, store);
+    private static ChangeMembershipHandler Handler(InMemoryPharmacyStore store) => new(
+        store,
+        store,
+        NullLogger<ChangeMembershipHandler>.Instance);
 }

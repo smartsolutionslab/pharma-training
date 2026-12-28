@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using SmartSolutionsLab.PharmaTraining.Contracts.Assessment;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
@@ -142,7 +143,7 @@ public class TestPassedV1ConsumerTests
     }
 
     private Task HandleAsync(TestPassedV1 message) =>
-        new TestPassedV1Consumer(sessions.Store, sessions.Store).HandleAsync(
+        new TestPassedV1Consumer(sessions.Store, sessions.Store, NullLogger<TestPassedV1Consumer>.Instance).HandleAsync(
             message,
             TestContext.Current.CancellationToken);
 }

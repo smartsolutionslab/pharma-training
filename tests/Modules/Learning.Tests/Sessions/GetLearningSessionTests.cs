@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application;
@@ -144,7 +145,8 @@ public class GetLearningSessionTests
             sessions,
             sessions,
             new InMemoryAnnouncedEvents(sessions.Steps),
-            time);
+            time,
+            NullLogger<StartLearningSessionHandler>.Instance);
         var started = await handler.HandleAsync(
             new StartLearningSession(learner, courseVersion),
             TestContext.Current.CancellationToken);

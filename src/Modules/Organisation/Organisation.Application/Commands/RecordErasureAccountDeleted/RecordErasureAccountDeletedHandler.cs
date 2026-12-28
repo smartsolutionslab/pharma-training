@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 
@@ -18,13 +20,15 @@ public sealed class RecordErasureAccountDeletedHandler(
     IErasureStore erasures,
     IAccounts accounts,
     IOrganisationUnitOfWork unitOfWork,
-    TimeProvider time)
+    TimeProvider time,
+    ILogger<RecordErasureAccountDeletedHandler> logger)
     : ICommandHandler<RecordErasureAccountDeleted, Result<Unit>>
 {
     private readonly IErasureStore erasures = erasures;
     private readonly IAccounts accounts = accounts;
     private readonly IOrganisationUnitOfWork unitOfWork = unitOfWork;
     private readonly TimeProvider time = time;
+    private readonly ILogger<RecordErasureAccountDeletedHandler> logger = logger;
 
     public async Task<Result<Unit>> HandleAsync(
         RecordErasureAccountDeleted command,
@@ -55,6 +59,7 @@ public sealed class RecordErasureAccountDeletedHandler(
             return ErasureFailures.LostRace(race);
         }
 
+        ErasureStepCompletion.LogStepCompleted(logger, erasure, ErasureModule.Keycloak);
         return Unit.Value;
     }
 }

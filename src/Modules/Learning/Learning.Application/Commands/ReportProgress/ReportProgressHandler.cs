@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.IntegrationEvents;
@@ -22,13 +23,14 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Commands
 /// judged against the duration in Learning's copy of the session's version, answers learning.progress-too-fast and
 /// stores nothing (ADR 0024).
 /// </summary>
-public sealed class ReportProgressHandler(
+public sealed partial class ReportProgressHandler(
     IMembershipCopies memberships,
     ILearningAggregateStore store,
     ILearningUnitOfWork unitOfWork,
     IAnnouncedEvents announced,
     ICourseVersionCopies versions,
-    TimeProvider time)
+    TimeProvider time,
+    ILogger<ReportProgressHandler> logger)
     : ICommandHandler<ReportProgress, Result<Unit>>
 {
     public async Task<Result<Unit>> HandleAsync(
@@ -83,7 +85,16 @@ public sealed class ReportProgressHandler(
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
         if (saved is LostRace race) return LearningSessionFailures.LostRace(race, command.Session);
+        if (completed.Count > 0)
+        {
+            LogContentCompleted(logger, command.Session.Value);
+        }
 
         return Unit.Value;
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The content of learning session {Session} is completed.")]
+    private static partial void LogContentCompleted(
+        ILogger logger,
+        Guid session);
 }

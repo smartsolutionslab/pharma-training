@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.IntegrationEvents;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
@@ -10,11 +11,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 /// pharmacy itself. While the founder's erasure is pending it answers 409 (<see cref="ErasurePending"/>, #513); the
 /// founder is held first, so their erasure request and this registration commit one after the other.
 /// </summary>
-public sealed class RegisterPharmacyHandler(
+public sealed partial class RegisterPharmacyHandler(
     IPharmacyStore pharmacies,
     IErasureStore erasures,
     IOrganisationUnitOfWork unitOfWork,
-    TimeProvider time)
+    TimeProvider time,
+    ILogger<RegisterPharmacyHandler> logger)
     : ICommandHandler<RegisterPharmacy, Result<PharmacyIdentifier>>
 {
     public async Task<Result<PharmacyIdentifier>> HandleAsync(
@@ -61,6 +63,12 @@ public sealed class RegisterPharmacyHandler(
         }
 
         await unitOfWork.CommitAsync(cancellationToken);
+        LogRegistered(logger, pharmacy.Id.Value);
         return pharmacy.Id;
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Pharmacy {Pharmacy} is registered.")]
+    private static partial void LogRegistered(
+        ILogger logger,
+        Guid pharmacy);
 }

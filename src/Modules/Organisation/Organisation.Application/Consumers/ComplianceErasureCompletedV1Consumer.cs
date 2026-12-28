@@ -34,6 +34,7 @@ public sealed partial class ComplianceErasureCompletedV1Consumer(
             time,
             ErasureModule.Compliance,
             message.ToErasureIdentifier(),
+            logger,
             cancellationToken);
         if (!recorded)
         {

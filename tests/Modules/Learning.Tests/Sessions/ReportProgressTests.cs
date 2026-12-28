@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
@@ -586,7 +587,14 @@ public class ReportProgressTests
             (Handbook.Value, 2, ChapterKind.Pdf),
             (Film.Value, 3, ChapterKind.Video));
 
-    private ReportProgressHandler Handler() => new(memberships, sessions, sessions, announced, copies, time);
+    private ReportProgressHandler Handler() => new(
+        memberships,
+        sessions,
+        sessions,
+        announced,
+        copies,
+        time,
+        NullLogger<ReportProgressHandler>.Instance);
 
     /// <summary>A session whose every chapter the learner completed through the use case, so its first ContentCompletedV1 is published.</summary>
     private async Task<LearningSessionIdentifier> CompletedAsync()
