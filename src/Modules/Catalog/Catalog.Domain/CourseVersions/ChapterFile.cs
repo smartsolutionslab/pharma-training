@@ -11,7 +11,7 @@ public sealed record ChapterFile : IValueObject<string>
 
     public static ChapterFile From(string value)
     {
-        Ensure.That(value).IsNotNull().Satisfies(CatalogText.HoldsNoNul, CatalogText.NoNul);
+        Ensure.That(value).IsNotNull().HasNoNulCharacter();
         return new ChapterFile(value);
     }
 

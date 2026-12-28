@@ -71,7 +71,7 @@ public sealed partial class CourseVersionPublishedV3Consumer(
                     cancellationToken);
                 break;
             case ClaimCheckExpired:
-                await unitOfWork.PublishAsync(new CatalogCourseVersionContentRequestedV1(message.CourseVersionId));
+                await unitOfWork.PublishAsync(message.ToCatalogCourseVersionContentRequestedV1());
                 await unitOfWork.CommitAsync(cancellationToken);
                 break;
         }

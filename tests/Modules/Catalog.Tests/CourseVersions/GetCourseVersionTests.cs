@@ -11,19 +11,16 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Tests.CourseVersions;
 public class GetCourseVersionTests
 {
     [Fact]
-    public async Task An_unknown_id_and_the_empty_guid_are_not_found()
+    public async Task An_unknown_id_is_not_found()
     {
         var handler = new GetCourseVersionHandler(new InMemoryCourseVersionStore(), Substitute.For<IBlobUrls>());
-        var id = Guid.CreateVersion7();
+        var id = CourseVersionIdentifier.From(Guid.CreateVersion7());
 
         var unknown = await handler.HandleAsync(new GetCourseVersion(id), TestContext.Current.CancellationToken);
-        var empty = await handler.HandleAsync(new GetCourseVersion(Guid.Empty), TestContext.Current.CancellationToken);
 
         unknown.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("catalog.course-version-not-found");
         unknown.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.NotFound);
         unknown.Value.ShouldBeAssignableTo<ApiError>().Message.ShouldBe("There is no such course version.");
-        empty.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("catalog.course-version-not-found");
-        empty.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -40,7 +37,7 @@ public class GetCourseVersionTests
             "Kühlkette in der Apotheke");
 
         var read = await new GetCourseVersionHandler(store, Substitute.For<IBlobUrls>()).HandleAsync(
-            new GetCourseVersion(courseVersionId),
+            new GetCourseVersion(CourseVersionIdentifier.From(courseVersionId)),
             TestContext.Current.CancellationToken);
 
         var version = read.Value.ShouldBeOfType<CatalogCourseVersionDto>();
@@ -86,7 +83,7 @@ public class GetCourseVersionTests
             TestContext.Current.CancellationToken);
 
         var read = await new GetCourseVersionHandler(store, Substitute.For<IBlobUrls>()).HandleAsync(
-            new GetCourseVersion(courseVersionId),
+            new GetCourseVersion(CourseVersionIdentifier.From(courseVersionId)),
             TestContext.Current.CancellationToken);
 
         read.Value.ShouldBeOfType<CatalogCourseVersionDto>().CourseVersionId.ShouldBe(courseVersionId);
@@ -288,7 +285,7 @@ public class GetCourseVersionTests
         var urls = SigningUrls();
 
         var unknown = await new GetCourseVersionHandler(new InMemoryCourseVersionStore(), urls).HandleAsync(
-            new GetCourseVersion(Guid.CreateVersion7()),
+            new GetCourseVersion(CourseVersionIdentifier.From(Guid.CreateVersion7())),
             TestContext.Current.CancellationToken);
 
         (unknown is ApiError).ShouldBeTrue();
@@ -352,7 +349,7 @@ public class GetCourseVersionTests
         IBlobUrls? urls = null)
     {
         var read = await new GetCourseVersionHandler(store, urls ?? Substitute.For<IBlobUrls>()).HandleAsync(
-            new GetCourseVersion(courseVersionId),
+            new GetCourseVersion(CourseVersionIdentifier.From(courseVersionId)),
             TestContext.Current.CancellationToken);
         return read.Value.ShouldBeOfType<CatalogCourseVersionDto>();
     }
