@@ -224,6 +224,40 @@ script on a merge made as GitHub makes a pull request's merge ref.
 - **`frontend` and `e2e` follow the scope** as [ADR 0068](0068-the-web-checks-follow-the-scope.md) says (#786).
 - **The nightly run** starts at 00:41 UTC, before software-fabric's nightly matrix (02:23 UTC) on the same runners.
 
+### What the runs cost afterwards (measured for #787)
+
+All 26 successful `ci` runs of pull requests that started after P1 to P5 were on `main` (#867, 2026-12-27 20:12 UTC),
+from 2026-12-28 02:03 to 17:38 UTC. The three failed runs of that window stopped early and are left out. Times are
+in minutes and are medians, with the range in brackets:
+
+- **run:** from the first job's creation to the last job's end;
+- **work:** the same without waiting for a runner, that is `changes`, then the longest of the jobs after it, then
+  `backend`;
+- **wait:** the longest a single job of the run waited for a runner (`started_at` less `created_at`);
+- **jobs per push:** the jobs that ran for the pushed commit in every workflow, skipped jobs left out.
+
+| Change | Runs | Run | Work | Plan's estimate (plan, section 4.5) | Wait | Jobs per push (estimate) |
+| --- | --- | --- | --- | --- | --- | --- |
+| one module, not Organisation | 8 | 14.1 (9.0 to 18.8) | 10.2 (8.5 to 11.2) | 8 to 9 | 1.8 (0.2 to 6.8) | 14 (11) |
+| Organisation | 1 | 15.0 | 11.6 | 10 | 3.1 | 15 (12) |
+| several modules, Organisation among them | 2 | 15.2 (14.4 to 16.1) | 14.1 (13.4 to 14.8) | | 0.8 | 15.5 |
+| one integration test class | 1 | 20.7 | 5.4 | | 7.7 | 13 |
+| shared code, a full run | 14 | 20.6 (14.1 to 33.1) | 14.4 (13.6 to 16.7) | 10 to 11 | 3.9 (0.3 to 14.1) | 17 (16) |
+
+- **No run in the window changed documentation alone or one module's page,** so those two estimates stay unmeasured.
+- **Over all 26 runs the median run took 16.0 minutes** (9.0 to 33.1), against 14 to 58 before (section 1 of the plan).
+  The longest wait for a runner in any run was 14.1 minutes.
+- **One module:** its one integration shard is the longest job, 9.8 minutes (8.0 to 10.7); `e2e` took 6.3 (5.5 to 7.7)
+  and `unit` 5.4 (4.3 to 6.2). The work is 13 % above the estimate's upper end, within a third of it.
+- **A full run misses its estimate by more than a third:** 14.4 against 10 to 11, 37 % above the middle of the range
+  and 31 % above its upper end. The estimate counted four
+  integration shards and more Playwright workers; #784 kept three shards and ADR 0068 kept two workers. The longest
+  shard took 13.6 minutes (12.3 to 15.0) and `e2e` 12.7 (10.9 to 16.3), so the full run is no faster than before.
+  #<follow-up> names the integration shard as the step to shorten.
+- **Jobs per push** are three above the estimates for a scoped change: the review runs four jobs, not three, and
+  `red-first` ran twice on some pushes. A full run starts 17, one more than before.
+- **`tests/Integration.Tests/shard-weights.txt`** was measured again from a full run of the integration tests (#787).
+
 ## Consequences
 
 - A pull request that changes only documents no test reads runs `changes`, `web-image` (building nothing) and `backend`
