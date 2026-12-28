@@ -36,6 +36,19 @@ public class EditorialContentReviewTests(AspireFixture aspire)
         (await CodeOfAsync(response, cancellationToken)).ShouldBe(ModelNotConfigured);
     }
 
+    /// <summary>The binding refuses the empty id before the endpoint runs, so this is provable without a model.</summary>
+    [Fact]
+    public async Task An_empty_id_is_invalid_input()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await aspire.CreateHostClientAsync("editor");
+
+        using var response = await client.PostAsync(Review(Guid.Empty), null, cancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await CodeOfAsync(response, cancellationToken)).ShouldBe("invalid-argument");
+    }
+
     [Fact]
     public async Task A_review_refused_for_want_of_a_model_leaves_the_version_unchanged()
     {

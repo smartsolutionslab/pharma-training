@@ -96,19 +96,22 @@ public class EditorialReturnsTests(AspireFixture aspire)
     }
 
     [Fact]
-    public async Task The_returns_of_an_unknown_version_are_not_found()
+    public async Task The_returns_of_an_unknown_version_are_not_found_and_of_the_empty_guid_invalid_input()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
 
-        foreach (var id in new[] { Guid.CreateVersion7(), Guid.Empty })
+        (Guid Id, HttpStatusCode Status, string Code)[] cases =
+        [
+            (Guid.CreateVersion7(), HttpStatusCode.NotFound, "editorial.course-version-not-found"),
+            (Guid.Empty, HttpStatusCode.BadRequest, "invalid-argument"),
+        ];
+        foreach (var (id, status, code) in cases)
         {
             using var response = await client.GetAsync(ReturnsPath(id, string.Empty), cancellationToken);
 
-            response.StatusCode.ShouldBe(HttpStatusCode.NotFound, $"GET {ReturnsPath(id, string.Empty)}");
-            (await CodeOfAsync(response, cancellationToken)).ShouldBe(
-                "editorial.course-version-not-found",
-                $"GET {ReturnsPath(id, string.Empty)}");
+            response.StatusCode.ShouldBe(status, $"GET {ReturnsPath(id, string.Empty)}");
+            (await CodeOfAsync(response, cancellationToken)).ShouldBe(code, $"GET {ReturnsPath(id, string.Empty)}");
         }
     }
 

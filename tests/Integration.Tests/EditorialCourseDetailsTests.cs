@@ -135,7 +135,7 @@ public class EditorialCourseDetailsTests(AspireFixture aspire)
     }
 
     [Fact]
-    public async Task An_unknown_version_and_the_empty_guid_are_not_found()
+    public async Task An_unknown_version_is_not_found_and_the_empty_guid_is_invalid_input()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
@@ -155,8 +155,8 @@ public class EditorialCourseDetailsTests(AspireFixture aspire)
             HttpStatusCode.NotFound,
             await unknown.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(unknown, cancellationToken)).ShouldBe("editorial.course-version-not-found");
-        empty.StatusCode.ShouldBe(HttpStatusCode.NotFound, await empty.Content.ReadAsStringAsync(cancellationToken));
-        (await CodeOfAsync(empty, cancellationToken)).ShouldBe("editorial.course-version-not-found");
+        empty.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await empty.Content.ReadAsStringAsync(cancellationToken));
+        (await CodeOfAsync(empty, cancellationToken)).ShouldBe("invalid-argument");
     }
 
     private static Uri DescriptionPath(Guid id) => new(
