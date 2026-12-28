@@ -5,7 +5,7 @@ namespace SmartSolutionsLab.PharmaTraining.Edge.Agents;
 /// <summary>
 /// Which service owns each agent, from the names every service lists, and the edge's route to each: POST
 /// /agents/{name} goes to the owning service's POST /&lt;module&gt;/agents/{name}, unchanged but for an expectation: the edge
-/// sends the body once the service asks for it, or after a second, so the service can refuse a run by its head alone.
+/// sends the body only once the service asks for it (docs/adr/0021), so the service can refuse a run by its head alone.
 /// </summary>
 public sealed class AgentRouteTable
 {

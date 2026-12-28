@@ -15,7 +15,8 @@ public sealed class EdgeInFront : IAsyncDisposable
 
     public static async Task<EdgeInFront> StartAsync(
         Uri service,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        TimeSpan? activityTimeout = null)
     {
         Ensure.That(service).IsNotNull();
 
@@ -32,7 +33,8 @@ public sealed class EdgeInFront : IAsyncDisposable
         var routes = AgentRouteTable.From(agents).Routes();
         builder.Services.AddServiceDiscovery()
             .AddModuleRoutes(builder.Configuration)
-            .AddSingleton<IProxyConfigProvider>(new InMemoryConfigProvider(routes, []));
+            .AddSingleton<IProxyConfigProvider>(new InMemoryConfigProvider(routes, []))
+            .AddSingleton<IProxyConfigFilter>(new ActivityTimeoutFilter(activityTimeout));
         var app = builder.Build();
         app.MapReverseProxy();
         await app.StartAsync(cancellationToken);

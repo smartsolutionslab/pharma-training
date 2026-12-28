@@ -116,9 +116,11 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_body_the_server_refuses_as_too_large_while_the_run_reads_it_is_answered_as_a_run_too_large()
+    public async Task A_body_that_declares_a_length_over_the_limit_is_answered_as_a_run_too_large()
     {
-        var answer = await PostAsync(new RefusedBody(StatusCodes.Status413PayloadTooLarge));
+        var tooLarge = new byte[AgentRunLimits.MaxBodyBytes + 1];
+
+        var answer = await PostAsync(new MemoryStream(tooLarge));
 
         answer.Status.ShouldBe(StatusCodes.Status413PayloadTooLarge, answer.Body);
         answer.Body.ShouldContain("agents.run-too-large");
@@ -134,13 +136,10 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
         dispatcher.ReceivedCalls().ShouldBeEmpty("nothing is dispatched");
     }
 
+    /// <summary>A size limit on the request would close the connection on a caller still sending (docs/adr/0059).</summary>
     [Fact]
-    public void The_agent_run_endpoint_reads_at_most_the_runs_body_limit()
-    {
-        var limit = Endpoint().Metadata.GetMetadata<IRequestSizeLimitMetadata>().ShouldNotBeNull();
-
-        limit.MaxRequestBodySize.ShouldBe(AgentRunLimits.MaxBodyBytes);
-    }
+    public void The_agent_run_endpoint_leaves_its_body_limit_to_its_filter() =>
+        Endpoint().Metadata.GetMetadata<IRequestSizeLimitMetadata>().ShouldBeNull();
 
     public async ValueTask DisposeAsync() => await app.DisposeAsync();
 
@@ -255,6 +254,7 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
             context.Request.RouteValues["name"] = agent;
             context.Request.ContentType = "application/json";
             context.Request.Body = body;
+            context.Request.ContentLength = body.CanSeek ? body.Length : null;
             context.Response.Body = response;
 
             await Endpoint().RequestDelegate!(context);

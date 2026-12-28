@@ -4,9 +4,7 @@ using System.Text;
 
 namespace SmartSolutionsLab.PharmaTraining.AgentRuns.Tests;
 
-/// <summary>
-/// A service that never says <c>100 Continue</c>: it waits for the body, and answers 200 once the run in it has come.
-/// </summary>
+/// <summary>A service that never says <c>100 Continue</c>, nor anything else.</summary>
 public sealed class SilentService : IDisposable
 {
     private readonly TcpListener listener = new(IPAddress.Loopback, 0);
@@ -15,24 +13,12 @@ public sealed class SilentService : IDisposable
 
     public Uri Address => new("http://" + listener.LocalEndpoint);
 
-    /// <summary>Answers one request, and returns what came.</summary>
-    public async Task<string> AnswerAsync(
-        string end,
-        CancellationToken cancellationToken)
+    /// <summary>What comes over one connection until the sender closes it.</summary>
+    public async Task<string> ReceiveAsync(CancellationToken cancellationToken)
     {
         using var client = await listener.AcceptTcpClientAsync(cancellationToken);
-        await using var stream = client.GetStream();
-        var request = new StringBuilder();
-        var buffer = new byte[4_096];
-        var read = -1;
-        while (read != 0 && !request.ToString().Contains(end, StringComparison.Ordinal))
-        {
-            read = await stream.ReadAsync(buffer, cancellationToken);
-            request.Append(Encoding.UTF8.GetString(buffer, 0, read));
-        }
-
-        await stream.WriteAsync("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nDone"u8.ToArray(), cancellationToken);
-        return request.ToString();
+        using var reader = new StreamReader(client.GetStream(), Encoding.UTF8);
+        return await reader.ReadToEndAsync(cancellationToken);
     }
 
     public void Dispose() => listener.Dispose();

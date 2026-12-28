@@ -173,7 +173,7 @@ published versions alone, never a PDF's extracted text, and its search serves no
     character bound: text of raw control characters (6 bytes as `\u00XX`), and a tool call's arguments as the host
     streams them, whose non-ASCII and HTML-sensitive characters arrive as `\uXXXX` and come back with the backslash
     escaped again (7 bytes for one counted character). Such a run is refused as too long, which it is.
-  - **The limit is on the service's `POST /<module>/agents/{name}`**, as `RequestSizeLimitAttribute` metadata: Kestrel
+  - **The limit is on the service's `POST /<module>/agents/{name}`**, until #747 as `RequestSizeLimitAttribute` metadata: Kestrel
     refuses a larger body on the read, before a byte of it is read when it declares its length, and the endpoint
     answers that refusal with 413 `agents.run-too-large`, the conversation's own refusal, so the panel shows its text.
     Any other refusal of the body stays with the host's error handling. The edge does not change: it forwards the body
@@ -199,11 +199,13 @@ published versions alone, never a PDF's extracted text, and its search serves no
     - **Messages count as they arrived**, before the conversion merges the calls of consecutive messages into one, and
       again as the agent gets them; the larger number decides.
     - **`MaxBodyBytes` is computed from the bounds** in code; it is still 131,072.
-  - **The body limit stays the project's for now (#747).** The generator limits the body in an endpoint filter instead
-    of `RequestSizeLimitAttribute`, and its tests expect the edge to send a run's body to a service that never answers
-    `Expect: 100-continue`. ADR 0021 decided the opposite: the edge waits without a timeout and answers `504`, the body
-    never sent. The owner's condition for taking the filter, that this test passes with it, is not met, so
-    `LimitAgentRunBody()` (`src/Host/Wiring/AgentRunBodies.cs`) keeps the attribute until the owner decides.
+    - **An endpoint filter limits the body, not `RequestSizeLimitAttribute`** (`AgentRunBodyRefusal`). It answers 413
+      `agents.run-too-large` at once for a declared length over the limit, and for a body of unknown length once one
+      byte more than the limit has come. Kestrel then reads off the rest up to the service's own cap of 1 MiB (ADR
+      0021), so a caller still sending gets the answer, where the attribute closed the connection on it.
+    - **ADR 0021 is unchanged:** the edge waits for `100 Continue` without a timeout. A service that never answers is
+      answered 504, the body never sent. The generator's edge sends the body after a second, and its test expects that;
+      here the test expects ADR 0021.
 - **The agent panel speaks AG-UI** at `POST /<module>/agents/{name}` on the module's service, forwarded by the edge.
   The web app's `src/agents/connectAgent.ts` is the one call to the host written by hand, since the generated client
   cannot read a server-sent event stream; lint refuses any other.

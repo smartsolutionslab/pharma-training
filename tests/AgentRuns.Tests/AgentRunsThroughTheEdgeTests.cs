@@ -66,22 +66,24 @@ public class AgentRunsThroughTheEdgeTests
         host.Runs.Count.ShouldBe(1);
     }
 
+    /// <summary>The edge waits for <c>100 Continue</c> without a timeout of its own (docs/adr/0021).</summary>
     [Fact]
-    public async Task A_service_that_never_answers_the_expectation_gets_the_run_all_the_same()
+    public async Task A_service_that_never_answers_the_expectation_is_answered_504_and_never_gets_the_body()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var service = new SilentService();
-        await using var edge = await EdgeInFront.StartAsync(service.Address, cancellationToken);
+        var activityTimeout = TimeSpan.FromSeconds(2);
+        await using var edge = await EdgeInFront.StartAsync(service.Address, cancellationToken, activityTimeout);
         using var sender = await HeldSender.ConnectAsync(edge.Address, cancellationToken);
-        var arrives = service.AnswerAsync("How many?", cancellationToken);
+        var arrives = service.ReceiveAsync(cancellationToken);
 
         await sender.SendAsync(RunRequest(), cancellationToken);
-        var answer = await sender.ReadUntilAsync("Done", cancellationToken);
+        var answer = await sender.ReadUntilAsync("\r\n\r\n", cancellationToken);
 
-        answer.ShouldStartWith("HTTP/1.1 200 ");
+        answer.ShouldStartWith("HTTP/1.1 504 ");
         var request = await arrives;
         request.ShouldContain("Expect: 100-continue");
-        request.ShouldContain("How many?");
+        request.ShouldEndWith("\r\n\r\n", customMessage: "the edge sent body bytes");
     }
 
     private static string RunRequest() => RefusedBody.Request(Path, $"Content-Length: {Run.Length}") + Run;
