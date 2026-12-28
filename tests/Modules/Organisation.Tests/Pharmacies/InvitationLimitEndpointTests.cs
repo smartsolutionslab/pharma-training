@@ -34,7 +34,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 public class InvitationLimitEndpointTests
 {
     private static readonly DateTimeOffset Start = new(2027, 4, 1, 8, 0, 0, TimeSpan.Zero);
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task Renewing_within_the_cooldown_answers_429_with_retry_after_until_it_ends()
@@ -42,7 +42,7 @@ public class InvitationLimitEndpointTests
         var store = new InMemoryPharmacyStore();
         var pharmacy = TestPharmacies.Register(Owner);
         var invitation = pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             EmailAddress.From("anna@example.org"),
             JobFunction.Pta,
             MembershipRole.Employee,
@@ -56,7 +56,7 @@ public class InvitationLimitEndpointTests
             store,
             time,
             InvitationMailLimits.Default,
-            "/organisation/pharmacies/{id:guid}/invitations/{membershipId:guid}/renew",
+            "/organisation/pharmacies/{id}/invitations/{membershipId}/renew",
             new RouteValueDictionary { ["id"] = pharmacy.Id.Value.ToString(), ["membershipId"] = invitation.Value.ToString() },
             body: null);
 
@@ -73,12 +73,12 @@ public class InvitationLimitEndpointTests
         var capOfOne = new InvitationMailLimits(RenewCooldown.From(TimeSpan.FromMinutes(10)), DailyMailCap.From(1));
         var pharmacy = TestPharmacies.Register(Owner);
         (pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             EmailAddress.From("anna@example.org"),
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
-            capOfOne) is MembershipId).ShouldBeTrue();
+            capOfOne) is MembershipIdentifier).ShouldBeTrue();
         pharmacy.Stored(store);
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 4, 1, 22, 0, 0, TimeSpan.Zero));
 
@@ -86,7 +86,7 @@ public class InvitationLimitEndpointTests
             store,
             time,
             capOfOne,
-            "/organisation/pharmacies/{id:guid}/invitations",
+            "/organisation/pharmacies/{id}/invitations",
             new RouteValueDictionary { ["id"] = pharmacy.Id.Value.ToString() },
             body: """{"email":"ben@example.org","jobFunction":"Pta","role":"Employee"}""");
 
@@ -114,7 +114,7 @@ public class InvitationLimitEndpointTests
             store,
             time,
             InvitationMailLimits.Default,
-            "/organisation/pharmacies/{id:guid}/invitations",
+            "/organisation/pharmacies/{id}/invitations",
             new RouteValueDictionary { ["id"] = pharmacy.Id.Value.ToString() },
             body: """{"email":"ben@example.org","jobFunction":"Pta","role":"Employee"}""");
 
@@ -142,7 +142,7 @@ public class InvitationLimitEndpointTests
             store,
             time,
             InvitationMailLimits.Default,
-            "/organisation/pharmacies/{id:guid}/invitations",
+            "/organisation/pharmacies/{id}/invitations",
             new RouteValueDictionary { ["id"] = pharmacy.Id.Value.ToString() },
             body: """{"email":"ben@example.org","jobFunction":"Pta","role":"Employee"}""",
             recipientAndSender: capOfOne);
@@ -163,7 +163,7 @@ public class InvitationLimitEndpointTests
         var store = new InMemoryPharmacyStore();
         var pharmacy = TestPharmacies.Register(Owner);
         var invitation = pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             EmailAddress.From("anna@example.org"),
             JobFunction.Pta,
             MembershipRole.Employee,
@@ -177,7 +177,7 @@ public class InvitationLimitEndpointTests
             store,
             host,
             InvitationMailLimits.Default,
-            "/organisation/pharmacies/{id:guid}/invitations/{membershipId:guid}/renew",
+            "/organisation/pharmacies/{id}/invitations/{membershipId}/renew",
             new RouteValueDictionary { ["id"] = pharmacy.Id.Value.ToString(), ["membershipId"] = invitation.Value.ToString() },
             body: null,
             database: database);
@@ -203,12 +203,12 @@ public class InvitationLimitEndpointTests
         var capOfOne = new InvitationMailLimits(RenewCooldown.From(TimeSpan.FromMinutes(10)), DailyMailCap.From(1));
         var pharmacy = TestPharmacies.Register(Owner);
         (pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             EmailAddress.From("anna@example.org"),
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
-            capOfOne) is MembershipId).ShouldBeTrue();
+            capOfOne) is MembershipIdentifier).ShouldBeTrue();
         pharmacy.Stored(store);
         var refusedAt = new DateTimeOffset(2027, 4, 1, 22, 0, 0, TimeSpan.Zero);
         var host = new FakeTimeProvider(refusedAt.AddHours(-1));
@@ -218,7 +218,7 @@ public class InvitationLimitEndpointTests
             store,
             host,
             capOfOne,
-            "/organisation/pharmacies/{id:guid}/invitations",
+            "/organisation/pharmacies/{id}/invitations",
             new RouteValueDictionary { ["id"] = pharmacy.Id.Value.ToString() },
             body: """{"email":"ben@example.org","jobFunction":"Pta","role":"Employee"}""",
             database: database);
@@ -288,9 +288,9 @@ public class InvitationLimitEndpointTests
             recipientAndSender,
             NullLogger<RenewInvitationHandler>.Instance);
         var dispatcher = Substitute.For<IDispatcher>();
-        dispatcher.SendAsync(Arg.Any<ICommand<Result<Guid>>>(), Arg.Any<CancellationToken>())
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<MembershipIdentifier>>>(), Arg.Any<CancellationToken>())
             .Returns(call => invite.HandleAsync(
-                (InviteMember)call.ArgAt<ICommand<Result<Guid>>>(0),
+                (InviteMember)call.ArgAt<ICommand<Result<MembershipIdentifier>>>(0),
                 call.ArgAt<CancellationToken>(1)));
         dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit>>>(), Arg.Any<CancellationToken>())
             .Returns(call => renew.HandleAsync(

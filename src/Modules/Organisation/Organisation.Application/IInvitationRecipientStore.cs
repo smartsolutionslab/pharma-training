@@ -25,6 +25,6 @@ public interface IInvitationRecipientStore
 
     /// <summary>Removes the recipient when the unit of work commits; a recipient that is not stored is no change.</summary>
     Task RemoveAsync(
-        InvitationRecipientId id,
+        InvitationRecipientIdentifier id,
         CancellationToken cancellationToken);
 }

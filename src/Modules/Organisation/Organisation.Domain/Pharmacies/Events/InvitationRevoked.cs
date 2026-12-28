@@ -4,5 +4,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacie
 
 [DeliberatelyUnhandled("The open invitation simply disappears from the list; nobody outside Organisation cares.")]
 public sealed record InvitationRevoked(
-    PharmacyId Pharmacy,
-    MembershipId Membership) : IDomainEvent;
+    PharmacyIdentifier Pharmacy,
+    MembershipIdentifier Membership) : IDomainEvent;

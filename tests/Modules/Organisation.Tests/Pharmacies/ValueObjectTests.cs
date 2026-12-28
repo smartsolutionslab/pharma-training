@@ -200,8 +200,8 @@ public class ValueObjectTests
     [Fact]
     public void New_identities_are_version_7_guids()
     {
-        PharmacyId.New().Value.Version.ShouldBe(7);
-        MembershipId.New().Value.Version.ShouldBe(7);
+        PharmacyIdentifier.New().Value.Version.ShouldBe(7);
+        MembershipIdentifier.New().Value.Version.ShouldBe(7);
     }
 
     [Fact]
@@ -209,20 +209,20 @@ public class ValueObjectTests
     {
         var value = Guid.CreateVersion7();
 
-        PharmacyId.From(value).Value.ShouldBe(value);
-        MembershipId.From(value).Value.ShouldBe(value);
-        PersonId.From(value).Value.ShouldBe(value);
-        PharmacyId.From(value).ToString().ShouldBe(value.ToString());
-        MembershipId.From(value).ToString().ShouldBe(value.ToString());
-        PersonId.From(value).ToString().ShouldBe(value.ToString());
+        PharmacyIdentifier.From(value).Value.ShouldBe(value);
+        MembershipIdentifier.From(value).Value.ShouldBe(value);
+        PersonIdentifier.From(value).Value.ShouldBe(value);
+        PharmacyIdentifier.From(value).ToString().ShouldBe(value.ToString());
+        MembershipIdentifier.From(value).ToString().ShouldBe(value.ToString());
+        PersonIdentifier.From(value).ToString().ShouldBe(value.ToString());
     }
 
     [Fact]
     public void An_empty_guid_is_no_identity()
     {
-        Should.Throw<GuardException>(() => PharmacyId.From(Guid.Empty));
-        Should.Throw<GuardException>(() => MembershipId.From(Guid.Empty));
-        Should.Throw<GuardException>(() => PersonId.From(Guid.Empty));
+        Should.Throw<GuardException>(() => PharmacyIdentifier.From(Guid.Empty));
+        Should.Throw<GuardException>(() => MembershipIdentifier.From(Guid.Empty));
+        Should.Throw<GuardException>(() => PersonIdentifier.From(Guid.Empty));
     }
 
     [Fact]

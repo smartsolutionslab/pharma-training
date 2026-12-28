@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Api;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies;
 
@@ -33,8 +34,10 @@ public sealed class AcceptLimitEndpointTests : IAsyncDisposable
 
     public AcceptLimitEndpointTests()
     {
-        Result<Guid> accepted = pharmacy;
-        dispatcher.SendAsync(Arg.Any<ICommand<Result<Guid>>>(), Arg.Any<CancellationToken>()).Returns(accepted);
+        Result<PharmacyIdentifier> accepted = PharmacyIdentifier.From(pharmacy);
+        dispatcher.SendAsync(
+            Arg.Any<ICommand<Result<PharmacyIdentifier>>>(),
+            Arg.Any<CancellationToken>()).Returns(accepted);
 
         var builder = WebApplication.CreateSlimBuilder();
         var configuration = new ConfigurationBuilder()
@@ -66,7 +69,7 @@ public sealed class AcceptLimitEndpointTests : IAsyncDisposable
         refused.RetryAfter.ShouldNotBeNull("Retry-After in seconds");
         int.Parse(refused.RetryAfter, System.Globalization.CultureInfo.InvariantCulture).ShouldBeInRange(1, 60);
         await dispatcher.Received(10).SendAsync(
-            Arg.Any<ICommand<Result<Guid>>>(),
+            Arg.Any<ICommand<Result<PharmacyIdentifier>>>(),
             Arg.Any<CancellationToken>());
     }
 

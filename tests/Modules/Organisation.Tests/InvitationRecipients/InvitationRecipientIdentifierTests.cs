@@ -8,7 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Invitation
 /// of Organisation's fixed namespace and the address, so the address itself is never stored. The derivation must never
 /// change: every stored recipient's id was derived with it.
 /// </summary>
-public class InvitationRecipientIdTests
+public class InvitationRecipientIdentifierTests
 {
     [Theory]
     [InlineData("anna@example.org", "fc1749a6-95e2-8b8c-b3ab-6896dff8d819")]
@@ -16,20 +16,20 @@ public class InvitationRecipientIdTests
     public void The_id_of_an_address_is_derived_and_never_changes(
         string address,
         string expected) =>
-        InvitationRecipientId.For(EmailAddress.From(address)).Value.ShouldBe(Guid.Parse(expected));
+        InvitationRecipientIdentifier.For(EmailAddress.From(address)).Value.ShouldBe(Guid.Parse(expected));
 
     [Fact]
     public void Two_spellings_of_one_address_are_one_recipient() =>
-        InvitationRecipientId.For(EmailAddress.From(" Anna@Example.org ")).ShouldBe(InvitationRecipientId.For(EmailAddress.From("anna@example.org")));
+        InvitationRecipientIdentifier.For(EmailAddress.From(" Anna@Example.org ")).ShouldBe(InvitationRecipientIdentifier.For(EmailAddress.From("anna@example.org")));
 
     [Fact]
     public void Two_addresses_are_two_recipients() =>
-        InvitationRecipientId.For(EmailAddress.From("anna@example.org")).ShouldNotBe(InvitationRecipientId.For(EmailAddress.From("ben@example.org")));
+        InvitationRecipientIdentifier.For(EmailAddress.From("anna@example.org")).ShouldNotBe(InvitationRecipientIdentifier.For(EmailAddress.From("ben@example.org")));
 
     [Fact]
     public void The_id_is_a_version_8_uuid_with_the_rfc_variant()
     {
-        var id = InvitationRecipientId.For(EmailAddress.From("anna@example.org")).Value;
+        var id = InvitationRecipientIdentifier.For(EmailAddress.From("anna@example.org")).Value;
 
         id.Version.ShouldBe(8);
         Span<byte> bytes = stackalloc byte[16];
@@ -40,12 +40,12 @@ public class InvitationRecipientIdTests
     [Fact]
     public void An_id_read_back_is_the_id_derived()
     {
-        var derived = InvitationRecipientId.For(EmailAddress.From("anna@example.org"));
+        var derived = InvitationRecipientIdentifier.For(EmailAddress.From("anna@example.org"));
 
-        InvitationRecipientId.From(derived.Value).ShouldBe(derived);
+        InvitationRecipientIdentifier.From(derived.Value).ShouldBe(derived);
     }
 
     [Fact]
     public void The_empty_guid_is_no_recipient() =>
-        Should.Throw<GuardException>(() => InvitationRecipientId.From(Guid.Empty));
+        Should.Throw<GuardException>(() => InvitationRecipientIdentifier.From(Guid.Empty));
 }

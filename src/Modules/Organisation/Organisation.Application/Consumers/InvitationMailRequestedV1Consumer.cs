@@ -52,13 +52,13 @@ public sealed partial class InvitationMailRequestedV1Consumer(
         Ensure.That(message.MembershipId).IsNotEmpty();
         Ensure.That(message.PharmacyId).IsNotEmpty();
 
-        if (await pharmacies.LoadAsync(message.ToPharmacyId(), cancellationToken) is not { } pharmacy)
+        if (await pharmacies.LoadAsync(message.ToPharmacyIdentifier(), cancellationToken) is not { } pharmacy)
         {
             PharmacyGone(logger, message.MembershipId);
             return;
         }
 
-        var membership = message.ToMembershipId();
+        var membership = message.ToMembershipIdentifier();
         if (pharmacy.Memberships.SingleOrDefault(m => m.Id == membership) is { State: InvitedMembership waiting } open
             && waiting.MailedFor == open.InvitationVersion)
         {
@@ -87,7 +87,7 @@ public sealed partial class InvitationMailRequestedV1Consumer(
         }
 
         // Composed before the commit, so a missing web app address fails before anything is written.
-        var link = links.LinkTo($"/invitations/accept#token={token.Value}");
+        var link = token.ToInvitationPageLink(links);
         var mailed = pharmacy.Memberships.Single(m => m.Id == membership);
         if (mailed.State is not InvitedMembership invited)
         {
@@ -156,7 +156,7 @@ public sealed partial class InvitationMailRequestedV1Consumer(
     /// </summary>
     private async Task WithdrawAsync(
         Pharmacy pharmacy,
-        MembershipId membership,
+        MembershipIdentifier membership,
         InvitationVersion version,
         InvitationToken token)
     {
@@ -188,8 +188,8 @@ public sealed partial class InvitationMailRequestedV1Consumer(
 
     /// <summary>Whether the stored invitation is no longer open at this version, so its links are cleared already.</summary>
     private async Task<bool> MovedOnAsync(
-        PharmacyId pharmacy,
-        MembershipId membership,
+        PharmacyIdentifier pharmacy,
+        MembershipIdentifier membership,
         InvitationVersion version)
     {
         var stored = await pharmacies.FindAsync(pharmacy, CancellationToken.None);
@@ -198,8 +198,8 @@ public sealed partial class InvitationMailRequestedV1Consumer(
     }
 
     private async Task<bool> StillHoldsThisLinkAsync(
-        PharmacyId pharmacy,
-        MembershipId membership,
+        PharmacyIdentifier pharmacy,
+        MembershipIdentifier membership,
         InvitationVersion version,
         InvitationTokenHash issued,
         CancellationToken cancellationToken)

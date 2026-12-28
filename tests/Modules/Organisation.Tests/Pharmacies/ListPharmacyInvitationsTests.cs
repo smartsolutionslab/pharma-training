@@ -8,9 +8,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 /// <summary>A manager lists the pharmacy's invitations nobody accepted or revoked, open or run out, by expiry; nobody else may.</summary>
 public class ListPharmacyInvitationsTests
 {
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Ben = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Ben = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task A_manager_lists_open_and_expired_invitations_by_expiry()
@@ -56,7 +56,7 @@ public class ListPharmacyInvitationsTests
         var at = TestPharmacies.RegisteredAt.PlusDays(-3);
         var open = TestPharmacies.Invite(pharmacy, "open@example.org", at);
         var renewed = pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             EmailAddress.From("renewed@example.org"),
             JobFunction.Pka,
             MembershipRole.Manager,
@@ -150,7 +150,7 @@ public class ListPharmacyInvitationsTests
 
         var listPharmacyInvitations = new ListPharmacyInvitations(
             pharmacy.Id,
-            PersonId.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             Page.First,
             PageSize.Default);
         var stranger = await handler.HandleAsync(listPharmacyInvitations, TestContext.Current.CancellationToken);
@@ -173,7 +173,7 @@ public class ListPharmacyInvitationsTests
     public async Task An_unknown_pharmacy_is_not_found()
     {
         var listPharmacyInvitations = new ListPharmacyInvitations(
-            PharmacyId.New(),
+            PharmacyIdentifier.New(),
             Owner,
             Page.First,
             PageSize.Default);

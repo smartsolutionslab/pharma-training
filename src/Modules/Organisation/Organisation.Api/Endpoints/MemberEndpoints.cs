@@ -24,75 +24,32 @@ public sealed class MemberEndpoints : IEndpoint
         Ensure.That(endpoints).IsNotNull();
 
         endpoints.MapGet(
-            "/pharmacies/{id:guid}/members",
-            async (Guid id, Page? page, PageSize? pageSize, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            "/pharmacies/{id}/members",
+            async (PharmacyIdentifier id, Page? page, PageSize? pageSize, OrganisationCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (CallerClaims.PersonOf(user) is not { } person)
-                {
-                    return PharmacyFailures.IdentityIncomplete().ToProblem();
-                }
-
-                // An empty id names nothing: answered as not found, as the other pharmacy endpoints do, before its factory would refuse it.
-                if (id == Guid.Empty) return PharmacyFailures.NotFound(id).ToProblem();
-
-                var query = new ListPharmacyMembers(
-                    id.ToPharmacyId(),
-                    person,
-                    page ?? Page.First,
-                    pageSize ?? PageSize.Default);
+                var query = caller.ToListPharmacyMembers(id, page ?? Page.First, pageSize ?? PageSize.Default);
                 return (await dispatcher.QueryAsync(query, cancellationToken)).ToHttpResult();
             }).RequireAuthorization();
 
         endpoints.MapDelete(
-            "/pharmacies/{id:guid}/members/{membershipId:guid}",
-            async (Guid id, Guid membershipId, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            "/pharmacies/{id}/members/{membershipId}",
+            async (PharmacyIdentifier id, MembershipIdentifier membershipId, OrganisationCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (CallerClaims.PersonOf(user) is not { } person)
-                {
-                    return PharmacyFailures.IdentityIncomplete().ToProblem();
-                }
-
-                if (Unknown(id, membershipId) is { } unknown) return unknown.ToProblem();
-
-                var command = new EndMembership(id.ToPharmacyId(), membershipId.ToMembershipId(), person);
+                var command = caller.ToEndMembership(id, membershipId);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
             }).RequireAuthorization();
 
         endpoints.MapPatch(
-            "/pharmacies/{id:guid}/members/{membershipId:guid}",
-            async (Guid id, Guid membershipId, ChangeOrganisationMembershipRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            "/pharmacies/{id}/members/{membershipId}",
+            async (PharmacyIdentifier id, MembershipIdentifier membershipId, ChangeOrganisationMembershipRequest request, OrganisationCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (CallerClaims.PersonOf(user) is not { } person)
-                {
-                    return PharmacyFailures.IdentityIncomplete().ToProblem();
-                }
-
                 // The enums' converters also read numbers, so an undefined one is the caller's mistake, never a mapping's bug.
                 if (!Enum.IsDefined(request.JobFunction)) return PharmacyFailures.InvalidJobFunction().ToProblem();
 
                 if (!Enum.IsDefined(request.Role)) return PharmacyFailures.InvalidMembershipRole().ToProblem();
 
-                if (Unknown(id, membershipId) is { } unknown) return unknown.ToProblem();
-
-                var command = new ChangeMembership(
-                    id.ToPharmacyId(),
-                    membershipId.ToMembershipId(),
-                    person,
-                    request.JobFunction.ToDomain(),
-                    request.Role.ToDomain());
+                var command = request.ToChangeMembership(id, membershipId, caller);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
             }).RequireAuthorization();
-    }
-
-    /// <summary>An empty id names nothing: answered as not found, as the other pharmacy endpoints do, before its factory would refuse it.</summary>
-    private static ApiError? Unknown(
-        Guid pharmacy,
-        Guid membership)
-    {
-        if (pharmacy == Guid.Empty) return PharmacyFailures.NotFound(pharmacy);
-
-        if (membership == Guid.Empty) return PharmacyFailures.MembershipNotFound(membership);
-
-        return null;
     }
 }

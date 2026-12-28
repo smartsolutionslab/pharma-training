@@ -18,16 +18,16 @@ public sealed class AcceptInvitationHandler(
     IErasureStore erasures,
     IOrganisationUnitOfWork unitOfWork,
     IDatabaseClock clock)
-    : ICommandHandler<AcceptInvitation, Result<Guid>>
+    : ICommandHandler<AcceptInvitation, Result<PharmacyIdentifier>>
 {
-    public async Task<Result<Guid>> HandleAsync(
+    public async Task<Result<PharmacyIdentifier>> HandleAsync(
         AcceptInvitation command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
         // Before the link is looked up, so an unverified account learns nothing about it.
-        if (!command.Email.IsVerified) return PharmacyFailures.EmailNotVerified();
+        if (command.Email.Verification != EmailVerification.Verified) return PharmacyFailures.EmailNotVerified();
 
         // Before the link is looked up too, so the refusal reveals nothing about it (#513).
         var held = await erasures.HoldPersonAsync(command.Person, cancellationToken);
@@ -73,6 +73,6 @@ public sealed class AcceptInvitationHandler(
             return PharmacyFailures.InvitationLostRace(lostSave);
         }
 
-        return pharmacy.Id.Value;
+        return pharmacy.Id;
     }
 }

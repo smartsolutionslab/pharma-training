@@ -14,9 +14,7 @@ public sealed class GetErasureHandler(IErasureStore erasures) : IQueryHandler<Ge
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Id == Guid.Empty) return ErasureFailures.NotFound(query.Id);
-
-        if (await erasures.FindAsync(ErasureId.From(query.Id), cancellationToken) is not { } erasure)
+        if (await erasures.FindAsync(query.Id, cancellationToken) is not { } erasure)
         {
             return ErasureFailures.NotFound(query.Id);
         }

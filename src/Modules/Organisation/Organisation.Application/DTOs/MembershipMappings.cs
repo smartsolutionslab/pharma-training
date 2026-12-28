@@ -13,7 +13,7 @@ public static class MembershipMappings
     /// <see cref="Membership.State"/>.
     /// </summary>
     public static Expression<Func<Membership, PharmacyMemberDto>> ToPharmacyMemberDtoExpression(
-        Expression<Func<Membership, PersonId?>> person,
+        Expression<Func<Membership, PersonIdentifier?>> person,
         Expression<Func<Membership, DisplayName?>> name,
         Expression<Func<Membership, Timestamp?>> startedAt) =>
         membership => new PharmacyMemberDto(
@@ -82,7 +82,7 @@ public static class MembershipMappings
     /// <summary>Throws for a missing value; EF Core would answer <c>.Value</c> of one with null, and the list would show a gap.</summary>
     private static TValue Stored<TValue>(
         TValue? value,
-        MembershipId id,
+        MembershipIdentifier id,
         MembershipStatus status,
         string column)
         where TValue : class =>

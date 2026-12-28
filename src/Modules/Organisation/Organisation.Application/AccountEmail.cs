@@ -10,23 +10,22 @@ public sealed record AccountEmail : IValueObject<EmailAddress>
 {
     private AccountEmail(
         EmailAddress value,
-        bool isVerified)
+        EmailVerification verification)
     {
         Value = value;
-        IsVerified = isVerified;
+        Verification = verification;
     }
 
     public EmailAddress Value { get; }
 
-    /// <summary>Whether Keycloak verified the address; an unverified one proves nothing about who holds the account.</summary>
-    public bool IsVerified { get; }
+    public EmailVerification Verification { get; }
 
     public static AccountEmail From(
         EmailAddress address,
-        bool verified)
+        EmailVerification verification)
     {
         Ensure.That(address).IsNotNull();
-        return new AccountEmail(address, verified);
+        return new AccountEmail(address, verification);
     }
 
     public override string ToString() => Value.ToString();

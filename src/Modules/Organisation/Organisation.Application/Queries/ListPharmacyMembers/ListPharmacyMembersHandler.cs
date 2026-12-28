@@ -15,7 +15,7 @@ public sealed class ListPharmacyMembersHandler(IPharmacyStore pharmacies)
         Ensure.That(query).IsNotNull();
 
         var found = await pharmacies.FindWithoutOtherMembersAsync(query.Pharmacy, query.By, cancellationToken);
-        if (found is not { } pharmacy) return PharmacyFailures.NotFound(query.Pharmacy.Value);
+        if (found is not { } pharmacy) return PharmacyFailures.NotFound(query.Pharmacy);
 
         var access = pharmacy.Require(query.By, Capability.ManageMembers);
         if (access is ApiError error) return error;
