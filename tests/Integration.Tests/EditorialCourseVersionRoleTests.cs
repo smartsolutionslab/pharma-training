@@ -33,8 +33,8 @@ public class EditorialCourseVersionRoleTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
-        var chapter = await AddChapterAsync(client, id, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
+        var chapter = await EditorialWorkflow.AddChapterAsync(client, id, cancellationToken);
         var question = route.Contains(
             "{questionId}",
             StringComparison.Ordinal) ? await AddQuestionAsync(
@@ -65,7 +65,7 @@ public class EditorialCourseVersionRoleTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
 
         using var response = await EditorialWorkflow.StepAsync(client, id, step, cancellationToken);
 
@@ -218,28 +218,4 @@ public class EditorialCourseVersionRoleTests(AspireFixture aspire)
         return await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Guid> CreateAsync(
-        HttpClient client,
-        CancellationToken cancellationToken)
-    {
-        using var created = await client.PostAsJsonAsync(
-            new Uri("/editorial/courses", UriKind.Relative),
-            new { title = $"Hygiene {Guid.CreateVersion7()}" },
-            cancellationToken);
-        created.StatusCode.ShouldBe(HttpStatusCode.Created);
-        return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
-    }
-
-    private static async Task<Guid> AddChapterAsync(
-        HttpClient client,
-        Guid id,
-        CancellationToken cancellationToken)
-    {
-        using var added = await client.PostAsJsonAsync(
-            new Uri($"/editorial/course-versions/{id}/chapters", UriKind.Relative),
-            new { title = "Händehygiene", text = "Vor und nach …" },
-            cancellationToken);
-        added.StatusCode.ShouldBe(HttpStatusCode.Created);
-        return await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
-    }
 }

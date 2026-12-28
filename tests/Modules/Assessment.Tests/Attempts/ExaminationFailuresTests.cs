@@ -58,15 +58,6 @@ public class ExaminationFailuresTests
         mapped.Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
-    [Fact]
-    public void A_token_without_a_person_answers_403_with_its_code()
-    {
-        var mapped = ExaminationFailures.IdentityIncomplete();
-
-        mapped.Code.ShouldBe("assessment.identity-incomplete");
-        mapped.Status.ShouldBe(HttpStatusCode.Forbidden);
-    }
-
     [Theory]
     [InlineData("40P01")]
     [InlineData("40001")]

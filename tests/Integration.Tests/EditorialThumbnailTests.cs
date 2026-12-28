@@ -26,7 +26,7 @@ public class EditorialThumbnailTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var now = TimeProvider.System.GetUtcNow();
 
         var upload = await RequestUploadAsync(client, id, "Png", cancellationToken);
@@ -64,7 +64,7 @@ public class EditorialThumbnailTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
 
         var upload = await RequestUploadAsync(client, id, type, cancellationToken);
 
@@ -78,7 +78,7 @@ public class EditorialThumbnailTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var upload = await RequestUploadAsync(client, id, "Png", cancellationToken);
         await PutBlobAsync(upload, SmallPdf, cancellationToken, contentType: "image/png");
 
@@ -97,7 +97,7 @@ public class EditorialThumbnailTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var upload = await RequestUploadAsync(client, id, "Png", cancellationToken);
         var tooLarge = new byte[TwoMiB + 1];
         SmallPng.CopyTo(tooLarge, 0);
@@ -117,7 +117,7 @@ public class EditorialThumbnailTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var upload = await RequestUploadAsync(client, id, "Png", cancellationToken);
 
         using var set = await SetThumbnailAsync(client, id, upload.BlobName, cancellationToken);
@@ -130,7 +130,7 @@ public class EditorialThumbnailTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         using var requested = await client.PostAsJsonAsync(
             VersionPath(id, "uploads"),
             new { kind = "Pdf" },
@@ -156,7 +156,7 @@ public class EditorialThumbnailTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
 
         using var set = await SetThumbnailAsync(client, id, file, cancellationToken);
 
@@ -177,7 +177,7 @@ public class EditorialThumbnailTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         using var content = new StringContent(body, Encoding.UTF8, "application/json");
 
         using var requested = await client.PostAsync(VersionPath(id, "thumbnail-uploads"), content, cancellationToken);
@@ -194,7 +194,7 @@ public class EditorialThumbnailTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         await UploadPngThumbnailAsync(client, id, cancellationToken);
         (await ReadAsync(client, id, cancellationToken)).ThumbnailUrl.ShouldNotBeNull();
 
@@ -271,18 +271,6 @@ public class EditorialThumbnailTests(AspireFixture aspire)
         using var removed = await client.DeleteAsync(VersionPath(draft.Id, "thumbnail"), cancellationToken);
         await ShouldBeRefusedAsync(removed, HttpStatusCode.Conflict, "editorial.not-a-draft", cancellationToken);
         (await ReadAsync(client, draft.Id, cancellationToken)).ThumbnailUrl.ShouldBeNull();
-    }
-
-    private static async Task<Guid> CreateAsync(
-        HttpClient client,
-        CancellationToken cancellationToken)
-    {
-        using var created = await client.PostAsJsonAsync(
-            new Uri("/editorial/courses", UriKind.Relative),
-            new { title = $"Hygiene {Guid.CreateVersion7()}" },
-            cancellationToken);
-        created.StatusCode.ShouldBe(HttpStatusCode.Created);
-        return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
     private static async Task<VersionView> ReadAsync(

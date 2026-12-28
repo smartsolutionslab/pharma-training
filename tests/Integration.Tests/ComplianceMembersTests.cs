@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Npgsql;
+using static SmartSolutionsLab.PharmaTraining.Integration.Tests.SentEvents;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -294,22 +295,6 @@ public class ComplianceMembersTests(AspireFixture aspire)
         (problem?.Code).ShouldBe(code, $"{(int)response.StatusCode} with body: {body}");
     }
 
-    private static StartedEvent Started(
-        Guid personId,
-        Guid pharmacyId,
-        string displayName,
-        string jobFunction,
-        string role) =>
-        new(
-            Guid.CreateVersion7(),
-            personId,
-            pharmacyId,
-            displayName,
-            jobFunction,
-            role,
-            TimeProvider.System.GetUtcNow(),
-            NewMetadata());
-
     private static EndedEvent Ended(StartedEvent started) =>
         new(started.MembershipId, started.PersonId, started.PharmacyId, TimeProvider.System.GetUtcNow(), NewMetadata());
 
@@ -327,8 +312,6 @@ public class ComplianceMembersTests(AspireFixture aspire)
             role,
             version,
             NewMetadata());
-
-    private static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
 
     /// <summary>A pharmacy of its own in Compliance: developer as its manager, employee-a and employee-b as its employees.</summary>
     private async Task<Setting> PharmacyAsync(CancellationToken cancellationToken)
@@ -395,27 +378,6 @@ public class ComplianceMembersTests(AspireFixture aspire)
         string JobFunction);
 
     private sealed record Problem(string Code);
-
-    private sealed record EventMetadata(
-        Guid EventIdentifier,
-        DateTimeOffset OccurredAt);
-
-    private sealed record StartedEvent(
-        Guid MembershipId,
-        Guid PersonId,
-        Guid PharmacyId,
-        string DisplayName,
-        string JobFunction,
-        string Role,
-        DateTimeOffset StartedAt,
-        EventMetadata Metadata);
-
-    private sealed record EndedEvent(
-        Guid MembershipId,
-        Guid PersonId,
-        Guid PharmacyId,
-        DateTimeOffset EndedAt,
-        EventMetadata Metadata);
 
     private sealed record ChangedEvent(
         Guid MembershipId,

@@ -23,7 +23,7 @@ public class EditorialBlueprintTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
 
         var version = await ReadAsync(client, id, cancellationToken);
 
@@ -35,7 +35,7 @@ public class EditorialBlueprintTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
 
         using var set = await client.PutAsJsonAsync(
             Blueprint(id),
@@ -57,8 +57,8 @@ public class EditorialBlueprintTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
-        var chapter = await AddChapterAsync(client, id, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
+        var chapter = await EditorialWorkflow.AddChapterAsync(client, id, cancellationToken);
         var first = await AddQuestionAsync(client, id, chapter, cancellationToken);
         var second = await AddQuestionAsync(client, id, chapter, cancellationToken);
         await ApproveAsync(client, id, first, cancellationToken);
@@ -82,8 +82,8 @@ public class EditorialBlueprintTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
-        var chapter = await AddChapterAsync(client, id, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
+        var chapter = await EditorialWorkflow.AddChapterAsync(client, id, cancellationToken);
         var first = await AddQuestionAsync(client, id, chapter, cancellationToken);
         var second = await AddQuestionAsync(client, id, chapter, cancellationToken);
         await ApproveAsync(client, id, first, cancellationToken);
@@ -109,7 +109,7 @@ public class EditorialBlueprintTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
 
         using var set = await client.PutAsync(
             Blueprint(id),
@@ -143,7 +143,7 @@ public class EditorialBlueprintTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var json = body.Replace('\'', '"');
 
         using var refused = await client.PutAsync(Blueprint(id), Json(json), cancellationToken);
@@ -164,7 +164,7 @@ public class EditorialBlueprintTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
 
         using var refused = await client.PutAsJsonAsync(
             Blueprint(id),
@@ -191,7 +191,7 @@ public class EditorialBlueprintTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         using var request = new HttpRequestMessage(
             HttpMethod.Put,
             Blueprint(id))
@@ -223,7 +223,7 @@ public class EditorialBlueprintTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         await EditorialDatabase.SeedPublishedAsync(
             await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken),
             id,
@@ -243,18 +243,6 @@ public class EditorialBlueprintTests(AspireFixture aspire)
 
     private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
 
-    private static async Task<Guid> CreateAsync(
-        HttpClient client,
-        CancellationToken cancellationToken)
-    {
-        using var created = await client.PostAsJsonAsync(
-            Courses,
-            new { title = $"Hygiene {Guid.CreateVersion7()}" },
-            cancellationToken);
-        created.StatusCode.ShouldBe(HttpStatusCode.Created);
-        return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
-    }
-
     private static async Task<VersionView> ReadAsync(
         HttpClient client,
         Guid id,
@@ -267,19 +255,6 @@ public class EditorialBlueprintTests(AspireFixture aspire)
         var version = await response.Content.ReadFromJsonAsync<VersionView>(cancellationToken);
         version.ShouldNotBeNull();
         return version;
-    }
-
-    private static async Task<Guid> AddChapterAsync(
-        HttpClient client,
-        Guid id,
-        CancellationToken cancellationToken)
-    {
-        using var added = await client.PostAsJsonAsync(
-            new Uri($"/editorial/course-versions/{id}/chapters", UriKind.Relative),
-            new { title = "Händehygiene", text = "Vor und nach …" },
-            cancellationToken);
-        added.StatusCode.ShouldBe(HttpStatusCode.Created);
-        return await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
     private static async Task<Guid> AddQuestionAsync(

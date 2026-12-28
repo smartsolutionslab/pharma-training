@@ -26,8 +26,8 @@ public class EditorialSnapshotRacesTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
         var connectionString = await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken);
-        var id = await CreateAsync(client, cancellationToken);
-        var chapter = await AddChapterAsync(client, id, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
+        var chapter = await EditorialWorkflow.AddChapterAsync(client, id, cancellationToken);
         var question = await AddQuestionAsync(client, id, SingleChoice(chapter), cancellationToken);
 
         // The read loads the version, its chapters, its questions and their options in one query each. The gate locks
@@ -82,8 +82,8 @@ public class EditorialSnapshotRacesTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
         var connectionString = await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken);
-        var id = await CreateAsync(client, cancellationToken);
-        var chapter = await AddChapterAsync(client, id, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
+        var chapter = await EditorialWorkflow.AddChapterAsync(client, id, cancellationToken);
         var question = await AddQuestionAsync(client, id, SingleChoice(chapter), cancellationToken);
         var landed = Guid.CreateVersion7();
 
@@ -175,31 +175,6 @@ public class EditorialSnapshotRacesTests(AspireFixture aspire)
         string type,
         params (string Text, bool Correct)[] options) =>
         new { chapterId = chapter, text, type, options = options.Select(option => new { text = option.Text, correct = option.Correct }).ToList() };
-
-    private static async Task<Guid> CreateAsync(
-        HttpClient client,
-        CancellationToken cancellationToken)
-    {
-        using var created = await client.PostAsJsonAsync(
-            Courses,
-            new { title = $"Hygiene {Guid.CreateVersion7()}" },
-            cancellationToken);
-        created.StatusCode.ShouldBe(HttpStatusCode.Created);
-        return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
-    }
-
-    private static async Task<Guid> AddChapterAsync(
-        HttpClient client,
-        Guid id,
-        CancellationToken cancellationToken)
-    {
-        using var added = await client.PostAsJsonAsync(
-            new Uri($"/editorial/course-versions/{id}/chapters", UriKind.Relative),
-            new { title = "Händehygiene", text = "Vor und nach …" },
-            cancellationToken);
-        added.StatusCode.ShouldBe(HttpStatusCode.Created);
-        return await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
-    }
 
     private static async Task<Guid> AddQuestionAsync(
         HttpClient client,

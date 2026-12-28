@@ -122,7 +122,7 @@ public class EditorialNextVersionTests(AspireFixture aspire)
         using var publisher = await aspire.CreateHostClientAsync(Publisher);
         var id = state switch
         {
-            "Draft" => await CreateAsync(client, cancellationToken),
+            "Draft" => await EditorialWorkflow.CreateCourseAsync(client, cancellationToken),
             "Retired" => await RetiredAsync(client, publisher, cancellationToken),
             _ => throw new InvalidOperationException($"No version in state {state}."),
         };
@@ -255,18 +255,6 @@ public class EditorialNextVersionTests(AspireFixture aspire)
     }
 
     private static Uri NextOf(Guid id) => new($"/editorial/course-versions/{id}/next", UriKind.Relative);
-
-    private static async Task<Guid> CreateAsync(
-        HttpClient client,
-        CancellationToken cancellationToken)
-    {
-        using var created = await client.PostAsJsonAsync(
-            new Uri("/editorial/courses", UriKind.Relative),
-            new { title = $"Hygiene {Guid.CreateVersion7()}" },
-            cancellationToken);
-        created.StatusCode.ShouldBe(HttpStatusCode.Created);
-        return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
-    }
 
     private static async Task<Guid> RetiredAsync(
         HttpClient client,
