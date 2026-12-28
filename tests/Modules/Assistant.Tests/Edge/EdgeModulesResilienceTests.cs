@@ -6,8 +6,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Http.Resilience;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
-
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Questions;
+
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Tests.Edge;
 
 /// <summary>

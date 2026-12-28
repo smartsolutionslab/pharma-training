@@ -8,9 +8,9 @@ using Microsoft.Extensions.DependencyInjection;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Api;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
-
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Questions;
+
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Tests.Edge;
 
 /// <summary>

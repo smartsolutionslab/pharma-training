@@ -260,9 +260,10 @@ public class TalkToTheAssistantTests
     {
         var courseContent = Substitute.For<ICourseContent>();
         using var caller = AgentCaller.SignedIn("developer", AgentCaller.Sending<SearchCourseContent>());
+        var question = new string('a', length);
         var model = new ToolCallingChatClient(
             "search_course_content",
-            new Dictionary<string, object?> { ["question"] = new string('a', length) });
+            new Dictionary<string, object?> { ["question"] = question });
         await using var services = Services(model, courseContent);
 
         var updates = await TalkAsync(services, "Wie lagere ich Insulin?", TestContext.Current.CancellationToken);
