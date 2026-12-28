@@ -10,7 +10,9 @@ public sealed record VerificationLink : IValueObject<Uri>
     public static VerificationLink From(Uri value)
     {
         Ensure.That(value).IsNotNull();
-        Ensure.That(value.OriginalString, nameof(value)).Satisfies(_ => value.IsAbsoluteUri, "must be an absolute address.");
+        Ensure.That(value.OriginalString, nameof(value)).Satisfies(
+            _ => value.IsAbsoluteUri,
+            "must be an absolute address.");
         return new VerificationLink(value);
     }
 

@@ -125,10 +125,12 @@ public partial class CertificatePdfRendererTests
     [Fact]
     public void A_title_and_a_name_as_long_as_they_may_be_still_fit_on_one_page()
     {
+        const string Word = "Hygiene ";
+        var title = string.Concat(Enumerable.Repeat(Word, CourseTitle.MaxLength / Word.Length));
         var content = Content() with
         {
             HolderName = HolderName.From(new string('W', HolderName.MaxLength)),
-            CourseTitle = CourseTitle.From(string.Concat(Enumerable.Repeat("Hygiene ", CourseTitle.MaxLength / "Hygiene ".Length)))
+            CourseTitle = CourseTitle.From(title),
         };
 
         var document = Read(new CertificatePdfRenderer().Render(content));

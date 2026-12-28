@@ -271,7 +271,8 @@ public class ExportPharmacyCertificatesTests
     {
         Start(manager, MembershipRole.Manager, LongAgo);
         var unknown = PersonIdentifier.From(Guid.CreateVersion7());
-        End(MembershipIdentifier.From(Guid.CreateVersion7()), unknown, new DateTimeOffset(2025, 9, 1, 8, 0, 0, TimeSpan.Zero));
+        var ended = new DateTimeOffset(2025, 9, 1, 8, 0, 0, TimeSpan.Zero);
+        End(MembershipIdentifier.From(Guid.CreateVersion7()), unknown, ended);
         Issue(unknown, new DateTimeOffset(2025, 5, 10, 9, 0, 0, TimeSpan.Zero));
 
         (await ExportedAsync()).ShouldBeEmpty();

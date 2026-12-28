@@ -27,10 +27,7 @@ public sealed class GetCertificateDocumentHandler(
 
         var (id, caller) = query;
         var found = await certificates.FindAsync(id, cancellationToken);
-        if (found is not { } certificate || certificate.Holder != caller)
-        {
-            return CertificateFailures.NotFound(id);
-        }
+        if (found is not { } certificate || certificate.Holder != caller) return CertificateFailures.NotFound(id);
 
         if (certificate.Document != DocumentState.Stored || certificate.DocumentLocation is null)
         {

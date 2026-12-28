@@ -26,6 +26,8 @@ public class PharmacyRetentionTests
     [Fact]
     public void A_pharmacy_needs_its_period()
     {
-        Should.Throw<GuardException>(() => PharmacyRetention.Chosen(PharmacyIdentifier.From(Guid.CreateVersion7()), null!));
+        var pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+
+        Should.Throw<GuardException>(() => PharmacyRetention.Chosen(pharmacy, null!));
     }
 }
