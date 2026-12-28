@@ -11,7 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Tests.Memberships;
 /// </summary>
 public class LearnerAccessTests
 {
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
 
     private readonly InMemoryMembershipCopies memberships = new();
 
@@ -32,7 +32,7 @@ public class LearnerAccessTests
     [Fact]
     public async Task A_person_without_a_membership_is_refused_with_learning_membership_missing_and_403()
     {
-        memberships.Hold(MembershipCopyRows.Started(PersonId.From(Guid.CreateVersion7())));
+        memberships.Hold(MembershipCopyRows.Started(PersonIdentifier.From(Guid.CreateVersion7())));
 
         var access = await LearnerAccess.RequireActiveMemberAsync(
             memberships,

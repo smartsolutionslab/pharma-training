@@ -41,11 +41,11 @@ public sealed class PersonErasureRequestedV1Consumer(
 
         // Held before the tombstone is read, so a membership event running at the same time either commits before this
         // (and its stored copy is purged here) or waits and then finds the tombstone and is dropped.
-        var person = message.ToPersonId();
+        var person = message.ToPersonIdentifier();
         await erased.HoldAsync(person, cancellationToken);
         if (!await erased.IsErasedAsync(person, cancellationToken))
         {
-            erased.Add(new ErasedPersonCopy { PersonId = message.PersonId, ErasedAt = time.GetUtcNow() });
+            erased.Add(message.ToErasedPersonCopy(time.ToTimestamp()));
         }
 
         await purge.PurgeAsync(message.PersonId, PersonalMessages.Types, cancellationToken);

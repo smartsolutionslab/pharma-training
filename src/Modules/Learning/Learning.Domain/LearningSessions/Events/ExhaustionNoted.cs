@@ -4,6 +4,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessi
 
 /// <summary>The session took note of the AttemptsExhausted announcement that locked its test, so the same lock acts once.</summary>
 public sealed record ExhaustionNoted(
-    LearningSessionId Session,
+    LearningSessionIdentifier Session,
     ExhaustionNotice Notice,
     Timestamp NotedAt) : IDomainEvent;

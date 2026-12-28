@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Tests.LearningSessions;
@@ -5,11 +6,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Tests.LearningSessio
 public class ValueObjectTests
 {
     [Theory]
-    [InlineData(nameof(LearningSessionId))]
-    [InlineData(nameof(PersonId))]
-    [InlineData(nameof(CourseId))]
-    [InlineData(nameof(CourseVersionId))]
-    [InlineData(nameof(ChapterId))]
+    [InlineData(nameof(LearningSessionIdentifier))]
+    [InlineData(nameof(PersonIdentifier))]
+    [InlineData(nameof(CourseIdentifier))]
+    [InlineData(nameof(CourseVersionIdentifier))]
+    [InlineData(nameof(ChapterIdentifier))]
     public void Every_identity_refuses_the_empty_guid(string identity) =>
         Should.Throw<GuardException>(FromEmpty(identity));
 
@@ -71,14 +72,37 @@ public class ValueObjectTests
     public void Two_durations_of_the_same_seconds_are_equal() =>
         VideoDuration.From(420).ShouldBe(VideoDuration.From(420));
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Version_numbers_chapter_positions_and_stream_versions_count_from_1(int value)
+    {
+        Should.Throw<GuardException>(() => CourseVersionNumber.From(value));
+        Should.Throw<GuardException>(() => ChapterPosition.From(value));
+        Should.Throw<GuardException>(() => StreamVersion.From(value));
+        CourseVersionNumber.From(1).Value.ShouldBe(1);
+        ChapterPosition.From(1).Value.ShouldBe(1);
+        StreamVersion.From(1).Value.ShouldBe(1);
+    }
+
+    /// <summary>A sweep reads on from 0, before the first event, and reads at least one event a page.</summary>
+    [Fact]
+    public void An_event_sequence_starts_at_0_and_an_event_limit_at_1()
+    {
+        EventSequence.From(0).Value.ShouldBe(0);
+        EventLimit.From(1).Value.ShouldBe(1);
+        Should.Throw<GuardException>(() => EventSequence.From(-1));
+        Should.Throw<GuardException>(() => EventLimit.From(0));
+    }
+
     private static Action FromEmpty(string identity) =>
         identity switch
         {
-            nameof(LearningSessionId) => () => LearningSessionId.From(Guid.Empty),
-            nameof(PersonId) => () => PersonId.From(Guid.Empty),
-            nameof(CourseId) => () => CourseId.From(Guid.Empty),
-            nameof(CourseVersionId) => () => CourseVersionId.From(Guid.Empty),
-            nameof(ChapterId) => () => ChapterId.From(Guid.Empty),
+            nameof(LearningSessionIdentifier) => () => LearningSessionIdentifier.From(Guid.Empty),
+            nameof(PersonIdentifier) => () => PersonIdentifier.From(Guid.Empty),
+            nameof(CourseIdentifier) => () => CourseIdentifier.From(Guid.Empty),
+            nameof(CourseVersionIdentifier) => () => CourseVersionIdentifier.From(Guid.Empty),
+            nameof(ChapterIdentifier) => () => ChapterIdentifier.From(Guid.Empty),
             _ => throw new InvalidOperationException($"{identity} is no identity of the session."),
         };
 }

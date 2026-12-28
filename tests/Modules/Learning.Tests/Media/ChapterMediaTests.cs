@@ -10,9 +10,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Tests.Media;
 /// </summary>
 public class ChapterMediaTests
 {
-    private static readonly CourseVersionId Version = CourseVersionId.From(Guid.Parse("0193a1b2-1111-7000-8000-00000000000a"));
+    private static readonly CourseVersionIdentifier Version = CourseVersionIdentifier.From(Guid.Parse("0193a1b2-1111-7000-8000-00000000000a"));
 
-    private static readonly ChapterId Chapter = ChapterId.From(Guid.Parse("0193a1b2-2222-7000-8000-00000000000b"));
+    private static readonly ChapterIdentifier Chapter = ChapterIdentifier.From(Guid.Parse("0193a1b2-2222-7000-8000-00000000000b"));
 
     [Fact]
     public void A_pdf_chapter_is_named_after_its_version_and_chapter_with_pdf()
@@ -33,7 +33,6 @@ public class ChapterMediaTests
     {
         Should.Throw<GuardException>(() => ChapterMedia.NameFor(Version, Chapter, ChapterKind.Text));
         Should.Throw<GuardException>(() => ChapterMedia.ReadHeadersFor(ChapterKind.Text));
-        Should.Throw<GuardException>(() => ChapterMedia.ContentTypeOf(ChapterKind.Text));
     }
 
     [Theory]
@@ -43,7 +42,6 @@ public class ChapterMediaTests
         ChapterKind kind,
         string contentType)
     {
-        ChapterMedia.ContentTypeOf(kind).ShouldBe(contentType);
         ChapterMedia.ReadHeadersFor(kind).ShouldBe(BlobReadHeaders.Inline(contentType));
         ChapterMedia.ReadHeadersFor(kind).Disposition.ShouldBe(BlobDisposition.Inline);
     }

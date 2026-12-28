@@ -1,5 +1,6 @@
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadModels;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.Memberships;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application;
 
@@ -12,7 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application;
 /// person's; one of another person is refused.
 /// </summary>
 public sealed record PersonMemberships(
-    PersonId Person,
+    PersonIdentifier Person,
     IReadOnlyCollection<MemberCopy> Started,
     IReadOnlyCollection<MembershipChangeCopy> Changed,
     IReadOnlyCollection<MembershipEndingCopy> Ended)
@@ -20,10 +21,10 @@ public sealed record PersonMemberships(
     private readonly bool active = Resolve(Person, Started, Changed, Ended);
 
     /// <summary>Whether at least one of the person's memberships, in any pharmacy, has started and not ended.</summary>
-    public bool IsActive => active;
+    public bool IsActive() => active;
 
     private static bool Resolve(
-        PersonId person,
+        PersonIdentifier person,
         IReadOnlyCollection<MemberCopy> started,
         IReadOnlyCollection<MembershipChangeCopy> changed,
         IReadOnlyCollection<MembershipEndingCopy> ended)
@@ -33,7 +34,7 @@ public sealed record PersonMemberships(
         Ensure.That(changed).IsNotNull();
         Ensure.That(ended).IsNotNull();
 
-        HashSet<Guid> open = [];
+        HashSet<MembershipIdentifier> open = [];
         foreach (var member in started)
         {
             Ensure.That(member, nameof(started)).IsNotNull();
@@ -59,10 +60,10 @@ public sealed record PersonMemberships(
     }
 
     private static void OfPerson(
-        PersonId person,
-        Guid rowPerson,
+        PersonIdentifier person,
+        PersonIdentifier rowPerson,
         string parameterName) =>
         Ensure.That(rowPerson.ToString(), parameterName).Satisfies(
-            _ => rowPerson == person.Value,
+            _ => rowPerson == person,
             $"is a membership of another person than {person}.");
 }

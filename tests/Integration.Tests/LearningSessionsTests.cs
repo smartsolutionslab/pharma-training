@@ -141,7 +141,7 @@ public class LearningSessionsTests(AspireFixture aspire)
     }
 
     [Fact]
-    public async Task Starting_a_version_learning_does_not_hold_answers_404()
+    public async Task Starting_a_version_learning_does_not_hold_answers_404_and_the_empty_id_400()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await LearnerAsync("employee-a", cancellationToken);
@@ -151,8 +151,8 @@ public class LearningSessionsTests(AspireFixture aspire)
 
         unknown.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await CodeOfAsync(unknown, cancellationToken)).ShouldBe("learning.course-version-not-found");
-        empty.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        (await CodeOfAsync(empty, cancellationToken)).ShouldBe("learning.course-version-not-found");
+        empty.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await CodeOfAsync(empty, cancellationToken)).ShouldBe("invalid-argument");
     }
 
     [Fact]
@@ -295,7 +295,7 @@ public class LearningSessionsTests(AspireFixture aspire)
     }
 
     [Fact]
-    public async Task Reporting_on_an_unknown_or_empty_session_answers_404()
+    public async Task Reporting_on_an_unknown_session_answers_404_and_on_the_empty_id_400()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await LearnerAsync("employee-a", cancellationToken);
@@ -310,8 +310,8 @@ public class LearningSessionsTests(AspireFixture aspire)
 
         unknown.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await CodeOfAsync(unknown, cancellationToken)).ShouldBe("learning.session-not-found");
-        empty.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        (await CodeOfAsync(empty, cancellationToken)).ShouldBe("learning.session-not-found");
+        empty.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await CodeOfAsync(empty, cancellationToken)).ShouldBe("invalid-argument");
     }
 
     [Fact]

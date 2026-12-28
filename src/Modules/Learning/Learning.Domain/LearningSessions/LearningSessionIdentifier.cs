@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
 
@@ -9,31 +10,46 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessi
 /// and a run has the id <see cref="For"/> derives from them, so two concurrent first starts collide on one stream
 /// (docs/adr/0010). An empty Guid is never one.
 /// </summary>
-public sealed record LearningSessionId : IValueObject<Guid>, IAggregateIdentifier
+public sealed record LearningSessionIdentifier : IValueObject<Guid>, IAggregateIdentifier
 {
     // Learning's namespace for derived session ids (RFC 9562, section 5.8). It must never change: every stored
     // session's id was derived with it.
     private static readonly Guid Namespace = new("5c1e8a4b-2f0d-4e7a-9b3c-6d1f0a2e8c47");
 
-    private LearningSessionId(Guid value) => Value = value;
+    private LearningSessionIdentifier(Guid value) => Value = value;
 
     public Guid Value { get; }
 
-    public static LearningSessionId New() => new(Guid.CreateVersion7());
+    public static LearningSessionIdentifier New() => new(Guid.CreateVersion7());
 
-    public static LearningSessionId From(Guid value)
+    public static LearningSessionIdentifier From(Guid value)
     {
         Ensure.That(value).IsNotEmpty();
-        return new LearningSessionId(value);
+        return new LearningSessionIdentifier(value);
     }
+
+    public static bool TryFrom(
+        Guid value,
+        [NotNullWhen(true)] out LearningSessionIdentifier? id)
+    {
+        id = value == Guid.Empty ? null : new LearningSessionIdentifier(value);
+        return id is not null;
+    }
+
+    /// <summary>Binds a route or query value; the host answers 400 when it returns <see langword="false"/>.</summary>
+    public static bool TryParse(
+        string? value,
+        IFormatProvider? provider,
+        [NotNullWhen(true)] out LearningSessionIdentifier? result) =>
+        ValueParsing.TryParse<Guid, LearningSessionIdentifier>(value, provider, TryFrom, out result);
 
     /// <summary>
     /// The id of the learner's run of the course version: a name-based UUID version 8 (RFC 9562), the first 16 bytes
     /// of the SHA-256 of Learning's namespace, the learner, the version and the run, with the version and variant set.
     /// </summary>
-    public static LearningSessionId For(
-        PersonId learner,
-        CourseVersionId version,
+    public static LearningSessionIdentifier For(
+        PersonIdentifier learner,
+        CourseVersionIdentifier version,
         SessionRun run)
     {
         Ensure.That(learner).IsNotNull();
@@ -51,7 +67,7 @@ public sealed record LearningSessionId : IValueObject<Guid>, IAggregateIdentifie
         var uuid = hash[..16];
         uuid[6] = (byte)((uuid[6] & 0x0F) | 0x80);
         uuid[8] = (byte)((uuid[8] & 0x3F) | 0x80);
-        return new LearningSessionId(new Guid(uuid, bigEndian: true));
+        return new LearningSessionIdentifier(new Guid(uuid, bigEndian: true));
     }
 
     public override string ToString() => Value.ToString();

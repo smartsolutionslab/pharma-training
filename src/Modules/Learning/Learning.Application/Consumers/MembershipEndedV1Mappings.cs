@@ -1,4 +1,6 @@
 using SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadModels;
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.Memberships;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers;
@@ -8,6 +10,14 @@ internal static class MembershipEndedV1Mappings
 {
     extension(MembershipEndedV1 message)
     {
-        public MembershipId ToMembershipId() => MembershipId.From(message.MembershipId);
+        public MembershipIdentifier ToMembershipIdentifier() => MembershipIdentifier.From(message.MembershipId);
+
+        public MembershipEndingCopy ToMembershipEndingCopy() =>
+            new()
+            {
+                Id = MembershipIdentifier.From(message.MembershipId),
+                PersonId = PersonIdentifier.From(message.PersonId),
+                PharmacyId = PharmacyIdentifier.From(message.PharmacyId),
+            };
     }
 }

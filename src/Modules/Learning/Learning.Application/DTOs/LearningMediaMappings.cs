@@ -13,7 +13,11 @@ public static class LearningMediaMappings
         {
             Ensure.That(url).IsNotNull();
 
-            return new LearningMediaUrlDto(url.Url, url.ExpiresAt, ChapterMedia.ContentTypeOf(kind), ToKind(kind));
+            return new LearningMediaUrlDto(
+                url.Url,
+                url.ExpiresAt,
+                ChapterMedia.ReadHeadersFor(kind).ContentType,
+                ToKind(kind));
         }
     }
 

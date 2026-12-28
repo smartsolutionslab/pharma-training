@@ -2,6 +2,7 @@ using System.Text.Json;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions.Events;
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Tests.Sessions;
 
@@ -30,17 +31,17 @@ internal sealed class InMemoryUnannouncedSessionStarts(
     public HashSet<Guid> Unreachable { get; } = [];
 
     public Task<IReadOnlyList<UnannouncedEvent>> FindAsync(
-        DateTimeOffset storedFrom,
-        DateTimeOffset storedUntil,
-        long after,
-        int limit,
+        Timestamp storedFrom,
+        Timestamp storedUntil,
+        EventSequence after,
+        EventLimit limit,
         CancellationToken cancellationToken)
     {
-        Asked.Add(new Question(storedFrom, storedUntil, after, limit));
+        Asked.Add(new Question(storedFrom.Value, storedUntil.Value, after.Value, limit.Value));
         IReadOnlyList<UnannouncedEvent> found = [.. sessions.Appended
             .Select((appended, index) => (Appended: appended, Sequence: index + 1L))
-            .Where(stored => stored.Appended.Event is SessionStarted && stored.Sequence > after && !IsAnnounced(stored.Appended))
-            .Take(limit)
+            .Where(stored => stored.Appended.Event is SessionStarted && stored.Sequence > after.Value && !IsAnnounced(stored.Appended))
+            .Take(limit.Value)
             .Select(stored => Found(stored.Appended, stored.Sequence))];
         return Task.FromResult(found);
     }
@@ -61,7 +62,7 @@ internal sealed class InMemoryUnannouncedSessionStarts(
     }
 
     private bool IsAnnounced(AppendedEvent appended) =>
-        announced.Committed.Any(marker => marker.StreamId == appended.Stream && marker.StreamVersion == appended.StreamVersion);
+        announced.Committed.Any(marker => marker.StreamId.Value == appended.Stream && marker.StreamVersion.Value == appended.StreamVersion);
 
     /// <summary>The found event, stored when the session started, as the event store's timestamp has it.</summary>
     private UnannouncedEvent Found(

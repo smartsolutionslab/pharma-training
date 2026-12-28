@@ -1,3 +1,5 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
+
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadModels;
 
 /// <summary>
@@ -6,11 +8,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadMode
 /// </summary>
 public sealed class CourseVersionCopy
 {
-    public Guid Id { get; set; }
+    public required CourseVersionIdentifier Id { get; set; }
 
-    public Guid CourseId { get; set; }
+    public required CourseIdentifier CourseId { get; set; }
 
-    public int VersionNumber { get; set; }
+    public required CourseVersionNumber VersionNumber { get; set; }
 
     public List<CourseVersionChapterCopy> Chapters { get; set; } = [];
 }

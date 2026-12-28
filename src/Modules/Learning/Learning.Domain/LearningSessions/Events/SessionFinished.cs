@@ -4,5 +4,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessi
 
 /// <summary>The test was passed; the session never changes again.</summary>
 public sealed record SessionFinished(
-    LearningSessionId Session,
+    LearningSessionIdentifier Session,
     Timestamp FinishedAt) : IDomainEvent;

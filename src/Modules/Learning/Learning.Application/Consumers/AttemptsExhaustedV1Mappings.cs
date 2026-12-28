@@ -8,6 +8,16 @@ internal static class AttemptsExhaustedV1Mappings
 {
     extension(AttemptsExhaustedV1 message)
     {
+        public TestOutcome ToTestOutcome() =>
+            new(
+                TestOutcomeKind.AttemptsExhausted,
+                LearningSessionIdentifier.From(message.SessionId),
+                PersonIdentifier.From(message.PersonId),
+                CourseIdentifier.From(message.CourseId),
+                CourseVersionIdentifier.From(message.CourseVersionId));
+
         public ExhaustionNotice ToExhaustionNotice() => ExhaustionNotice.From(message.Metadata.EventIdentifier);
+
+        public IReadOnlyList<ChapterIdentifier> ToFailedChapters() => [.. message.FailedChapterIds.Select(ChapterIdentifier.From)];
     }
 }

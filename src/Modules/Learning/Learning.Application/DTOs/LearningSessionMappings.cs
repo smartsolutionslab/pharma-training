@@ -5,7 +5,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.DTOs;
 
 public static class LearningSessionMappings
 {
-    extension(LearningSessionView session)
+    extension(ViewedSession session)
     {
         /// <summary>The session's view, its chapters in the reading order of its version's copy.</summary>
         public LearningSessionDto ToDto(CourseVersionCopy version)
@@ -13,23 +13,28 @@ public static class LearningSessionMappings
             Ensure.That(session).IsNotNull();
             Ensure.That(version).IsNotNull();
 
-            var chapters = session.Chapters.ToDictionary(chapter => chapter.ChapterId);
+            var chapters = session.Chapters.ToDictionary(chapter => chapter.Id);
             return new LearningSessionDto(
-                session.Id,
-                session.CourseId,
-                session.CourseVersionId,
+                session.Id.Value,
+                session.Course.Value,
+                session.CourseVersion.Value,
                 ToStatus(session.Status),
                 [.. version.Chapters
                     .Where(chapter => chapters.ContainsKey(chapter.ChapterId))
-                    .OrderBy(chapter => chapter.Position)
+                    .OrderBy(chapter => chapter.Position.Value)
                     .Select(chapter => ToChapterDto(chapters[chapter.ChapterId], chapter.Position))]);
         }
     }
 
     private static LearningSessionChapterDto ToChapterDto(
-        LearningSessionChapterView chapter,
-        int position) =>
-        new(chapter.ChapterId, position, ToKind(chapter.Kind), chapter.ProgressPercent, chapter.Completed);
+        ViewedChapter chapter,
+        ChapterPosition position) =>
+        new(
+            chapter.Id.Value,
+            position.Value,
+            ToKind(chapter.Kind),
+            chapter.Progress.Value,
+            chapter.Completion == ChapterCompletion.Completed);
 
     private static LearningSessionStatus ToStatus(SessionStatus status) => status switch
     {

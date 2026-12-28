@@ -14,10 +14,10 @@ public class VideoPaceTests
 {
     private static readonly Timestamp Start = Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
     private static readonly VideoDuration FilmDuration = VideoDuration.From(420);
-    private static readonly ChapterId Intro = ChapterId.From(Guid.CreateVersion7());
-    private static readonly ChapterId Handbook = ChapterId.From(Guid.CreateVersion7());
-    private static readonly ChapterId Film = ChapterId.From(Guid.CreateVersion7());
-    private static readonly ChapterId Demo = ChapterId.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Intro = ChapterIdentifier.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Handbook = ChapterIdentifier.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Film = ChapterIdentifier.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Demo = ChapterIdentifier.From(Guid.CreateVersion7());
 
     [Theory]
     [InlineData(5)]
@@ -205,7 +205,7 @@ public class VideoPaceTests
 
         RefusalOf(Report(finished, Film, 95, At(1))).ShouldBeOfType<SessionFinishedAlready>();
         var foreign = open.RecordProgress(
-            ChapterId.From(Guid.CreateVersion7()),
+            ChapterIdentifier.From(Guid.CreateVersion7()),
             ProgressPercent.From(95),
             FilmDuration,
             At(1));
@@ -252,7 +252,7 @@ public class VideoPaceTests
     /// <summary>Reports as the handler does: with the video's duration from Learning's copy, none for text and PDF.</summary>
     private static Result<Unit, RecordProgressError> Report(
         LearningSession session,
-        ChapterId chapter,
+        ChapterIdentifier chapter,
         int percent,
         Timestamp now) =>
         session.RecordProgress(
@@ -265,12 +265,12 @@ public class VideoPaceTests
 
     private static Timestamp AtMs(long milliseconds) => Timestamp.From(Start.Value.AddMilliseconds(milliseconds));
 
-    private static LearningSession Started(IReadOnlyList<ChapterId>? videoChapters = null) =>
+    private static LearningSession Started(IReadOnlyList<ChapterIdentifier>? videoChapters = null) =>
         LearningSession.Start(
-            LearningSessionId.New(),
-            PersonId.From(Guid.CreateVersion7()),
-            CourseId.From(Guid.CreateVersion7()),
-            CourseVersionId.From(Guid.CreateVersion7()),
+            LearningSessionIdentifier.New(),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
             textChapters: [Intro],
             pdfChapters: [Handbook],
             videoChapters: videoChapters ?? [Film],

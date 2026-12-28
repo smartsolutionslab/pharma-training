@@ -43,7 +43,7 @@ public sealed partial class MembershipChangedV1Consumer(
         Ensure.That(message.PharmacyId).IsNotEmpty();
         Ensure.That(message.Version).AtLeast(2);
 
-        var person = message.ToPersonId();
+        var person = message.ToPersonIdentifier();
         await erased.HoldAsync(person, cancellationToken);
         if (await erased.IsErasedAsync(person, cancellationToken))
         {
@@ -53,21 +53,14 @@ public sealed partial class MembershipChangedV1Consumer(
         }
 
         if (await memberships.HasChangeAsync(
-            message.ToMembershipId(),
+            message.ToMembershipIdentifier(),
             message.ToMembershipVersion(),
             cancellationToken))
         {
             return;
         }
 
-        var membershipChangeCopy = new MembershipChangeCopy
-        {
-            MembershipId = message.MembershipId,
-            Version = message.Version,
-            PersonId = message.PersonId,
-            PharmacyId = message.PharmacyId,
-        };
-        memberships.Add(membershipChangeCopy);
+        memberships.Add(message.ToMembershipChangeCopy());
         await unitOfWork.CommitAsync(cancellationToken);
     }
 

@@ -37,42 +37,42 @@ internal sealed class InMemoryMembershipCopies : IMembershipCopies, IErasedPerso
     public List<IntegrationEvent> Published { get; } = [];
 
     public Task<bool> ExistsAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Members.Any(member => member.Id == membership.Value));
+        Task.FromResult(Members.Any(member => member.Id == membership));
 
     public void Add(MemberCopy member) => addedMembers.Add(member);
 
     public Task<bool> IsEndedAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Endings.Any(ending => ending.Id == membership.Value));
+        Task.FromResult(Endings.Any(ending => ending.Id == membership));
 
     public void Add(MembershipEndingCopy ending) => addedEndings.Add(ending);
 
     public Task<bool> HasChangeAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         MembershipVersion version,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Changes.Any(change => change.MembershipId == membership.Value && change.Version == version.Value));
+        Task.FromResult(Changes.Any(change => change.MembershipId == membership && change.Version == version));
 
     public void Add(MembershipChangeCopy change) => addedChanges.Add(change);
 
     public Task<PersonMemberships> OfPersonAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         var personMemberships = new PersonMemberships(
             person,
-            [.. Members.Where(member => member.PersonId == person.Value)],
-            [.. Changes.Where(change => change.PersonId == person.Value)],
-            [.. Endings.Where(ending => ending.PersonId == person.Value)]);
+            [.. Members.Where(member => member.PersonId == person)],
+            [.. Changes.Where(change => change.PersonId == person)],
+            [.. Endings.Where(ending => ending.PersonId == person)]);
 
         return Task.FromResult(personMemberships);
     }
 
     public Task HoldAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         PersonCalls.Add("hold");
@@ -80,11 +80,11 @@ internal sealed class InMemoryMembershipCopies : IMembershipCopies, IErasedPerso
     }
 
     public Task<bool> IsErasedAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         PersonCalls.Add("is-erased");
-        return Task.FromResult(ErasedPersons.Any(erased => erased.PersonId == person.Value));
+        return Task.FromResult(ErasedPersons.Any(erased => erased.PersonId == person));
     }
 
     public void Add(ErasedPersonCopy erased) => addedErasedPersons.Add(erased);
