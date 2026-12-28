@@ -38,7 +38,7 @@ public sealed partial class CourseContentIndexRequestedV1Consumer(
 
         var course = message.ToCourseId();
         var published = await versions.FindPublishedOfCourseAsync(course, cancellationToken);
-        var passages = published.HasValue ? CourseContentPassages.Of(published.Value) : [];
+        var passages = published is null ? [] : CourseContentPassages.Of(published);
         try
         {
             await index.ReplaceCourseAsync(course, passages, cancellationToken);
@@ -50,15 +50,12 @@ public sealed partial class CourseContentIndexRequestedV1Consumer(
         }
 
         var now = await versions.FindPublishedOfCourseAsync(course, cancellationToken);
-        if (IdOf(now) != IdOf(published))
+        if (now?.Id != published?.Id)
         {
             throw new InvalidOperationException(
                 $"The published version of course {message.CourseId:D} changed while it was indexed; indexing it again.");
         }
     }
-
-    private static CourseVersionId? IdOf(Option<CourseVersion> version) =>
-        version.HasValue ? version.Value.Id : null;
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Course {Course} was not indexed: no embeddings model is configured; republish to index it.")]
     private static partial void NotIndexed(

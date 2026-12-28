@@ -9,6 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// a time, newest first, the reason as the editor wrote it, markup included (#181).
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialReturnsTests(AspireFixture aspire)
 {
     private const string FirstReason = "Erste Rückgabe: Quelle fehlt.";

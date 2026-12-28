@@ -5,12 +5,12 @@ import {
   type ComplianceRefusedLearnerDto,
   getGetCatalogCoursesQueryKey,
   getGetCompliancePharmaciesIdMatrixQueryKey,
-  getGetOrganisationPharmaciesMineQueryKey,
   usePostCompliancePharmaciesIdAssignments,
 } from '@/api/generated';
 import { ApiError } from '@/api/baseApi';
 import { type ErrorMessage, errorMessage } from '@/i18n/errorText';
 import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
+import { useReadMembershipsAgain } from '@/shell/useReadMembershipsAgain';
 
 /** The host's codes for a due date it refuses. */
 export type DueDateCode =
@@ -48,6 +48,7 @@ function isDueDateCode(code: string): code is DueDateCode {
  */
 export function useAssignCourse() {
   const queryClient = useQueryClient();
+  const readMembershipsAgain = useReadMembershipsAgain();
   const { mutateAsync, isPending } = usePostCompliancePharmaciesIdAssignments({
     mutation: { onError: reportedByTheScreen },
   });
@@ -70,7 +71,7 @@ export function useAssignCourse() {
         // The pharmacy is gone, or the caller is no member any more: the memberships are read again, so the shell lets
         // go of it and it is not offered again (#691), as the team matrix does.
         if (code === 'compliance.pharmacy-not-found') {
-          void queryClient.invalidateQueries({ queryKey: getGetOrganisationPharmaciesMineQueryKey() });
+          void readMembershipsAgain();
         }
         return {
           kind: 'notAvailable',

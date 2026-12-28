@@ -16,35 +16,34 @@ public sealed class AnswerQuestionHandler(
     ITestDefinitionCopies copies,
     IAssessmentUnitOfWork unitOfWork,
     TimeProvider time)
-    : ICommandHandler<AnswerQuestion, Result<Unit, ApiError>>
+    : ICommandHandler<AnswerQuestion, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         AnswerQuestion command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
         var loaded = await store.LoadAsync<Examination>(command.Examination, cancellationToken);
-        if (!loaded.HasValue || loaded.Value.Learner != command.Learner)
+        if (loaded is not { } examination || examination.Learner != command.Learner)
         {
-            return Failure(ExaminationFailures.NotFound(command.Examination.Value));
+            return ExaminationFailures.NotFound(command.Examination.Value);
         }
 
-        var examination = loaded.Value;
         var copy = await copies.FindAsync(examination.CourseVersion, cancellationToken);
-        IReadOnlyCollection<AnswerableQuestion> questions = copy.HasValue ? [.. copy.Value.Questions.Select(Answerable)] : [];
+        IReadOnlyCollection<AnswerableQuestion> questions = copy is null ? [] : [.. copy.Questions.Select(Answerable)];
         var answered = examination.Answer(
             command.Question,
             command.Chosen,
             questions,
             Timestamp.From(time.GetUtcNow()));
-        if (answered.IsFailure) return Failure(ExaminationFailures.From(answered.Error));
+        if (answered is ExaminationError refusal) return ExaminationFailures.From(refusal);
 
         await store.SaveAsync(examination, cancellationToken);
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(ExaminationFailures.LostRace(saved.Error, command.Examination.Value));
+        if (saved is LostRace race) return ExaminationFailures.LostRace(race, command.Examination.Value);
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     private static AnswerableQuestion Answerable(TestQuestionCopy question) =>

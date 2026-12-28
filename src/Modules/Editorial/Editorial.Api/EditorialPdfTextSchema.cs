@@ -20,7 +20,7 @@ internal static class EditorialPdfTextSchema
             {
                 for (var index = values.Count - 1; index >= 0; index--)
                 {
-                    if (values[index] is null || values[index]!.GetValueKind() == JsonValueKind.Null)
+                    if (values[index] is not { } value || value.GetValueKind() == JsonValueKind.Null)
                     {
                         values.RemoveAt(index);
                     }

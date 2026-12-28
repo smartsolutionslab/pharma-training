@@ -9,12 +9,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Api;
 /// </summary>
 public static class CertificationCaller
 {
-    public static Option<PersonId> PersonOf(ClaimsPrincipal user)
+    public static PersonId? PersonOf(ClaimsPrincipal user)
     {
         Ensure.That(user).IsNotNull();
 
-        if (user.SubjectId() is { } person) return Option<PersonId>.Some(PersonId.From(person));
+        if (user.SubjectId() is { } person) return PersonId.From(person);
 
-        return Option<PersonId>.None;
+        return null;
     }
 }

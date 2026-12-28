@@ -17,6 +17,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// or its first release expired before it copied) gets it, and one that holds it already keeps its one copy.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
+[Trait("Module", "Learning")]
 public class EditorialRepublishFilesTests(AspireFixture aspire)
 {
     private const string ChapterFilesReleasedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.ChapterFilesReleasedV1";

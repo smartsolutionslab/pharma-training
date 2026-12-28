@@ -24,13 +24,25 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var learningCourseVersionContentRequestedV1 = (SmartSolutionsLab.PharmaTraining.Contracts.Learning.LearningCourseVersionContentRequestedV1)context.Envelope.Message;
 
-            SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Consumers.LearningCourseVersionContentRequestedV1Consumer");
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Consumers.LearningCourseVersionContentRequestedV1Consumer");
-            var learningCourseVersionContentRequestedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Consumers.LearningCourseVersionContentRequestedV1Consumer(dispatcher);
-            
-            // The actual message execution
-            await learningCourseVersionContentRequestedV1Consumer.HandleAsync(learningCourseVersionContentRequestedV1, cancellation).ConfigureAwait(false);
+            var consumerEntry = SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.ConsumerEntry.Start(context.Runtime, "SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Consumers.LearningCourseVersionContentRequestedV1Consumer.HandleAsync(LearningCourseVersionContentRequestedV1)", "LearningCourseVersionContentRequestedV1Consumer", cancellation);
+            try
+            {
+                SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Consumers.LearningCourseVersionContentRequestedV1Consumer");
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Consumers.LearningCourseVersionContentRequestedV1Consumer");
+                var learningCourseVersionContentRequestedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Consumers.LearningCourseVersionContentRequestedV1Consumer(dispatcher);
+                
+                // The actual message execution
+                await learningCourseVersionContentRequestedV1Consumer.HandleAsync(learningCourseVersionContentRequestedV1, cancellation).ConfigureAwait(false);
+            }
+            catch (System.Exception consumerException) when (consumerEntry.Threw(consumerException))
+            {
+                throw;
+            }
+            finally
+            {
+                consumerEntry.Dispose();
+            }
         }
     }
 

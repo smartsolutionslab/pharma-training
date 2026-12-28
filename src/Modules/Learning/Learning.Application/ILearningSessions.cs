@@ -12,7 +12,7 @@ public interface ILearningSessions
         CourseVersionId version,
         CancellationToken cancellationToken);
 
-    Task<Option<LearningSessionView>> FindAsync(
+    Task<LearningSessionView?> FindAsync(
         LearningSessionId id,
         CancellationToken cancellationToken);
 }

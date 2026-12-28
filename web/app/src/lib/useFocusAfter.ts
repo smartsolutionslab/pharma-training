@@ -22,22 +22,22 @@ function focusFirst(targets: FocusTarget[]) {
 }
 
 /**
- * Moves focus, once the page has rendered, to the first of the targets still in it that takes it: after a row is removed, the row
- * that took its place, the one before it, then the list's heading (give it `tabindex="-1"`); after a dialog closes,
- * the button that opened it. Without it focus falls to the page's body when the focused element goes. Once the
- * component has gone it leaves focus alone, so it never takes it from the page that follows.
+ * Moves focus, once the page has rendered, to the first of the targets still in it that takes it: after a row is
+ * removed, the row that took its place, the one before it, then the list's heading (give it `tabindex="-1"`); after a
+ * dialog closes, the button that opened it. Without it focus falls to the page's body when the focused element goes.
+ * Once its component has gone it leaves focus alone, so it never takes it on the page that follows.
  */
 export function useFocusAfter() {
-  let active = true;
+  let gone = false;
   if (getCurrentScope() !== undefined) {
     onScopeDispose(() => {
-      active = false;
+      gone = true;
     });
   }
 
   return async (...targets: FocusTarget[]) => {
     await nextTick();
-    if (active) {
+    if (!gone) {
       focusFirst(targets);
     }
   };

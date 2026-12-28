@@ -10,9 +10,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Querie
 /// filtered, sorted and paged in memory, through the same <see cref="CurrentMembership.Of"/> the assign check uses.
 /// </summary>
 public sealed class ListPharmacyMembersHandler(IMemberStore members)
-    : IQueryHandler<ListPharmacyMembers, Result<PagedResult<ComplianceMemberDto>, ApiError>>
+    : IQueryHandler<ListPharmacyMembers, Result<PagedResult<ComplianceMemberDto>>>
 {
-    public async Task<Result<PagedResult<ComplianceMemberDto>, ApiError>> HandleAsync(
+    public async Task<Result<PagedResult<ComplianceMemberDto>>> HandleAsync(
         ListPharmacyMembers query,
         CancellationToken cancellationToken)
     {
@@ -24,8 +24,17 @@ public sealed class ListPharmacyMembersHandler(IMemberStore members)
             query.Pharmacy,
             Capability.AssignCourses,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
+        return access switch
+        {
+            ApiError error => error,
+            CurrentMembership => await ListAsync(query, cancellationToken),
+        };
+    }
 
+    private async Task<PagedResult<ComplianceMemberDto>> ListAsync(
+        ListPharmacyMembers query,
+        CancellationToken cancellationToken)
+    {
         var memberships = await members.ActiveMembershipsInPharmacyAsync(query.Pharmacy, cancellationToken);
 
         // A person with two active memberships (an ending still on its way) is one row, from the newest: membership
@@ -34,7 +43,7 @@ public sealed class ListPharmacyMembersHandler(IMemberStore members)
             .GroupBy(membership => membership.Person)
             .Select(person => person.OrderByDescending(membership => membership.Membership.Value).First())
             .Where(membership => query.JobFunction is not { } jobFunction || membership.JobFunction == jobFunction)
-            .OrderBy(membership => membership.Name?.Value ?? string.Empty, StringComparer.InvariantCultureIgnoreCase)
+            .OrderBy(membership => membership.Name?.Value, StringComparer.InvariantCultureIgnoreCase)
             .ThenBy(membership => membership.Person.Value)
             .ToList();
 
@@ -47,6 +56,6 @@ public sealed class ListPharmacyMembersHandler(IMemberStore members)
             rows.Count,
             query.Page.Value,
             query.PageSize.Value);
-        return Success(pagedResult);
+        return pagedResult;
     }
 }

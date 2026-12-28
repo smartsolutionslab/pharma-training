@@ -4,7 +4,9 @@ import { useI18n } from 'vue-i18n';
 import { z } from 'zod';
 import { OrganisationJobFunction } from '@/api/generated';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { NativeSelect } from '@/components/ui/native-select';
 import { toTypedSchema } from '@/forms/toTypedSchema';
 import type { MessageKey } from '@/i18n';
 import { useRegisterPharmacy } from './useRegisterPharmacy';
@@ -66,48 +68,38 @@ function submit(event: Event) {
       <p class="text-body text-muted-foreground">{{ t('organisation.register.intro') }}</p>
     </div>
     <form novalidate :aria-label="t('organisation.register.title')" class="flex flex-col gap-4" @submit="submit">
-      <div class="flex flex-col gap-2">
-        <label :for="nameField" class="text-body font-medium">{{ t('organisation.register.name') }}</label>
+      <FormField
+        v-slot="{ control }"
+        :id="nameField"
+        :label="t('organisation.register.name')"
+        :error="errors.name && t(errors.name)"
+      >
         <Input
-          :id="nameField"
           v-model="name"
-          v-bind="nameAttributes"
+          v-bind="{ ...control, ...nameAttributes }"
           autocomplete="organization"
           aria-required="true"
-          :aria-invalid="errors.name ? true : undefined"
-          :aria-describedby="errors.name ? `${nameField}-error` : undefined"
         />
-        <p v-if="errors.name" :id="`${nameField}-error`" role="alert" class="text-caption text-destructive">
-          {{ t(errors.name) }}
-        </p>
-      </div>
-      <div class="flex flex-col gap-2">
-        <label :for="jobFunctionField" class="text-body font-medium">{{
-          t('organisation.register.jobFunction')
-        }}</label>
-        <select
-          :id="jobFunctionField"
+      </FormField>
+      <FormField
+        v-slot="{ control }"
+        :id="jobFunctionField"
+        :label="t('organisation.register.jobFunction')"
+        :error="errors.jobFunction && t(errors.jobFunction)"
+        class="*:data-[slot=native-select-wrapper]:w-full"
+      >
+        <NativeSelect
           v-model="jobFunction"
-          v-bind="jobFunctionAttributes"
+          v-bind="{ ...control, ...jobFunctionAttributes }"
           aria-required="true"
-          :aria-invalid="errors.jobFunction ? true : undefined"
-          :aria-describedby="errors.jobFunction ? `${jobFunctionField}-error` : undefined"
-          class="h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-body motion-safe:transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:ring-destructive/40 [&_option]:bg-popover [&_option]:text-popover-foreground"
+          class="shadow-none [&_option]:bg-popover [&_option]:text-popover-foreground"
         >
           <option value="" disabled>{{ t('organisation.register.choose') }}</option>
           <option v-for="option in jobFunctions" :key="option" :value="option">
             {{ t(`glossary.jobFunction.${option}`) }}
           </option>
-        </select>
-        <p
-          v-if="errors.jobFunction"
-          :id="`${jobFunctionField}-error`"
-          role="alert"
-          class="text-caption text-destructive"
-        >
-          {{ t(errors.jobFunction) }}
-        </p>
-      </div>
+        </NativeSelect>
+      </FormField>
       <Button type="submit" class="self-start" :disabled="isBusy">{{ t('organisation.register.submit') }}</Button>
     </form>
   </main>

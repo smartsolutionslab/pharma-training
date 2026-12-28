@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// Once enrolled, the administrator can no longer sign in with the password alone: Keycloak's direct grant asks every user
 /// who has a one-time code for it.
 /// </summary>
+[Trait("Scope", "Platform")]
 public partial class KeycloakAdminOtpTests(KeycloakAdminContainer keycloak) : IClassFixture<KeycloakAdminContainer>
 {
     [Fact]

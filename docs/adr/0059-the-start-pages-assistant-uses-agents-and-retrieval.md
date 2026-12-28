@@ -5,7 +5,8 @@ to `agent-framework`, `backend.llm.extras` from `[evals]` to `[rag, evals]`, `ba
 `azure-openai`, and `frontend.agent-ui` (new) to `ag-ui`. The packs bring the module `assistant`, its service host, the
 agent wiring on the edge and in every host, the vector index and the agent panel. ADRs 0001 and 0006 apply to embeddings
 as they do to chat. Amended for #677 (owner, 2026-12-09): Editorial's course content index holds the text chapters of
-published versions alone, never a PDF's extracted text, and its search serves nothing else.
+published versions alone, never a PDF's extracted text, and its search serves nothing else. Amended for #747 (owner,
+2026-12, with fabric 0.14.0): what a run may hold, "Amended for #747" below.
 
 ## Context
 
@@ -172,7 +173,7 @@ published versions alone, never a PDF's extracted text, and its search serves no
     character bound: text of raw control characters (6 bytes as `\u00XX`), and a tool call's arguments as the host
     streams them, whose non-ASCII and HTML-sensitive characters arrive as `\uXXXX` and come back with the backslash
     escaped again (7 bytes for one counted character). Such a run is refused as too long, which it is.
-  - **The limit is on the service's `POST /<module>/agents/{name}`**, as `RequestSizeLimitAttribute` metadata: Kestrel
+  - **The limit is on the service's `POST /<module>/agents/{name}`**, until #747 as `RequestSizeLimitAttribute` metadata: Kestrel
     refuses a larger body on the read, before a byte of it is read when it declares its length, and the endpoint
     answers that refusal with 413 `agents.run-too-large`, the conversation's own refusal, so the panel shows its text.
     Any other refusal of the body stays with the host's error handling. The edge does not change: it forwards the body
@@ -187,6 +188,24 @@ published versions alone, never a PDF's extracted text, and its search serves no
     404 `agents.not-found`, from the service and from the edge's `POST /agents/{name}` alike. Both are `ApiError`
     records in `src/BuildingBlocks/Agents` (`AgentRunInvalid`, `AgentNotFound`), exported to `error-codes.json` with
     one message each (ADR 0027): no exception text and no agent name reaches the caller.
+  - **Amended for #747 (fabric 0.14.0).** The generator now writes these bounds itself, and the project takes its
+    version in these points:
+    - **A message with the role `reasoning` or `activity` is left out of the run**, no longer refused with 400
+      `agents.invalid-input`. The model never gets it, and nothing logs it. It still counts as a message that arrived.
+    - **A `cancelled` answer that names no call is refused with 400 `agents.unsupported-content`**, no longer with
+      `agents.invalid-confirmation`.
+    - **A run holds at most 200 contents** (`AgentRunLimits.MaxContents`, twice the messages) beside its 100 messages
+      and 32,000 characters: a content is one text, call, result or approval, an empty one included.
+    - **Messages count as they arrived**, before the conversion merges the calls of consecutive messages into one, and
+      again as the agent gets them; the larger number decides.
+    - **`MaxBodyBytes` is computed from the bounds** in code; it is still 131,072.
+    - **An endpoint filter limits the body, not `RequestSizeLimitAttribute`** (`AgentRunBodyRefusal`). It answers 413
+      `agents.run-too-large` at once for a declared length over the limit, and for a body of unknown length once one
+      byte more than the limit has come. Kestrel then reads off the rest up to the service's own cap of 1 MiB (ADR
+      0021), so a caller still sending gets the answer, where the attribute closed the connection on it.
+    - **ADR 0021 is unchanged:** the edge waits for `100 Continue` without a timeout. A service that never answers is
+      answered 504, the body never sent. The generator's edge sends the body after a second, and its test expects that;
+      here the test expects ADR 0021.
 - **The agent panel speaks AG-UI** at `POST /<module>/agents/{name}` on the module's service, forwarded by the edge.
   The web app's `src/agents/connectAgent.ts` is the one call to the host written by hand, since the generated client
   cannot read a server-sent event stream; lint refuses any other.

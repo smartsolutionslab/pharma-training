@@ -54,9 +54,9 @@ public sealed partial class ContentCompletedV1Consumer(
 
         var loaded = await examinations.LoadAsync<Examination>(id, cancellationToken);
         Examination examination;
-        if (loaded.HasValue)
+        if (loaded is { } stored)
         {
-            examination = loaded.Value;
+            examination = stored;
             // A session's examination belongs to one learner, course and version: never unlock someone else's.
             var same = examination.Learner == learner && examination.Course == course && examination.CourseVersion == version;
             Ensure.That(message.SessionId.ToString(), nameof(message.SessionId)).Satisfies(
@@ -67,7 +67,7 @@ public sealed partial class ContentCompletedV1Consumer(
             // redelivery or a replay of an older one, even one whose handled marker was never committed, finds it as it is
             // (docs/adr/0012, #696).
             var unlocked = examination.Unlock(message.ToTimestamp(), now);
-            if (unlocked.IsFailure)
+            if (unlocked is ExaminationError)
             {
                 // The rule compares Learning's clock with Assessment's: if skew ever strands a learner, it shows here.
                 LogCompletionPredatesExhaustion(logger, id.Value, eventIdentifier, message.SessionId);

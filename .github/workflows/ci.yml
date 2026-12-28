@@ -27,9 +27,9 @@ jobs:
   # HEAD^1, the base branch as GitHub merged it into the merge ref actions/checkout checks out (fetch-depth: 2 fetches
   # it), so commits the base branch gained meanwhile are not the pull request's. The base branch's copy of the script
   # decides, so a pull request cannot narrow its own scope; where the base has none, the run is full. Any other event (a
-  # push to main, the nightly run, a run by hand) runs everything, and so does a pull request labelled ci:full. The
-  # label is read here when the run starts; never trigger on labeled: with cancel-in-progress, adding any other label
-  # would cancel the run.
+  # push to main, the nightly run, a run by hand) runs everything, and so does a pull request labelled ci:full or one
+  # against another branch than the default one. The label is read here when the run starts; never trigger on labeled or
+  # edited: with cancel-in-progress, adding any other label, or editing the title, would cancel the run.
   changes:
     runs-on: ubuntu-latest
     # A checkout of two commits and a git diff take seconds.
@@ -47,6 +47,12 @@ jobs:
       integration-classes: ${{ steps.affected.outputs.integration-classes }}
       e2e-specs: ${{ steps.affected.outputs.e2e-specs }}
       doc-tests: ${{ steps.affected.outputs.doc-tests }}
+      # What of Integration.Tests runs, and in how many shards (#784).
+      integration: ${{ steps.integration.outputs.integration }}
+      integration-shards: ${{ steps.integration.outputs.integration-shards }}
+      integration-selection: ${{ steps.integration.outputs.integration-selection }}
+      # What unit gives test.sh, and what backend's coverage gate follows (#785).
+      test-selection: ${{ steps.tests.outputs.test-selection }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,67 +74,118 @@ jobs:
           # Assigned first: inside the if's condition below, a failed call would not stop the step.
           labels="$(gh api "repos/$REPOSITORY/pulls/$PULL_REQUEST" --jq '.labels[].name')"
           if grep -qxF ci:full <<<"$labels"; then
-            echo "::notice title=ci:full::The pull request is labelled ci:full; every job runs."
             echo "full=true" >> "$GITHUB_OUTPUT"
           else
             echo "full=false" >> "$GITHUB_OUTPUT"
           fi
       # A pull request is scoped by the base branch's affected.sh, run on the merge ref: a change to the script takes
-      # effect for the pull requests after it is merged. Only full=false, exactly, lets a pull request go partial.
+      # effect for the pull requests after it is merged. Whatever keeps it from deciding (HEAD is no merge, the base has
+      # no script, the script fails) makes the run full. Only full=false, exactly, lets a pull request go partial, and
+      # only against the default branch: CI does not run again when a pull request stacked on another one is given a new
+      # base, and only the default branch's script was reviewed.
       - id: affected
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
           FULL: ${{ steps.labels.outputs.full }}
+          BASE_REF: ${{ github.base_ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          if [ "$EVENT" != pull_request ] || [ "$FULL" != false ]; then
+          full() {
+            echo "::notice title=changes::Everything runs: $1"
             bash .github/scripts/affected.sh --full > "$RUNNER_TEMP/affected"
-          elif git cat-file -e HEAD^1:.github/scripts/affected.sh 2> /dev/null; then
-            git show HEAD^1:.github/scripts/affected.sh > "$RUNNER_TEMP/affected-base.sh"
-            bash "$RUNNER_TEMP/affected-base.sh" HEAD^1 > "$RUNNER_TEMP/affected"
-          else
-            echo "::notice title=changes::HEAD^1, the base branch, holds no .github/scripts/affected.sh; every job runs."
-            bash .github/scripts/affected.sh --full > "$RUNNER_TEMP/affected"
+          }
+          if [ "$EVENT" != pull_request ]; then
+            full "the run is not a pull request's."
+          elif [ "$FULL" != false ]; then
+            full "the pull request is labelled ci:full."
+          elif [ -z "$BASE_REF" ] || [ "$BASE_REF" != "$DEFAULT_BRANCH" ]; then
+            full "the pull request's base is not the default branch."
+          elif ! git rev-parse --verify --quiet "HEAD^2^{commit}" > /dev/null; then
+            full "HEAD is not the merge of the pull request and its base branch."
+          elif ! git show HEAD^1:.github/scripts/affected.sh > "$RUNNER_TEMP/affected.sh"; then
+            full "the base branch has no .github/scripts/affected.sh."
+          elif ! bash "$RUNNER_TEMP/affected.sh" HEAD^1 > "$RUNNER_TEMP/affected"; then
+            full "the base branch's .github/scripts/affected.sh failed."
           fi
           cat "$RUNNER_TEMP/affected"
           cat "$RUNNER_TEMP/affected" >> "$GITHUB_OUTPUT"
+      # The integration test classes the change needs, by their traits, and one to four shards for them. The script is
+      # the pull request's own: one that changes it changes .github/, so its run is full whatever it says.
+      - id: integration
+        shell: bash
+        run: |
+          bash .github/scripts/integration-shard.sh select "$RUNNER_TEMP/affected" > "$RUNNER_TEMP/integration"
+          cat "$RUNNER_TEMP/integration"
+          cat "$RUNNER_TEMP/integration" >> "$GITHUB_OUTPUT"
+      # test.sh's arguments: the modules in scope, and the changed or reading test sources under tests/, whose projects
+      # run too. [] runs every test project: a full run, or a partial one that names neither (docs/adr/0067).
+      - id: tests
+        name: The test projects the change needs
+        shell: bash
+        env:
+          SCOPE: ${{ steps.affected.outputs.scope }}
+          MODULES: ${{ steps.affected.outputs.modules }}
+          CLASSES: ${{ steps.affected.outputs.integration-classes }}
+          DOC_TESTS: ${{ steps.affected.outputs.doc-tests }}
+        run: |
+          selection='[]'
+          if [ "$SCOPE" = partial ]; then
+            selection="$(jq -cn --argjson modules "$MODULES" --argjson classes "$CLASSES" --argjson sources "$DOC_TESTS" \
+              '(if $modules == [] then [] else ["--modules", ($modules | join(","))] end)
+                + ([($classes[] | "tests/Integration.Tests/\(.).cs"), ($sources[] | select(startswith("tests/")))]
+                  | map("--source", .))')"
+          fi
+          echo "test-selection=$selection" | tee -a "$GITHUB_OUTPUT"
 
   # The backend's tests run in parallel jobs (#519): one job alone came up against its 25 minutes, Integration.Tests
-  # taking 15 of them. unit runs the format check and every test project but Integration.Tests; integration runs that in
-  # shards (.github/scripts/integration-shard.sh); backend, the check branch protection requires, waits for both and
-  # runs the coverage gate over all of their reports, as test.sh does in one run locally. unit and integration run only
-  # when the change reaches the backend (docs/adr/0066); backend then passes for the jobs the change did not need.
+  # taking 15 of them. unit runs the format check and every test project but Integration.Tests, on a pull request only
+  # those the change reaches (test.sh --part unit, docs/adr/0067); integration runs that in shards
+  # (.github/scripts/integration-shard.sh); backend, the check branch protection requires, waits for both and
+  # runs the coverage gate over all of their reports, as test.sh does in one run locally. unit runs only when the change
+  # reaches the backend, integration only when it needs an integration test class, and then only those classes
+  # (docs/adr/0066); backend passes for the jobs the change did not need.
   unit:
     runs-on: ubuntu-latest
     needs: changes
     if: ${{ needs.changes.outputs.backend == 'true' }}
-    # Measured (#519): about 6 minutes; twice that, with room.
+    # Measured (#519): about 6 minutes; twice that, with room. On a pull request the format check takes seconds of it.
     timeout-minutes: 15
     steps:
+      # Two commits: on a pull request HEAD is its merge into the base branch, and HEAD^1 that branch.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
       # The AppHost uses the Aspire CLI bundle (DCP and dashboard); set it up before anything builds the AppHost.
       - run: dnx --yes aspire.cli@17.0.1 -- setup --install-path "$HOME/.aspire"
       - name: Check formatting
-        run: bash .github/scripts/format.sh --verify-no-changes
+        run: bash .github/scripts/format.sh --verify-no-changes ${SINCE:+--since "$SINCE"}
+        # A pull request's own files; everything on any other event (docs/adr/0067).
+        env:
+          SINCE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
       - run: dotnet build build.proj -c Release
       # Once, here: every shard of integration runs the same code.
       - name: Wolverine's generated code is current
         run: bash .github/scripts/codegen.sh --verify-no-changes
       - name: Test
-        run: bash .github/scripts/test.sh --reports coverage --no-gate --skip tests/Integration.Tests/Integration.Tests.csproj
+        env:
+          SELECTION: ${{ needs.changes.outputs.test-selection }}
+        run: |
+          mapfile -t selection < <(jq -r '.[]' <<<"$SELECTION")
+          bash .github/scripts/test.sh "${selection[@]}" --part unit
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-unit
-          path: coverage/
+          path: TestResults/coverage/
           if-no-files-found: error
 
   integration:
     runs-on: ubuntu-latest
     needs: changes
-    if: ${{ needs.changes.outputs.backend == 'true' }}
+    if: ${{ needs.changes.outputs.integration == 'true' }}
     # Measured (#519): about 10 minutes per shard, the build and the application's start included. The test step stops at
     # 18 (#580); the job's limit leaves room around it for checkout, setup and the build (about two minutes) and for the
     # diagnostics and the dump upload after a failure, so those still run when the tests run long.
@@ -137,8 +194,8 @@ jobs:
       # Every shard runs to the end, so one failing shard does not hide another's failures.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
-    name: integration (${{ matrix.shard }}/3)
+        shard: ${{ fromJSON(needs.changes.outputs.integration-shards) }}
+    name: integration (${{ matrix.shard }}/${{ strategy.job-total }})
     # The integration tests start the AppHost through Aspire's testing host.
     # Aspire's orchestrator also asks podman whether it runs unless the runtime is named; GitHub's runners carry podman,
     # and that call can hang past the job and fail the AppHost's dependency check.
@@ -155,14 +212,18 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
       - name: Test
         # Well below the job's limit, so a shard that runs long fails this step instead of having the job cancelled, and
         # the steps below still run and show what happened (#580).
         timeout-minutes: 18
-        run: bash .github/scripts/integration-shard.sh run ${{ matrix.shard }} 3 coverage
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+          SELECTION: ${{ needs.changes.outputs.integration-selection }}
+        run: bash .github/scripts/integration-shard.sh run "$SHARD" "$SHARDS" coverage "$SELECTION"
       # A service host that ends without a word (#543, #580) may have been killed by the kernel or by systemd-oomd, or
       # crashed natively, which only the kernel's log and the journal tell; on a failure or a cancelled run the job shows
       # them and the runner's memory. The fixture names any stopped service in the test log ("Service host … stopped"),
@@ -194,8 +255,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: [changes, unit, integration]
     # Runs even when a job it needs failed or was cancelled, and fails then: a required check that is skipped would count
-    # as passed. A test job counts as not needed only when changes succeeded and said backend=false
-    # (BackendFailsWithoutAScope, docs/adr/0066).
+    # as passed. A test job counts as not needed only when changes succeeded and said so (BackendFailsWithoutAScope,
+    # docs/adr/0066). integration is not needed only where the scope itself holds no module, no changed integration test
+    # class and no integration test that reads a changed file, so a selection that wrongly came out empty fails here.
     if: ${{ always() }}
     timeout-minutes: 10
     steps:
@@ -203,15 +265,35 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           BACKEND: ${{ needs.changes.outputs.backend }}
+          SCOPE: ${{ needs.changes.outputs.scope }}
+          MODULES: ${{ needs.changes.outputs.modules }}
+          CLASSES: ${{ needs.changes.outputs.integration-classes }}
+          DOC_TESTS: ${{ needs.changes.outputs.doc-tests }}
+          SELECTED: ${{ needs.changes.outputs.integration }}
+          SHARDS: ${{ needs.changes.outputs.integration-shards }}
           UNIT: ${{ needs.unit.result }}
           INTEGRATION: ${{ needs.integration.result }}
         run: |
-          echo "changes: $CHANGES, backend: $BACKEND, unit: $UNIT, integration: $INTEGRATION"
+          echo "changes: $CHANGES, backend: $BACKEND, unit: $UNIT, integration: $INTEGRATION (selected: $SELECTED, shards: $SHARDS)"
           [ "$CHANGES" = success ] || { echo "::error title=changes::The change's scope could not be computed; see the changes job."; exit 1; }
           case "$BACKEND" in
-            true) [ "$UNIT" = success ] && [ "$INTEGRATION" = success ] ;;
+            true) [ "$UNIT" = success ] || exit 1 ;;
             false) for result in "$UNIT" "$INTEGRATION"; do [ "$result" = skipped ] || [ "$result" = success ] || exit 1; done ;;
             *) echo "::error title=changes::changes gave backend '$BACKEND', neither true nor false."; exit 1 ;;
+          esac
+          case "$SELECTED" in
+            true)
+              [ "$BACKEND" = true ] && [ "$INTEGRATION" = success ] || { echo "::error title=integration::Integration test classes were selected, but integration did not succeed."; exit 1; }
+              [[ "$SHARDS" =~ ^\[1(,[2-4])*\]$ ]] || { echo "::error title=integration::changes planned no shards for the selected classes: '$SHARDS'."; exit 1; }
+              ;;
+            false)
+              if [ "$BACKEND" = true ]; then
+                [ "$SCOPE" = partial ] && [ "$MODULES" = '[]' ] && [ "$CLASSES" = '[]' ] && [[ -n "$DOC_TESTS" && "$DOC_TESTS" != *'"tests/Integration.Tests/'* ]] \
+                  || { echo "::error title=integration::The change needs integration test classes, but changes selected none."; exit 1; }
+                [ "$INTEGRATION" = skipped ] || exit 1
+              fi
+              ;;
+            *) echo "::error title=integration::changes gave integration '$SELECTED', neither true nor false."; exit 1 ;;
           esac
       # The coverage gate needs the test jobs' reports, so it runs only where they ran.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -226,17 +308,60 @@ jobs:
           pattern: coverage-*
           path: coverage/
           merge-multiple: true
+      # A matrix shorter than the plan would leave classes unrun with every job green.
+      - name: Every planned shard left its report
+        if: needs.changes.outputs.integration == 'true'
+        env:
+          SHARDS: ${{ needs.changes.outputs.integration-shards }}
+        run: |
+          for shard in $(jq -r '.[]' <<<"$SHARDS"); do
+            [ -s "coverage/Integration.Tests-$shard.cobertura.xml" ] || { echo "::error title=integration::shard $shard of $SHARDS left no coverage report, so its classes did not run."; exit 1; }
+          done
+      # The gate checks the assemblies the reports hold, so a module whose own tests left none would pass it unseen; the
+      # architecture tests' report names every module and proves nothing.
+      - name: Every module in scope left its report
+        if: needs.changes.outputs.backend == 'true'
+        env:
+          SCOPE: ${{ needs.changes.outputs.scope }}
+          MODULES: ${{ needs.changes.outputs.modules }}
+        run: |
+          jq -e 'type == "array"' <<<"$MODULES" > /dev/null || { echo "::error title=coverage::changes gave no list of modules: '$MODULES'."; exit 1; }
+          modules="$(jq -r '.[]' <<<"$MODULES")"
+          [ "$SCOPE" = partial ] || [ -n "$modules" ] || { echo "::error title=coverage::A full run names no module, so none would be checked."; exit 1; }
+          for module in $modules; do
+            grep -qsE "<package [^>]*name=\"[^\"]*\.Modules\.$module\.(Domain|Application)\"" "coverage/$module.Tests.cobertura.xml" \
+              || { echo "::error title=coverage::$module is in scope, but $module.Tests left no coverage report of its Domain or Application."; exit 1; }
+          done
+      # A partial run checks the modules in scope and not the Kernel, a full one everything. Without a module, unit ran the
+      # selected test sources' projects alone, so there is nothing to check; with no selection either it ran them all, and
+      # everything is checked (docs/adr/0067).
       - name: Coverage gate
         if: needs.changes.outputs.backend == 'true'
-        run: dotnet msbuild .github/scripts/coverage-gate.proj -nologo -p:CoverageDirectory="$PWD/coverage"
+        env:
+          SCOPE: ${{ needs.changes.outputs.scope }}
+          MODULES: ${{ needs.changes.outputs.modules }}
+          SELECTION: ${{ needs.changes.outputs.test-selection }}
+        run: |
+          modules=""
+          if [ "$SCOPE" = partial ]; then
+            # A ; would end the property on msbuild's command line; %3B is one inside it.
+            modules="$(jq -r 'join("%3B")' <<<"$MODULES")"
+            if [ -z "$modules" ] && jq -e 'type == "array" and length > 0' <<<"$SELECTION" > /dev/null; then
+              echo "No module is in scope, and unit ran the selected tests alone ($SELECTION): there is no coverage to check."
+              exit 0
+            fi
+          fi
+          # Given even when it is empty: MSBuild reads the step's MODULES as the property otherwise, and checks nothing.
+          dotnet msbuild .github/scripts/coverage-gate.proj -nologo -p:CoverageDirectory="$PWD/coverage" -p:Modules="$modules"
 
   frontend:
     runs-on: ubuntu-latest
     # A broken web image fails frontend, the check the board and the review step watch, not only a job of its own (#568).
     # It runs even when web-image failed or was cancelled, and fails then: a required check that is skipped would count as
-    # passed.
-    needs: web-image
-    if: ${{ always() }}
+    # passed. Only a change that does not reach the web app skips it (docs/adr/0068): when changes failed, web is empty,
+    # web-image is skipped, and the first step fails.
+    needs: [changes, web-image]
+    if: ${{ always() && needs.changes.outputs.web != 'false' }}
     # Measured (#126): runs took at most 3.5 minutes.
     timeout-minutes: 10
     steps:
@@ -250,7 +375,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
       - name: The workspace installs only releases a day old
@@ -301,10 +426,9 @@ jobs:
   # The web app users get is built by web/Dockerfile, which the AppHost builds only in publish mode: without this job no
   # check ran on the image, and a base image that cannot build it passed CI (#328, #565). Its Node major version is the
   # one every job here sets up (WebBuildRunsOnTheNodeItShips). It builds the image only when the change reaches the web
-  # app (docs/adr/0066), but the job itself always runs and succeeds then: frontend, generated and unchanged until
-  # software-fabric#980, fails unless web-image succeeded. If changes fails, this job is skipped and frontend fails; if
-  # changes gives web anything but true or false, the first step fails, rather than the job skipping the build and
-  # passing.
+  # app (docs/adr/0066), but the job itself always runs. If changes fails, this job is skipped and frontend fails; if
+  # changes gives web anything but true or false, the first step fails, and frontend with it, rather than the job
+  # skipping the build and passing.
   web-image:
     runs-on: ubuntu-latest
     needs: changes
@@ -329,6 +453,8 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     # Measured (#126): green runs took at most 13.0 minutes, failing ones with Playwright's retries 20.4.
     timeout-minutes: 30
     # The end-to-end tests start the AppHost.
@@ -345,14 +471,31 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
       - run: pnpm install --frozen-lockfile
         working-directory: web
       - run: pnpm exec playwright install --with-deps chromium
         working-directory: web/app
-      - run: bash .github/scripts/e2e.sh
+      # The tests a pull request reaches: those tagged with a module it changes, and those of the specs it lists.
+      # Everything on a full run, when every spec is listed (a change to the shell), or when nothing says which.
+      - name: End-to-end tests
+        env:
+          SCOPE: ${{ needs.changes.outputs.scope }}
+          MODULES: ${{ needs.changes.outputs.modules }}
+          SPECS: ${{ needs.changes.outputs.e2e-specs }}
+        run: |
+          selection=()
+          every="$(find web/app/e2e -name '*.spec.ts' | wc -l)"
+          if [ "$SCOPE" = partial ] && [ "$MODULES$SPECS" != "[][]" ] && [ "$(jq length <<< "$SPECS")" -lt "$every" ]; then
+            # Playwright matches "<project> <spec> <title> <tags>", ignoring case: OrderManagement is @order-management.
+            selection=(--pass-with-no-tests --grep "$(jq -nr --argjson modules "$MODULES" --argjson specs "$SPECS" '
+              ($modules | map("@" + gsub("(?<start>[A-Z0-9])"; "-?\(.start)") + "(?![\\w-])"))
+              + ($specs | map(ltrimstr("web/app/e2e/") | " " + gsub("(?<sign>[^A-Za-z0-9/_-])"; "\\\(.sign)") + " "))
+              | join("|")')")
+          fi
+          bash .github/scripts/e2e.sh "${selection[@]}"
       # A failed test's trace (playwright.config.ts keeps it on failure only), so a failure CI alone shows can be read.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

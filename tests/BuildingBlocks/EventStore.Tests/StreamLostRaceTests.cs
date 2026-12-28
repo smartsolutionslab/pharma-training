@@ -105,7 +105,7 @@ public class StreamLostRaceTests
     {
         var store = StoreFailingWith(failure: null);
 
-        (await CommitAsync(store)).IsSuccess.ShouldBeTrue();
+        ((await CommitAsync(store)) is Unit).ShouldBeTrue();
 
         store.HasStagedEvents.ShouldBeFalse("a second commit would store the events again");
     }
@@ -115,8 +115,9 @@ public class StreamLostRaceTests
         string expected,
         Result<Unit, LostRace> saved)
     {
-        saved.IsFailure.ShouldBeTrue("the save answered as stored");
-        var lostTo = saved.Error switch
+        if (saved is not LostRace race) throw new ShouldAssertException("the save answered as stored");
+
+        var lostTo = race switch
         {
             SaveDeadlocked => Deadlock,
             VersionMovedOn => VersionChange,
@@ -136,7 +137,7 @@ public class StreamLostRaceTests
     private static IEventSourced Loaded()
     {
         var aggregate = Substitute.For<IEventSourced>();
-        var id = Substitute.For<IAggregateId>();
+        var id = Substitute.For<IAggregateIdentifier>();
         id.Value.Returns(Guid.CreateVersion7());
         aggregate.Id.Returns(id);
         aggregate.Version.Returns(1L);

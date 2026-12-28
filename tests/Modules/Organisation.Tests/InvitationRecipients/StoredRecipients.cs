@@ -17,7 +17,7 @@ internal static class StoredRecipients
         Timestamp at)
     {
         var recipient = InvitationRecipient.NotYetMailed(address);
-        recipient.RequestMail(at, OneTick).IsSuccess.ShouldBeTrue($"no mail could be counted at {at.Value:O}");
+        (recipient.RequestMail(at, OneTick) is Unit).ShouldBeTrue($"no mail could be counted at {at.Value:O}");
         return recipient;
     }
 }

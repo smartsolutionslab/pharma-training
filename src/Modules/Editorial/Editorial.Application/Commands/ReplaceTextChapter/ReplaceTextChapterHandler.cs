@@ -6,9 +6,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 public sealed class ReplaceTextChapterHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork)
-    : ICommandHandler<ReplaceTextChapter, Result<Unit, ApiError>>
+    : ICommandHandler<ReplaceTextChapter, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         ReplaceTextChapter command,
         CancellationToken cancellationToken)
     {
@@ -19,7 +19,7 @@ public sealed class ReplaceTextChapterHandler(
             command.Version,
             version => version
                 .ReplaceChapter(Chapter.OfText(command.Chapter, command.Title, command.Text), command.Editor)
-                .MapError(error => CourseVersionFailures.From(error)),
+                .WithApiErrors(),
             cancellationToken);
     }
 }

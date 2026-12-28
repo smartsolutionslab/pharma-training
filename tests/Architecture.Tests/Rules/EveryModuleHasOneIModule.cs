@@ -6,6 +6,8 @@ public sealed class EveryModuleHasOneIModule : IArchitectureRule
 {
     public string Description => "Every module's Api assembly has exactly one IModule.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model, "Api");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

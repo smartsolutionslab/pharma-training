@@ -99,9 +99,9 @@ public class PersonErasureRequestedV1ConsumerTests
     {
         await ComplianceMembers.StartAsync(store, person, pharmacy, MembershipRole.Employee);
         var completed = Seed(person, pharmacy);
-        completed.Complete(
+        (completed.Complete(
             CertificateId.From(Guid.CreateVersion7()),
-            Timestamp.From(Monday.AddHours(2))).IsSuccess.ShouldBeTrue();
+            Timestamp.From(Monday.AddHours(2))) is Unit).ShouldBeTrue();
         var colleagues = Seed(colleague, pharmacy);
 
         await Consumer().HandleAsync(Requested(person), TestContext.Current.CancellationToken);
@@ -226,7 +226,7 @@ public class PersonErasureRequestedV1ConsumerTests
             EndOfMarch,
             null,
             manager,
-            Timestamp.From(Monday)).Value;
+            Timestamp.From(Monday)).ShouldSucceed();
         assignments.Stored.Add(assignment);
         return assignment;
     }

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Domain;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
@@ -13,10 +15,41 @@ public sealed class Membership : Entity<MembershipId>
     }
 
     /// <summary>
-    /// The invited address, the account's after the accept. An invited or active membership always holds one; an ended or
-    /// revoked one holds none once the person's erasure forgot it (<see cref="Forget"/>, #115), and its column is nullable.
+    /// Where the membership stands, read from its row and written back to it. A row without what its status needs is one
+    /// the Domain never writes, and reading its state throws.
     /// </summary>
-    public EmailAddress? Email { get; private set; }
+    public MembershipState State
+    {
+        get => Status switch
+        {
+            MembershipStatus.Invited => new InvitedMembership(
+                Stored(Email),
+                Stored(InvitationExpiresAt),
+                InvitationRequestedAt,
+                InvitationMailedFor),
+            MembershipStatus.Active => new ActiveMembership(
+                Stored(Person),
+                Stored(Name),
+                Stored(Email),
+                Stored(StartedAt)),
+            MembershipStatus.Ended => new EndedMembership(
+                Stored(Person),
+                Name,
+                Email,
+                Stored(StartedAt),
+                Stored(EndedAt)),
+            MembershipStatus.Revoked => new RevokedMembership(Email),
+            _ => throw new UnreachableException($"Membership {Id.Value} has the undefined status {Status}."),
+        };
+
+        private set => Status = value switch
+        {
+            InvitedMembership invited => Store(invited),
+            ActiveMembership active => Store(active),
+            EndedMembership ended => Store(ended),
+            RevokedMembership revoked => Store(revoked),
+        };
+    }
 
     /// <summary>
     /// The links issued for the open invitation's current version, by their tokens' hashes; the tokens themselves are
@@ -30,29 +63,31 @@ public sealed class Membership : Entity<MembershipId>
     /// <summary>Which state of the membership this is: 1 from its start, the next at each change of job function or role.</summary>
     public MembershipVersion Version { get; private set; } = MembershipVersion.First;
 
-    /// <summary>The invitation version whose mail was sent, if any; a version that is mailed is not mailed again.</summary>
-    public InvitationVersion? InvitationMailedFor { get; private set; }
-
-    public Timestamp? InvitationExpiresAt { get; private set; }
-
-    /// <summary>When the newest invitation mail was requested (invite or renewal); none for a founder, never mailed.</summary>
-    public Timestamp? InvitationRequestedAt { get; private set; }
-
-    public PersonId? Person { get; private set; }
-
-    public DisplayName? Name { get; private set; }
-
     public JobFunction JobFunction { get; private set; }
 
     public MembershipRole Role { get; private set; }
 
     public MembershipStatus Status { get; private set; }
 
-    public Timestamp? StartedAt { get; private set; }
-
-    public Timestamp? EndedAt { get; private set; }
-
     internal bool IsActiveManager => Status == MembershipStatus.Active && Role == MembershipRole.Manager;
+
+    // The lifecycle's columns, which EF Core reads and writes by these names (MembershipConfiguration); everyone else
+    // reads State.
+    private EmailAddress? Email { get; set; }
+
+    private Timestamp? InvitationExpiresAt { get; set; }
+
+    private Timestamp? InvitationRequestedAt { get; set; }
+
+    private InvitationVersion? InvitationMailedFor { get; set; }
+
+    private PersonId? Person { get; set; }
+
+    private DisplayName? Name { get; set; }
+
+    private Timestamp? StartedAt { get; set; }
+
+    private Timestamp? EndedAt { get; set; }
 
     internal static Membership Invited(
         MembershipId id,
@@ -61,7 +96,12 @@ public sealed class Membership : Entity<MembershipId>
         MembershipRole role,
         Timestamp now,
         Timestamp expiresAt) =>
-        new(id) { Email = email, InvitationRequestedAt = now, InvitationExpiresAt = expiresAt, JobFunction = jobFunction, Role = role, Status = MembershipStatus.Invited };
+        new(id)
+        {
+            JobFunction = jobFunction,
+            Role = role,
+            State = new InvitedMembership(email, expiresAt, now, MailedFor: null),
+        };
 
     internal static Membership Founder(
         MembershipId id,
@@ -70,38 +110,61 @@ public sealed class Membership : Entity<MembershipId>
         DisplayName name,
         JobFunction jobFunction,
         Timestamp now) =>
-        new(id) { Email = email, Person = person, Name = name, JobFunction = jobFunction, Role = MembershipRole.Manager, Status = MembershipStatus.Active, StartedAt = now };
+        new(id)
+        {
+            JobFunction = jobFunction,
+            Role = MembershipRole.Manager,
+            State = new ActiveMembership(person, name, email, now),
+        };
+
+    /// <summary>Whether the membership is or was the person's.</summary>
+    internal bool IsOf(PersonId person) => Person == person;
+
+    /// <summary>Whether the membership holds the address; one whose person was erased holds none.</summary>
+    internal bool Holds(EmailAddress email) => Email == email;
+
+    /// <summary>Whether this is an invitation, open or revoked, to one of the addresses.</summary>
+    internal bool InvitesOneOf(IReadOnlyCollection<EmailAddress> addresses) =>
+        Person is null && Email is { } email && addresses.Contains(email);
 
     internal void Activate(
+        InvitedMembership invited,
         PersonId person,
         DisplayName name,
         Timestamp now)
     {
-        Person = person;
-        Name = name;
-        Status = MembershipStatus.Active;
-        StartedAt = now;
+        State = new ActiveMembership(person, name, invited.Email, now);
         invitationLinks.Clear(); // a used invitation's links never work again
-        InvitationExpiresAt = null;
     }
 
-    internal void Revoke()
+    internal void Revoke(InvitedMembership invited)
     {
-        Status = MembershipStatus.Revoked;
+        State = new RevokedMembership(invited.Email);
         invitationLinks.Clear();
     }
 
-    internal void End(Timestamp now)
-    {
-        Status = MembershipStatus.Ended;
-        EndedAt = now;
-    }
+    internal void End(
+        ActiveMembership active,
+        Timestamp now) =>
+        State = new EndedMembership(active.Person, active.Name, active.Email, active.StartedAt, now);
 
-    /// <summary>Forgets the person's name and address (#115); the PersonId stays behind as the pseudonym.</summary>
-    internal void Forget()
+    /// <summary>
+    /// Forgets the person's name and address (#115), and answers whether it did: an invited or active membership keeps
+    /// them. The PersonId stays behind as the pseudonym.
+    /// </summary>
+    internal bool Forget()
     {
-        Name = null;
-        Email = null;
+        switch (State)
+        {
+            case EndedMembership ended:
+                State = ended with { Name = null, Email = null };
+                return true;
+            case RevokedMembership:
+                State = new RevokedMembership(Email: null);
+                return true;
+            default:
+                return false;
+        }
     }
 
     internal void Change(
@@ -125,45 +188,49 @@ public sealed class Membership : Entity<MembershipId>
     /// <summary>Takes back the link with this hash, whose mail never left; answers whether the version held it.</summary>
     internal bool WithdrawLink(InvitationTokenHash tokenHash) => invitationLinks.RemoveAll(link => link.Hash == tokenHash) > 0;
 
-    internal void RecordMailed(InvitationVersion version) => InvitationMailedFor = version;
-
-    /// <summary>
-    /// The instant from which the invitation may be renewed again; none while no mail was ever requested, and none when
-    /// the stored request time lies a cooldown or more beyond <paramref name="now"/>, which is not trusted (the recipient
-    /// rule's predicate, docs/adr/0004), so no faulty instant blocks renewing for more than two cooldowns.
-    /// </summary>
-    internal Option<Timestamp> RenewableFrom(
-        Timestamp now,
-        RenewCooldown cooldown)
-    {
-        if (InvitationRequestedAt is { } requestedAt && requestedAt < now.Plus(cooldown.Value))
-        {
-            return Option<Timestamp>.Some(requestedAt.Plus(cooldown.Value));
-        }
-
-        return Option<Timestamp>.None;
-    }
-
-    /// <summary>The stored request time when it lies a cooldown or more beyond <paramref name="now"/>; none otherwise.</summary>
-    internal Option<Timestamp> RequestedBeyondCooldown(
-        Timestamp now,
-        RenewCooldown cooldown)
-    {
-        if (InvitationRequestedAt is { } requestedAt && requestedAt >= now.Plus(cooldown.Value))
-        {
-            return Option<Timestamp>.Some(requestedAt);
-        }
-
-        return Option<Timestamp>.None;
-    }
+    internal void RecordMailed(
+        InvitedMembership invited,
+        InvitationVersion version) =>
+        State = invited with { MailedFor = version };
 
     internal void RenewInvitation(
+        InvitedMembership invited,
         Timestamp now,
         Timestamp expiresAt)
     {
         invitationLinks.Clear(); // the old links stop working at once; the renewal's mail issues the new one
-        InvitationRequestedAt = now;
-        InvitationExpiresAt = expiresAt;
+        State = invited with { RequestedAt = now, ExpiresAt = expiresAt };
         InvitationVersion = InvitationVersion.Next();
     }
+
+    private MembershipStatus Store(InvitedMembership invited)
+    {
+        (Email, InvitationExpiresAt, InvitationRequestedAt, InvitationMailedFor) = invited;
+        return MembershipStatus.Invited;
+    }
+
+    private MembershipStatus Store(ActiveMembership active)
+    {
+        (Person, Name, Email, StartedAt) = active;
+        InvitationExpiresAt = null;
+        return MembershipStatus.Active;
+    }
+
+    private MembershipStatus Store(EndedMembership ended)
+    {
+        (Person, Name, Email, StartedAt, EndedAt) = ended;
+        return MembershipStatus.Ended;
+    }
+
+    private MembershipStatus Store(RevokedMembership revoked)
+    {
+        Email = revoked.Email;
+        return MembershipStatus.Revoked;
+    }
+
+    private T Stored<T>(
+        T? value,
+        [CallerArgumentExpression(nameof(value))] string column = "")
+        where T : class =>
+        value ?? throw new UnreachableException($"Membership {Id.Value} is {Status} but holds no {column}.");
 }

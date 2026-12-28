@@ -26,13 +26,25 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var erasureAlertMailRequestedV1 = (SmartSolutionsLab.PharmaTraining.Contracts.Organisation.ErasureAlertMailRequestedV1)context.Envelope.Message;
 
-            SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ErasureAlertMailRequestedV1Consumer");
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ErasureAlertMailRequestedV1Consumer");
-            var erasureAlertMailRequestedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ErasureAlertMailRequestedV1Consumer(_erasureAlertSettings, _mailSender, _loggerOfErasureAlertMailRequestedV1Consumer);
-            
-            // The actual message execution
-            await erasureAlertMailRequestedV1Consumer.HandleAsync(erasureAlertMailRequestedV1, cancellation).ConfigureAwait(false);
+            var consumerEntry = SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.ConsumerEntry.Start(context.Runtime, "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ErasureAlertMailRequestedV1Consumer.HandleAsync(ErasureAlertMailRequestedV1)", "ErasureAlertMailRequestedV1Consumer", cancellation);
+            try
+            {
+                SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ErasureAlertMailRequestedV1Consumer");
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ErasureAlertMailRequestedV1Consumer");
+                var erasureAlertMailRequestedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ErasureAlertMailRequestedV1Consumer(_erasureAlertSettings, _mailSender, _loggerOfErasureAlertMailRequestedV1Consumer);
+                
+                // The actual message execution
+                await erasureAlertMailRequestedV1Consumer.HandleAsync(erasureAlertMailRequestedV1, cancellation).ConfigureAwait(false);
+            }
+            catch (System.Exception consumerException) when (consumerEntry.Threw(consumerException))
+            {
+                throw;
+            }
+            finally
+            {
+                consumerEntry.Dispose();
+            }
         }
     }
 

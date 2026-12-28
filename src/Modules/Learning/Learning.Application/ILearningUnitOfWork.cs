@@ -14,6 +14,6 @@ public interface ILearningUnitOfWork : IUnitOfWork
     async Task<Result<Unit, LostRace>> TryCommitAsync(CancellationToken cancellationToken)
     {
         await CommitAsync(cancellationToken);
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }

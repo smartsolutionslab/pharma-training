@@ -14,8 +14,8 @@ public class ComplianceCallerTests
     {
         var person = ComplianceCaller.PersonOf(Caller(new Claim("sub", Subject)));
 
-        person.HasValue.ShouldBeTrue();
-        person.Value.ShouldBe(PersonId.From(Guid.Parse(Subject)));
+        person.ShouldNotBeNull();
+        person.ShouldBe(PersonId.From(Guid.Parse(Subject)));
     }
 
     [Fact]
@@ -23,8 +23,8 @@ public class ComplianceCallerTests
     {
         var person = ComplianceCaller.PersonOf(Caller(new Claim(ClaimTypes.NameIdentifier, Subject)));
 
-        person.HasValue.ShouldBeTrue();
-        person.Value.ShouldBe(PersonId.From(Guid.Parse(Subject)));
+        person.ShouldNotBeNull();
+        person.ShouldBe(PersonId.From(Guid.Parse(Subject)));
     }
 
     [Theory]
@@ -43,7 +43,7 @@ public class ComplianceCallerTests
 
         var person = ComplianceCaller.PersonOf(Caller([.. claims]));
 
-        person.HasValue.ShouldBeFalse();
+        person.ShouldBeNull();
     }
 
     [Fact]

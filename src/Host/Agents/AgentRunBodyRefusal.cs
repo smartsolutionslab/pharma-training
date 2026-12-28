@@ -3,12 +3,10 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 namespace SmartSolutionsLab.PharmaTraining.Host.Agents;
 
 /// <summary>
-/// Answers a run whose body the server refuses as larger than the endpoint reads
-/// (<see cref="AgentRunLimits.MaxBodyBytes"/>) as <see cref="AgentRunTooLarge"/>, with the problem details every other
-/// refusal of a run carries (#683). Kestrel refuses such a body with a <see cref="BadHttpRequestException"/> of status
-/// 413 from the read: on the first one for a declared length, before a byte is read, and on the read past the limit for
-/// a body of unknown length. Any other refusal of the body (a broken chunk, status 400) is left to the host's error
-/// handling.
+/// Answers a run whose body is over <see cref="AgentRunLimits.MaxBodyBytes"/> as <see cref="AgentRunTooLarge"/>: at once
+/// when the body declares its length, else when one byte more than the limit has come. Kestrel reads off and discards
+/// the rest once the answer is sent, so a caller that is still sending gets it. A limit on the request
+/// (<c>RequestSizeLimit</c>) would close the connection on that caller instead.
 /// </summary>
 internal sealed class AgentRunBodyRefusal : IEndpointFilter
 {
@@ -19,17 +17,21 @@ internal sealed class AgentRunBodyRefusal : IEndpointFilter
         Ensure.That(context).IsNotNull();
         Ensure.That(next).IsNotNull();
 
-        try
-        {
-            return await next(context);
-        }
-        catch (BadHttpRequestException exception) when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge)
-        {
-            var refusal = new AgentRunTooLarge();
-            return TypedResults.Problem(
-                title: refusal.Message,
-                statusCode: (int)refusal.Status,
-                extensions: new Dictionary<string, object?> { ["code"] = refusal.Code });
-        }
+        var isTooLarge = await IsTooLargeAsync(context.HttpContext.Request, context.HttpContext.RequestAborted);
+        if (isTooLarge) return new AgentRunTooLarge().ToProblem();
+
+        return await next(context);
+    }
+
+    /// <summary>Whether the body is over the limit. What it reads of the body stays there for the endpoint.</summary>
+    private static async Task<bool> IsTooLargeAsync(
+        HttpRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request.ContentLength is { } length) return length > AgentRunLimits.MaxBodyBytes;
+
+        var body = await request.BodyReader.ReadAtLeastAsync(AgentRunLimits.MaxBodyBytes + 1, cancellationToken);
+        request.BodyReader.AdvanceTo(body.Buffer.Start);
+        return body.Buffer.Length > AgentRunLimits.MaxBodyBytes;
     }
 }

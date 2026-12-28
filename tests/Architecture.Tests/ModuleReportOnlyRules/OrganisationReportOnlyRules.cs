@@ -5,6 +5,8 @@ public sealed class OrganisationReportOnlyRules : IModuleReportOnlyRules
 {
     public IReadOnlyList<(string Rule, string Release)> EnforcedFrom { get; } =
     [
+        ("OrganisationModelsHoldNoPrimitives", "0.15.0"),
         ("OrganisationOnlyMappingsBuildDtos", "0.13.0"),
+        ("OrganisationQueriesHoldNoPrimitives", "0.15.0"),
     ];
 }

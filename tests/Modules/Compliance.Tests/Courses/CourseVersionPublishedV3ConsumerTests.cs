@@ -151,8 +151,8 @@ public class CourseVersionPublishedV3ConsumerTests
         store.Versions.Select(version => version.Number.Value).Order().ShouldBe([1, 2]);
         var course = (await store.FindCourseAsync(
             CourseId.From(courseId),
-            TestContext.Current.CancellationToken)).Value;
-        course.CurrentVersion().Value.Id.ShouldBe(CourseVersionId.From(newer));
+            TestContext.Current.CancellationToken)).ShouldNotBeNull();
+        course.CurrentVersion().ShouldNotBeNull().Id.ShouldBe(CourseVersionId.From(newer));
         course.Title.ShouldBe(CourseTitle.From("Hygiene 2"));
     }
 

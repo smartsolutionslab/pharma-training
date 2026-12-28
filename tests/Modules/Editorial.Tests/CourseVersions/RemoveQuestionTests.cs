@@ -13,15 +13,15 @@ public class RemoveQuestionTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = DraftWithQuestion(out var chapter, out var first);
-        var second = version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).Value;
-        var third = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
+        var second = version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var third = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
         store.Stored.Add(version);
 
         var removed = await Handler(store).HandleAsync(
             new RemoveQuestion(version.Id, second),
             TestContext.Current.CancellationToken);
 
-        removed.IsSuccess.ShouldBeTrue();
+        (removed is Unit).ShouldBeTrue();
         version.Questions.Select(question => question.Id).ShouldBe([first, third]);
         store.Commits.ShouldBe(1);
     }
@@ -35,8 +35,8 @@ public class RemoveQuestionTests
             new RemoveQuestion(CourseVersionId.New(), QuestionId.New()),
             TestContext.Current.CancellationToken);
 
-        removed.Error.Code.ShouldBe("editorial.course-version-not-found");
-        removed.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        removed.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        removed.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
     }
 
@@ -51,8 +51,8 @@ public class RemoveQuestionTests
             new RemoveQuestion(version.Id, QuestionId.New()),
             TestContext.Current.CancellationToken);
 
-        removed.Error.Code.ShouldBe("editorial.question-not-found");
-        removed.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        removed.ShouldBeRefused().Code.ShouldBe("editorial.question-not-found");
+        removed.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         version.Questions.Select(kept => kept.Id).ShouldBe([question]);
         store.Commits.ShouldBe(0);
     }
@@ -69,8 +69,8 @@ public class RemoveQuestionTests
             new RemoveQuestion(version.Id, question),
             TestContext.Current.CancellationToken);
 
-        removed.Error.Code.ShouldBe("editorial.not-a-draft");
-        removed.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        removed.ShouldBeRefused().Code.ShouldBe("editorial.not-a-draft");
+        removed.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         version.Questions.Select(kept => kept.Id).ShouldBe([question]);
         store.Commits.ShouldBe(0);
     }

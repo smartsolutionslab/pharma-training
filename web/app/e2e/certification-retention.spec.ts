@@ -39,54 +39,62 @@ async function openExport(page: Page, name: string) {
 
 const retention = (page: Page) => page.getByRole('region', { name: 'Aufbewahrungsfrist' });
 
-test('a manager sees the default of five years, sets seven and still sees seven after a reload', async ({ page }) => {
-  const name = pharmacyName('Aufbewahrung');
-  const pharmacy = await registerPharmacy(page.request, name);
-  await waitUntilCertificationKnows(page, pharmacy);
+test(
+  'a manager sees the default of five years, sets seven and still sees seven after a reload',
+  { tag: ['@certification', '@compliance', '@organisation'] },
+  async ({ page }) => {
+    const name = pharmacyName('Aufbewahrung');
+    const pharmacy = await registerPharmacy(page.request, name);
+    await waitUntilCertificationKnows(page, pharmacy);
 
-  await openExport(page, name);
-  await expect(retention(page).getByRole('heading', { level: 2, name: 'Aufbewahrungsfrist' })).toBeVisible();
-  await expect(page.getByLabel('Aufbewahrungsfrist in Jahren')).toHaveValue('5');
-  await expect(retention(page)).toContainText('Derzeit 5 Jahre (Standard)');
+    await openExport(page, name);
+    await expect(retention(page).getByRole('heading', { level: 2, name: 'Aufbewahrungsfrist' })).toBeVisible();
+    await expect(page.getByLabel('Aufbewahrungsfrist in Jahren')).toHaveValue('5');
+    await expect(retention(page)).toContainText('Derzeit 5 Jahre (Standard)');
 
-  await page.getByLabel('Aufbewahrungsfrist in Jahren').fill('7');
-  await page.getByRole('button', { name: 'Frist speichern' }).click();
+    await page.getByLabel('Aufbewahrungsfrist in Jahren').fill('7');
+    await page.getByRole('button', { name: 'Frist speichern' }).click();
 
-  await expect(page.getByText('Die Aufbewahrungsfrist beträgt jetzt 7 Jahre.')).toBeVisible();
-  await expect(retention(page)).toContainText('Derzeit 7 Jahre');
-  await expect(retention(page)).not.toContainText('(Standard)');
+    await expect(page.getByText('Die Aufbewahrungsfrist beträgt jetzt 7 Jahre.')).toBeVisible();
+    await expect(retention(page)).toContainText('Derzeit 7 Jahre');
+    await expect(retention(page)).not.toContainText('(Standard)');
 
-  // The pharmacy stays current through localStorage.
-  await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: 'Nachweise exportieren' })).toBeVisible();
-  await expect(page.getByLabel('Aufbewahrungsfrist in Jahren')).toHaveValue('7');
-  await expect(retention(page)).toContainText('Derzeit 7 Jahre');
-  await expect(retention(page)).not.toContainText('(Standard)');
-});
+    // The pharmacy stays current through localStorage.
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nachweise exportieren' })).toBeVisible();
+    await expect(page.getByLabel('Aufbewahrungsfrist in Jahren')).toHaveValue('7');
+    await expect(retention(page)).toContainText('Derzeit 7 Jahre');
+    await expect(retention(page)).not.toContainText('(Standard)');
+  },
+);
 
-test('a period of 31 years shows the field’s error and sends nothing', async ({ page }) => {
-  const name = pharmacyName('Aufbewahrung Grenze');
-  const pharmacy = await registerPharmacy(page.request, name);
-  await waitUntilCertificationKnows(page, pharmacy);
+test(
+  'a period of 31 years shows the field’s error and sends nothing',
+  { tag: ['@certification', '@compliance', '@organisation'] },
+  async ({ page }) => {
+    const name = pharmacyName('Aufbewahrung Grenze');
+    const pharmacy = await registerPharmacy(page.request, name);
+    await waitUntilCertificationKnows(page, pharmacy);
 
-  const saves: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() === 'PUT' && request.url().includes('/retention-period')) {
-      saves.push(request.url());
-    }
-  });
+    const saves: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'PUT' && request.url().includes('/retention-period')) {
+        saves.push(request.url());
+      }
+    });
 
-  await openExport(page, name);
-  const field = page.getByLabel('Aufbewahrungsfrist in Jahren');
-  await expect(field).toHaveValue('5');
-  await field.fill('31');
-  await page.getByRole('button', { name: 'Frist speichern' }).click();
+    await openExport(page, name);
+    const field = page.getByLabel('Aufbewahrungsfrist in Jahren');
+    await expect(field).toHaveValue('5');
+    await field.fill('31');
+    await page.getByRole('button', { name: 'Frist speichern' }).click();
 
-  await expect(retention(page).getByRole('alert').filter({ hasText: invalidText })).toBeVisible();
-  await expect(field).toHaveAttribute('aria-invalid', 'true');
-  await expect(field).toHaveAccessibleDescription(new RegExp(invalidText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  await expect(field).toBeFocused();
-  // The button is ready again: the form's check is done, and it sent nothing.
-  await expect(page.getByRole('button', { name: 'Frist speichern' })).toBeEnabled();
-  expect(saves).toEqual([]);
-});
+    await expect(retention(page).getByRole('alert').filter({ hasText: invalidText })).toBeVisible();
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    await expect(field).toHaveAccessibleDescription(new RegExp(invalidText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    await expect(field).toBeFocused();
+    // The button is ready again: the form's check is done, and it sent nothing.
+    await expect(page.getByRole('button', { name: 'Frist speichern' })).toBeEnabled();
+    expect(saves).toEqual([]);
+  },
+);

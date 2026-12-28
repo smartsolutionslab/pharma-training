@@ -36,24 +36,26 @@ public sealed class MatrixEndpoints : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var caller = ComplianceCaller.PersonOf(user);
-        if (!caller.HasValue) return Refused(AssignmentFailures.IdentityIncomplete());
+        if (ComplianceCaller.PersonOf(user) is not { } caller)
+        {
+            return AssignmentFailures.IdentityIncomplete().ToProblem();
+        }
 
         // The empty Guid is no pharmacy Compliance holds; it is not found like any other.
-        if (id == Guid.Empty) return Refused(AssignmentFailures.PharmacyNotFound(id));
+        if (id == Guid.Empty) return AssignmentFailures.PharmacyNotFound(id).ToProblem();
 
         // A number binds to the enum whether or not it names one; an undefined one is the caller's mistake, not a bug.
-        if (jobFunction is { } asked && !Enum.IsDefined(asked)) return Refused(AssignmentFailures.InvalidJobFunction());
+        if (jobFunction is { } asked && !Enum.IsDefined(asked))
+        {
+            return AssignmentFailures.InvalidJobFunction().ToProblem();
+        }
 
         var query = new GetComplianceMatrix(
             id.ToPharmacyId(),
-            caller.Value,
+            caller,
             jobFunction?.ToDomain(),
             page ?? Page.First,
             pageSize ?? PageSize.Default);
         return (await dispatcher.QueryAsync(query, cancellationToken)).ToHttpResult();
     }
-
-    private static Results<Ok<ComplianceMatrixDto>, ProblemHttpResult> Refused(ApiError error) =>
-        Result<ComplianceMatrixDto, ApiError>.Failure(error).ToHttpResult();
 }

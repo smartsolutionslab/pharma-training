@@ -12,10 +12,10 @@ internal static class ContentReviewVersions
         var version = Draft("Kurs-Unikat 4711");
         foreach (var title in titles)
         {
-            version.AddChapter(TextChapter(
+            (version.AddChapter(TextChapter(
                 ChapterId.New(),
                 title,
-                $"Inhalt von {title}: was in der Apotheke dazu gilt.")).IsSuccess.ShouldBeTrue();
+                $"Inhalt von {title}: was in der Apotheke dazu gilt.")) is ChapterId).ShouldBeTrue();
         }
 
         return version;
@@ -60,7 +60,7 @@ internal static class ContentReviewVersions
     private static CourseVersion Retired()
     {
         var version = Published();
-        version.Retire(Author, Now).IsSuccess.ShouldBeTrue();
+        (version.Retire(Author, Now) is Unit).ShouldBeTrue();
         return version;
     }
 }

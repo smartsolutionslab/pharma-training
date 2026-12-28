@@ -314,10 +314,10 @@ public partial class InvitationMailRequestedV1ConsumerTests
             new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value),
             TestContext.Current.CancellationToken);
         time.Advance(TimeSpan.FromDays(1));
-        pharmacy.RenewInvitation(
+        (pharmacy.RenewInvitation(
             membership,
             Timestamp.From(time.GetUtcNow()),
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default) is Unit).ShouldBeTrue();
         pharmacy.ClearDomainEvents();
 
         await Consumer().HandleAsync(
@@ -346,14 +346,13 @@ public partial class InvitationMailRequestedV1ConsumerTests
                 PersonId.From(Guid.CreateVersion7()),
                 DisplayName.From("Anna Berger"),
                 Anna,
-                Timestamp.From(time.GetUtcNow()))
-            .IsSuccess;
+                Timestamp.From(time.GetUtcNow())) is Unit;
 
     private static InvitationMailRequestedV1 Revoked(
         Pharmacy pharmacy,
         MembershipId membership)
     {
-        pharmacy.RevokeInvitation(membership).IsSuccess.ShouldBeTrue();
+        (pharmacy.RevokeInvitation(membership) is Unit).ShouldBeTrue();
         return new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value);
     }
 
@@ -373,17 +372,17 @@ public partial class InvitationMailRequestedV1ConsumerTests
             founder.Id,
             Owner,
             DisplayName.From("Olaf Owner"),
-            founder.Email!,
+            founder.Active().Email,
             JobFunction.Pharmacist,
             TestPharmacies.RegisteredAt);
-        revoked.Invite(
+        (revoked.Invite(
             membership,
             Anna,
             JobFunction.Pta,
             MembershipRole.Employee,
             TestPharmacies.RegisteredAt,
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
-        revoked.RevokeInvitation(membership).IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+        (revoked.RevokeInvitation(membership) is Unit).ShouldBeTrue();
         revoked.ClearDomainEvents();
         store.Stored[store.Stored.IndexOf(pharmacy)] = revoked;
         pharmacy.Membership(membership).Status.ShouldBe(
@@ -407,20 +406,20 @@ public partial class InvitationMailRequestedV1ConsumerTests
             founder.Id,
             Owner,
             DisplayName.From("Olaf Owner"),
-            founder.Email!,
+            founder.Active().Email,
             JobFunction.Pharmacist,
             TestPharmacies.RegisteredAt);
-        renewed.Invite(
+        (renewed.Invite(
             membership,
             Anna,
             JobFunction.Pta,
             MembershipRole.Employee,
             TestPharmacies.RegisteredAt,
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
-        renewed.RenewInvitation(
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+        (renewed.RenewInvitation(
             membership,
             Timestamp.From(time.GetUtcNow().AddMinutes(10)),
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default) is Unit).ShouldBeTrue();
         renewed.ClearDomainEvents();
         store.Stored[store.Stored.IndexOf(pharmacy)] = renewed;
         pharmacy.Membership(membership).InvitationLinks.ShouldNotBeEmpty("the consumer's own copy must keep the link it committed");

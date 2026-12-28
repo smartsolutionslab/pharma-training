@@ -31,7 +31,7 @@ public class OwnAssignmentRuleTests
 
         var may = await MayManageAsync(AssignedTo(Manager), Manager);
 
-        may.Error.ShouldBe(AssignmentFailures.OwnAssignment());
+        may.ShouldBeRefused().ShouldBe(AssignmentFailures.OwnAssignment());
     }
 
     [Fact]
@@ -40,7 +40,7 @@ public class OwnAssignmentRuleTests
         await ComplianceMembers.StartAsync(members, Manager, Pharmacy, MembershipRole.Manager);
         await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
 
-        (await MayManageAsync(AssignedTo(Manager), Manager)).IsSuccess.ShouldBeTrue();
+        ((await MayManageAsync(AssignedTo(Manager), Manager)) is Unit).ShouldBeTrue();
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public class OwnAssignmentRuleTests
         await ComplianceMembers.StartAsync(members, Manager, Pharmacy, MembershipRole.Manager);
         await ComplianceMembers.StartAsync(members, Bea, OtherPharmacy, MembershipRole.Manager);
 
-        (await MayManageAsync(AssignedTo(Manager), Manager)).IsSuccess.ShouldBeTrue();
+        ((await MayManageAsync(AssignedTo(Manager), Manager)) is Unit).ShouldBeTrue();
     }
 
     [Fact]
@@ -59,10 +59,10 @@ public class OwnAssignmentRuleTests
         await ComplianceMembers.StartAsync(members, Bea, Pharmacy, MembershipRole.Manager);
         await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
 
-        (await MayManageAsync(AssignedTo(Anna), Manager)).IsSuccess.ShouldBeTrue();
+        ((await MayManageAsync(AssignedTo(Anna), Manager)) is Unit).ShouldBeTrue();
     }
 
-    private Task<Result<Unit, ApiError>> MayManageAsync(
+    private Task<Result<Unit>> MayManageAsync(
         Assignment assignment,
         PersonId by) =>
         ComplianceAccess.MayManageAsync(members, assignment, by, Pharmacy, TestContext.Current.CancellationToken);
@@ -76,5 +76,5 @@ public class OwnAssignmentRuleTests
             DueDate.On(CalendarDate.From(DateOnly.FromDateTime(Monday.Date).AddDays(30))),
             null,
             Manager,
-            Timestamp.From(time.GetUtcNow())).Value;
+            Timestamp.From(time.GetUtcNow())).ShouldSucceed();
 }

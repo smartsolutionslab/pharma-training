@@ -18,8 +18,8 @@ public class LearningCourseVersionContentRequestedV1ConsumerTests
 
     public LearningCourseVersionContentRequestedV1ConsumerTests()
     {
-        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>())
-            .Returns(Result<Unit, ApiError>.Success(Unit.Value));
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit>>>(), Arg.Any<CancellationToken>())
+            .Returns((Result<Unit>)Unit.Value);
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public class LearningCourseVersionContentRequestedV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         await dispatcher.Received(1).SendAsync(
-            Arg.Is<ICommand<Result<Unit, ApiError>>>(command => command is ReleaseCourseVersionContent && ((ReleaseCourseVersionContent)command).Version == CourseVersionId.From(version)),
+            Arg.Is<ICommand<Result<Unit>>>(command => command is ReleaseCourseVersionContent && ((ReleaseCourseVersionContent)command).Version == CourseVersionId.From(version)),
             Arg.Any<CancellationToken>());
         dispatcher.ReceivedCalls().Count().ShouldBe(1);
     }
@@ -47,7 +47,7 @@ public class LearningCourseVersionContentRequestedV1ConsumerTests
         await consumer.HandleAsync(requested, TestContext.Current.CancellationToken);
 
         await dispatcher.Received(2).SendAsync(
-            Arg.Any<ICommand<Result<Unit, ApiError>>>(),
+            Arg.Any<ICommand<Result<Unit>>>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -68,8 +68,8 @@ public class LearningCourseVersionContentRequestedV1ConsumerTests
     {
         var version = Guid.CreateVersion7();
         ApiError refusal = new ReleaseRefused();
-        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>())
-            .Returns(Result<Unit, ApiError>.Failure(refusal));
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit>>>(), Arg.Any<CancellationToken>())
+            .Returns((Result<Unit>)refusal);
 
         var thrown = await Should.ThrowAsync<InvalidOperationException>(() =>
             new LearningCourseVersionContentRequestedV1Consumer(dispatcher).HandleAsync(
@@ -83,8 +83,8 @@ public class LearningCourseVersionContentRequestedV1ConsumerTests
     [Fact]
     public async Task A_release_that_answers_nothing_is_no_success()
     {
-        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>())
-            .Returns(default(Result<Unit, ApiError>));
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit>>>(), Arg.Any<CancellationToken>())
+            .Returns(default(Result<Unit>));
 
         await Should.ThrowAsync<InvalidOperationException>(() =>
             new LearningCourseVersionContentRequestedV1Consumer(dispatcher).HandleAsync(

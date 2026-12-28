@@ -9,6 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// A pharmacy's management lists its active members by name and its invitations still open or run out by expiry,
 /// a page at a time, through the running application; nobody else may. Second members are seeded in the database.
 /// </summary>
+[Trait("Module", "Organisation")]
 public class OrganisationMemberListsTests(AspireFixture aspire)
 {
     private static readonly Uri Pharmacies = new("/organisation/pharmacies", UriKind.Relative);

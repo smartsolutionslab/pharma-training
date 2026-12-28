@@ -155,6 +155,7 @@ public static class ModuleMessageStorage
         builder.Services.AddWolverine(options =>
         {
             options.Discovery.DisableConventionalDiscovery();
+            options.LogConsumers();
             options.PersistModuleMessages(pinned);
         });
         using var host = builder.Build();

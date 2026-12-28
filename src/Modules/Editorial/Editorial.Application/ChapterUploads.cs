@@ -110,7 +110,7 @@ public static class ChapterUploads
     /// bytes 8 to 11. The declared content type is the uploader's word; the bytes are the file's. Answers the blob the
     /// lookup found, whose ETag a later read of the whole file carries.
     /// </summary>
-    public static async Task<Result<StoredBlob, ApiError>> AcceptAsync(
+    public static async Task<Result<StoredBlob>> AcceptAsync(
         IStoredBlobs blobs,
         BlobReference file,
         CourseVersionId version,
@@ -119,7 +119,7 @@ public static class ChapterUploads
     {
         Ensure.That(blobs).IsNotNull();
 
-        if (!IsIssuedFor(file, version, kind)) return Failure(CourseVersionFailures.InvalidChapterFile());
+        if (!IsIssuedFor(file, version, kind)) return CourseVersionFailures.InvalidChapterFile();
 
         var expected = new ExpectedUpload(
             ContentTypeOf(kind),

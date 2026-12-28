@@ -33,7 +33,7 @@ public static class TestDrafter
             "The drafted questions of a course's test.");
 
     /// <summary>Asks the model for the draft and reads its answer into <see cref="TestDraftAnswer"/>, or reports it unreadable.</summary>
-    public static async Task<Result<TestDraftAnswer, ApiError>> AskAsync(
+    public static async Task<Result<TestDraftAnswer>> AskAsync(
         IChatClient model,
         TestDraftRequest request,
         CancellationToken cancellationToken)
@@ -54,7 +54,7 @@ public static class TestDrafter
     /// The whole draft: the request from the version (refused before the model is called when it cannot be drafted),
     /// the model's answer, the drafted questions it maps onto and the chapters left out. A failure returns no questions at all.
     /// </summary>
-    public static async Task<Result<TestDraft, ApiError>> DraftAsync(
+    public static async Task<Result<TestDraft>> DraftAsync(
         IChatClient model,
         CourseVersion version,
         CancellationToken cancellationToken)
@@ -62,30 +62,46 @@ public static class TestDrafter
         Ensure.That(model).IsNotNull();
         Ensure.That(version).IsNotNull();
 
-        var request = TestDraftRequest.For(version);
-        if (request.IsFailure) return Failure(request.Error);
-
-        var answer = await AskAsync(model, request.Value, cancellationToken);
-        if (answer.IsFailure) return Failure(answer.Error);
-
-        var drafted = answer.Value.ToDraftedQuestions(request.Value);
-        if (drafted.IsFailure) return Failure(drafted.Error);
-
-        return Success(new TestDraft(drafted.Value, request.Value.LeftOutChapters, request.Value.TruncatedChapters));
+        return TestDraftRequest.For(version) switch
+        {
+            ApiError error => error,
+            TestDraftRequest request => await DraftAsync(model, request, cancellationToken),
+        };
     }
 
-    private static Result<TestDraftAnswer, ApiError> Read(string text)
-    {
-        var answer = ModelAnswers.Read<TestDraftAnswer>(text, AnswerJson, IsWhole);
-        if (!answer.HasValue) return Unreadable();
+    private static async Task<Result<TestDraft>> DraftAsync(
+        IChatClient model,
+        TestDraftRequest request,
+        CancellationToken cancellationToken) =>
+        await AskAsync(model, request, cancellationToken) switch
+        {
+            ApiError error => error,
+            TestDraftAnswer answer => Mapped(request, answer),
+        };
 
-        return Success(answer.Value);
+    private static Result<TestDraft> Mapped(
+        TestDraftRequest request,
+        TestDraftAnswer answer) =>
+        answer.ToDraftedQuestions(request) switch
+        {
+            ApiError error => error,
+            IReadOnlyList<DraftedQuestion> questions => new TestDraft(
+                questions,
+                request.LeftOutChapters,
+                request.TruncatedChapters),
+        };
+
+    private static Result<TestDraftAnswer> Read(string text)
+    {
+        if (ModelAnswers.Read<TestDraftAnswer>(text, AnswerJson, IsWhole) is not { } answer) return Unreadable();
+
+        return answer;
     }
 
     /// <summary>No question and no option of the answer is null.</summary>
     private static bool IsWhole(TestDraftAnswer answer) =>
         !answer.Questions.Any(question => question is null || question.Options.Any(option => option is null));
 
-    private static Result<TestDraftAnswer, ApiError> Unreadable() =>
-        Failure(CourseVersionFailures.AiTestDraftMalformed(TestDraftDefect.Unreadable));
+    private static Result<TestDraftAnswer> Unreadable() =>
+        CourseVersionFailures.AiTestDraftMalformed(TestDraftDefect.Unreadable);
 }

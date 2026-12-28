@@ -13,6 +13,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// run drops it and builds it again. Run against the Aspire PostgreSQL, in databases each test makes and drops again,
 /// through the MigrationRunner as a service's init container runs it.
 /// </summary>
+[Trait("Module", "Assessment")]
+[Trait("Module", "Learning")]
 public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposable
 {
     /// <summary>A transaction that wrote to the event table and was left open: a build waits for it before it starts.</summary>

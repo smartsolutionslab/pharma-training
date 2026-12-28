@@ -14,7 +14,7 @@ public interface ITestDefinitionCopies
         CancellationToken cancellationToken);
 
     /// <summary>The version's copy as stored, its questions and each question's options in position order; none until it has arrived.</summary>
-    Task<Option<TestDefinitionCopy>> FindAsync(
+    Task<TestDefinitionCopy?> FindAsync(
         CourseVersionId version,
         CancellationToken cancellationToken);
 

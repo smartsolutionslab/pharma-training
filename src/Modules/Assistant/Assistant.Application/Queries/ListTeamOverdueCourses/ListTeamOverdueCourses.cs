@@ -13,4 +13,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries
 public sealed record ListTeamOverdueCourses(
     Guid Pharmacy,
     Page Page,
-    PageSize PageSize) : IQuery<Result<AssistantTeamOverdueDto, ApiError>>;
+    PageSize PageSize) : IQuery<Result<AssistantTeamOverdueDto>>;

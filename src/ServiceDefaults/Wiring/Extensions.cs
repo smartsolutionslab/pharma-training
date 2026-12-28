@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Compliance.Classification;
+using Microsoft.Extensions.Compliance.Redaction;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -11,6 +13,7 @@ using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Instrumentation.AspNetCore;
 using OpenTelemetry.Trace;
+using SmartSolutionsLab.PharmaTraining.DataClassification;
 using SmartSolutionsLab.PharmaTraining.ServiceDefaults.Telemetry;
 
 namespace Microsoft.Extensions.Hosting;
@@ -33,6 +36,7 @@ public static class Extensions
         public TBuilder AddServiceDefaults()
         {
             builder.ConfigureOpenTelemetry();
+            builder.AddPersonalDataRedaction();
             builder.AddDefaultHealthChecks();
             builder.Services.TryAddSingleton(TimeProvider.System);
             // Which process each host is, for a run's log to tie a kill reported by pid to a service (#584).
@@ -89,7 +93,9 @@ public static class Extensions
                 .WithTracing(tracing => tracing
                     .AddSource(builder.Environment.ApplicationName)
                     .AddSource(ModelTelemetry)
-                    .AddSource("Experimental.AGUI.Server")
+                    .AddSource(
+                        "SmartSolutionsLab.PharmaTraining.UseCases",
+                        "Experimental.AGUI.Server")
                     .AddAspNetCoreInstrumentation(options =>
                         options.Filter = context =>
                             !context.Request.Path.StartsWithSegments(HealthEndpointPath)
@@ -104,6 +110,19 @@ public static class Extensions
             return builder;
         }
 
+        /// <summary>
+        /// Erases every value classified as personal data (<see cref="PersonalDataAttribute"/>) from every log entry, in
+        /// every environment: a <c>[LoggerMessage]</c> parameter or a <c>[LogProperties]</c> member marked
+        /// <c>[PersonalData]</c> is logged empty.
+        /// </summary>
+        public IHostApplicationBuilder AddPersonalDataRedaction()
+        {
+            builder.Logging.EnableRedaction();
+            builder.Services.AddRedaction(ErasePersonalData);
+
+            return builder;
+        }
+
         public TBuilder AddDefaultHealthChecks()
         {
             builder.Services.AddHealthChecks()
@@ -112,6 +131,11 @@ public static class Extensions
             return builder;
         }
     }
+
+    // A named method, not a lambda: code coverage, which instruments the host when the integration tests run it
+    // in-process (testcontainers), rewrote the lambda into IL the runtime refused (InvalidProgramException).
+    private static void ErasePersonalData(IRedactionBuilder redaction) =>
+        redaction.SetRedactor<ErasingRedactor>(new DataClassificationSet(DataTaxonomy.PersonalData));
 
     extension(WebApplication app)
     {

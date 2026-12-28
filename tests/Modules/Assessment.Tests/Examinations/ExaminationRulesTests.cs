@@ -33,8 +33,8 @@ public class ExaminationRulesTests
 
         var answered = examination.Answer(Q1, [NewOption()], Answerables.Of(Definition), Now);
 
-        answered.IsFailure.ShouldBeTrue("an option the question does not offer was accepted");
-        answered.Error.Value.ShouldBeOfType<OptionNotInQuestion>().Question.ShouldBe(Q1);
+        (answered is ExaminationError).ShouldBeTrue("an option the question does not offer was accepted");
+        answered.Refusal.ShouldBeOfType<OptionNotInQuestion>().Question.ShouldBe(Q1);
     }
 
     [Fact]
@@ -45,8 +45,8 @@ public class ExaminationRulesTests
 
         var answered = examination.Answer(Q1, [A, D], Answerables.Of(Definition), Now);
 
-        answered.IsFailure.ShouldBeTrue("two options were accepted for a single-choice question");
-        answered.Error.Value.ShouldBeOfType<SingleChoiceTakesOneOption>().Question.ShouldBe(Q1);
+        (answered is ExaminationError).ShouldBeTrue("two options were accepted for a single-choice question");
+        answered.Refusal.ShouldBeOfType<SingleChoiceTakesOneOption>().Question.ShouldBe(Q1);
     }
 
     [Fact]
@@ -59,12 +59,12 @@ public class ExaminationRulesTests
         examination.Status.ShouldBe(
             ExaminationStatus.Exhausted,
             "a completion before the exhaustion unlocked new attempts");
-        unlocked.Error.Value.ShouldBeOfType<CompletionPredatesExhaustion>().ExhaustedAt.ShouldBe(Now);
+        unlocked.Refusal.ShouldBeOfType<CompletionPredatesExhaustion>().ExhaustedAt.ShouldBe(Now);
     }
 
     [Fact]
     public void A_completion_at_the_instant_of_the_exhaustion_unlocks_nothing() =>
-        Exhausted().Unlock(Now, Now).Error.Value.ShouldBeOfType<CompletionPredatesExhaustion>();
+        Exhausted().Unlock(Now, Now).Refusal.ShouldBeOfType<CompletionPredatesExhaustion>();
 
     [Fact]
     public void A_completion_after_the_exhaustion_unlocks_three_new_attempts()
@@ -72,7 +72,7 @@ public class ExaminationRulesTests
         var examination = Exhausted();
         var later = Timestamp.From(Now.Value.AddMinutes(1));
 
-        examination.Unlock(later, later).IsSuccess.ShouldBeTrue();
+        (examination.Unlock(later, later) is Unit).ShouldBeTrue();
 
         examination.Status.ShouldBe(ExaminationStatus.Unlocked);
         examination.AttemptsSinceUnlock.ShouldBeEmpty();
@@ -83,7 +83,7 @@ public class ExaminationRulesTests
     {
         var examination = Open();
 
-        examination.Unlock(Now, Now).IsSuccess.ShouldBeTrue();
+        (examination.Unlock(Now, Now) is Unit).ShouldBeTrue();
 
         examination.Status.ShouldBe(ExaminationStatus.Unlocked);
     }
@@ -94,7 +94,7 @@ public class ExaminationRulesTests
         var examination = Open();
         examination.StartAttempt(AttemptId.New(), [Q1], Now);
 
-        examination.Answer(Q1, [A], Answerables.Of(Definition), Now).IsSuccess.ShouldBeTrue();
+        (examination.Answer(Q1, [A], Answerables.Of(Definition), Now) is Unit).ShouldBeTrue();
     }
 
     [Fact]

@@ -12,6 +12,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { FormField } from '@/components/ui/form-field';
+import { Textarea } from '@/components/ui/textarea';
 import { toTypedSchema } from '@/forms/toTypedSchema';
 import { returnReasonMaxLength, returnReasonSchema } from './returnReasonSchema';
 
@@ -33,9 +35,7 @@ const emit = defineEmits<{ cancel: []; closed: [event: Event] }>();
 const { t } = useI18n();
 
 const reasonId = useId();
-const hintId = `${reasonId}-hint`;
-const errorId = `${reasonId}-error`;
-const textarea = useTemplateRef<HTMLTextAreaElement>('textarea');
+const textarea = useTemplateRef<InstanceType<typeof Textarea>>('textarea');
 
 const { defineField, errors, handleSubmit, resetForm, setFieldError } = useForm({
   validationSchema: toTypedSchema(returnReasonSchema),
@@ -62,7 +62,7 @@ const submit = handleSubmit(async (values) => {
     setFieldError('reason', 'editorial.workflow.returnForm.reasonRefused');
   }
   await nextTick();
-  textarea.value?.focus();
+  (textarea.value?.$el as HTMLElement | undefined)?.focus();
 });
 </script>
 
@@ -74,24 +74,22 @@ const submit = handleSubmit(async (values) => {
         <DialogDescription>{{ t('editorial.workflow.returnForm.description') }}</DialogDescription>
       </DialogHeader>
       <form class="flex flex-col gap-4" novalidate @submit.prevent="submit">
-        <div class="flex flex-col gap-2">
-          <label :for="reasonId" class="text-body font-medium">{{ t('editorial.workflow.returnForm.reason') }}</label>
-          <textarea
-            :id="reasonId"
+        <FormField
+          v-slot="{ control }"
+          :id="reasonId"
+          :label="t('editorial.workflow.returnForm.reason')"
+          :description="t('editorial.workflow.returnForm.hint')"
+          :error="errors.reason && t(errors.reason, { max: returnReasonMaxLength })"
+        >
+          <Textarea
             ref="textarea"
             v-model="reason"
-            v-bind="reasonAttributes"
+            v-bind="{ ...control, ...reasonAttributes }"
             rows="4"
             aria-required="true"
-            :aria-invalid="errors.reason ? true : undefined"
-            :aria-describedby="errors.reason ? `${hintId} ${errorId}` : hintId"
-            class="border-input dark:bg-input/30 focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive text-body w-full rounded-md border bg-transparent px-3 py-2 outline-none focus-visible:ring-3"
-          ></textarea>
-          <p :id="hintId" class="text-caption text-muted-foreground">{{ t('editorial.workflow.returnForm.hint') }}</p>
-          <p v-if="errors.reason" :id="errorId" role="alert" class="text-caption text-destructive">
-            {{ t(errors.reason, { max: returnReasonMaxLength }) }}
-          </p>
-        </div>
+            class="field-sizing-fixed min-h-0 text-sm shadow-none"
+          />
+        </FormField>
         <DialogFooter>
           <DialogClose as-child>
             <Button type="button" variant="outline" :disabled="pending">{{ t('editorial.cancel') }}</Button>

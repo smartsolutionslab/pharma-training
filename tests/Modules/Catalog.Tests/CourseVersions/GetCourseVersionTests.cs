@@ -19,11 +19,11 @@ public class GetCourseVersionTests
         var unknown = await handler.HandleAsync(new GetCourseVersion(id), TestContext.Current.CancellationToken);
         var empty = await handler.HandleAsync(new GetCourseVersion(Guid.Empty), TestContext.Current.CancellationToken);
 
-        unknown.Error.Code.ShouldBe("catalog.course-version-not-found");
-        unknown.Error.Status.ShouldBe(HttpStatusCode.NotFound);
-        unknown.Error.Message.ShouldBe("There is no such course version.");
-        empty.Error.Code.ShouldBe("catalog.course-version-not-found");
-        empty.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        unknown.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("catalog.course-version-not-found");
+        unknown.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.NotFound);
+        unknown.Value.ShouldBeAssignableTo<ApiError>().Message.ShouldBe("There is no such course version.");
+        empty.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("catalog.course-version-not-found");
+        empty.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -43,7 +43,7 @@ public class GetCourseVersionTests
             new GetCourseVersion(courseVersionId),
             TestContext.Current.CancellationToken);
 
-        var version = read.Value;
+        var version = read.Value.ShouldBeOfType<CatalogCourseVersionDto>();
         version.CourseId.ShouldBe(courseId);
         version.CourseVersionId.ShouldBe(courseVersionId);
         version.VersionNumber.ShouldBe(2);
@@ -89,8 +89,8 @@ public class GetCourseVersionTests
             new GetCourseVersion(courseVersionId),
             TestContext.Current.CancellationToken);
 
-        read.Value.CourseVersionId.ShouldBe(courseVersionId);
-        read.Value.IsRetired.ShouldBeTrue();
+        read.Value.ShouldBeOfType<CatalogCourseVersionDto>().CourseVersionId.ShouldBe(courseVersionId);
+        read.Value.ShouldBeOfType<CatalogCourseVersionDto>().IsRetired.ShouldBeTrue();
     }
 
     [Fact]
@@ -226,7 +226,7 @@ public class GetCourseVersionTests
         var urls = SigningUrls();
         var courseVersionId = Guid.CreateVersion7();
         await PublishAsync(store, Guid.CreateVersion7(), courseVersionId, 1);
-        store.Thumbnails.Add(new CourseVersionThumbnail { CourseVersionId = courseVersionId, Type = type });
+        store.Thumbnails.Add(CourseVersionThumbnail.Recorded(CourseVersionIdentifier.From(courseVersionId), type));
 
         var read = await ReadAsync(store, courseVersionId, urls);
 
@@ -248,7 +248,7 @@ public class GetCourseVersionTests
         var courseVersionId = Guid.CreateVersion7();
         var other = Guid.CreateVersion7();
         await PublishAsync(store, Guid.CreateVersion7(), courseVersionId, 1);
-        store.Thumbnails.Add(new CourseVersionThumbnail { CourseVersionId = other, Type = ThumbnailType.Png });
+        store.Thumbnails.Add(CourseVersionThumbnail.Recorded(CourseVersionIdentifier.From(other), ThumbnailType.Png));
 
         var read = await ReadAsync(store, courseVersionId, urls);
 
@@ -274,7 +274,7 @@ public class GetCourseVersionTests
                 TestContext.Current.CancellationToken);
         }
 
-        store.Thumbnails.Add(new CourseVersionThumbnail { CourseVersionId = v1, Type = ThumbnailType.Png });
+        store.Thumbnails.Add(CourseVersionThumbnail.Recorded(CourseVersionIdentifier.From(v1), ThumbnailType.Png));
 
         var read = await ReadAsync(store, v1, urls);
 
@@ -291,7 +291,7 @@ public class GetCourseVersionTests
             new GetCourseVersion(Guid.CreateVersion7()),
             TestContext.Current.CancellationToken);
 
-        unknown.IsSuccess.ShouldBeFalse();
+        (unknown is ApiError).ShouldBeTrue();
         urls.ReceivedCalls().ShouldBeEmpty();
     }
 
@@ -309,7 +309,9 @@ public class GetCourseVersionTests
             Arg.Any<CancellationToken>()).Returns<BlobUrl>(_ => throw outage);
         var courseVersionId = Guid.CreateVersion7();
         await PublishAsync(store, Guid.CreateVersion7(), courseVersionId, 1);
-        store.Thumbnails.Add(new CourseVersionThumbnail { CourseVersionId = courseVersionId, Type = ThumbnailType.Png });
+        store.Thumbnails.Add(CourseVersionThumbnail.Recorded(
+            CourseVersionIdentifier.From(courseVersionId),
+            ThumbnailType.Png));
 
         var thrown = await Should.ThrowAsync<InvalidOperationException>(() => ReadAsync(store, courseVersionId, urls));
 
@@ -352,7 +354,7 @@ public class GetCourseVersionTests
         var read = await new GetCourseVersionHandler(store, urls ?? Substitute.For<IBlobUrls>()).HandleAsync(
             new GetCourseVersion(courseVersionId),
             TestContext.Current.CancellationToken);
-        return read.Value;
+        return read.Value.ShouldBeOfType<CatalogCourseVersionDto>();
     }
 
     /// <summary>Signs any name with a URL that names it, so a test sees which copy was signed.</summary>

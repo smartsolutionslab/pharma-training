@@ -22,21 +22,21 @@ public class TestDraftRequestTests
         var first = ChapterId.New();
         var second = ChapterId.New();
         var third = ChapterId.New();
-        version.AddChapter(TextChapter(
+        (version.AddChapter(TextChapter(
             first,
             "Händehygiene",
-            "Hände vor und nach der Rezeptur desinfizieren.")).IsSuccess.ShouldBeTrue();
-        version.AddChapter(TextChapter(
+            "Hände vor und nach der Rezeptur desinfizieren.")) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(TextChapter(
             second,
             "Flächen",
-            "Rezepturtisch und Waage täglich desinfizieren.")).IsSuccess.ShouldBeTrue();
-        version.AddChapter(TextChapter(
+            "Rezepturtisch und Waage täglich desinfizieren.")) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(TextChapter(
             third,
             "Handschuhe",
-            "Handschuhe bei jeder Rezeptur wechseln.")).IsSuccess.ShouldBeTrue();
-        version.ReorderChapters([third, first, second]).IsSuccess.ShouldBeTrue();
+            "Handschuhe bei jeder Rezeptur wechseln.")) is ChapterId).ShouldBeTrue();
+        (version.ReorderChapters([third, first, second]) is Unit).ShouldBeTrue();
 
-        var request = TestDraftRequest.For(version).Value;
+        var request = TestDraftRequest.For(version).ShouldSucceed();
 
         request.Chapters.Select(chapter => chapter.Number).ShouldBe([1, 2, 3]);
         request.Chapters.Select(chapter => chapter.Id).ShouldBe([third, first, second]);
@@ -51,12 +51,12 @@ public class TestDraftRequestTests
         var version = Draft();
         var text = ChapterId.New();
         var otherText = ChapterId.New();
-        version.AddChapter(TextChapter(text, "Händehygiene")).IsSuccess.ShouldBeTrue();
-        version.AddChapter(PdfChapter("Merkblatt")).IsSuccess.ShouldBeTrue();
-        version.AddChapter(TextChapter(otherText, "Flächen")).IsSuccess.ShouldBeTrue();
-        version.AddChapter(VideoChapter("Lehrvideo")).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(TextChapter(text, "Händehygiene")) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(PdfChapter("Merkblatt")) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(TextChapter(otherText, "Flächen")) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(VideoChapter("Lehrvideo")) is ChapterId).ShouldBeTrue();
 
-        var request = TestDraftRequest.For(version).Value;
+        var request = TestDraftRequest.For(version).ShouldSucceed();
 
         request.Chapters.Select(chapter => chapter.Id).ShouldBe([text, otherText]);
         request.Chapters.Select(chapter => chapter.Number).ShouldBe([1, 2]);
@@ -67,7 +67,7 @@ public class TestDraftRequestTests
     {
         var version = TestDraftVersions.WithChapters(6, "TPVNTR", out var ids);
 
-        var request = TestDraftRequest.For(version).Value;
+        var request = TestDraftRequest.For(version).ShouldSucceed();
 
         request.Chapters.Select(chapter => chapter.Number).ShouldBe([1, 2, 3, 4]);
         request.Chapters.Select(chapter => chapter.Id).ShouldBe([ids[0], ids[1], ids[4], ids[5]]);
@@ -93,7 +93,7 @@ public class TestDraftRequestTests
     {
         var version = TestDraftVersions.WithChapters(questions, layout, out _);
 
-        var request = TestDraftRequest.For(version).Value;
+        var request = TestDraftRequest.For(version).ShouldSucceed();
 
         request.Questions.ShouldBe(QuestionCount.From(questions));
         request.Chapters.Select(chapter => chapter.Quota.Value).ShouldBe(quotas);
@@ -106,12 +106,12 @@ public class TestDraftRequestTests
 
         var result = TestDraftRequest.For(version);
 
-        result.IsSuccess.ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
-        result.Value.Chapters.Select(chapter => chapter.Id).ShouldBe(ids);
-        result.Value.Chapters.ShouldAllBe(chapter => chapter.Source == TestDraftSource.Pdf);
-        result.Value.Chapters.Select(chapter => chapter.Quota.Value).ShouldBe([3, 2]);
-        result.Value.LeftOutChapters.ShouldBeEmpty();
-        result.Value.TruncatedChapters.ShouldBeEmpty();
+        result.ShouldSucceed();
+        result.ShouldSucceed().Chapters.Select(chapter => chapter.Id).ShouldBe(ids);
+        result.ShouldSucceed().Chapters.ShouldAllBe(chapter => chapter.Source == TestDraftSource.Pdf);
+        result.ShouldSucceed().Chapters.Select(chapter => chapter.Quota.Value).ShouldBe([3, 2]);
+        result.ShouldSucceed().LeftOutChapters.ShouldBeEmpty();
+        result.ShouldSucceed().TruncatedChapters.ShouldBeEmpty();
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public class TestDraftRequestTests
     {
         var version = TestDraftVersions.WithChapters(3, "LTVNPL", out var ids);
 
-        var request = TestDraftRequest.For(version).Value;
+        var request = TestDraftRequest.For(version).ShouldSucceed();
 
         request.Chapters.Select(chapter => chapter.Id).ShouldBe([ids[1], ids[4]]);
         request.LeftOutChapters.ShouldBe([ids[0], ids[2], ids[3], ids[5]]);
@@ -131,7 +131,7 @@ public class TestDraftRequestTests
     {
         var version = TestDraftVersions.WithChapters(4, "RTPR", out var ids);
 
-        var request = TestDraftRequest.For(version).Value;
+        var request = TestDraftRequest.For(version).ShouldSucceed();
 
         request.Chapters.Select(chapter => chapter.Id).ShouldBe(ids);
         request.TruncatedChapters.ShouldBe([ids[0], ids[3]]);
@@ -148,9 +148,9 @@ public class TestDraftRequestTests
 
         var result = TestDraftRequest.For(version);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("editorial.no-text-chapters");
-        result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (result is ApiError).ShouldBeTrue();
+        result.ShouldBeRefused().Code.ShouldBe("editorial.no-text-chapters");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }
 
     [Fact]
@@ -159,15 +159,15 @@ public class TestDraftRequestTests
         // A text chapter "A" of the longest Markdown and a PDF chapter "B" whose text is one character longer than what
         // the limit leaves it: titles and texts of both kinds count alike, and the PDF gives way.
         var version = Draft();
-        version.AddChapter(TextChapter(
+        (version.AddChapter(TextChapter(
             ChapterId.New(),
             "A",
-            new string('a', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
+            new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
         var left = TestDraftRequest.MaxCharacters - MarkdownText.MaxLength - 2;
         var pdf = ChapterId.New();
-        version.AddChapter(TestDraftVersions.PdfWithText(pdf, "B", new string('b', left + 1))).IsSuccess.ShouldBeTrue();
+        version.AddChapter(TestDraftVersions.PdfWithText(pdf, "B", new string('b', left + 1))).ShouldSucceed();
 
-        var request = TestDraftRequest.For(version).Value;
+        var request = TestDraftRequest.For(version).ShouldSucceed();
 
         request.Chapters.Single(chapter => chapter.Id == pdf).Text.Length.ShouldBe(left);
         Characters(request).ShouldBe(TestDraftRequest.MaxCharacters);
@@ -178,15 +178,15 @@ public class TestDraftRequestTests
     public void A_pdf_that_fits_what_is_left_is_sent_whole_and_not_named()
     {
         var version = Draft();
-        version.AddChapter(TextChapter(
+        (version.AddChapter(TextChapter(
             ChapterId.New(),
             "A",
-            new string('a', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
+            new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
         var left = TestDraftRequest.MaxCharacters - MarkdownText.MaxLength - 2;
         var pdf = ChapterId.New();
-        version.AddChapter(TestDraftVersions.PdfWithText(pdf, "B", new string('b', left))).IsSuccess.ShouldBeTrue();
+        version.AddChapter(TestDraftVersions.PdfWithText(pdf, "B", new string('b', left))).ShouldSucceed();
 
-        var request = TestDraftRequest.For(version).Value;
+        var request = TestDraftRequest.For(version).ShouldSucceed();
 
         request.Chapters.Single(chapter => chapter.Id == pdf).Text.Length.ShouldBe(left);
         request.TruncatedChapters.ShouldBeEmpty();
@@ -199,16 +199,16 @@ public class TestDraftRequestTests
         var version = Draft();
         var first = ChapterId.New();
         var second = ChapterId.New();
-        version.AddChapter(TestDraftVersions.PdfWithText(
+        (version.AddChapter(TestDraftVersions.PdfWithText(
             first,
             "A",
-            new string('a', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
-        version.AddChapter(TestDraftVersions.PdfWithText(
+            new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(TestDraftVersions.PdfWithText(
             second,
             "B",
-            new string('b', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
+            new string('b', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
 
-        var request = TestDraftRequest.For(version).Value;
+        var request = TestDraftRequest.For(version).ShouldSucceed();
 
         var share = (TestDraftRequest.MaxCharacters - 2) / 2;
         request.Chapters.Select(chapter => chapter.Text.Length).ShouldBe([share, share]);
@@ -223,20 +223,20 @@ public class TestDraftRequestTests
         var longFirst = ChapterId.New();
         var shortOne = ChapterId.New();
         var longSecond = ChapterId.New();
-        version.AddChapter(TestDraftVersions.PdfWithText(
+        (version.AddChapter(TestDraftVersions.PdfWithText(
             longFirst,
             "A",
-            new string('a', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
-        version.AddChapter(TestDraftVersions.PdfWithText(
+            new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(TestDraftVersions.PdfWithText(
             shortOne,
             "B",
-            new string('b', 1_000))).IsSuccess.ShouldBeTrue();
-        version.AddChapter(TestDraftVersions.PdfWithText(
+            new string('b', 1_000))) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(TestDraftVersions.PdfWithText(
             longSecond,
             "C",
-            new string('c', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
+            new string('c', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
 
-        var request = TestDraftRequest.For(version).Value;
+        var request = TestDraftRequest.For(version).ShouldSucceed();
 
         var lengths = request.Chapters.Select(chapter => chapter.Text.Length).ToList();
         lengths[1].ShouldBe(1_000);
@@ -250,17 +250,17 @@ public class TestDraftRequestTests
     {
         var version = Draft();
         // The cut falls between the two halves of an emoji: the whole pair stays out.
-        version.AddChapter(TextChapter(
+        (version.AddChapter(TextChapter(
             ChapterId.New(),
             "A",
-            new string('a', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
-        version.AddChapter(TextChapter(ChapterId.New(), "B", new string('b', 100))).IsSuccess.ShouldBeTrue();
+            new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(TextChapter(ChapterId.New(), "B", new string('b', 100))) is ChapterId).ShouldBeTrue();
         var left = TestDraftRequest.MaxCharacters - MarkdownText.MaxLength - 100 - 3;
         var pdf = ChapterId.New();
         var text = new string('c', left - 1) + "\U0001F600" + "cc";
-        version.AddChapter(TestDraftVersions.PdfWithText(pdf, "C", text)).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(TestDraftVersions.PdfWithText(pdf, "C", text)) is ChapterId).ShouldBeTrue();
 
-        var request = TestDraftRequest.For(version).Value;
+        var request = TestDraftRequest.For(version).ShouldSucceed();
 
         var sent = request.Chapters.Single(chapter => chapter.Id == pdf).Text;
         sent.ShouldBe(new string('c', left - 1));
@@ -273,27 +273,27 @@ public class TestDraftRequestTests
         // #680: the text chapters leave the PDF two characters of text, which starts with two line breaks. A blank text is
         // nothing to draft questions from, so the PDF is left out like one without text, as the content review does.
         var version = Draft();
-        version.AddChapter(TextChapter(
+        (version.AddChapter(TextChapter(
             ChapterId.New(),
             "A",
-            new string('a', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
-        version.AddChapter(TextChapter(
+            new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(TextChapter(
             ChapterId.New(),
             "B",
-            new string('b', TestDraftRequest.MaxCharacters - MarkdownText.MaxLength - 5))).IsSuccess.ShouldBeTrue();
+            new string('b', TestDraftRequest.MaxCharacters - MarkdownText.MaxLength - 5))) is ChapterId).ShouldBeTrue();
         var pdf = ChapterId.New();
-        version.AddChapter(TestDraftVersions.PdfWithText(
+        (version.AddChapter(TestDraftVersions.PdfWithText(
             pdf,
             "C",
-            "\n\nApotheke am Markt · Arbeitsanweisung")).IsSuccess.ShouldBeTrue();
+            "\n\nApotheke am Markt · Arbeitsanweisung")) is ChapterId).ShouldBeTrue();
 
         var result = TestDraftRequest.For(version);
 
-        result.IsSuccess.ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
-        result.Value.Chapters.ShouldNotContain(chapter => chapter.Id == pdf);
-        result.Value.Chapters.ShouldAllBe(chapter => !string.IsNullOrWhiteSpace(chapter.Text));
-        result.Value.LeftOutChapters.ShouldBe([pdf]);
-        result.Value.TruncatedChapters.ShouldBeEmpty();
+        result.ShouldSucceed();
+        result.ShouldSucceed().Chapters.ShouldNotContain(chapter => chapter.Id == pdf);
+        result.ShouldSucceed().Chapters.ShouldAllBe(chapter => !string.IsNullOrWhiteSpace(chapter.Text));
+        result.ShouldSucceed().LeftOutChapters.ShouldBe([pdf]);
+        result.ShouldSucceed().TruncatedChapters.ShouldBeEmpty();
     }
 
     [Fact]
@@ -303,15 +303,15 @@ public class TestDraftRequestTests
         // like a PDF without text, and the version is drafted from its text chapters alone.
         var version = Draft();
         var text = ChapterId.New();
-        version.AddChapter(TextChapter(text, "A", new string('a', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
-        version.AddChapter(TextChapter(
+        version.AddChapter(TextChapter(text, "A", new string('a', MarkdownText.MaxLength))).ShouldSucceed();
+        (version.AddChapter(TextChapter(
             ChapterId.New(),
             "B",
-            new string('b', TestDraftRequest.MaxCharacters - MarkdownText.MaxLength - 3))).IsSuccess.ShouldBeTrue();
+            new string('b', TestDraftRequest.MaxCharacters - MarkdownText.MaxLength - 3))) is ChapterId).ShouldBeTrue();
         var pdf = ChapterId.New();
-        version.AddChapter(TestDraftVersions.PdfWithText(pdf, "C", new string('c', 1_000))).IsSuccess.ShouldBeTrue();
+        version.AddChapter(TestDraftVersions.PdfWithText(pdf, "C", new string('c', 1_000))).ShouldSucceed();
 
-        var request = TestDraftRequest.For(version).Value;
+        var request = TestDraftRequest.For(version).ShouldSucceed();
 
         request.Chapters.ShouldNotContain(chapter => chapter.Id == pdf);
         request.LeftOutChapters.ShouldBe([pdf]);
@@ -329,20 +329,20 @@ public class TestDraftRequestTests
         var withoutText = ChapterId.New();
         var text = ChapterId.New();
         var pdf = ChapterId.New();
-        version.AddChapter(Chapter.OfPdf(
+        (version.AddChapter(Chapter.OfPdf(
             withoutText,
             ChapterTitle.From("A"),
             BlobReference.From($"chapters/{Guid.CreateVersion7()}.pdf"),
             PdfTextExtraction.NoText,
-            null)).IsSuccess.ShouldBeTrue();
-        version.AddChapter(TextChapter(text, "B", new string('b', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
+            null)) is ChapterId).ShouldBeTrue();
+        version.AddChapter(TextChapter(text, "B", new string('b', MarkdownText.MaxLength))).ShouldSucceed();
         var left = TestDraftRequest.MaxCharacters - MarkdownText.MaxLength - 2;
-        version.AddChapter(TestDraftVersions.PdfWithText(pdf, "C", new string('c', left + 1))).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(Blueprint(5), Author).IsSuccess.ShouldBeTrue();
-        version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).IsSuccess.ShouldBeTrue();
-        version.ApplyAiTestDraft([SingleChoice(pdf)], QuestionId.New, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        version.AddChapter(TestDraftVersions.PdfWithText(pdf, "C", new string('c', left + 1))).ShouldSucceed();
+        (version.SetBlueprint(Blueprint(5), Author) is Unit).ShouldBeTrue();
+        (version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New) is QuestionId).ShouldBeTrue();
+        version.ApplyAiTestDraft([SingleChoice(pdf)], QuestionId.New, AnswerOptionId.New).ShouldSucceed();
 
-        var request = TestDraftRequest.For(version).Value;
+        var request = TestDraftRequest.For(version).ShouldSucceed();
 
         request.Questions.ShouldBe(QuestionCount.From(4));
         request.Chapters.Select(chapter => chapter.Number).ShouldBe([1, 2]);
@@ -369,12 +369,12 @@ public class TestDraftRequestTests
         var version = Draft();
         for (var index = 0; index < chapters; index++)
         {
-            version.AddChapter(TextChapter(ChapterId.New(), $"Kapitel {index + 1}")).IsSuccess.ShouldBeTrue();
+            (version.AddChapter(TextChapter(ChapterId.New(), $"Kapitel {index + 1}")) is ChapterId).ShouldBeTrue();
         }
 
-        version.SetBlueprint(Blueprint(questions), Author).IsSuccess.ShouldBeTrue();
+        (version.SetBlueprint(Blueprint(questions), Author) is Unit).ShouldBeTrue();
 
-        var request = TestDraftRequest.For(version).Value;
+        var request = TestDraftRequest.For(version).ShouldSucceed();
 
         request.Questions.ShouldBe(QuestionCount.From(questions));
         request.Chapters.Select(chapter => chapter.Quota.Value).ShouldBe(quotas);
@@ -384,18 +384,18 @@ public class TestDraftRequestTests
     public void Questions_the_draft_keeps_are_subtracted_and_unreviewed_ai_drafted_ones_are_not()
     {
         var version = DraftWithChapter(out var chapter);
-        version.SetBlueprint(Blueprint(6), Author).IsSuccess.ShouldBeTrue();
-        var approved = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        version.ApproveQuestion(approved, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        (version.SetBlueprint(Blueprint(6), Author) is Unit).ShouldBeTrue();
+        var approved = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        (version.ApproveQuestion(approved, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         var approvedAi = version.ApplyAiTestDraft(
             [SingleChoice(chapter)],
             QuestionId.New,
-            AnswerOptionId.New).Value.ShouldHaveSingleItem();
-        version.ApproveQuestion(approvedAi, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).IsSuccess.ShouldBeTrue();
-        version.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+            AnswerOptionId.New).ShouldSucceed().ShouldHaveSingleItem();
+        (version.ApproveQuestion(approvedAi, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New) is QuestionId).ShouldBeTrue();
+        version.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).ShouldSucceed();
 
-        var request = TestDraftRequest.For(version).Value;
+        var request = TestDraftRequest.For(version).ShouldSucceed();
 
         request.Questions.ShouldBe(
             QuestionCount.From(3),
@@ -407,17 +407,17 @@ public class TestDraftRequestTests
     public void Ai_drafted_questions_an_editor_edited_or_approved_once_are_subtracted_as_kept()
     {
         var version = DraftWithChapter(out var chapter);
-        version.SetBlueprint(Blueprint(5), Author).IsSuccess.ShouldBeTrue();
+        (version.SetBlueprint(Blueprint(5), Author) is Unit).ShouldBeTrue();
         var drafted = version.ApplyAiTestDraft(
             [SingleChoice(chapter), SingleChoice(chapter), SingleChoice(chapter)],
             QuestionId.New,
-            AnswerOptionId.New).Value;
-        version.EditQuestion(drafted[0], SingleChoice(chapter), Author, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
-        version.ApproveQuestion(drafted[1], Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(Blueprint(6), Author).IsSuccess.ShouldBeTrue();
+            AnswerOptionId.New).ShouldSucceed();
+        (version.EditQuestion(drafted[0], SingleChoice(chapter), Author, AnswerOptionId.New) is Unit).ShouldBeTrue();
+        (version.ApproveQuestion(drafted[1], Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.SetBlueprint(Blueprint(6), Author) is Unit).ShouldBeTrue();
         version.Questions.ShouldAllBe(question => question.Review == ReviewState.Unreviewed);
 
-        var request = TestDraftRequest.For(version).Value;
+        var request = TestDraftRequest.For(version).ShouldSucceed();
 
         request.Questions.ShouldBe(
             QuestionCount.From(4),
@@ -432,15 +432,15 @@ public class TestDraftRequestTests
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
         var chapter = next.Chapters.ShouldHaveSingleItem().Id;
-        next.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).IsSuccess.ShouldBeTrue();
-        next.SetBlueprint(Blueprint(2), Author).IsSuccess.ShouldBeTrue();
+        (next.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New) is QuestionId).ShouldBeTrue();
+        (next.SetBlueprint(Blueprint(2), Author) is Unit).ShouldBeTrue();
 
         var result = TestDraftRequest.For(next);
 
-        result.IsFailure.ShouldBeTrue("the copied and the hand-written question stay, unreviewed, and fill the blueprint");
-        result.Error.Code.ShouldBe("editorial.nothing-to-draft");
+        (result is ApiError).ShouldBeTrue("the copied and the hand-written question stay, unreviewed, and fill the blueprint");
+        result.ShouldBeRefused().Code.ShouldBe("editorial.nothing-to-draft");
     }
 
     [Fact]
@@ -450,9 +450,9 @@ public class TestDraftRequestTests
         {
             var result = TestDraftRequest.For(version);
 
-            result.IsFailure.ShouldBeTrue();
-            result.Error.Code.ShouldBe("editorial.not-a-draft");
-            result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+            (result is ApiError).ShouldBeTrue();
+            result.ShouldBeRefused().Code.ShouldBe("editorial.not-a-draft");
+            result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         }
     }
 
@@ -464,15 +464,15 @@ public class TestDraftRequestTests
         var version = Draft();
         if (withFileChapters)
         {
-            version.AddChapter(PdfChapter("Merkblatt")).IsSuccess.ShouldBeTrue();
-            version.AddChapter(VideoChapter("Lehrvideo")).IsSuccess.ShouldBeTrue();
+            (version.AddChapter(PdfChapter("Merkblatt")) is ChapterId).ShouldBeTrue();
+            (version.AddChapter(VideoChapter("Lehrvideo")) is ChapterId).ShouldBeTrue();
         }
 
         var result = TestDraftRequest.For(version);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("editorial.no-text-chapters");
-        result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (result is ApiError).ShouldBeTrue();
+        result.ShouldBeRefused().Code.ShouldBe("editorial.no-text-chapters");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }
 
     [Theory]
@@ -483,18 +483,21 @@ public class TestDraftRequestTests
         int approved)
     {
         var version = DraftWithChapter(out var chapter);
-        version.SetBlueprint(Blueprint(blueprint), Author).IsSuccess.ShouldBeTrue();
+        (version.SetBlueprint(Blueprint(blueprint), Author) is Unit).ShouldBeTrue();
         for (var index = 0; index < approved; index++)
         {
-            var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-            version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+            var question = version.AddQuestion(
+                QuestionId.New(),
+                SingleChoice(chapter),
+                AnswerOptionId.New).ShouldSucceed();
+            (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         }
 
         var result = TestDraftRequest.For(version);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("editorial.nothing-to-draft");
-        result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (result is ApiError).ShouldBeTrue();
+        result.ShouldBeRefused().Code.ShouldBe("editorial.nothing-to-draft");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }
 
     [Theory]
@@ -507,21 +510,21 @@ public class TestDraftRequestTests
         // Two chapters' titles and texts add up to the limit, plus what goes beyond it. A PDF chapter's title is not
         // sent, so it does not count.
         var version = Draft();
-        version.AddChapter(TextChapter(
+        (version.AddChapter(TextChapter(
             ChapterId.New(),
             "A",
-            new string('a', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
-        version.AddChapter(PdfChapter("Ein Merkblatt mit einem langen Titel")).IsSuccess.ShouldBeTrue();
+            new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(PdfChapter("Ein Merkblatt mit einem langen Titel")) is ChapterId).ShouldBeTrue();
         var rest = TestDraftRequest.MaxCharacters - MarkdownText.MaxLength - 2 + beyondTheLimit;
-        version.AddChapter(TextChapter(ChapterId.New(), "B", new string('b', rest))).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(TextChapter(ChapterId.New(), "B", new string('b', rest))) is ChapterId).ShouldBeTrue();
 
         var result = TestDraftRequest.For(version);
 
-        result.IsFailure.ShouldBe(refused);
+        (result is ApiError).ShouldBe(refused);
         if (refused)
         {
-            result.Error.Code.ShouldBe("editorial.too-much-content-to-draft");
-            result.Error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+            result.ShouldBeRefused().Code.ShouldBe("editorial.too-much-content-to-draft");
+            result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
         }
     }
 

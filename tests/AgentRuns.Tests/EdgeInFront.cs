@@ -1,0 +1,45 @@
+using SmartSolutionsLab.PharmaTraining.Edge.Agents;
+using Microsoft.AspNetCore.Hosting;
+using Yarp.ReverseProxy.Configuration;
+
+namespace SmartSolutionsLab.PharmaTraining.AgentRuns.Tests;
+
+/// <summary>The edge's routes to a service whose module is <c>sample</c> and its agent <c>sample</c>, on a Kestrel of its own.</summary>
+public sealed class EdgeInFront : IAsyncDisposable
+{
+    private readonly WebApplication app;
+
+    private EdgeInFront(WebApplication app) => this.app = app;
+
+    public Uri Address => new(app.Urls.Single());
+
+    public static async Task<EdgeInFront> StartAsync(
+        Uri service,
+        CancellationToken cancellationToken,
+        TimeSpan? activityTimeout = null)
+    {
+        Ensure.That(service).IsNotNull();
+
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        Dictionary<string, string?> settings = new(StringComparer.Ordinal)
+        {
+            ["Edge:Modules:0"] = "sample",
+            ["Services:sample:http:0"] = service.GetLeftPart(UriPartial.Authority),
+        };
+        builder.Configuration.AddInMemoryCollection(settings);
+        Dictionary<string, IReadOnlyList<string>> agents = new(StringComparer.Ordinal) { ["sample"] = ["sample"] };
+        var routes = AgentRouteTable.From(agents).Routes();
+        builder.Services.AddServiceDiscovery()
+            .AddModuleRoutes(builder.Configuration)
+            .AddSingleton<IProxyConfigProvider>(new InMemoryConfigProvider(routes, []))
+            .AddSingleton<IProxyConfigFilter>(new ActivityTimeoutFilter(activityTimeout));
+        var app = builder.Build();
+        app.MapReverseProxy();
+        await app.StartAsync(cancellationToken);
+        return new EdgeInFront(app);
+    }
+
+    public ValueTask DisposeAsync() => app.DisposeAsync();
+}

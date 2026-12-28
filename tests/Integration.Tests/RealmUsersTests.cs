@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// The realm's local users sign in with their names as passwords, and their access tokens carry a verified email and a
 /// name. A visitor without an account registers through Keycloak's own form and verifies the address before signing in.
 /// </summary>
+[Trait("Scope", "Platform")]
 public partial class RealmUsersTests(AspireFixture aspire)
 {
     private const string WebClient = "pharma-training-web";

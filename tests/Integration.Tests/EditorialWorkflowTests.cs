@@ -13,6 +13,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// previous one, which keeps its content.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Catalog")]
+[Trait("Module", "Editorial")]
 public class EditorialWorkflowTests(AspireFixture aspire)
 {
     [Fact]

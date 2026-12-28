@@ -10,6 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// while Compliance is stopped.
 /// </summary>
 [Collection(nameof(ComplianceRestart))]
+[Trait("Module", "Compliance")]
 public class BrokerPublisherRecoveryTests(AspireFixture aspire)
 {
     private const string ComplianceResource = "compliance";
@@ -69,14 +70,10 @@ public class BrokerPublisherRecoveryTests(AspireFixture aspire)
         }
     }
 
-    private async Task StopComplianceAsync(CancellationToken cancellationToken)
-    {
-        var stopped = await aspire.App.ResourceCommands.ExecuteCommandAsync(
-            ComplianceResource,
-            KnownResourceCommands.StopCommand,
-            cancellationToken);
-        stopped.Success.ShouldBeTrue($"Compliance did not stop: {stopped.Message}");
-    }
+    private Task StopComplianceAsync(CancellationToken cancellationToken) => aspire.App.StopResourceAsync(
+        ComplianceResource,
+        ResourceStop.Limit,
+        cancellationToken);
 
     /// <summary>Sends Compliance the start command, failing at once with the command's message when it is refused.</summary>
     private async Task SendStartAsync(CancellationToken cancellationToken)

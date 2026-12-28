@@ -12,6 +12,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// assignment per learner, pharmacy and course is stored however the requests race. Members and courses reach Compliance
 /// as their events, delivered and awaited one after the other; each test has a pharmacy and a course of its own.
 /// </summary>
+[Trait("Module", "Compliance")]
+[Trait("Module", "Organisation")]
 public class ComplianceAssignmentsTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";

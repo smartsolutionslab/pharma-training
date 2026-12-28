@@ -38,6 +38,25 @@ const text = (messageId: string, ...deltas: string[]) => [
   { type: 'TEXT_MESSAGE_END', messageId },
 ];
 
+/** A run answered with one text at once. */
+function answer(runId: string, words: string) {
+  const run = eventStream();
+  run.send(started(runId), ...text(`${runId}-answer`, words), finished(runId));
+  run.close();
+  return run.response;
+}
+
+/** The host's refusal of a run, as every endpoint answers one: problem details with a title and a code. */
+function refusal(status: number, code: string, title: string) {
+  return new Response(JSON.stringify({ title, status, code }), {
+    status,
+    headers: { 'Content-Type': 'application/problem+json' },
+  });
+}
+
+const tooLong = () =>
+  refusal(413, 'agents.run-too-large', 'The conversation is too long for the agent; start a new one.');
+
 const fetchMock = vi.fn<typeof fetch>();
 
 // The signed-in user's token, as src/auth/accessToken reads it for every call to the host.
@@ -53,7 +72,12 @@ afterEach(() => {
 });
 
 /** What the panel posts for a run: the conversation, the page's state and the answers to the last run's interrupts. */
-type SentRun = { messages: { role: string; content?: unknown }[]; state?: unknown; resume?: unknown[] };
+type SentRun = {
+  threadId: string;
+  messages: { role: string; content?: unknown }[];
+  state?: unknown;
+  resume?: unknown[];
+};
 
 /** The JSON body of the n-th request the panel sent. */
 function sent(call: number): SentRun {
@@ -169,15 +193,9 @@ test('a run the host refuses is shown as an alert, and the panel can send again'
   await waitFor(() => expect(screen.getByRole('button', { name: 'Senden' })).toBeEnabled());
 });
 
-const problem = (status: number, code: string, title: string) =>
-  new Response(JSON.stringify({ status, title, code }), {
-    status,
-    headers: { 'Content-Type': 'application/problem+json' },
-  });
-
 test('a caller over the run limit is told so in the catalog text of agents.limit-reached', async () => {
   fetchMock.mockResolvedValueOnce(
-    problem(429, 'agents.limit-reached', 'You have reached your limit of requests to the assistant; try again later.'),
+    refusal(429, 'agents.limit-reached', 'You have reached your limit of requests to the assistant; try again later.'),
   );
   render(AgentPanel, { props: { agent: 'assistant' } });
 
@@ -193,7 +211,7 @@ test('a conversation over the bound is told so, and a new conversation starts em
   const run = eventStream();
   fetchMock
     .mockResolvedValueOnce(
-      problem(413, 'agents.run-too-large', 'The conversation is too long for the assistant; start a new one.'),
+      refusal(413, 'agents.run-too-large', 'The conversation is too long for the assistant; start a new one.'),
     )
     .mockResolvedValueOnce(run.response);
   render(AgentPanel, { props: { agent: 'assistant' } });
@@ -206,7 +224,10 @@ test('a conversation over the bound is told so, and a new conversation starts em
   await userEvent.click(screen.getByRole('button', { name: 'Neues Gespräch' }));
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   expect(screen.queryByText('hello')).not.toBeInTheDocument();
+  const field = screen.getByRole('textbox');
+  expect(field).toHaveValue('hello');
 
+  await userEvent.clear(field);
   await say('four five');
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   expect(sent(1).messages).toEqual([expect.objectContaining({ role: 'user', content: 'four five' })]);
@@ -215,7 +236,7 @@ test('a conversation over the bound is told so, and a new conversation starts em
 // ADR 0001 (#617): without a model the host answers 503 model-not-configured, which stays so until an operator sets one.
 // The panel says calmly that the assistant is unavailable, in its status region rather than as an alert, and offers no
 // way to send the run again: the message field goes, and nothing is retried.
-const modelNotConfigured = () => problem(503, 'model-not-configured', 'The AI model is not configured.');
+const modelNotConfigured = () => refusal(503, 'model-not-configured', 'The AI model is not configured.');
 
 test('a host without a model is a calm notice that the assistant is unavailable, and nothing is sent again', async () => {
   fetchMock.mockResolvedValue(modelNotConfigured());
@@ -312,6 +333,85 @@ test('a completed answer is announced once in the status region, not while it st
 
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Antwort von assistant: Three words.'));
   expect(screen.getByRole('status')).not.toHaveTextContent('Antwortet');
+});
+
+test('a refused message goes back to the field and out of the conversation, so the next one is answered', async () => {
+  fetchMock.mockResolvedValueOnce(tooLong()).mockResolvedValueOnce(answer('run-2', 'Hello'));
+  render(AgentPanel, { props: { agent: 'assistant' } });
+
+  await say('far too long');
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Das Gespräch ist zu lang für den Assistenten. Beginnen Sie ein neues.',
+  );
+  const field = screen.getByRole('textbox', { name: 'Nachricht' });
+  await waitFor(() => expect(field).toHaveValue('far too long'));
+  expect(within(screen.getByRole('list', { name: 'Nachrichten' })).queryAllByRole('listitem')).toHaveLength(0);
+
+  await userEvent.clear(field);
+  await say('short');
+
+  expect(await screen.findByText('Hello')).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(sent(1).messages).toEqual([expect.objectContaining({ role: 'user', content: 'short' })]);
+});
+
+test('New conversation empties a conversation that is too long, and the message in the field is answered in it', async () => {
+  fetchMock
+    .mockResolvedValueOnce(answer('run-1', 'Hello'))
+    .mockResolvedValueOnce(tooLong())
+    .mockResolvedValueOnce(answer('run-3', 'Hello again'));
+  render(AgentPanel, { props: { agent: 'assistant' } });
+  await say('one two three');
+  expect(await screen.findByText('Hello')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Senden' })).toBeEnabled());
+  await say('four five');
+  await screen.findByRole('alert');
+  const field = screen.getByRole('textbox', { name: 'Nachricht' });
+  await waitFor(() => expect(field).toHaveValue('four five'));
+
+  await userEvent.click(screen.getByRole('button', { name: 'Neues Gespräch' }));
+
+  await waitFor(() => expect(screen.queryByText('Hello')).not.toBeInTheDocument());
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(field).toHaveValue('four five');
+  await userEvent.click(screen.getByRole('button', { name: 'Senden' }));
+  expect(await screen.findByText('Hello again')).toBeInTheDocument();
+  expect(sent(2).messages).toEqual([expect.objectContaining({ role: 'user', content: 'four five' })]);
+  expect(sent(2).threadId).not.toBe(sent(1).threadId);
+});
+
+test('what the user typed while the run was refused stays, after the message that comes back', async () => {
+  let refuse: (response: Response) => void = () => undefined;
+  fetchMock.mockReturnValueOnce(
+    new Promise((resolve) => {
+      refuse = resolve;
+    }),
+  );
+  render(AgentPanel, { props: { agent: 'assistant' } });
+  await say('far too long');
+  const field = screen.getByRole('textbox', { name: 'Nachricht' });
+  await waitFor(() => expect(field).toHaveValue(''));
+  expect(screen.getByRole('button', { name: 'Neues Gespräch' })).toBeDisabled();
+  await userEvent.type(field, 'and this');
+
+  refuse(tooLong());
+
+  await waitFor(() => expect(field).toHaveValue('far too long\nand this'));
+});
+
+test.each([
+  ['an empty body', '', ''],
+  ['a page', '<html>Bad Gateway</html>', 'text/html'],
+  ['a problem without a code', '{"title":"Bad Gateway","status":502}', 'application/problem+json'],
+  ['JSON that is no problem', '{"message":"Bad Gateway"}', 'application/json'],
+])('a 502 with %s, from the way to the host, is told in a plain sentence', async (_, body, type) => {
+  fetchMock.mockResolvedValueOnce(new Response(body, { status: 502, headers: { 'Content-Type': type } }));
+  render(AgentPanel, { props: { agent: 'assistant' } });
+
+  await say('hello');
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Der Assistent konnte nicht antworten.');
 });
 
 test('a run the host ends with an error event is shown as an alert, and the panel can send again', async () => {
@@ -813,7 +913,7 @@ describe('a call the agent asks the user to confirm', () => {
     const declined = eventStream();
     await askedToConfirm(
       JSON.stringify(assignment),
-      problem(409, 'agents.confirmation-mismatch', 'The call you confirmed is not the one the assistant asked about.'),
+      refusal(409, 'agents.confirmation-mismatch', 'The call you confirmed is not the one the assistant asked about.'),
       declined.response,
     );
 

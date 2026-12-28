@@ -64,8 +64,8 @@ public class LostRaceTests
             JobFunction.Pta,
             MembershipRole.Employee,
             TestPharmacies.RegisteredAt,
-            InvitationMailLimits.Default).Value;
-        pharmacy.IssueInvitationLink(invitation, token, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default).ShouldSucceed();
+        (pharmacy.IssueInvitationLink(invitation, token, TestPharmacies.RegisteredAt) is Timestamp).ShouldBeTrue();
         pharmacy.ClearDomainEvents();
 
         var acceptInvitation = new AcceptInvitation(
@@ -76,8 +76,8 @@ public class LostRaceTests
         var accepted = await BothClocks.Accept(store, new FakeTimeProvider(TestPharmacies.RegisteredAt.Value))
             .HandleAsync(acceptInvitation, TestContext.Current.CancellationToken);
 
-        accepted.IsSuccess.ShouldBeFalse("the lost commit was answered as a success");
-        var error = accepted.Error;
+        (accepted is ApiError).ShouldBeTrue("the lost commit was answered as a success");
+        var error = accepted.ShouldBeRefused();
         error.ShouldBe(PharmacyFailures.InvitationChanged());
         error.Code.ShouldBe("organisation.invitation-changed");
         error.Status.ShouldBe(HttpStatusCode.Conflict);
@@ -93,16 +93,16 @@ public class LostRaceTests
         var unitOfWork = new InMemoryPharmacyStore();
         IOrganisationUnitOfWork organisation = unitOfWork;
 
-        (await organisation.TryCommitAsync(TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
+        ((await organisation.TryCommitAsync(TestContext.Current.CancellationToken)) is Unit).ShouldBeTrue();
 
         unitOfWork.Commits.ShouldBe(1);
     }
 
-    private void ShouldBeChanged<TValue>(Result<TValue, ApiError> result)
+    private void ShouldBeChanged<TValue>(Result<TValue> result)
         where TValue : notnull
     {
-        result.IsSuccess.ShouldBeFalse("the lost commit was answered as a success");
-        var error = result.Error;
+        (result is ApiError).ShouldBeTrue("the lost commit was answered as a success");
+        var error = result.ShouldBeRefused();
         error.ShouldBe(PharmacyFailures.Changed(pharmacy.Id.Value));
         error.Code.ShouldBe("organisation.pharmacy-changed");
         error.Status.ShouldBe(HttpStatusCode.Conflict);

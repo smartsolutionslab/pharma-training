@@ -85,7 +85,7 @@ and a path that makes the run full makes it full.
 | `src/Modules/<M>/**`, `src/Services/<M>/**`, `tests/Modules/<M>.Tests/**` | backend of module `M` |
 | `tests/Integration.Tests/<Class>.cs` (a test class) | that class, in the integration job |
 | `web/app/src/modules/<m>/**` | the web app, plus the end-to-end specs tagged `@<m>` |
-| `web/app/e2e/<name>.spec.ts` | the web app's checks are not needed; that spec runs |
+| `web/app/e2e/<name>.spec.ts` | the web app, whose lint, format and tag check cover the spec (#786), plus that spec |
 | `web/app/openapi.json` | the web app, plus the tests that read it (below) |
 | any other file under `web/` | the web app, plus every end-to-end spec, plus the tests that read it (below) |
 | Markdown under `docs/`, or at the root | only the tests that read it (below); none if no test names it |
@@ -119,7 +119,7 @@ and a path that makes the run full makes it full.
 | `backend` | always | Fails unless `changes` succeeded and `unit` and `integration` succeeded or were not needed for the scope. |
 | `frontend` | `web` | It still fails first when `web-image` did not succeed, as today. |
 | `web-image` | `web` | |
-| `e2e` | `e2e` | Runs only the selected specs: those tagged with an affected module, and with a web change outside the modules, all of them. Workers go up from 2 to 3 or 4, whichever the measurement shows the runner holds next to the application. |
+| `e2e` | `e2e` | Runs only the selected specs: those tagged with an affected module, and with a web change outside the modules, all of them. Workers stay at 2: 3 and 4 save less than a minute next to the application (measured in #786, ADR 0068). |
 | `publish` | on a pull request, through the workflow's own `paths:` filter, when the published model can change; on `main`, always | What the published model is built from (checked in #783):<br>• `src/AppHost`, `src/Services`, `src/Edge`, `src/MigrationRunner`;<br>• `src/Contracts` and the modules' `*Consumer.cs` files, since each event is a topic and each consumer a subscription with role assignments (ADR 0053);<br>• the root `Directory.*`, `global.json`, `aspire.config.json`;<br>• `publish.yml`, `deploy.yml`, `.github/scripts/check-deploy-*`.<br>Every other module file stays out. Both environments run in one job, which builds the AppHost once. |
 
 - **A job that is not needed is skipped, and a skipped job reports success.** That is safe only because of two rules:
@@ -134,13 +134,15 @@ and a path that makes the run full makes it full.
   - `[Trait("Module", "<Module>")]`, once per module whose change can alter what the class checks;
   - `[Trait("Module", "All")]` when any module's change can alter it: the OpenAPI document, paged lists, migrations
     and roles per module, the samples' absence;
-  - `[Trait("Scope", "Platform")]` when only shared code can alter it: the AppHost's model, the edge, the broker,
-    Keycloak and the scripts.
+  - `[Trait("Scope", "Platform")]` when only shared code can alter it: the broker, Keycloak and the scripts. Classes that read
+    every service from the AppHost's model are `All` (#842), since the AppHost lists `src/Services`.
 
   If unsure, use `All`.
 - **A test fails a class that carries none.** It lives in `Integration.Tests` beside `IntegrationShardsTests`.
 - **Selecting and sharding.** `integration-shard.sh` takes the selection and lists the matching classes through the
   test host (`-list classes` with trait filters). It then balances shards over those classes, by the existing weights.
+  As built in #784 (ADR 0066), the `changes` job has no build, so its `select` command reads the traits in the sources
+  and a test holds them against the test host; a full run keeps its three shards.
 
 ### 4.4 End-to-end specs declare their modules
 
@@ -191,10 +193,10 @@ All are lane `infra`. P1 to P3 depend on no upstream issue and can start at once
 | # | Change | Depends on |
 | --- | --- | --- |
 | P1 | The `changes` job and `affected.sh` under the name and path F1 gives them (U6), with its table test. `unit`, `integration` and `web-image` take their scope; `backend` passes for a job that was not needed. The label `ci:full`. An ADR records D1 to D3. Done: #794, ADR 0066. | |
-| P2 | Traits on every integration test class, the test that fails a class without one, selection and the shard count in `integration-shard.sh` and the `integration` matrix (section 4.3). The integration classes of every `doc-tests` entry are selected too. | P1 |
+| P2 | Traits on every integration test class, the test that fails a class without one, selection and the shard count in `integration-shard.sh` and the `integration` matrix (section 4.3). The integration classes of every `doc-tests` entry are selected too. Built in #784, ADR 0066. | P1 |
 | P3 | `publish` only when the published model can change, both environments in one job. Done: #793. | |
-| P4 | Take F2 and F3 byte-identical (ADR ahead of the generator); `unit` runs only the affected test projects, side by side, with the gate per module and the format check per changed file. The test project of every `doc-tests` entry runs too; `Integration.Tests` never runs in `unit`. | P1, F2, F3 |
-| P5 | Take F1's gating of `frontend` and `e2e`, and F4, byte-identical. Tag every end-to-end spec. Measure 3 and 4 Playwright workers, and keep the faster one that stays green on three full runs. | P1, F1, F4 |
+| P4 | Take F2 and F3 byte-identical (ADR ahead of the generator); `unit` runs only the affected test projects, side by side, with the gate per module and the format check per changed file. The test project of every `doc-tests` entry runs too; `Integration.Tests` never runs in `unit`. Taken (ADR 0067), `test.sh` with F6's `--part unit`, which leaves out `Integration.Tests` and keeps the reports. | P1, F2, F3, F5, F6 |
+| P5 | Take F1's gating of `frontend` and `e2e`, and F4, byte-identical. Tag every end-to-end spec. Measure 3 and 4 Playwright workers, and keep the faster one that stays green on three full runs. Built in #786, ADR 0068: 3 and 4 workers save less than a minute, so Playwright keeps 2. | P1, F1, F4 |
 | P6 | After P1 to P5: the median run time and jobs per push over ten pull-request runs, against section 1, recorded in the ADR. Refresh `shard-weights.txt`. | P2 to P5 |
 
 ## 7. Risks
@@ -204,7 +206,7 @@ All are lane `infra`. P1 to P3 depend on no upstream issue and can start at once
 - **A class tagged too narrowly.** Its tests then do not run for a change that alters what it checks. The rule for
   doubt is `All`, and the full runs still execute every class.
 - **More Playwright workers next to the whole application.** CPU and memory are shared with the AppHost's services
-  (#543, #580). P5 measures before raising the count, and keeps the job's memory diagnostics.
+  (#543, #580). P5 measured before raising the count, and kept 2 (ADR 0068).
 - **Taking a template change ahead of the release.** The project's copy must stay byte-identical to the template's
   output. The upgrade that carries the release then has nothing to merge in those files.
 
@@ -227,6 +229,6 @@ Created on 2026-12-10. Upstream issues are public and stand alone (U8). Project 
 | P1 `changes` job, `affected.sh`, skipping the project's own jobs | #782 | |
 | P2 Integration selection and shard count | #784 | #782 |
 | P3 `publish` by path, one job | #783 | |
-| P4 `unit`: affected projects side by side, gate per module, format per file | #785 | #782, software-fabric#981, #982 |
+| P4 `unit`: affected projects side by side, gate per module, format per file | #785 | #782, software-fabric#981, #982, #984, #985 |
 | P5 `frontend` and `e2e` by scope, spec tags, Playwright workers | #786 | #782, software-fabric#980, #983 |
 | P6 Measure and record | #787 | #783 to #786 |

@@ -16,6 +16,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// roles add in Azure is pinned in the published Bicep (<see cref="AppHostServiceBusTests"/>). What Wolverine's own mapping
 /// could not survive (an unreadable header, a NUL a publisher chose) is dead-lettered and the next event is still handled.
 /// </summary>
+[Trait("Module", "Compliance")]
 public class BrokerPublisherIntegrityTests(AspireFixture aspire)
 {
     private const string Contracts = "SmartSolutionsLab.PharmaTraining.Contracts.";

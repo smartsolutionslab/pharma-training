@@ -226,116 +226,120 @@ async function storedPercent(answer: { json: () => Promise<unknown> }, chapterId
   return Number(session.chapters.find((chapter) => chapter.chapterId === chapterId)?.progressPercent ?? 0);
 }
 
-test('a learner works through a text, a video and a PDF chapter; the video keeps to what was watched and resumes', async ({
-  page,
-}) => {
-  test.setTimeout(240_000);
-  const clip = await readFile(new URL('./fixtures/clip-20s.mp4', import.meta.url));
+test(
+  'a learner works through a text, a video and a PDF chapter; the video keeps to what was watched and resumes',
+  { tag: ['@editorial', '@learning'] },
+  async ({ page }) => {
+    test.setTimeout(240_000);
+    const clip = await readFile(new URL('./fixtures/clip-20s.mp4', import.meta.url));
 
-  const probe = await probeClip(page, clip);
-  if (process.env.CI) {
-    expect(
-      probe.playable,
-      `${test.info().project.name} does not play the AV1/MP4 clip (${probe.why}); in CI this spec runs in a browser that does (#44).`,
-    ).toBe(true);
-  }
-  if (!probe.playable) {
-    test.info().annotations.push({
-      type: 'skipped: video steps',
-      description:
-        `${test.info().project.name} does not play the AV1/MP4 clip (${probe.why}). Owner's decision on #44: ` +
-        "run this spec in Google Chrome (channel: 'chrome') in CI; here the unit tests cover the seek limit and resume.",
-    });
-  }
+    const probe = await probeClip(page, clip);
+    if (process.env.CI) {
+      expect(
+        probe.playable,
+        `${test.info().project.name} does not play the AV1/MP4 clip (${probe.why}); in CI this spec runs in a browser that does (#44).`,
+      ).toBe(true);
+    }
+    if (!probe.playable) {
+      test.info().annotations.push({
+        type: 'skipped: video steps',
+        description:
+          `${test.info().project.name} does not play the AV1/MP4 clip (${probe.why}). Owner's decision on #44: ` +
+          "run this spec in Google Chrome (channel: 'chrome') in CI; here the unit tests cover the seek limit and resume.",
+      });
+    }
 
-  const course = await publishCourse(page.request, courseTitle(), clip);
-  await waitUntilLearnable(page.request, course);
-  await memberOfOnePharmacy(page);
-  await signIn(page);
+    const course = await publishCourse(page.request, courseTitle(), clip);
+    await waitUntilLearnable(page.request, course);
+    await memberOfOnePharmacy(page);
+    await signIn(page);
 
-  // The text chapter: open until its end has been in view.
-  await page.goto(`/learning/courses/${course.version}?chapter=${course.text}`);
-  await expect(page.getByRole('heading', { level: 2, name: textTitle })).toBeVisible();
-  await expect(overviewItem(page, textTitle)).toHaveAttribute('aria-current', 'step');
-  await expect(overviewItem(page, textTitle)).toContainText('Offen');
-  await page.getByText('Ende des Hygieneplans.').scrollIntoViewIfNeeded();
-  await expect(doneBadge(page, textTitle)).toBeVisible();
-  await expect(overviewItem(page, textTitle)).toContainText('Erledigt');
+    // The text chapter: open until its end has been in view.
+    await page.goto(`/learning/courses/${course.version}?chapter=${course.text}`);
+    await expect(page.getByRole('heading', { level: 2, name: textTitle })).toBeVisible();
+    await expect(overviewItem(page, textTitle)).toHaveAttribute('aria-current', 'step');
+    await expect(overviewItem(page, textTitle)).toContainText('Offen');
+    await page.getByText('Ende des Hygieneplans.').scrollIntoViewIfNeeded();
+    await expect(doneBadge(page, textTitle)).toBeVisible();
+    await expect(overviewItem(page, textTitle)).toContainText('Erledigt');
 
-  // On to the video with Next chapter; its heading takes the focus.
-  await page.getByRole('button', { name: 'Nächstes Kapitel' }).click();
-  const videoHeading = page.getByRole('heading', { level: 2, name: videoTitle });
-  await expect(videoHeading).toBeFocused();
-  await expect(page).toHaveURL(new RegExp(`chapter=${course.video}`));
-  const video = page.getByLabel(`Video: ${videoTitle}`);
-  await expect(video).toBeVisible();
+    // On to the video with Next chapter; its heading takes the focus.
+    await page.getByRole('button', { name: 'Nächstes Kapitel' }).click();
+    const videoHeading = page.getByRole('heading', { level: 2, name: videoTitle });
+    await expect(videoHeading).toBeFocused();
+    await expect(page).toHaveURL(new RegExp(`chapter=${course.video}`));
+    const video = page.getByLabel(`Video: ${videoTitle}`);
+    await expect(video).toBeVisible();
 
-  if (probe.playable) {
-    // Played muted for about 3 s, then paused: the pause reports what was watched.
-    await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(0);
-    await video.evaluate((element: HTMLVideoElement) => {
-      element.muted = true;
-      return element.play();
-    });
-    await expect
-      .poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 15_000 })
-      .toBeGreaterThan(3);
-    // The pause's own report: the video chapter's, not one the 30 s cadence or the text chapter sent.
-    const reported = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'POST' &&
-        response.url().endsWith('/progress') &&
-        (response.request().postDataJSON() as { chapterId?: string } | null)?.chapterId === course.video,
-    );
-    await video.evaluate((element: HTMLVideoElement) => element.pause());
-    const answer = await reported;
-    const sent = answer.request().postDataJSON() as { chapterId: string; percent: number };
-    expect(sent.chapterId).toBe(course.video);
-    expect(sent.percent).toBeGreaterThan(0);
-    const watched = await video.evaluate((element: HTMLVideoElement) => element.currentTime);
+    if (probe.playable) {
+      // Played muted for about 3 s, then paused: the pause reports what was watched.
+      await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(0);
+      await video.evaluate((element: HTMLVideoElement) => {
+        element.muted = true;
+        return element.play();
+      });
+      await expect
+        .poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 15_000 })
+        .toBeGreaterThan(3);
+      // The pause's own report: the video chapter's, not one the 30 s cadence or the text chapter sent.
+      const reported = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          response.url().endsWith('/progress') &&
+          (response.request().postDataJSON() as { chapterId?: string } | null)?.chapterId === course.video,
+      );
+      await video.evaluate((element: HTMLVideoElement) => element.pause());
+      const answer = await reported;
+      const sent = answer.request().postDataJSON() as { chapterId: string; percent: number };
+      expect(sent.chapterId).toBe(course.video);
+      expect(sent.percent).toBeGreaterThan(0);
+      const watched = await video.evaluate((element: HTMLVideoElement) => element.currentTime);
 
-    // A seek past what was watched snaps back and is said in the polite status region.
-    await video.evaluate((element: HTMLVideoElement) => {
-      element.currentTime = 18;
-    });
-    await expect
-      .poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime))
-      .toBeLessThanOrEqual(watched + 0.5);
-    await expect(page.getByRole('status').filter({ hasText: /Vorspulen ist nur bis 0:0\d möglich\./ })).toHaveCount(1);
+      // A seek past what was watched snaps back and is said in the polite status region.
+      await video.evaluate((element: HTMLVideoElement) => {
+        element.currentTime = 18;
+      });
+      await expect
+        .poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime))
+        .toBeLessThanOrEqual(watched + 0.5);
+      await expect(page.getByRole('status').filter({ hasText: /Vorspulen ist nur bis 0:0\d möglich\./ })).toHaveCount(
+        1,
+      );
 
-    // After a reload the video resumes at the reported position: percent/100 × 20 s.
-    const percent = await storedPercent(answer, course.video);
-    expect(percent).toBeGreaterThan(0);
-    await page.reload();
-    await expect(videoHeading).toBeVisible();
-    await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(0);
-    await expect
-      .poll(async () =>
-        Math.abs((await video.evaluate((element: HTMLVideoElement) => element.currentTime)) - (percent / 100) * 20),
-      )
-      .toBeLessThanOrEqual(0.3);
-    await expect(page.getByRole('status').filter({ hasText: /Fortgesetzt bei 0:0\d\./ })).toHaveCount(1);
+      // After a reload the video resumes at the reported position: percent/100 × 20 s.
+      const percent = await storedPercent(answer, course.video);
+      expect(percent).toBeGreaterThan(0);
+      await page.reload();
+      await expect(videoHeading).toBeVisible();
+      await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(0);
+      await expect
+        .poll(async () =>
+          Math.abs((await video.evaluate((element: HTMLVideoElement) => element.currentTime)) - (percent / 100) * 20),
+        )
+        .toBeLessThanOrEqual(0.3);
+      await expect(page.getByRole('status').filter({ hasText: /Fortgesetzt bei 0:0\d\./ })).toHaveCount(1);
 
-    // Played to its end, the video is done.
-    await video.evaluate((element: HTMLVideoElement) => {
-      element.muted = true;
-      return element.play();
-    });
-    await expect(doneBadge(page, videoTitle)).toBeVisible({ timeout: 40_000 });
-    await expect(overviewItem(page, videoTitle)).toContainText('Erledigt');
-  }
+      // Played to its end, the video is done.
+      await video.evaluate((element: HTMLVideoElement) => {
+        element.muted = true;
+        return element.play();
+      });
+      await expect(doneBadge(page, videoTitle)).toBeVisible({ timeout: 40_000 });
+      await expect(overviewItem(page, videoTitle)).toContainText('Erledigt');
+    }
 
-  // The PDF, opened from the overview: its only page shown, it is done.
-  await overviewItem(page, pdfTitle).getByRole('link').click();
-  await expect(page.getByRole('heading', { level: 2, name: pdfTitle })).toBeFocused();
-  await expect(page.getByLabel(`PDF: ${pdfTitle}`)).toBeVisible();
-  await expect(page.getByText('Seite 1 von 1')).toBeVisible();
-  await expect(doneBadge(page, pdfTitle)).toBeVisible();
+    // The PDF, opened from the overview: its only page shown, it is done.
+    await overviewItem(page, pdfTitle).getByRole('link').click();
+    await expect(page.getByRole('heading', { level: 2, name: pdfTitle })).toBeFocused();
+    await expect(page.getByLabel(`PDF: ${pdfTitle}`)).toBeVisible();
+    await expect(page.getByText('Seite 1 von 1')).toBeVisible();
+    await expect(doneBadge(page, pdfTitle)).toBeVisible();
 
-  if (probe.playable) {
-    // Said once in the polite status region, and shown in a lasting panel that is no second status region.
-    const contentCompleted = 'Sie haben alle Kapitel bearbeitet. Der Test ist jetzt freigeschaltet.';
-    await expect(page.getByRole('status').filter({ hasText: contentCompleted })).toHaveCount(1);
-    await expect(page.locator('section').filter({ hasText: contentCompleted })).toBeVisible();
-  }
-});
+    if (probe.playable) {
+      // Said once in the polite status region, and shown in a lasting panel that is no second status region.
+      const contentCompleted = 'Sie haben alle Kapitel bearbeitet. Der Test ist jetzt freigeschaltet.';
+      await expect(page.getByRole('status').filter({ hasText: contentCompleted })).toHaveCount(1);
+      await expect(page.locator('section').filter({ hasText: contentCompleted })).toBeVisible();
+    }
+  },
+);

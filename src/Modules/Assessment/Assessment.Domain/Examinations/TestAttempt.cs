@@ -21,15 +21,14 @@ public sealed class TestAttempt
 
     public IReadOnlyList<QuestionVersionId> Questions { get; }
 
-    public AttemptOutcome? Outcome { get; private set; }
-
-    public ScorePercent? Score { get; private set; }
+    /// <summary>Open, or closed with the result.</summary>
+    public AttemptState State { get; private set; } = new AttemptOpen();
 
     /// <summary>The learner's last answer to each question answered so far.</summary>
     public IReadOnlyDictionary<QuestionVersionId, IReadOnlyList<AnswerOptionId>> Answers => answers;
 
     /// <summary>The chapters of the questions this attempt got wrong, once submitted; none before.</summary>
-    public IReadOnlyList<ChapterId> FailedChapters { get; private set; } = [];
+    public IReadOnlyList<ChapterId> FailedChapters => State is AttemptClosed closed ? closed.FailedChapters : [];
 
     internal void Answer(
         QuestionVersionId question,
@@ -38,10 +37,5 @@ public sealed class TestAttempt
     internal void Close(
         ScorePercent score,
         AttemptOutcome outcome,
-        IReadOnlyList<ChapterId> failedChapters)
-    {
-        Score = score;
-        Outcome = outcome;
-        FailedChapters = failedChapters;
-    }
+        IReadOnlyList<ChapterId> failedChapters) => State = new AttemptClosed(score, outcome, failedChapters);
 }

@@ -16,8 +16,8 @@ public class AddTextChapterTests
 
         var added = await Handler(store).HandleAsync(Command(version.Id), TestContext.Current.CancellationToken);
 
-        added.Value.Version.ShouldBe(7);
-        version.Chapters.Select(chapter => chapter.Id.Value).ShouldBe([first.Value, added.Value]);
+        added.ShouldSucceed().Version.ShouldBe(7);
+        version.Chapters.Select(chapter => chapter.Id.Value).ShouldBe([first.Value, added.ShouldSucceed()]);
         var chapter = version.Chapters[1];
         chapter.Kind.ShouldBe(ChapterKind.Text);
         chapter.Title.ShouldBe(ChapterTitle.From("Flächendesinfektion"));
@@ -33,8 +33,8 @@ public class AddTextChapterTests
 
         var added = await Handler(store).HandleAsync(Command(unknown), TestContext.Current.CancellationToken);
 
-        added.Error.Code.ShouldBe("editorial.course-version-not-found");
-        added.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        added.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        added.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
     }
 
@@ -47,8 +47,8 @@ public class AddTextChapterTests
 
         var added = await Handler(store).HandleAsync(Command(version.Id), TestContext.Current.CancellationToken);
 
-        added.Error.Code.ShouldBe("editorial.not-a-draft");
-        added.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        added.ShouldBeRefused().Code.ShouldBe("editorial.not-a-draft");
+        added.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         version.Chapters.ShouldHaveSingleItem().Id.ShouldBe(chapter);
         store.Commits.ShouldBe(0);
     }
@@ -62,8 +62,8 @@ public class AddTextChapterTests
 
         var added = await Handler(store).HandleAsync(Command(version.Id), TestContext.Current.CancellationToken);
 
-        added.Error.Code.ShouldBe("editorial.not-a-draft");
-        added.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        added.ShouldBeRefused().Code.ShouldBe("editorial.not-a-draft");
+        added.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         store.Commits.ShouldBe(0);
     }
 

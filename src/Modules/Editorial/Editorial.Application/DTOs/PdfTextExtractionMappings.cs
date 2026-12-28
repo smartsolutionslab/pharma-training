@@ -13,8 +13,14 @@ public static class PdfTextExtractionMappings
     public static EditorialPdfText? PdfTextOf(Chapter chapter)
     {
         Ensure.That(chapter).IsNotNull();
-        return chapter.Kind == ChapterKind.Pdf ? (chapter.Extraction ?? PdfTextExtraction.NoText).ToDto() : null;
+        return PdfTextOf(chapter.Kind, chapter.Extraction);
     }
+
+    /// <summary>The same from the two stored values it depends on, for a query that reads no more of the chapter.</summary>
+    public static EditorialPdfText? PdfTextOf(
+        ChapterKind kind,
+        PdfTextExtraction? extraction) =>
+        kind == ChapterKind.Pdf ? (extraction ?? PdfTextExtraction.NoText).ToDto() : null;
 
     extension(PdfTextExtraction extraction)
     {

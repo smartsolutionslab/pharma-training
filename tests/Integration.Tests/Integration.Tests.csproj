@@ -10,11 +10,6 @@
     <PackageReference Include="Aspire.Hosting.Azure.Storage" />
     <!-- The publish-mode resource types (the Container Apps environment, Key Vault, the Flexible Server), read from the
          AppHost's publish model (PublishedAppHost). -->
-    <!-- The fake embeddings server answers with FakeEmbeddingGenerator's vectors, of the vector tables' size. -->
-    <ProjectReference Include="../../src/BuildingBlocks/BuildingBlocks.csproj" />
-    <Compile Include="../Fakes/FakeEmbeddingGenerator.cs" Link="Fakes/FakeEmbeddingGenerator.cs" />
-    <!-- The chat model shares the embeddings' endpoint: the fake server answers chat with the FakeChatClient a test gives it. -->
-    <Compile Include="../Fakes/FakeChatClient.cs" Link="Fakes/FakeChatClient.cs" />
     <PackageReference Include="Aspire.Hosting.Azure.AppContainers" />
     <PackageReference Include="Aspire.Hosting.Azure.KeyVault" />
     <PackageReference Include="Aspire.Hosting.Azure.PostgreSQL" />
@@ -39,6 +34,9 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/AppHost/AppHost.csproj" />
+    <!-- The fake embeddings server answers with FakeEmbeddingGenerator's vectors and with the FakeChatClient a test gives
+         it, on the endpoint both models share; the emulator's connection string is ServiceBusEmulator (docs/adr/0053). -->
+    <ProjectReference Include="../Fakes/Fakes.csproj" />
     <!-- AzureBlobUrls signs the URLs BlobStorageTests sends to the storage emulator. -->
     <ProjectReference Include="../../src/BuildingBlocks/BuildingBlocks.csproj" />
     <!-- EditorialRepublishTests takes the republish's lock through EditorialRepublishLock itself, on a pool of its own, to
@@ -50,11 +48,6 @@
     <!-- KeycloakErasureClientTests reads the erasure client's own service account through KeycloakAccounts itself, to see
          Organisation recognise it in what Keycloak's admin API really answers (#115). -->
     <ProjectReference Include="../../src/Modules/Organisation/Organisation.Infrastructure/Organisation.Infrastructure.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- The emulator's fixed, public connection string, shared rather than copied into each test (docs/adr/0053). -->
-    <Compile Include="../Fakes/ServiceBusEmulator.cs" Link="Fakes/ServiceBusEmulator.cs" />
   </ItemGroup>
 
 </Project>

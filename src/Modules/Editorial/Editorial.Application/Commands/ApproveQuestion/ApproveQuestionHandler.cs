@@ -12,11 +12,11 @@ public sealed class ApproveQuestionHandler(
     IErasedPersonStore erased,
     IEditorialUnitOfWork unitOfWork,
     TimeProvider time)
-    : ICommandHandler<ApproveQuestion, Result<Unit, ApiError>>
+    : ICommandHandler<ApproveQuestion, Result<Unit>>
 {
     private readonly IErasedPersonStore erased = erased;
 
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         ApproveQuestion command,
         CancellationToken cancellationToken)
     {
@@ -29,7 +29,7 @@ public sealed class ApproveQuestionHandler(
             cancellationToken);
     }
 
-    private async Task<Result<Unit, ApiError>> ApproveAsync(
+    private async Task<Result<Unit>> ApproveAsync(
         CourseVersion version,
         ApproveQuestion command,
         CancellationToken cancellationToken)
@@ -45,6 +45,6 @@ public sealed class ApproveQuestionHandler(
             command.Approver,
             name,
             Timestamp.From(time.GetUtcNow()));
-        return approved.MapError(error => CourseVersionFailures.From(error));
+        return approved.WithApiErrors();
     }
 }

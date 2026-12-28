@@ -22,11 +22,11 @@ public sealed class ReannounceExhaustionsHandler(
     [FromKeyedServices(typeof(ReannounceExhaustions))] AnnouncementSweepSettings settings,
     TimeProvider time,
     ILogger<ReannounceExhaustionsHandler> logger)
-    : ICommandHandler<ReannounceExhaustions, Result<Unit, ApiError>>
+    : ICommandHandler<ReannounceExhaustions, Result<Unit>>
 {
     private const string EventType = nameof(ExaminationExhausted);
 
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         ReannounceExhaustions command,
         CancellationToken cancellationToken)
     {
@@ -34,7 +34,7 @@ public sealed class ReannounceExhaustionsHandler(
 
         var pass = new AnnouncementSweepPass(EventType, unitOfWork, announced.Mark, settings, time, logger);
         await pass.RunAsync(unannounced.FindAsync, AnnouncementOfAsync, cancellationToken);
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     private async Task<SweptEvent> AnnouncementOfAsync(

@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
+[Trait("Module", "All")]
 public class OpenApiDocumentTests(AspireFixture aspire)
 {
     private const string ComponentSchemas = "#/components/schemas/";

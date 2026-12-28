@@ -26,7 +26,7 @@ public static class ModelAnswers
     /// <paramref name="isWhole"/> refuses: the serializer refuses a null property, but not a null element of a list, which
     /// the caller checks there. Any other exception the serializer throws is left to the caller.
     /// </summary>
-    public static Option<TAnswer> Read<TAnswer>(
+    public static TAnswer? Read<TAnswer>(
         string text,
         JsonSerializerOptions options,
         Func<TAnswer, bool> isWhole)
@@ -35,7 +35,7 @@ public static class ModelAnswers
         Ensure.That(options).IsNotNull();
         Ensure.That(isWhole).IsNotNull();
 
-        if (string.IsNullOrWhiteSpace(text)) return Option<TAnswer>.None;
+        if (string.IsNullOrWhiteSpace(text)) return null;
 
         TAnswer? answer;
         try
@@ -44,11 +44,11 @@ public static class ModelAnswers
         }
         catch (JsonException)
         {
-            return Option<TAnswer>.None;
+            return null;
         }
 
-        if (answer is null || !isWhole(answer)) return Option<TAnswer>.None;
+        if (answer is null || !isWhole(answer)) return null;
 
-        return Option<TAnswer>.Some(answer);
+        return answer;
     }
 }

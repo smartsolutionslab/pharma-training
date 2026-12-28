@@ -87,17 +87,17 @@ public class MappingsTests
         var version = DraftWithChapter(out var first);
         var pdf = ChapterId.New();
         var video = ChapterId.New();
-        version.AddChapter(Chapter.OfPdf(
+        (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Hygieneplan"),
             BlobReference.From("courses/plan.pdf"),
             PdfTextExtraction.NoText,
-            null)).IsSuccess.ShouldBeTrue();
-        version.AddChapter(Chapter.OfVideo(
+            null)) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(Chapter.OfVideo(
             video,
             ChapterTitle.From("Vorführung"),
             BlobReference.From("courses/demo.mp4"),
-            VideoDuration.From(90))).IsSuccess.ShouldBeTrue();
+            VideoDuration.From(90))) is ChapterId).ShouldBeTrue();
 
         var dto = version.ToDto();
 

@@ -153,8 +153,8 @@ public sealed class ActingPersonTests
     private static RecordingDispatcher Dispatcher()
     {
         var dispatcher = new Dispatcher(new ServiceCollection()
-            .AddScoped<IQueryHandler<WordsReadBy, Result<string, ApiError>>, WordsReadByHandler>()
-            .AddScoped<IQueryHandler<WordsReadByGuid, Result<string, ApiError>>, WordsReadByGuidHandler>()
+            .AddScoped<IQueryHandler<WordsReadBy, Result<string>>, WordsReadByHandler>()
+            .AddScoped<IQueryHandler<WordsReadByGuid, Result<string>>, WordsReadByGuidHandler>()
             .BuildServiceProvider()
             .GetRequiredService);
 

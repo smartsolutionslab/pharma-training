@@ -34,8 +34,8 @@ public class PdfChapterTextsTests
             blobs.Current(file),
             TestContext.Current.CancellationToken);
 
-        extracted.IsSuccess.ShouldBeTrue(extracted.IsFailure ? extracted.Error.Code : string.Empty);
-        extracted.Value.ShouldBe(outcome);
+        extracted.ShouldSucceed();
+        extracted.ShouldSucceed().ShouldBe(outcome);
         blobs.ReadCounts.ShouldBe([content.Length], "one read of exactly the blob's length");
         reads.Read.ShouldHaveSingleItem().ShouldBe(content);
     }
@@ -51,9 +51,9 @@ public class PdfChapterTextsTests
 
         var extracted = await PdfChapterTexts.ExtractAsync(blobs, reads, found, TestContext.Current.CancellationToken);
 
-        extracted.IsFailure.ShouldBeTrue();
-        extracted.Error.Code.ShouldBe("editorial.upload-not-accepted");
-        extracted.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        (extracted is ApiError).ShouldBeTrue();
+        extracted.ShouldBeRefused().Code.ShouldBe("editorial.upload-not-accepted");
+        extracted.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.BadRequest);
         reads.Read.ShouldBeEmpty();
     }
 
@@ -90,10 +90,10 @@ public class PdfChapterTextsTests
         blobs.ReadCounts.ShouldBe([512], "the waiting PDF is not read while it waits for a slot");
         time.Advance(BoundedPdfTextExtractor.SlotWait);
 
-        (await refused).Error.Code.ShouldBe("editorial.pdf-readers-busy");
+        (await refused).ShouldBeRefused().Code.ShouldBe("editorial.pdf-readers-busy");
         blobs.ReadCounts.ShouldBe([512], "a PDF refused as busy was never read");
         parser.Finish(0, BlockingPdfTextParser.Answer);
-        (await held).Value.ShouldBe(BlockingPdfTextParser.Answer);
+        (await held).ShouldSucceed().ShouldBe(BlockingPdfTextParser.Answer);
     }
 
     [Fact]
@@ -108,9 +108,9 @@ public class PdfChapterTextsTests
             blobs.Current(file),
             TestContext.Current.CancellationToken);
 
-        extracted.IsSuccess.ShouldBeTrue(extracted.IsFailure ? extracted.Error.Code : string.Empty);
-        extracted.Value.Extraction.ShouldBe(PdfTextExtraction.NoText);
-        extracted.Value.Text.ShouldBeNull();
+        extracted.ShouldSucceed();
+        extracted.ShouldSucceed().Extraction.ShouldBe(PdfTextExtraction.NoText);
+        extracted.ShouldSucceed().Text.ShouldBeNull();
     }
 
     [Fact]
@@ -127,10 +127,10 @@ public class PdfChapterTextsTests
             blobs.Current(file),
             TestContext.Current.CancellationToken);
 
-        extracted.IsFailure.ShouldBeTrue("busy readers refuse the PDF for now");
-        extracted.Error.Code.ShouldBe("editorial.pdf-readers-busy");
-        extracted.Error.Status.ShouldBe(HttpStatusCode.TooManyRequests);
-        extracted.Error.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(retryAt);
+        (extracted is ApiError).ShouldBeTrue("busy readers refuse the PDF for now");
+        extracted.ShouldBeRefused().Code.ShouldBe("editorial.pdf-readers-busy");
+        extracted.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.TooManyRequests);
+        extracted.ShouldBeRefused().ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(retryAt);
         busy.Read.ShouldBeEmpty("a PDF refused as busy is never read (#682)");
         blobs.ReadCounts.ShouldBeEmpty();
     }

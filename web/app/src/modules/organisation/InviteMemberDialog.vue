@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { toTypedSchema } from '@/forms/toTypedSchema';
 import type { ErrorMessage } from '@/i18n/errorText';
@@ -109,22 +110,20 @@ async function submit(event: Event) {
         <DialogDescription>{{ t('organisation.team.invite.description') }}</DialogDescription>
       </DialogHeader>
       <form novalidate class="flex flex-col gap-4" @submit="submit">
-        <div class="flex flex-col gap-2">
-          <label :for="emailField" class="text-body font-medium">{{ t('organisation.team.invite.email') }}</label>
+        <FormField
+          v-slot="{ control }"
+          :id="emailField"
+          :label="t('organisation.team.invite.email')"
+          :error="errors.email && t(errors.email)"
+        >
           <Input
-            :id="emailField"
             v-model="email"
-            v-bind="emailAttributes"
+            v-bind="{ ...control, ...emailAttributes }"
             type="email"
             autocomplete="off"
             aria-required="true"
-            :aria-invalid="errors.email ? true : undefined"
-            :aria-describedby="errors.email ? `${emailField}-error` : undefined"
           />
-          <p v-if="errors.email" :id="`${emailField}-error`" role="alert" class="text-caption text-destructive">
-            {{ t(errors.email) }}
-          </p>
-        </div>
+        </FormField>
         <MembershipSelect
           :id="`${id}-job-function`"
           v-model="jobFunction"

@@ -5,6 +5,7 @@ import {
   getGetEditorialCourseVersionsQueryKey,
   usePostEditorialCourseVersionsIdNext,
 } from '@/api/generated';
+import { settle } from '@/lib/settle';
 
 /** What drafting the next version came to: the new draft's id, or a failure carrying what the call rejected with. */
 export type DraftNextResult = { ok: true; id: string } | { ok: false; error: unknown };
@@ -32,11 +33,8 @@ export function useDraftNextVersion(versionId: MaybeRefOrGetter<string>) {
     },
   });
   const draftNext = async (): Promise<DraftNextResult> => {
-    try {
-      return { ok: true, id: z.uuid().parse(await mutateAsync({ id: toValue(versionId) })) };
-    } catch (error) {
-      return { ok: false, error };
-    }
+    const drafted = await settle(mutateAsync({ id: toValue(versionId) }).then((id) => z.uuid().parse(id)));
+    return drafted.ok ? { ok: true, id: drafted.value } : drafted;
   };
   return { draftNext, isDrafting: isPending };
 }

@@ -42,7 +42,7 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Published);
         version.PublishedBy.ShouldBe(Reviewer);
         version.PublishedAt.ShouldBe(Timestamp.From(Start));
@@ -60,7 +60,7 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(next.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         first.Status.ShouldBe(CourseVersionStatus.Superseded);
         next.Status.ShouldBe(CourseVersionStatus.Published);
         store.Commits.ShouldBe(1);
@@ -77,7 +77,7 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         other.Status.ShouldBe(CourseVersionStatus.Published);
         version.Status.ShouldBe(CourseVersionStatus.Published);
     }
@@ -93,8 +93,8 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(next.Id, Author),
             TestContext.Current.CancellationToken);
 
-        published.Error.Code.ShouldBe("editorial.four-eyes");
-        published.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        published.ShouldBeRefused().Code.ShouldBe("editorial.four-eyes");
+        published.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         next.Status.ShouldBe(CourseVersionStatus.InReview);
         next.PublishedBy.ShouldBeNull();
         first.Status.ShouldBe(CourseVersionStatus.Published);
@@ -113,9 +113,9 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Approver),
             TestContext.Current.CancellationToken);
 
-        published.IsFailure.ShouldBeTrue("an editor who approved one of the version's questions published it under four eyes");
-        published.Error.Code.ShouldBe("editorial.publisher-approved-questions");
-        published.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        (published is ApiError).ShouldBeTrue("an editor who approved one of the version's questions published it under four eyes");
+        published.ShouldBeRefused().Code.ShouldBe("editorial.publisher-approved-questions");
+        published.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         version.Status.ShouldBe(CourseVersionStatus.InReview);
         version.PublishedBy.ShouldBeNull();
         store.Commits.ShouldBe(0);
@@ -135,26 +135,26 @@ public class PublishCourseVersionTests
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
-        next.SetBlueprint(
+            AnswerOptionId.New).ShouldSucceed();
+        (next.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(81), RecurrenceInterval.Yearly),
-            Approver).IsSuccess.ShouldBeTrue();
-        next.ApproveQuestion(
+            Approver) is Unit).ShouldBeTrue();
+        (next.ApproveQuestion(
             next.Questions.ShouldHaveSingleItem().Id,
             Author,
             AuthorsName,
-            Now).IsSuccess.ShouldBeTrue();
-        next.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        next.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+            Now) is Unit).ShouldBeTrue();
+        (next.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (next.SubmitForReview(Author) is Unit).ShouldBeTrue();
         store.Stored.AddRange([first, next]);
 
         var published = await Handler(new ReviewSettings { Policy = ReviewPolicy.FourEyes }).HandleAsync(
             new PublishCourseVersion(next.Id, Approver),
             TestContext.Current.CancellationToken);
 
-        published.IsFailure.ShouldBeTrue("the editor who last changed the test blueprint published the version under four eyes");
-        published.Error.Code.ShouldBe("editorial.four-eyes");
-        published.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        (published is ApiError).ShouldBeTrue("the editor who last changed the test blueprint published the version under four eyes");
+        published.ShouldBeRefused().Code.ShouldBe("editorial.four-eyes");
+        published.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         next.Status.ShouldBe(CourseVersionStatus.InReview);
         next.PublishedBy.ShouldBeNull();
         first.Status.ShouldBe(CourseVersionStatus.Published);
@@ -173,7 +173,7 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Published);
         version.PublishedBy.ShouldBe(Reviewer);
         store.Commits.ShouldBe(1);
@@ -189,7 +189,7 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Author),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Published);
         version.PublishedBy.ShouldBe(Author);
         store.Commits.ShouldBe(1);
@@ -204,21 +204,21 @@ public class PublishCourseVersionTests
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
         var chapter = next.Chapters.ShouldHaveSingleItem().Id;
-        next.ReplaceChapter(
+        (next.ReplaceChapter(
             TextChapter(chapter, "Händehygiene", "Neu: vor und nach …"),
-            Author).IsSuccess.ShouldBeTrue();
-        next.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        next.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
+        (next.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (next.SubmitForReview(Author) is Unit).ShouldBeTrue();
         store.Stored.AddRange([first, next]);
 
         var published = await Handler(ReviewSettings.Default).HandleAsync(
             new PublishCourseVersion(next.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.Error.Code.ShouldBe("editorial.question-not-approved");
-        published.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        published.ShouldBeRefused().Code.ShouldBe("editorial.question-not-approved");
+        published.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         next.Status.ShouldBe(CourseVersionStatus.InReview);
         first.Status.ShouldBe(CourseVersionStatus.Published);
         store.Commits.ShouldBe(0);
@@ -235,8 +235,8 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.Error.Code.ShouldBe("editorial.not-in-review");
-        published.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        published.ShouldBeRefused().Code.ShouldBe("editorial.not-in-review");
+        published.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         version.Status.ShouldBe(CourseVersionStatus.Draft);
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
@@ -249,8 +249,8 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(CourseVersionId.New(), Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.Error.Code.ShouldBe("editorial.course-version-not-found");
-        published.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        published.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        published.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
     }
@@ -261,7 +261,7 @@ public class PublishCourseVersionTests
         var version = InReview();
         store.Stored.Add(version);
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
-        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
+        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(LostRaces.VersionMovedOn());
 
         var published = await new PublishCourseVersionHandler(
             store,
@@ -273,9 +273,9 @@ public class PublishCourseVersionTests
             NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
-        published.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
-        published.Error.Code.ShouldBe("editorial.course-version-changed");
-        published.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        published.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        published.ShouldBeRefused().Code.ShouldBe("editorial.course-version-changed");
+        published.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }
 
     [Fact]
@@ -288,7 +288,7 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         store.Published.Count(announced => announced is not CourseContentIndexRequestedV1).ShouldBe(
             2,
             "V3 and test definition V2 (#547), and nothing unbounded (#553)");
@@ -311,7 +311,7 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         var types = store.Published.Select(announced => announced.GetType()).ToList();
         types.ShouldNotContain(typeof(CourseVersionPublishedV1));
         types.ShouldNotContain(typeof(CourseVersionPublishedV2));
@@ -330,7 +330,7 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(next.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         store.Published.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(next.Id.Value);
         store.Published.OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(next.Id.Value);
     }
@@ -346,7 +346,7 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         var commit = store.PublishedPerCommit.ShouldHaveSingleItem();
         commit.OfType<CourseContentIndexRequestedV1>().ShouldHaveSingleItem().CourseId.ShouldBe(version.Course.Value);
         commit.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
@@ -359,7 +359,7 @@ public class PublishCourseVersionTests
         var version = InReview();
         store.Stored.Add(version);
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
-        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
+        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(LostRaces.VersionMovedOn());
 
         var published = await new PublishCourseVersionHandler(
             store,
@@ -371,7 +371,7 @@ public class PublishCourseVersionTests
             NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
-        published.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
+        published.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
         await lostRace.Received(1).PublishAsync(
             Arg.Is<CourseContentIndexRequestedV1>(requested => requested.CourseId == version.Course.Value));
         await lostRace.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
@@ -385,7 +385,7 @@ public class PublishCourseVersionTests
         var version = InReview();
         store.Stored.Add(version);
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
-        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
+        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(LostRaces.VersionMovedOn());
 
         var published = await new PublishCourseVersionHandler(
             store,
@@ -397,7 +397,7 @@ public class PublishCourseVersionTests
             NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
-        published.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
+        published.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
         await lostRace.Received(1).PublishAsync(Arg.Any<CourseVersionPublishedV3>());
         await lostRace.Received(1).PublishAsync(Arg.Any<TestDefinitionPublishedV2>());
         await lostRace.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
@@ -421,7 +421,7 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         urls.ReadsBesideContent.ShouldBe(
         [
             (pdfFile, lifetime, BlobReadHeaders.Inline("application/pdf")),
@@ -461,7 +461,7 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         var releases = store.Published.OfType<ChapterFilesReleasedV1>().ToList();
         releases.Select(release => release.Files.Count).ShouldBe([20, 20, 5]);
         releases.ShouldAllBe(release => release.CourseVersionId == version.Id.Value);
@@ -480,7 +480,7 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         store.Published.OfType<ChapterFilesReleasedV1>().ShouldHaveSingleItem().Files.Select(file => file.ChapterId).ShouldBe(pdfs.Select(pdf => pdf.Value));
     }
 
@@ -494,7 +494,7 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         urls.ReadsBesideContent.ShouldBeEmpty();
         store.Published.OfType<ChapterFilesReleasedV1>().ShouldBeEmpty();
         store.Published.Count(announced => announced is not CourseContentIndexRequestedV1).ShouldBe(
@@ -525,7 +525,7 @@ public class PublishCourseVersionTests
             });
         var unitOfWork = Substitute.For<IEditorialUnitOfWork>();
         unitOfWork.When(work => work.PublishAsync(Arg.Any<IntegrationEvent>())).Do(_ => calls.Add("publish"));
-        unitOfWork.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Success(Unit.Value));
+        unitOfWork.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Unit.Value);
 
         var published = await new PublishCourseVersionHandler(
             store,
@@ -537,7 +537,7 @@ public class PublishCourseVersionTests
             NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         calls.ShouldBe(
             ["sign", "sign", "sign", "sign", "publish", "publish", "publish", "publish"],
             "the two files', the content's and the test definition's URLs, then V1, V2, V3, the test as V1 and V2, the files and the index request");
@@ -554,7 +554,7 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Author),
             TestContext.Current.CancellationToken);
 
-        published.Error.Code.ShouldBe("editorial.four-eyes");
+        published.ShouldBeRefused().Code.ShouldBe("editorial.four-eyes");
         urls.Reads.ShouldBeEmpty();
         writes.Writes.ShouldBeEmpty();
         store.Published.ShouldBeEmpty();
@@ -576,7 +576,7 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         var (_, bytes, contentType, _) = writes.ContentWrites.ShouldHaveSingleItem("one content document per publish");
         contentType.ShouldBe("application/json");
         var content = ContentDocuments.Deserialize<CourseVersionContentV1>(bytes);
@@ -611,7 +611,7 @@ public class PublishCourseVersionTests
             });
         var unitOfWork = Substitute.For<IEditorialUnitOfWork>();
         unitOfWork.When(work => work.PublishAsync(Arg.Any<IntegrationEvent>())).Do(_ => calls.Add("publish"));
-        unitOfWork.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Success(Unit.Value));
+        unitOfWork.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Unit.Value);
 
         var published = await new PublishCourseVersionHandler(
             store,
@@ -623,7 +623,7 @@ public class PublishCourseVersionTests
             NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         calls.ShouldBe(
             ["write", "write", "publish", "publish", "publish"],
             "the content and the test definition, then V1, V2, V3, the test as V1 and V2, and the index request");
@@ -648,7 +648,7 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         var (name, bytes, _, _) = writes.ContentWrites.ShouldHaveSingleItem();
         var hash = ContentDocuments.Sha256Of(bytes);
         urls.Reads.ShouldContain((name, lifetime, BlobReadHeaders.Attachment("application/json")));
@@ -677,7 +677,7 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         store.PublishedPerCommit.ShouldHaveSingleItem().Where(announced => announced is not CourseContentIndexRequestedV1).Select(announced => announced.GetType()).ShouldBe(
         [
             typeof(CourseVersionPublishedV3),
@@ -696,7 +696,7 @@ public class PublishCourseVersionTests
         var version = InReview();
         store.Stored.Add(version);
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
-        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
+        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(LostRaces.VersionMovedOn());
 
         var published = await new PublishCourseVersionHandler(
             store,
@@ -708,7 +708,7 @@ public class PublishCourseVersionTests
             NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
-        published.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
+        published.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
         writes.ContentWrites.ShouldHaveSingleItem().Outcome.ShouldBe(BlobWriteOutcome.Created);
         await lostRace.Received(1).PublishAsync(Arg.Any<CourseVersionPublishedV3>());
         await lostRace.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
@@ -730,7 +730,7 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         var (_, bytes, contentType, _) = writes.TestDefinitionWrites.ShouldHaveSingleItem("one test definition document per publish");
         contentType.ShouldBe("application/json");
         var document = ContentDocuments.Deserialize<TestDefinitionContentV1>(bytes);
@@ -757,7 +757,7 @@ public class PublishCourseVersionTests
         List<string> calls = [];
         var unitOfWork = Substitute.For<IEditorialUnitOfWork>();
         unitOfWork.When(work => work.PublishAsync(Arg.Any<IntegrationEvent>())).Do(_ => calls.Add("publish"));
-        unitOfWork.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Success(Unit.Value));
+        unitOfWork.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Unit.Value);
         var blobs = Substitute.For<IBlobWrites>();
         blobs.CreateAsync(Arg.Any<BlobName>(), Arg.Any<BinaryData>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call =>
@@ -782,7 +782,7 @@ public class PublishCourseVersionTests
             NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         calls.IndexOf("write test definition").ShouldBeGreaterThanOrEqualTo(0, "the test definition was never written");
         calls.IndexOf("write test definition").ShouldBeLessThan(calls.IndexOf("publish"), string.Join(", ", calls));
         var (name, bytes, contentType, _) = writes.TestDefinitionWrites.ShouldHaveSingleItem();
@@ -806,7 +806,7 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         var (name, bytes, _, _) = writes.TestDefinitionWrites.ShouldHaveSingleItem();
         var hash = ContentDocuments.Sha256Of(bytes);
         urls.TestDefinitionReads.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("application/json"))]);
@@ -834,24 +834,24 @@ public class PublishCourseVersionTests
         var version = DraftWithChapter(out var text);
         pdf = ChapterId.New();
         video = ChapterId.New();
-        version.AddChapter(Chapter.OfPdf(
+        (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Merkblatt"),
             BlobReference.From(PdfFile(version)),
             PdfTextExtraction.NoText,
-            null)).IsSuccess.ShouldBeTrue();
-        version.AddChapter(Chapter.OfVideo(
+            null)) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(Chapter.OfVideo(
             video,
             ChapterTitle.From("Praxis"),
             BlobReference.From(VideoFile(version)),
-            VideoDuration.From(754))).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(
+            VideoDuration.From(754))) is ChapterId).ShouldBeTrue();
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).Value;
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).ShouldSucceed();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
         return version;
     }
 
@@ -866,21 +866,21 @@ public class PublishCourseVersionTests
         {
             var pdf = ChapterId.New();
             pdfs.Add(pdf);
-            version.AddChapter(Chapter.OfPdf(
+            (version.AddChapter(Chapter.OfPdf(
                 pdf,
                 ChapterTitle.From($"Merkblatt {index + 1}"),
                 BlobReference.From($"course-versions/{version.Id.Value:D}/{pdf.Value:D}.pdf"),
                 PdfTextExtraction.NoText,
-                null)).IsSuccess.ShouldBeTrue();
+                null)) is ChapterId).ShouldBeTrue();
         }
 
-        version.SetBlueprint(
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).Value;
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).ShouldSucceed();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
         return version;
     }
 

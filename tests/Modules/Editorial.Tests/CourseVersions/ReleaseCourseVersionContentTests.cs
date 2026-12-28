@@ -58,7 +58,7 @@ public class ReleaseCourseVersionContentTests
     public async Task A_retired_version_is_released_again_too()
     {
         var version = Published();
-        version.Retire(Reviewer, Now).IsSuccess.ShouldBeTrue();
+        (version.Retire(Reviewer, Now) is Unit).ShouldBeTrue();
         store.Stored.Add(version);
         time.Advance(TimeSpan.FromDays(3));
 
@@ -98,7 +98,7 @@ public class ReleaseCourseVersionContentTests
             new ReleaseCourseVersionContent(version.Id),
             TestContext.Current.CancellationToken);
 
-        released.IsSuccess.ShouldBeTrue(released.IsFailure ? released.Error.Code : string.Empty);
+        released.ShouldSucceed();
         writes.Writes.Count.ShouldBe(2, "the content and the test definition");
         var (name, bytes, contentType, _) = writes.ContentWrites.ShouldHaveSingleItem();
         var hash = ContentDocuments.Sha256Of(bytes);
@@ -137,10 +137,10 @@ public class ReleaseCourseVersionContentTests
     }
 
     private void ShouldHaveSentNothing(
-        Result<Unit, ApiError> released,
+        Result<Unit> released,
         CourseVersionId version)
     {
-        released.IsSuccess.ShouldBeTrue("a retry cannot publish a version Editorial never published");
+        (released is Unit).ShouldBeTrue("a retry cannot publish a version Editorial never published");
         writes.Writes.ShouldBeEmpty();
         urls.Reads.ShouldBeEmpty();
         store.Published.ShouldBeEmpty();

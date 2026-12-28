@@ -1,0 +1,40 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace SmartSolutionsLab.PharmaTraining.Kernel;
+
+/// <summary>
+/// Writes every value object (<see cref="IValueObject{TValue}"/>) as its backing value and reads it back through its own
+/// <c>From(TValue)</c>, wherever JSON becomes the project's types: a request's body, an event store's events, a tool's
+/// arguments. No value object needs a converter of its own, and a value read this way passes the factory's guards.
+/// </summary>
+public sealed class ValueObjectJsonConverterFactory : JsonConverterFactory
+{
+    public override bool CanConvert(Type typeToConvert) => BackingValue(typeToConvert) is not null;
+
+    public override JsonConverter CreateConverter(
+        Type typeToConvert,
+        JsonSerializerOptions options)
+    {
+        Ensure.That(typeToConvert).IsNotNull();
+
+        var backing = BackingValue(typeToConvert)
+            ?? throw new InvalidOperationException($"{typeToConvert.FullName} is not a value object over one value.");
+        var converter = typeof(ValueObjectJsonConverter<,>).MakeGenericType(typeToConvert, backing);
+        return Activator.CreateInstance(converter) as JsonConverter
+            ?? throw new InvalidOperationException($"{converter} cannot be created.");
+    }
+
+    /// <summary>The <c>TValue</c> of a value object (a sealed record, so a class) over exactly one value; null for anything else.</summary>
+    public static Type? BackingValue(Type type)
+    {
+        Ensure.That(type).IsNotNull();
+
+        if (!type.IsClass) return null;
+
+        List<Type> backing = [.. type.GetInterfaces()
+            .Where(contract => contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IValueObject<>))
+            .Select(contract => contract.GetGenericArguments()[0])];
+        return backing.Count == 1 ? backing[0] : null;
+    }
+}

@@ -38,7 +38,7 @@ public class ErasedReviewerTests
                 new ApproveQuestion(version.Id, question, erased, ErasedName),
                 TestContext.Current.CancellationToken);
 
-        approved.IsSuccess.ShouldBeTrue();
+        (approved is Unit).ShouldBeTrue();
         var stored = version.Questions.ShouldHaveSingleItem();
         stored.Review.ShouldBe(ReviewState.Approved);
         stored.ReviewedBy.ShouldBe(erased);
@@ -76,7 +76,7 @@ public class ErasedReviewerTests
                 new ReturnToDraft(version.Id, erased, ErasedName, Reason),
                 TestContext.Current.CancellationToken);
 
-        returned.IsSuccess.ShouldBeTrue();
+        (returned is Unit).ShouldBeTrue();
         var record = store.Returns.ShouldHaveSingleItem();
         record.ReturnedBy.ShouldBe(erased);
         record.ReturnedByName.ShouldBeNull();
@@ -106,15 +106,15 @@ public class ErasedReviewerTests
     public async Task The_next_version_copies_a_question_an_erased_person_approved_without_their_name_and_keeps_everyone_elses()
     {
         var source = InReviewWithASecondApprover(erased);
-        source.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
+        (source.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
         store.Stored.Add(source);
         Tombstone(erased);
 
         var drafted = await new DraftNextVersionHandler(store, store, store)
             .HandleAsync(new DraftNextVersion(source.Id, Author), TestContext.Current.CancellationToken);
 
-        drafted.IsSuccess.ShouldBeTrue();
-        var next = store.Stored.Single(version => version.Id.Value == drafted.Value);
+        (drafted is Guid).ShouldBeTrue();
+        var next = store.Stored.Single(version => version.Id.Value == drafted.ShouldSucceed());
         var theirs = next.Questions.Single(question => question.ReviewedBy == erased);
         theirs.Review.ShouldBe(ReviewState.Approved, "the approval is copied, only the name is not");
         theirs.ReviewedByName.ShouldBeNull();
@@ -125,7 +125,7 @@ public class ErasedReviewerTests
     public async Task The_next_version_holds_every_reviewer_it_copies()
     {
         var source = InReviewWithASecondApprover(erased);
-        source.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
+        (source.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
         store.Stored.Add(source);
 
         await new DraftNextVersionHandler(store, store, store)

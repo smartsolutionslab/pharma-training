@@ -14,17 +14,17 @@ public static class PharmacyContext
     /// Guid; the conversation alone otherwise.
     /// </summary>
     public static IReadOnlyList<ChatMessage> Before(
-        Option<Guid> pharmacy,
+        Guid? pharmacy,
         IEnumerable<ChatMessage> conversation)
     {
         Ensure.That(conversation).IsNotNull();
 
         List<ChatMessage> messages = [];
-        if (pharmacy.HasValue && pharmacy.Value != Guid.Empty)
+        if (pharmacy is { } selected && selected != Guid.Empty)
         {
             messages.Add(new ChatMessage(
                 ChatRole.User,
-                $"<context>\nselected-pharmacy: {pharmacy.Value:D}\n</context>"));
+                $"<context>\nselected-pharmacy: {selected:D}\n</context>"));
         }
 
         messages.AddRange(conversation);

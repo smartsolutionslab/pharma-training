@@ -14,6 +14,8 @@ public static class ModuleEndpoints
             where TModule : IModule
         {
             Ensure.That(group).IsNotNull();
+
+            group.WithMetadata(new MappedByModule(typeof(TModule).Assembly));
             group.RequireAuthorization().RequireAPerson();
             group.AddEndpointFilter<RetryAfterHeaderFilter>();
             group.MapEndpointsIn(typeof(TModule).Assembly);

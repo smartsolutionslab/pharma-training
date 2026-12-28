@@ -1,0 +1,4 @@
+namespace SmartSolutionsLab.PharmaTraining.Kernel.Tests;
+
+/// <summary>A mistake: a value object nothing can make from its value.</summary>
+internal sealed record Factoryless(int Value) : IValueObject<int>;

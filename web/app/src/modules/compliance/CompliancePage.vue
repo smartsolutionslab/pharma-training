@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { ClipboardList, Users } from '@lucide/vue';
-import { useQueryClient } from '@tanstack/vue-query';
 import { computed, ref, useId, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '@/api/baseApi';
-import { type ComplianceJobFunction, getGetOrganisationPharmaciesMineQueryKey } from '@/api/generated';
+import type { ComplianceJobFunction } from '@/api/generated';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { messageText } from '@/i18n/errorText';
+import { lastPageInstead, useReplacePage } from '@/lib/lastPage';
+import { usePageAddress } from '@/lib/paging';
 import { useCurrentPharmacy } from '@/shell/useCurrentPharmacy';
+import { useReadMembershipsAgain } from '@/shell/useReadMembershipsAgain';
 import ComplianceMatrixTable from './ComplianceMatrixTable.vue';
 import MatrixFilters from './MatrixFilters.vue';
 import MatrixLegend from './MatrixLegend.vue';
@@ -18,7 +20,7 @@ import MemberComplianceSheet from './MemberComplianceSheet.vue';
 import { matrixFailure, matrixRetryable } from './matrixErrors';
 import { type MatrixQuery, parseMatrixQuery, toLocationQuery } from './matrixQuery';
 import { titleKey } from './titleKey';
-import { useTeamMatrix } from './useTeamMatrix';
+import { matrixPageSize, useTeamMatrix } from './useTeamMatrix';
 
 // The team matrix (#36): the current pharmacy's members by the courses assigned there, the manager's main page. The
 // filters and the page are in the address; whether the member may see the matrix the host decides (ADR 0003), and a
@@ -30,7 +32,9 @@ const clock = () => new Date();
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
-const queryClient = useQueryClient();
+const { goToPage } = usePageAddress(matrixPageSize);
+const replacePage = useReplacePage();
+const readMembershipsAgain = useReadMembershipsAgain();
 const { current } = useCurrentPharmacy();
 const teamHeadingId = useId();
 const filters = useTemplateRef<InstanceType<typeof MatrixFilters>>('filters');
@@ -61,7 +65,7 @@ const content = computed<'table' | 'noCourses' | 'noMembers'>(() => {
 // The host counts the caller a member no more: the memberships are read again, so the shell lets go of this one.
 watch(error, (refusal) => {
   if (refusal instanceof ApiError && refusal.code === 'compliance.pharmacy-not-found') {
-    void queryClient.invalidateQueries({ queryKey: getGetOrganisationPharmaciesMineQueryKey() });
+    void readMembershipsAgain();
   }
 });
 
@@ -72,16 +76,12 @@ watch([data, isFetching], ([shown, fetching]) => {
   if (shown === undefined || fetching) {
     return;
   }
-  const settled: MatrixQuery = { ...query.value };
-  if (settled.course !== undefined && course.value === undefined) {
-    delete settled.course;
-  }
-  const last = Math.ceil(Number(shown.members.totalCount) / Number(shown.members.pageSize));
-  if (shown.members.items.length === 0 && last > 0 && Number(shown.members.page) > last) {
-    settled.page = last;
-  }
-  if (settled.course !== query.value.course || settled.page !== query.value.page) {
+  const last = Number(shown.members.totalCount) === 0 ? undefined : lastPageInstead(query.value.page, shown.members);
+  if (query.value.course !== undefined && course.value === undefined) {
+    const settled = { ...query.value, course: undefined, page: last ?? query.value.page };
     void router.replace({ query: toLocationQuery(settled) });
+  } else if (last !== undefined) {
+    void replacePage(last);
   }
 });
 
@@ -95,10 +95,6 @@ function chooseCourse(chosen: string | undefined) {
 
 function chooseJobFunction(chosen: ComplianceJobFunction | undefined) {
   void show({ ...query.value, jobFunction: chosen, page: 1 });
-}
-
-function choosePage(page: number) {
-  void show({ ...query.value, page });
 }
 
 async function reset() {
@@ -190,7 +186,7 @@ function openPerson(personId: string, opener: HTMLElement) {
           :pending="isPending"
           :busy="isFetching"
           :today="clock()"
-          @update:page="choosePage"
+          @update:page="goToPage"
           @open="openPerson"
         />
       </section>

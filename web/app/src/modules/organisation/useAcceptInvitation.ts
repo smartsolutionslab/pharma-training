@@ -2,16 +2,13 @@ import { useQueryClient } from '@tanstack/vue-query';
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { z } from 'zod';
-import {
-  getGetOrganisationPharmaciesIdQueryOptions,
-  getGetOrganisationPharmaciesMineQueryKey,
-  usePostOrganisationInvitationsAccept,
-} from '@/api/generated';
+import { getGetOrganisationPharmaciesIdQueryOptions, usePostOrganisationInvitationsAccept } from '@/api/generated';
 import { ApiError } from '@/api/baseApi';
 import { t } from '@/i18n';
 import { type ErrorMessage, errorMessage } from '@/i18n/errorText';
 import { notify } from '@/lib/notify';
 import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
+import { useReadMembershipsAgain } from '@/shell/useReadMembershipsAgain';
 import { takeInvitationToken } from './invitationLink';
 import { useOpenPharmacy } from './useOpenPharmacy';
 
@@ -110,6 +107,7 @@ const startPage = '/';
  */
 export function useAcceptInvitation() {
   const queryClient = useQueryClient();
+  const readMembershipsAgain = useReadMembershipsAgain();
   const { open } = useOpenPharmacy();
   const router = useRouter();
   const { mutateAsync } = usePostOrganisationInvitationsAccept({ mutation: { onError: reportedByTheScreen } });
@@ -174,7 +172,7 @@ export function useAcceptInvitation() {
     // 200 says the invitation was accepted, whatever the body: without the pharmacy's id it cannot be opened.
     const id = z.uuid().safeParse(answer);
     if (!id.success) {
-      await queryClient.invalidateQueries({ queryKey: getGetOrganisationPharmaciesMineQueryKey() });
+      await readMembershipsAgain();
     }
     if (!id.success || !(await open(id.data))) {
       if (current === attempt) {

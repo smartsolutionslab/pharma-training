@@ -48,4 +48,12 @@ public class SampleNameTests
         SampleName.TryFrom(new string(
                     'a',
                     SampleName.MaxLength + 1), out _).ShouldBeFalse();
+
+    [Fact]
+    public void A_name_parses_itself_by_the_same_rules()
+    {
+        SampleName.TryParse("Ada", null, out var name).ShouldBeTrue();
+        name.ShouldBe(SampleName.From("Ada"));
+        SampleName.TryParse("   ", null, out _).ShouldBeFalse();
+    }
 }

@@ -169,7 +169,7 @@ public class ThumbnailUploadsTests
             TestContext.Current.CancellationToken);
 
         AddFileChapterTests.ShouldBeRefused(
-            accepted.IsFailure ? accepted.Error : null,
+            accepted.ShouldBeRefused(),
             "editorial.invalid-thumbnail-file",
             HttpStatusCode.BadRequest,
             "a chapter's name is no thumbnail's");
@@ -188,7 +188,7 @@ public class ThumbnailUploadsTests
             TestContext.Current.CancellationToken);
 
         AddFileChapterTests.ShouldBeRefused(
-            accepted.IsFailure ? accepted.Error : null,
+            accepted.ShouldBeRefused(),
             "editorial.upload-not-found",
             HttpStatusCode.Conflict);
         blobs.StartReads.ShouldBe(0);
@@ -265,7 +265,7 @@ public class ThumbnailUploadsTests
             Version,
             TestContext.Current.CancellationToken);
 
-        accepted.IsSuccess.ShouldBeTrue(accepted.IsFailure ? $"{type}: {accepted.Error.Code}" : string.Empty);
+        (accepted is ThumbnailType).ShouldBeTrue($"{type}: {(accepted is ApiError error ? error.Code : null)}");
         blobs.StartReads.ShouldBe(
             1,
             "what the uploader declared is not trusted: the module reads the blob's own leading bytes");
@@ -286,7 +286,7 @@ public class ThumbnailUploadsTests
             Version,
             TestContext.Current.CancellationToken);
 
-        accepted.IsSuccess.ShouldBeTrue(accepted.IsFailure ? accepted.Error.Code : string.Empty);
+        accepted.ShouldSucceed();
     }
 
     [Fact]
@@ -315,15 +315,15 @@ public class ThumbnailUploadsTests
     };
 
     private static void ShouldNotBeAccepted<TValue>(
-        Result<TValue, ApiError> accepted,
+        Result<TValue> accepted,
         string because)
         where TValue : notnull
     {
         AddFileChapterTests.ShouldBeRefused(
-            accepted.IsFailure ? accepted.Error : null,
+            accepted.ShouldBeRefused(),
             "editorial.thumbnail-not-accepted",
             HttpStatusCode.BadRequest,
             because);
-        accepted.Error.Message.ShouldBe("The file is not a PNG, JPEG or WebP image of at most 2 MiB.");
+        accepted.ShouldBeRefused().Message.ShouldBe("The file is not a PNG, JPEG or WebP image of at most 2 MiB.");
     }
 }
