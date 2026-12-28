@@ -33,7 +33,7 @@ public class GetMyPharmacyTests
             OrganisationJobFunction.Pharmacist,
             CanManageMembers: true,
             CanAssignCourses: true);
-        mine.Value.ShouldBe(expected);
+        mine.ShouldSucceed().ShouldBe(expected);
     }
 
     [Fact]
@@ -41,14 +41,13 @@ public class GetMyPharmacyTests
     {
         var store = new InMemoryPharmacyStore();
         var pharmacy = Register();
-        pharmacy.Invite(
+        (pharmacy.Invite(
             MembershipId.New(),
             AnnaMail,
             JobFunction.Pta,
             MembershipRole.Employee,
             Now,
-            InvitationMailLimits.Default)
-            .IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
         store.Stored.Add(pharmacy);
         var handler = new GetMyPharmacyHandler(store);
 
@@ -59,10 +58,10 @@ public class GetMyPharmacyTests
             new GetMyPharmacy(pharmacy.Id.Value, PersonId.From(Guid.CreateVersion7())),
             TestContext.Current.CancellationToken);
 
-        invited.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        invited.Error.Status.ShouldBe(HttpStatusCode.NotFound);
-        stranger.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        stranger.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        invited.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        invited.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
+        stranger.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        stranger.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -77,10 +76,10 @@ public class GetMyPharmacyTests
             new GetMyPharmacy(Guid.Empty, Owner),
             TestContext.Current.CancellationToken);
 
-        unknown.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        unknown.Error.Status.ShouldBe(HttpStatusCode.NotFound);
-        empty.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        empty.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        unknown.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        unknown.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
+        empty.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        empty.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]

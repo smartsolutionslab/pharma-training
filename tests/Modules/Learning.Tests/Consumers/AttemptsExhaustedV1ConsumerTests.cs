@@ -50,7 +50,7 @@ public class AttemptsExhaustedV1ConsumerTests
             reopened => reopened.RecordProgress(
                 sessions.Handbook,
                 ProgressPercent.Complete,
-                Option<VideoDuration>.None,
+                null,
                 sessions.Now()));
         var stored = sessions.Stream(session).Count;
         var saves = sessions.Store.Saves;
@@ -75,7 +75,7 @@ public class AttemptsExhaustedV1ConsumerTests
             reopened => reopened.RecordProgress(
                 sessions.Handbook,
                 ProgressPercent.Complete,
-                Option<VideoDuration>.None,
+                null,
                 sessions.Now()));
 
         await HandleAsync(sessions.Exhausted(session, sessions.Handbook));

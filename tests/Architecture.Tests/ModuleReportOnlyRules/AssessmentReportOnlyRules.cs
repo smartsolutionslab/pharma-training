@@ -5,6 +5,8 @@ public sealed class AssessmentReportOnlyRules : IModuleReportOnlyRules
 {
     public IReadOnlyList<(string Rule, string Release)> EnforcedFrom { get; } =
     [
+        ("AssessmentModelsHoldNoPrimitives", "0.15.0"),
         ("AssessmentOnlyMappingsBuildDtos", "0.13.0"),
+        ("AssessmentQueriesHoldNoPrimitives", "0.15.0"),
     ];
 }

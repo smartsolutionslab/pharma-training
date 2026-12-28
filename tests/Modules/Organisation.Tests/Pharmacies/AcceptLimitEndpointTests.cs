@@ -28,12 +28,13 @@ public sealed class AcceptLimitEndpointTests : IAsyncDisposable
 
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2027, 4, 1, 8, 0, 0, TimeSpan.Zero));
     private readonly IDispatcher dispatcher = Substitute.For<IDispatcher>();
+    private readonly Guid pharmacy = Guid.CreateVersion7();
     private readonly WebApplication app;
 
     public AcceptLimitEndpointTests()
     {
-        dispatcher.SendAsync(Arg.Any<ICommand<Result<Guid, ApiError>>>(), Arg.Any<CancellationToken>())
-            .Returns(Result<Guid, ApiError>.Success(Guid.CreateVersion7()));
+        Result<Guid> accepted = pharmacy;
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<Guid>>>(), Arg.Any<CancellationToken>()).Returns(accepted);
 
         var builder = WebApplication.CreateSlimBuilder();
         var configuration = new ConfigurationBuilder()
@@ -55,6 +56,7 @@ public sealed class AcceptLimitEndpointTests : IAsyncDisposable
         {
             var admitted = await AcceptAsync(anna);
             admitted.Status.ShouldBe((int)HttpStatusCode.OK, $"accept {accept} of 10 is within the limit");
+            admitted.Pharmacy.ShouldBe(pharmacy, $"accept {accept} answers the pharmacy joined");
         }
 
         var refused = await AcceptAsync(anna);
@@ -64,7 +66,7 @@ public sealed class AcceptLimitEndpointTests : IAsyncDisposable
         refused.RetryAfter.ShouldNotBeNull("Retry-After in seconds");
         int.Parse(refused.RetryAfter, System.Globalization.CultureInfo.InvariantCulture).ShouldBeInRange(1, 60);
         await dispatcher.Received(10).SendAsync(
-            Arg.Any<ICommand<Result<Guid, ApiError>>>(),
+            Arg.Any<ICommand<Result<Guid>>>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -137,7 +139,16 @@ public sealed class AcceptLimitEndpointTests : IAsyncDisposable
         return new Answer(
             context.Response.StatusCode,
             retryAfter.Count == 0 ? null : retryAfter.ToString(),
-            CodeOf(response));
+            CodeOf(response),
+            PharmacyOf(response));
+    }
+
+    private static Guid? PharmacyOf(MemoryStream body)
+    {
+        if (body.Length == 0) return null;
+
+        using var document = JsonDocument.Parse(body.ToArray());
+        return document.RootElement.ValueKind == JsonValueKind.String ? document.RootElement.GetGuid() : null;
     }
 
     private static string? CodeOf(MemoryStream body)
@@ -153,7 +164,8 @@ public sealed class AcceptLimitEndpointTests : IAsyncDisposable
     private sealed record Answer(
         int Status,
         string? RetryAfter,
-        string? Code);
+        string? Code,
+        Guid? Pharmacy);
 
     /// <summary>Tells the request delegate the request has a body, as a server does for a POST that sends one.</summary>
     private sealed class WithBody : IHttpRequestBodyDetectionFeature

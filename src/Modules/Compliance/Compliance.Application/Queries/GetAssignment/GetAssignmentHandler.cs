@@ -11,9 +11,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Querie
 public sealed class GetAssignmentHandler(
     IMemberStore members,
     IAssignmentStore assignments)
-    : IQueryHandler<GetAssignment, Result<ComplianceAssignmentDto, ApiError>>
+    : IQueryHandler<GetAssignment, Result<ComplianceAssignmentDto>>
 {
-    public async Task<Result<ComplianceAssignmentDto, ApiError>> HandleAsync(
+    public async Task<Result<ComplianceAssignmentDto>> HandleAsync(
         GetAssignment query,
         CancellationToken cancellationToken)
     {
@@ -25,11 +25,20 @@ public sealed class GetAssignmentHandler(
             query.Pharmacy,
             Capability.AssignCourses,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
+        return access switch
+        {
+            ApiError error => error,
+            CurrentMembership => await ReadAsync(query, cancellationToken),
+        };
+    }
 
+    private async Task<Result<ComplianceAssignmentDto>> ReadAsync(
+        GetAssignment query,
+        CancellationToken cancellationToken)
+    {
         var found = await assignments.ReadInPharmacyAsync(query.Pharmacy, query.Assignment, cancellationToken);
-        if (!found.HasValue) return Failure(AssignmentFailures.AssignmentNotFound(query.Assignment.Value));
+        if (found is not { } assignment) return AssignmentFailures.AssignmentNotFound(query.Assignment.Value);
 
-        return Success(found.Value.ToDto());
+        return assignment.ToDto();
     }
 }

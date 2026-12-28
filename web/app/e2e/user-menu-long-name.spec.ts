@@ -6,7 +6,7 @@ test.use({ viewport: { width: 375, height: 812 } });
 
 const name = 'apothekerin.mustermann-schulungsbeauftragte@beispiel-apotheke.de';
 
-test('the user menu of a user with a long name stays on a phone screen', async ({ page }) => {
+test('the user menu of a user with a long name stays on a phone screen', { tag: '@app' }, async ({ page }) => {
   expect(name.length).toBeGreaterThanOrEqual(60);
   await page.route(/\/api\/me(\?|$)/, (route) => route.fulfill({ json: { name } }));
   await page.goto('/');

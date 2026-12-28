@@ -31,14 +31,11 @@ internal sealed class InMemoryAssignmentStore(List<string>? calls = null) : IAss
     /// <summary>What was asked of the assignments, in order: the read <c>active-learners</c>.</summary>
     public List<string> Calls { get; } = calls ?? [];
 
-    public Task<Option<Assignment>> ReadAsync(
+    public Task<Assignment?> ReadAsync(
         AssignmentId assignment,
         CancellationToken cancellationToken)
     {
-        var found = Stored.FirstOrDefault(stored => stored.Id == assignment);
-        if (found is null) return Task.FromResult(Option<Assignment>.None);
-
-        return Task.FromResult(Option<Assignment>.Some(found));
+        return Task.FromResult(Stored.FirstOrDefault(stored => stored.Id == assignment));
     }
 
     public Task<bool> HasFollowUpAsync(
@@ -46,11 +43,14 @@ internal sealed class InMemoryAssignmentStore(List<string>? calls = null) : IAss
         CancellationToken cancellationToken) =>
         Task.FromResult(Stored.Any(stored => stored.Follows == assignment));
 
-    public Task<IReadOnlyList<Assignment>> InPharmacyAsync(
+    public Task<IReadOnlyList<AssignmentRecord>> InPharmacyAsync(
         PharmacyId pharmacy,
         CancellationToken cancellationToken)
     {
-        IReadOnlyList<Assignment> inPharmacy = [.. Stored.Where(assignment => assignment.Pharmacy == pharmacy)];
+        IReadOnlyList<AssignmentRecord> inPharmacy =
+        [
+            .. Stored.Where(assignment => assignment.Pharmacy == pharmacy).Select(Record),
+        ];
         return Task.FromResult(inPharmacy);
     }
 
@@ -100,13 +100,13 @@ internal sealed class InMemoryAssignmentStore(List<string>? calls = null) : IAss
     }
 
     /// <summary>The stored instance itself, so what the caller changes is "tracked" and stays changed.</summary>
-    public Task<Option<Assignment>> FindInPharmacyAsync(
+    public Task<Assignment?> FindInPharmacyAsync(
         PharmacyId pharmacy,
         AssignmentId assignment,
         CancellationToken cancellationToken) =>
         Task.FromResult(InPharmacy(pharmacy, assignment));
 
-    public Task<Option<Assignment>> ReadInPharmacyAsync(
+    public Task<Assignment?> ReadInPharmacyAsync(
         PharmacyId pharmacy,
         AssignmentId assignment,
         CancellationToken cancellationToken) =>
@@ -115,16 +115,18 @@ internal sealed class InMemoryAssignmentStore(List<string>? calls = null) : IAss
     /// <summary>How often a tracked read of a learner's active assignments in a pharmacy was asked for; a query asks for none.</summary>
     public int TrackedReadsOfLearnerInPharmacy { get; private set; }
 
-    public Task<IReadOnlyList<Assignment>> ReadActiveOfLearnerInPharmacyAsync(
+    public Task<IReadOnlyList<AssignmentRecord>> ReadActiveOfLearnerInPharmacyAsync(
         PersonId learner,
         PharmacyId pharmacy,
         CancellationToken cancellationToken)
     {
-        IReadOnlyList<Assignment> active =
+        IReadOnlyList<AssignmentRecord> active =
         [
-            .. Stored.Where(assignment => assignment.Learner == learner
-                && assignment.Pharmacy == pharmacy
-                && assignment.Status is AssignmentStatus.Open or AssignmentStatus.InProgress),
+            .. Stored
+                .Where(assignment => assignment.Learner == learner
+                    && assignment.Pharmacy == pharmacy
+                    && assignment.Status is AssignmentStatus.Open or AssignmentStatus.InProgress)
+                .Select(Record),
         ];
         return Task.FromResult(active);
     }
@@ -177,20 +179,28 @@ internal sealed class InMemoryAssignmentStore(List<string>? calls = null) : IAss
             loseNextCommit = false;
             added.Clear();
             queued.Clear();
-            return Failure(how);
+            return how;
         }
 
         await CommitAsync(cancellationToken);
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
-    private Option<Assignment> InPharmacy(
+    private static AssignmentRecord Record(Assignment assignment) =>
+        new(
+            assignment.Id,
+            assignment.Learner,
+            assignment.Course,
+            assignment.AssignedAt,
+            assignment.DueDate,
+            assignment.Status,
+            assignment.TestAccess,
+            assignment.Completion);
+
+    private Assignment? InPharmacy(
         PharmacyId pharmacy,
         AssignmentId id)
     {
-        var found = Stored.FirstOrDefault(assignment => assignment.Id == id && assignment.Pharmacy == pharmacy);
-        if (found is null) return Option<Assignment>.None;
-
-        return Option<Assignment>.Some(found);
+        return Stored.FirstOrDefault(assignment => assignment.Id == id && assignment.Pharmacy == pharmacy);
     }
 }

@@ -42,7 +42,7 @@ public class ReannounceExhaustionsTests
 
         var passed = await PassAsync();
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         var announcedLock = unitOfWork.Published.ShouldHaveSingleItem().ShouldBeOfType<AttemptsExhaustedV1>();
         (announcedLock.SessionId, announcedLock.PersonId, announcedLock.CourseId, announcedLock.CourseVersionId)
             .ShouldBe((examination.Session.Value, examination.Learner.Value, examination.Course.Value, examination.Version.Value));
@@ -65,7 +65,7 @@ public class ReannounceExhaustionsTests
 
         var passed = await PassAsync();
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         unitOfWork.Commits.ShouldBe(0);
         announced.Added.ShouldBeEmpty();
         var skipped = logger.Collector.GetSnapshot().Where(record => record.Level >= LogLevel.Warning).ShouldHaveSingleItem();
@@ -127,11 +127,11 @@ public class ReannounceExhaustionsTests
         await examination.AttemptThroughTheDomainAsync([D], [B, C]);
         var stream = examination.Stream();
         var exhausted = stream[^1].ShouldBeOfType<ExaminationExhausted>();
-        var loaded = (await examination.Store.LoadAsync<Examination>(examination.Examination, Token)).Value;
+        var loaded = (await examination.Store.LoadAsync<Examination>(examination.Examination, Token)).ShouldNotBeNull();
         return new PlantedExaminationEvent<ExaminationExhausted>(exhausted, loaded, stream.Count, Now.AddMinutes(-10));
     }
 
-    private Task<Result<Unit, ApiError>> PassAsync(AnnouncementSweepSettings? settings = null) =>
+    private Task<Result<Unit>> PassAsync(AnnouncementSweepSettings? settings = null) =>
         new ReannounceExhaustionsHandler(unannounced, announced, unitOfWork, settings ?? Settings(), time, logger)
             .HandleAsync(new ReannounceExhaustions(), TestContext.Current.CancellationToken);
 }

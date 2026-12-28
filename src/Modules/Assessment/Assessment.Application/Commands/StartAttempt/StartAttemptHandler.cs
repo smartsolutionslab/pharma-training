@@ -13,35 +13,34 @@ public sealed class StartAttemptHandler(
     ITestDefinitionCopies copies,
     IAssessmentUnitOfWork unitOfWork,
     TimeProvider time)
-    : ICommandHandler<StartAttempt, Result<AttemptId, ApiError>>
+    : ICommandHandler<StartAttempt, Result<AttemptId>>
 {
-    public async Task<Result<AttemptId, ApiError>> HandleAsync(
+    public async Task<Result<AttemptId>> HandleAsync(
         StartAttempt command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
         var loaded = await store.LoadAsync<Examination>(command.Examination, cancellationToken);
-        if (!loaded.HasValue || loaded.Value.Learner != command.Learner)
+        if (loaded is not { } examination || examination.Learner != command.Learner)
         {
-            return Failure(ExaminationFailures.NotFound(command.Examination.Value));
+            return ExaminationFailures.NotFound(command.Examination.Value);
         }
 
-        var examination = loaded.Value;
-        var copy = await copies.FindAsync(examination.CourseVersion, cancellationToken);
-        if (!copy.HasValue) return Failure(ExaminationFailures.TestDefinitionMissing(examination.CourseVersion.Value));
+        var found = await copies.FindAsync(examination.CourseVersion, cancellationToken);
+        if (found is not { } copy) return ExaminationFailures.TestDefinitionMissing(examination.CourseVersion.Value);
 
         var attempt = AttemptId.New();
         var order = AttemptShuffle.Questions(
             attempt,
-            copy.Value.Questions.Select(question => QuestionVersionId.From(question.QuestionId)));
+            copy.Questions.Select(question => QuestionVersionId.From(question.QuestionId)));
         var started = examination.StartAttempt(attempt, order, Timestamp.From(time.GetUtcNow()));
-        if (started.IsFailure) return Failure(ExaminationFailures.From(started.Error));
+        if (started is ExaminationError refusal) return ExaminationFailures.From(refusal);
 
         await store.SaveAsync(examination, cancellationToken);
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(ExaminationFailures.LostRace(saved.Error, command.Examination.Value));
+        if (saved is LostRace race) return ExaminationFailures.LostRace(race, command.Examination.Value);
 
-        return Success(attempt);
+        return attempt;
     }
 }

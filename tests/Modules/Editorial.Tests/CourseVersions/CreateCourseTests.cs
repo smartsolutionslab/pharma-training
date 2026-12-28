@@ -17,8 +17,8 @@ public class CreateCourseTests
             TestContext.Current.CancellationToken);
 
         var version = store.Stored.ShouldHaveSingleItem();
-        created.Value.ShouldBe(version.Id.Value);
-        created.Value.Version.ShouldBe(7);
+        created.ShouldSucceed().ShouldBe(version.Id.Value);
+        created.ShouldSucceed().Version.ShouldBe(7);
         version.Course.Value.Version.ShouldBe(7);
         version.Number.ShouldBe(VersionNumber.First);
         version.Status.ShouldBe(CourseVersionStatus.Draft);

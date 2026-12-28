@@ -18,12 +18,12 @@ public class ApprovalResetEventTests
     public void Changing_the_test_settings_raises_one_reset_by_the_editor_for_TestSettingsChanged()
     {
         var version = DraftWithApprovedQuestion(out var chapter, out _);
-        var second = version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).Value;
-        version.ApproveQuestion(second, Approver, ApproversName, Now).IsSuccess.ShouldBeTrue();
+        var second = version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        (version.ApproveQuestion(second, Approver, ApproversName, Now) is Unit).ShouldBeTrue();
 
         var set = version.SetBlueprint(Blueprint(10, 81, 12), Reviewer);
 
-        set.IsSuccess.ShouldBeTrue();
+        (set is Unit).ShouldBeTrue();
         var expected = new QuestionApprovalsReset(
             version.Id,
             Reviewer,
@@ -38,7 +38,7 @@ public class ApprovalResetEventTests
 
         var set = version.SetBlueprint(Blueprint(10, 81, 12), Reviewer);
 
-        set.IsSuccess.ShouldBeTrue();
+        (set is Unit).ShouldBeTrue();
         version.Blueprint.ShouldBe(Blueprint(10, 81, 12));
         Resets(version).ShouldBeEmpty();
     }
@@ -50,7 +50,7 @@ public class ApprovalResetEventTests
 
         var set = version.SetBlueprint(Blueprint(10, 80, 12), Reviewer);
 
-        set.IsSuccess.ShouldBeTrue();
+        (set is Unit).ShouldBeTrue();
         version.Questions.ShouldHaveSingleItem().Review.ShouldBe(ReviewState.Approved);
         Resets(version).ShouldBeEmpty();
     }
@@ -62,7 +62,7 @@ public class ApprovalResetEventTests
 
         var edited = version.EditQuestion(question, MultipleChoice(chapter), Reviewer, AnswerOptionId.New);
 
-        edited.IsSuccess.ShouldBeTrue();
+        (edited is Unit).ShouldBeTrue();
         version.Questions.ShouldHaveSingleItem().Review.ShouldBe(ReviewState.Unreviewed);
         var expected = new QuestionApprovalsReset(
             version.Id,
@@ -78,7 +78,7 @@ public class ApprovalResetEventTests
 
         var edited = version.EditQuestion(question, MultipleChoice(chapter), Reviewer, AnswerOptionId.New);
 
-        edited.IsSuccess.ShouldBeTrue();
+        (edited is Unit).ShouldBeTrue();
         Resets(version).ShouldBeEmpty();
     }
 
@@ -89,7 +89,7 @@ public class ApprovalResetEventTests
 
         var replaced = version.ReplaceChapter(TextChapter(chapter, "Händehygiene", "Neu: vor und nach …"), Reviewer);
 
-        replaced.IsSuccess.ShouldBeTrue();
+        (replaced is Unit).ShouldBeTrue();
         version.Questions.ShouldHaveSingleItem().Review.ShouldBe(ReviewState.Unreviewed);
         var expected = new QuestionApprovalsReset(
             version.Id,
@@ -104,12 +104,12 @@ public class ApprovalResetEventTests
     {
         var version = DraftWithApprovedQuestion(out _, out var approved);
         var other = ChapterId.New();
-        version.AddChapter(TextChapter(other, "Flächendesinfektion", "Wischen.")).IsSuccess.ShouldBeTrue();
-        version.AddQuestion(QuestionId.New(), SingleChoice(other), AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(TextChapter(other, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
+        (version.AddQuestion(QuestionId.New(), SingleChoice(other), AnswerOptionId.New) is QuestionId).ShouldBeTrue();
 
         var replaced = version.ReplaceChapter(TextChapter(other, "Flächendesinfektion", "Neu: wischen."), Reviewer);
 
-        replaced.IsSuccess.ShouldBeTrue();
+        (replaced is Unit).ShouldBeTrue();
         version.Questions.Single(question => question.Id == approved).Review.ShouldBe(ReviewState.Approved);
         Resets(version).ShouldBeEmpty();
     }
@@ -137,8 +137,8 @@ public class ApprovalResetEventTests
             _ => throw new InvalidOperationException($"No change is called '{change}'."),
         };
 
-        refused.IsFailure.ShouldBeTrue($"{change} on a version in review");
-        refused.Error.ShouldBeOfType<NotADraft>();
+        (refused is DomainError).ShouldBeTrue($"{change} on a version in review");
+        refused.ShouldBeRefused().ShouldBeOfType<NotADraft>();
         question.Review.ShouldBe(ReviewState.Approved);
         Resets(version).ShouldBeEmpty();
     }

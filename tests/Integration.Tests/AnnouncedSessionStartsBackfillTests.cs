@@ -13,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// its completion, neither marked) and forgets that the backfill was applied, and a second run applies it as the
 /// release's deploy would.
 /// </summary>
+[Trait("Module", "Learning")]
 public sealed class AnnouncedSessionStartsBackfillTests(AspireFixture aspire) : IAsyncDisposable
 {
     /// <summary>The end of the backfill's migration id, after its timestamp.</summary>

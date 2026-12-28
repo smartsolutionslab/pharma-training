@@ -5,6 +5,7 @@ using System.Text.Json;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Api.Endpoints;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations.Events;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -31,9 +32,10 @@ public class ExaminationStartEndpointTests
 
         var (status, answer, location) = await StartAsync(
             fixture,
-            afterStart: async () => (await fixture.SubmitAsync()).IsSuccess.ShouldBeTrue());
+            afterStart: async () => ((await fixture.SubmitAsync()) is AttemptId).ShouldBeTrue());
 
         status.ShouldBe((int)HttpStatusCode.Created, answer);
+        fixture.Stream().OfType<AttemptSubmitted>().ShouldHaveSingleItem("the submit never landed between the start and its read");
         var started = fixture.Stream().OfType<AttemptStarted>().ShouldHaveSingleItem();
         using var body = JsonDocument.Parse(answer);
         body.RootElement.GetProperty("id").GetGuid().ShouldBe(started.Attempt.Value);

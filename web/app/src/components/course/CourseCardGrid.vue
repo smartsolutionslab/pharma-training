@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="T">
 import { computed, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Button } from '@/components/ui/button';
+import ListPager from '@/components/ui/ListPager.vue';
 import { Skeleton } from '@/components/ui/skeleton';
 
 defineOptions({ name: 'CourseCardGrid' });
@@ -16,7 +16,7 @@ interface Paging {
 // The grid the course lists share instead of DataTable (ADR 0052): cards in a list, one column on a phone and more as
 // its container widens (the sidebar takes part of the window). While the first page loads, four skeleton cards in the
 // card's shape; with nothing to show, the empty slot; below the cards which of how many they are, which describes the
-// list, and Previous and Next for more than one page.
+// list, and the list's pager.
 const props = defineProps<{
   items: T[];
   /** The page of items, as the host answers it; none while it loads. */
@@ -53,17 +53,6 @@ const summary = computed(() => {
     last: n(first + props.items.length - 1, 'integer'),
     total: n(Number(paging.totalCount), 'integer'),
   });
-});
-
-/** The page shown and how many there are, for more items than a page holds. */
-const pager = computed(() => {
-  const { paging } = props;
-  if (paging === undefined) {
-    return undefined;
-  }
-  const page = Number(paging.page);
-  const pages = Math.ceil(Number(paging.totalCount) / Number(paging.pageSize));
-  return pages > 1 ? { page, pages } : undefined;
 });
 
 const gridClass = 'grid gap-4 @md:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4';
@@ -105,26 +94,7 @@ const gridClass = 'grid gap-4 @md:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4'
       <p v-if="summary !== undefined" :id="summaryId" class="text-caption text-muted-foreground tabular-nums">
         {{ summary }}
       </p>
-      <nav v-if="pager !== undefined" :aria-label="t('dataTable.pagination')" class="flex justify-end gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          :disabled="pager.page <= 1"
-          @click="emit('update:page', pager.page - 1)"
-        >
-          {{ t('dataTable.previous') }}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          :disabled="pager.page >= pager.pages"
-          @click="emit('update:page', pager.page + 1)"
-        >
-          {{ t('dataTable.next') }}
-        </Button>
-      </nav>
+      <ListPager v-if="paging !== undefined" :paging="paging" @update:page="(page) => emit('update:page', page)" />
     </template>
   </div>
 </template>

@@ -18,7 +18,7 @@ public class RetireRecordsTests
     {
         var version = Published();
 
-        version.Retire(Approver, Later).IsSuccess.ShouldBeTrue();
+        (version.Retire(Approver, Later) is Unit).ShouldBeTrue();
 
         version.Status.ShouldBe(CourseVersionStatus.Retired);
         version.RetiredBy.ShouldBe(Approver);
@@ -36,7 +36,7 @@ public class RetireRecordsTests
         var version = Published();
         version.Supersede();
 
-        version.Retire(Reviewer, Later).IsSuccess.ShouldBeTrue();
+        (version.Retire(Reviewer, Later) is Unit).ShouldBeTrue();
 
         version.RetiredBy.ShouldBe(Reviewer);
         version.RetiredAt.ShouldBe(Later);
@@ -58,8 +58,8 @@ public class RetireRecordsTests
 
         var retired = version.Retire(Reviewer, Later);
 
-        retired.IsFailure.ShouldBeTrue();
-        CourseVersionFailures.From(retired.Error).Code.ShouldBe("editorial.not-published");
+        (retired is CourseVersionWorkflowError).ShouldBeTrue();
+        CourseVersionFailures.From(retired.ShouldBeRefused()).Code.ShouldBe("editorial.not-published");
         version.RetiredBy.ShouldBeNull();
         version.RetiredAt.ShouldBeNull();
     }
@@ -69,11 +69,11 @@ public class RetireRecordsTests
     public void Retiring_again_is_refused_and_the_first_retirement_stays()
     {
         var version = Published();
-        version.Retire(Reviewer, Now).IsSuccess.ShouldBeTrue();
+        (version.Retire(Reviewer, Now) is Unit).ShouldBeTrue();
 
         var again = version.Retire(Approver, Later);
 
-        again.IsFailure.ShouldBeTrue();
+        (again is CourseVersionWorkflowError).ShouldBeTrue();
         version.RetiredBy.ShouldBe(Reviewer);
         version.RetiredAt.ShouldBe(Now);
     }
@@ -90,7 +90,7 @@ public class RetireRecordsTests
         var version = Published();
         var editor = byPublisher ? Reviewer : Author;
 
-        version.Retire(editor, Later).IsSuccess.ShouldBeTrue();
+        (version.Retire(editor, Later) is Unit).ShouldBeTrue();
 
         version.Status.ShouldBe(CourseVersionStatus.Retired);
         version.RetiredBy.ShouldBe(editor);

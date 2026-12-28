@@ -9,6 +9,8 @@ public sealed class DomainErrorsCarryNoHttp : IArchitectureRule
 
     public string Description => "A module's Domain project knows no HTTP: no type there is or returns an ApiError.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model, "Domain");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
@@ -43,6 +45,11 @@ public sealed class DomainErrorsCarryNoHttp : IArchitectureRule
         return false;
     }
 
+    // Result<T> is a union of T and an ApiError, so returning one returns an ApiError although no type argument names it.
+    private const string ApplicationResult = "SmartSolutionsLab.PharmaTraining.Kernel.Result`1";
+
     private static bool Mentions(Type type) =>
-        IsApiError(type) || (type.IsGenericType && type.GetGenericArguments().Any(Mentions));
+        IsApiError(type)
+        || (type.IsGenericType
+            && (type.GetGenericTypeDefinition().FullName == ApplicationResult || type.GetGenericArguments().Any(Mentions)));
 }

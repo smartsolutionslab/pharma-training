@@ -31,14 +31,13 @@ public sealed class LearningMediaEndpoints : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var learner = LearningCaller.PersonOf(user);
-        if (!learner.HasValue)
+        if (LearningCaller.PersonOf(user) is not { } learner)
         {
-            return Result<LearningMediaUrlDto, ApiError>.Failure(LearningSessionFailures.IdentityIncomplete()).ToHttpResult();
+            return LearningSessionFailures.IdentityIncomplete().ToProblem();
         }
 
         return (await dispatcher.QueryAsync(
-            new GetChapterMedia(chapterId, learner.Value.Value),
+            new GetChapterMedia(chapterId, learner.Value),
             cancellationToken)).ToHttpResult();
     }
 }

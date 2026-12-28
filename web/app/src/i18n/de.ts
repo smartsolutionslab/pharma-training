@@ -23,6 +23,8 @@ export const de = {
     en: 'English',
   },
   glossary: {
+    /** Stands in for the name of a person whose data was erased (src/i18n/personName.ts). */
+    erasedPerson: 'Gelöschte Person',
     membershipRole: {
       Manager: 'Apothekenleiter',
       Employee: 'Mitarbeiter',
@@ -196,7 +198,6 @@ export const de = {
       title: 'Veröffentlichte Schulungen',
       empty: 'Es ist noch keine Schulung veröffentlicht.',
       loadFailed: 'Die Schulungen konnten nicht geladen werden.',
-      retry: 'Erneut versuchen',
       version: 'Version {number}',
       validity: 'Gültig einen Monat | Gültig {count} Monate',
       assign: 'Zuweisen',

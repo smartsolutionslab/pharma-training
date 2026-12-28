@@ -54,7 +54,7 @@ public sealed class MembershipStore(CertificationDbContext context) : IMembershi
         return [.. found.Select(membership => membership.CurrentRole([.. changes.Where(change => change.Membership == membership.Id)]))];
     }
 
-    public async Task<Option<HolderName>> FindHolderNameAsync(
+    public async Task<HolderName?> FindHolderNameAsync(
         PersonId person,
         CancellationToken cancellationToken) =>
         await context.Set<Membership>()
@@ -63,9 +63,7 @@ public sealed class MembershipStore(CertificationDbContext context) : IMembershi
             .OrderByDescending(membership => membership.StartedAt)
             .ThenByDescending(membership => membership.Id)
             .Select(membership => membership.HolderName)
-            .FirstOrDefaultAsync(cancellationToken) is { } name
-            ? Option<HolderName>.Some(name)
-            : Option<HolderName>.None;
+            .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Membership>> OfPersonAsync(
         PersonId person,

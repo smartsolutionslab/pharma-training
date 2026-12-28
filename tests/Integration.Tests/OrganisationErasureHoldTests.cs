@@ -15,6 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// test's accounts. The class invites as <c>owner</c>, so it runs in that sender's collection.
 /// </summary>
 [Collection(InvitationSenders.Name)]
+[Trait("Module", "Organisation")]
 public class OrganisationErasureHoldTests(AspireFixture aspire)
 {
     private const string ConcurrentSave = "organisation.concurrent-save";

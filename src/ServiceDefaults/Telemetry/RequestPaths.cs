@@ -28,7 +28,7 @@ public static class RequestPaths
     {
         Ensure.That(segments).AtLeast(1);
 
-        var parts = (path ?? string.Empty).Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var parts = path?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];
         var kept = "/" + string.Join('/', parts.Take(segments));
         return parts.Length > segments ? kept + "/…" : kept;
     }

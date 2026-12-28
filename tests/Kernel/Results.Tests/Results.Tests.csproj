@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Tests of the Kernel's results (src/Kernel/Result.cs, Outcome.cs and the errors); every project references the Kernel already. -->
+  <!-- Tests of the Kernel's results (src/Kernel/Result.cs and the errors); every project references the Kernel already. -->
   <PropertyGroup>
     <RootNamespace>SmartSolutionsLab.PharmaTraining.Kernel.Tests</RootNamespace>
   </PropertyGroup>

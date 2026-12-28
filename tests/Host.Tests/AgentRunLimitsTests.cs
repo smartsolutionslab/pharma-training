@@ -72,7 +72,7 @@ public class AgentRunLimitsTests
         [
             new ChatMessage(ChatRole.User, "one two three"),
         ];
-        AgentRunLimits.Refusal(messages).HasValue.ShouldBeFalse();
+        Refusal(messages).ShouldBeNull();
     }
 
     [Fact]
@@ -84,10 +84,10 @@ public class AgentRunLimitsTests
             ChatRole.User,
             "x"))];
 
-        var refusal = AgentRunLimits.Refusal(messages);
+        var refusal = Refusal(messages);
 
-        refusal.HasValue.ShouldBeTrue();
-        refusal.Value.Code.ShouldBe("agents.run-too-large");
+        refusal.ShouldNotBeNull();
+        refusal.Code.ShouldBe("agents.run-too-large");
     }
 
     [Fact]
@@ -97,10 +97,10 @@ public class AgentRunLimitsTests
         [
             new ChatMessage(ChatRole.User, new string('x', AgentRunLimits.MaxCharacters + 1)),
         ];
-        var refusal = AgentRunLimits.Refusal(messages);
+        var refusal = Refusal(messages);
 
-        refusal.HasValue.ShouldBeTrue();
-        refusal.Value.Code.ShouldBe("agents.run-too-large");
+        refusal.ShouldNotBeNull();
+        refusal.Code.ShouldBe("agents.run-too-large");
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public class AgentRunLimitsTests
             new(ChatRole.Tool, aiContents),
         ];
 
-        AgentRunLimits.Refusal(messages).HasValue.ShouldBeTrue();
+        Refusal(messages).ShouldNotBeNull();
     }
 
     [Fact]
@@ -135,10 +135,10 @@ public class AgentRunLimitsTests
             new(ChatRole.User, contents),
         ];
 
-        var refusal = AgentRunLimits.Refusal(messages);
+        var refusal = Refusal(messages);
 
-        refusal.HasValue.ShouldBeTrue("an approved call's arguments reach the tool and the model like any other call's");
-        refusal.Value.Code.ShouldBe("agents.run-too-large");
+        refusal.ShouldNotBeNull("an approved call's arguments reach the tool and the model like any other call's");
+        refusal.Code.ShouldBe("agents.run-too-large");
     }
 
     [Theory]
@@ -158,11 +158,11 @@ public class AgentRunLimitsTests
         [
             new ChatMessage(ChatRole.User, contents),
         ];
-        var refusal = AgentRunLimits.Refusal(messages);
+        var refusal = Refusal(messages);
 
-        refusal.HasValue.ShouldBeTrue($"{kind} is not what the host takes, whatever it counts");
-        refusal.Value.Code.ShouldBe("agents.unsupported-content");
-        refusal.Value.Status.ShouldBe(HttpStatusCode.BadRequest);
+        refusal.ShouldNotBeNull($"{kind} is not what the host takes, whatever it counts");
+        refusal.Code.ShouldBe("agents.unsupported-content");
+        refusal.Status.ShouldBe(HttpStatusCode.BadRequest);
     }
 
     [Theory]
@@ -171,11 +171,11 @@ public class AgentRunLimitsTests
     [InlineData("JSON")]
     public void A_tool_result_that_is_not_text_is_refused_whatever_it_counts(string kind)
     {
-        var refusal = AgentRunLimits.Refusal(Answered(Result(kind)));
+        var refusal = Refusal(Answered(Result(kind)));
 
-        refusal.HasValue.ShouldBeTrue($"a tool result of {kind} is not text, whatever its ToString() counts");
-        refusal.Value.Code.ShouldBe("agents.unsupported-content");
-        refusal.Value.Status.ShouldBe(HttpStatusCode.BadRequest);
+        refusal.ShouldNotBeNull($"a tool result of {kind} is not text, whatever its ToString() counts");
+        refusal.Code.ShouldBe("agents.unsupported-content");
+        refusal.Status.ShouldBe(HttpStatusCode.BadRequest);
     }
 
     [Theory]
@@ -184,7 +184,7 @@ public class AgentRunLimitsTests
     [InlineData(null)]
     public void A_tool_result_of_text_or_nothing_is_taken(string? result)
     {
-        AgentRunLimits.Refusal(Answered(result)).HasValue.ShouldBeFalse();
+        Refusal(Answered(result)).ShouldBeNull();
     }
 
     [Fact]
@@ -198,21 +198,21 @@ public class AgentRunLimitsTests
             new(ChatRole.User, contents),
         ];
 
-        var refusal = AgentRunLimits.Refusal(messages);
+        var refusal = Refusal(messages);
 
-        refusal.HasValue.ShouldBeTrue();
-        refusal.Value.Code.ShouldBe("agents.unsupported-content");
+        refusal.ShouldNotBeNull();
+        refusal.Code.ShouldBe("agents.unsupported-content");
     }
 
     [Fact]
     public void An_approval_request_and_its_answer_are_taken_and_each_counts_its_call()
     {
-        var small = AgentRunLimits.Refusal(Approved(Call("one two three")));
-        var refusal = AgentRunLimits.Refusal(Approved(Call(new string('x', (AgentRunLimits.MaxCharacters / 2) + 1))));
+        var small = Refusal(Approved(Call("one two three")));
+        var refusal = Refusal(Approved(Call(new string('x', (AgentRunLimits.MaxCharacters / 2) + 1))));
 
-        small.HasValue.ShouldBeFalse("a confirmed command's run holds both");
-        refusal.HasValue.ShouldBeTrue("the approval's request and its answer each carry the call");
-        refusal.Value.Code.ShouldBe("agents.run-too-large");
+        small.ShouldBeNull("a confirmed command's run holds both");
+        refusal.ShouldNotBeNull("the approval's request and its answer each carry the call");
+        refusal.Code.ShouldBe("agents.run-too-large");
     }
 
     [Fact]
@@ -237,7 +237,7 @@ public class AgentRunLimitsTests
         var input = JsonSerializer.Deserialize<RunAgentInput>(body, Json).ShouldNotBeNull();
         List<ChatMessage> conversation = [.. input.ToChatRequestContext(Json).Messages];
 
-        AgentRunLimits.Refusal(conversation).HasValue.ShouldBeFalse("the conversation is at the bound, not over it");
+        Refusal(conversation).ShouldBeNull("the conversation is at the bound, not over it");
         Encoding.UTF8.GetByteCount(body).ShouldBeLessThanOrEqualTo(AgentRunLimits.MaxBodyBytes);
     }
 
@@ -275,6 +275,9 @@ public class AgentRunLimitsTests
     };
 
     private static List<AIContent> MediaParts() => [Image()];
+
+    private static ApiError? Refusal(IReadOnlyList<ChatMessage> messages) =>
+        AgentRunLimits.Refusal(messages.Count, messages);
 
     /// <summary>An image whose bytes alone are over the character bound.</summary>
     private static DataContent Image() => new(new byte[AgentRunLimits.MaxCharacters + 1], "image/png");

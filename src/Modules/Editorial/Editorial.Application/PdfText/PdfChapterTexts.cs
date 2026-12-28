@@ -14,7 +14,7 @@ public static class PdfChapterTexts
     /// it had mean another upload replaced it since: not accepted, and the extractor is never asked. Readers all busy
     /// refuse it for now, to retry later (#316).
     /// </summary>
-    public static async Task<Result<PdfChapterText, ApiError>> ExtractAsync(
+    public static async Task<Result<PdfChapterText>> ExtractAsync(
         IStoredBlobs blobs,
         IPdfTextExtractor extractor,
         StoredBlob pdf,
@@ -26,22 +26,23 @@ public static class PdfChapterTexts
 
         var replaced = false;
         var extracted = await extractor.ExtractAsync(
-            async token =>
+            async Task<ReadOnlyMemory<byte>?> (token) =>
             {
                 var content = await blobs.ReadStartAsync(pdf, checked((int)pdf.Length), token);
                 if (content.Length < pdf.Length)
                 {
                     replaced = true;
-                    return Option<ReadOnlyMemory<byte>>.None;
+                    return null;
                 }
 
-                return Option<ReadOnlyMemory<byte>>.Some(content);
+                return content;
             },
             cancellationToken);
-        if (extracted.IsFailure) return Failure(PdfTextFailures.From(extracted.Error));
-
-        if (replaced) return Failure(CourseVersionFailures.UploadNotAccepted());
-
-        return Success(extracted.Value);
+        return extracted switch
+        {
+            PdfReadersBusy busy => PdfTextFailures.From(busy),
+            PdfChapterText when replaced => CourseVersionFailures.UploadNotAccepted(),
+            PdfChapterText text => text,
+        };
     }
 }

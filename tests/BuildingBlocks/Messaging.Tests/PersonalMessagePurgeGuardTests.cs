@@ -34,8 +34,7 @@ public sealed class PersonalMessagePurgeGuardTests : IAsyncDisposable
 
         var removed = await purge.PurgeErasedAsync("learning", [], Token);
 
-        removed.HasValue.ShouldBeTrue("a pass over no types runs, and finds nothing");
-        removed.Value.ShouldBe(0);
+        removed.ShouldBe(0, "a pass over no types runs, and finds nothing");
     }
 
     public ValueTask DisposeAsync() => dataSource.DisposeAsync();

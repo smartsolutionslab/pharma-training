@@ -10,7 +10,8 @@
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Shouldly" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
-    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.v3" Condition="'$(IsTestProject)' != 'false'" />
+    <PackageReference Include="xunit.v3" ExcludeAssets="build;buildTransitive" Condition="'$(MSBuildProjectName)' == 'Fakes'" />
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
     <PackageReference Include="NSubstitute" />
     <PackageReference Include="NSubstitute.Analyzers.CSharp" PrivateAssets="all" />
@@ -18,7 +19,8 @@
 
   <ItemGroup>
     <Using Include="Shouldly" />
-    <Using Include="Xunit" />
+    <Using Include="Xunit" Condition="'$(IsTestProject)' != 'false'" />
+    <Using Include="Xunit" Condition="'$(MSBuildProjectName)' == 'Fakes'" />
     <Using Include="NSubstitute" />
   </ItemGroup>
 </Project>

@@ -30,17 +30,17 @@ internal sealed class InMemoryAssessmentAggregateStore(List<string>? steps = nul
     /// <summary>How many times a stream was replayed or asked for, found or not.</summary>
     public int Loads { get; private set; }
 
-    public Task<Option<TAggregate>> LoadAsync<TAggregate>(
-        IAggregateId id,
+    public Task<TAggregate?> LoadAsync<TAggregate>(
+        IAggregateIdentifier id,
         CancellationToken cancellationToken)
         where TAggregate : class, IEventSourced
     {
         Loads++;
-        if (!streams.TryGetValue(id.Value, out var history)) return Task.FromResult(Option<TAggregate>.None);
+        if (!streams.TryGetValue(id.Value, out var history)) return Task.FromResult<TAggregate?>(null);
 
         var aggregate = (TAggregate)Activator.CreateInstance(typeof(TAggregate), nonPublic: true)!;
         aggregate.Replay(history);
-        return Task.FromResult(Option<TAggregate>.Some(aggregate));
+        return Task.FromResult<TAggregate?>(aggregate);
     }
 
     /// <summary>Stages the aggregate's pending events; the module's unit of work stores them when it commits.</summary>
@@ -70,14 +70,14 @@ internal sealed class InMemoryAssessmentAggregateStore(List<string>? steps = nul
     public void LoseNextCommit(LostRace? how = null) => losesTo = how ?? LostRaces.VersionMovedOn();
 
     /// <summary>For the unit of work: stores what is staged, or answers how the race on a stream was lost, with nothing stored.</summary>
-    public Option<LostRace> CommitStaged()
+    public LostRace? CommitStaged()
     {
         if (losesTo is { } lost)
         {
             losesTo = null;
             staged.Clear();
             Steps.RemoveRange(stepsBefore, Steps.Count - stepsBefore);
-            return Option<LostRace>.Some(lost);
+            return lost;
         }
 
         foreach (var (stream, version, events) in staged)
@@ -93,7 +93,7 @@ internal sealed class InMemoryAssessmentAggregateStore(List<string>? steps = nul
         }
 
         staged.Clear();
-        return Option<LostRace>.None;
+        return null;
     }
 
     /// <summary>One save's events, appended to their stream at the version it was loaded at.</summary>

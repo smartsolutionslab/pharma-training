@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The vector indexes against the AppHost's database alone (the pgvector image), after the MigrationRunner: no host, no model. -->
+  <!-- The vector indexes, and Editorial's, Compliance's and Organisation's queries (the *QueriesTests), against
+       the AppHost's database alone (the pgvector image), after the MigrationRunner: no host, no model. -->
   <PropertyGroup>
     <RootNamespace>SmartSolutionsLab.PharmaTraining.Rag.Tests</RootNamespace>
   </PropertyGroup>
@@ -14,7 +15,13 @@
     <ProjectReference Include="../../src/BuildingBlocks/BuildingBlocks.csproj" />
     <ProjectReference Include="../../src/Modules/*/*.Infrastructure/*.Infrastructure.csproj" />
     <Compile Include="../Integration.Tests/NoReactions.cs" Link="NoReactions.cs" />
-    <Compile Include="../Fakes/*.cs" Link="Fakes/%(Filename)%(Extension)" />
+    <Compile Include="../Modules/Compliance.Tests/ResultAssertions.cs" Link="Compliance/ResultAssertions.cs" />
+    <Compile Include="../Modules/Editorial.Tests/ResultAssertions.cs" Link="Editorial/ResultAssertions.cs" />
+    <Compile Include="../Modules/Editorial.Tests/CourseVersions/CourseVersionBuilder.cs" Link="Editorial/CourseVersionBuilder.cs" />
+    <Compile Include="../Modules/Editorial.Tests/CourseVersions/CourseVersionDrafts.cs" Link="Editorial/CourseVersionDrafts.cs" />
+    <Compile Include="../Modules/Editorial.Tests/CourseVersions/FakeBlobUrls.cs" Link="Editorial/FakeBlobUrls.cs" />
+    <Compile Include="../Modules/Organisation.Tests/ResultAssertions.cs" Link="Organisation/ResultAssertions.cs" />
+    <ProjectReference Include="../Fakes/Fakes.csproj" />
   </ItemGroup>
 
 </Project>

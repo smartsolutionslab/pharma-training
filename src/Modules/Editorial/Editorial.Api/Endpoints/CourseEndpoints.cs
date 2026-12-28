@@ -22,20 +22,19 @@ public sealed class CourseEndpoints : IEndpoint
             "/courses",
             async (CreateEditorialCourseRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                var editor = EditorialCaller.PersonOf(user);
-                if (!editor.HasValue)
+                if (EditorialCaller.PersonOf(user) is not { } editor)
                 {
-                    return Result<Guid, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToCreatedHttpResult(CourseVersionEndpoints.Location);
+                    return CourseVersionFailures.IdentityIncomplete().ToProblem();
                 }
 
                 // A title the caller got wrong is refused before it becomes a value object, whose factory would throw on it.
                 if (!request.TryToCourseTitle(out var title))
                 {
-                    return Result<Guid, ApiError>.Failure(CourseVersionFailures.InvalidCourseTitle()).ToCreatedHttpResult(CourseVersionEndpoints.Location);
+                    return CourseVersionFailures.InvalidCourseTitle().ToProblem();
                 }
 
                 return (await dispatcher.SendAsync(
-                    new CreateCourse(title, editor.Value),
+                    new CreateCourse(title, editor),
                     cancellationToken)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
@@ -43,19 +42,15 @@ public sealed class CourseEndpoints : IEndpoint
             "/course-versions/{id:guid}/next",
             async (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (id == Guid.Empty)
-                {
-                    return Result<Guid, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
-                }
+                if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
 
-                var editor = EditorialCaller.PersonOf(user);
-                if (!editor.HasValue)
+                if (EditorialCaller.PersonOf(user) is not { } editor)
                 {
-                    return Result<Guid, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToCreatedHttpResult(CourseVersionEndpoints.Location);
+                    return CourseVersionFailures.IdentityIncomplete().ToProblem();
                 }
 
                 return (await dispatcher.SendAsync(
-                    new DraftNextVersion(id.ToCourseVersionId(), editor.Value),
+                    new DraftNextVersion(id.ToCourseVersionId(), editor),
                     cancellationToken)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
             }).RequireAuthorization(EditorialPolicyNames.Edit);
     }

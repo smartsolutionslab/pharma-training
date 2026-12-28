@@ -27,11 +27,11 @@ public sealed class ReannounceSessionStartsHandler(
     [FromKeyedServices(typeof(ReannounceSessionStarts))] AnnouncementSweepSettings settings,
     TimeProvider time,
     ILogger<ReannounceSessionStartsHandler> logger)
-    : ICommandHandler<ReannounceSessionStarts, Result<Unit, ApiError>>
+    : ICommandHandler<ReannounceSessionStarts, Result<Unit>>
 {
     private const string EventType = nameof(Domain.LearningSessions.Events.SessionStarted);
 
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         ReannounceSessionStarts command,
         CancellationToken cancellationToken)
     {
@@ -39,7 +39,7 @@ public sealed class ReannounceSessionStartsHandler(
 
         var pass = new AnnouncementSweepPass(EventType, unitOfWork, announced.Mark, settings, time, logger);
         await pass.RunAsync(unannounced.FindAsync, AnnouncementOfAsync, cancellationToken);
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>The announcement of a stored session start: LearningSessionStartedV1, the start's own mapping.</summary>

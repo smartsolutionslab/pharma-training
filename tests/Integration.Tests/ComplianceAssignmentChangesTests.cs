@@ -13,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// <c>POST /compliance/pharmacies/{id}/assignments</c>, and an assignment is moved to in progress or completed by SQL,
 /// since no endpoint does that yet. Each test has a pharmacy and courses of its own.
 /// </summary>
+[Trait("Module", "Compliance")]
 public class ComplianceAssignmentChangesTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";

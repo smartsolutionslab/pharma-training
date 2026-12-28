@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The host's agent endpoint on a Kestrel of its own: what a run may hold, and how much of its body is read. -->
+  <PropertyGroup>
+    <RootNamespace>SmartSolutionsLab.PharmaTraining.AgentRuns.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="AGUI.Formatting" />
+    <PackageReference Include="AGUI.Server" />
+    <PackageReference Include="Microsoft.Extensions.ServiceDiscovery.Yarp" />
+    <PackageReference Include="Yarp.ReverseProxy" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/BuildingBlocks/BuildingBlocks.csproj" />
+    <!-- Compiled in: a host would bring every module, and with services each host compiles these files. A file of the
+         project's own beside them is compiled too, so an agent file may use it; what it uses besides needs a
+         reference here. -->
+    <Compile Include="../../src/Host/Agents/**/*.cs" Link="Host/Agents/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../src/Host/Wiring/Agent*.cs" Link="Host/Wiring/%(Filename)%(Extension)" />
+    <Compile Include="../../src/Host/Shared/ApiAudiences.cs" Link="Host/ApiAudiences.cs" />
+    <Compile Include="../../src/Host/Wiring/ServiceModule.cs" Link="Host/Wiring/ServiceModule.cs" />
+    <AssemblyMetadata Include="ModuleName" Value="sample" />
+    <!-- The edge's routes, which forward a run to the service. -->
+    <Compile Include="../../src/Edge/Agents/AgentRouteTable.cs" Link="Edge/Agents/%(Filename)%(Extension)" />
+    <Compile Include="../../src/Edge/Wiring/ModuleRoutes.cs" Link="Edge/Wiring/%(Filename)%(Extension)" />
+    <Compile Include="../../src/Edge/Wiring/ForwardedBodies.cs" Link="Edge/Wiring/%(Filename)%(Extension)" />
+    <Compile Include="../../src/Edge/Forwarding/*.cs" Link="Edge/Forwarding/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- What the web SDK imports into the host's files. -->
+  <ItemGroup>
+    <Using Include="Microsoft.AspNetCore.Builder" />
+    <Using Include="Microsoft.AspNetCore.Http" />
+    <Using Include="Microsoft.AspNetCore.Routing" />
+    <Using Include="Microsoft.Extensions.Configuration" />
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
+    <Using Include="Microsoft.Extensions.Hosting" />
+    <Using Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+
+</Project>

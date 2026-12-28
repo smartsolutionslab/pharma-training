@@ -7,6 +7,9 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// hand, kept for a day, so neither a consumer's purge nor Wolverine's retention can be what removes them. The run sweeps
 /// every <see cref="AspireFixture.ErasedPersonMessageSweepInterval"/>.
 /// </summary>
+[Trait("Module", "Certification")]
+[Trait("Module", "Compliance")]
+[Trait("Module", "Learning")]
 public class ErasedPersonMessageSweepTests(AspireFixture aspire)
 {
     private const string Started = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";

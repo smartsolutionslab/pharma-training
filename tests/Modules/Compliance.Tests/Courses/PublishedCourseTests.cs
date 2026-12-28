@@ -8,27 +8,27 @@ public class PublishedCourseTests
 
     [Fact]
     public void A_course_none_of_whose_versions_has_arrived_is_no_published_course() =>
-        PublishedCourse.Of(course, [], []).HasValue.ShouldBeFalse();
+        PublishedCourse.Of(course, [], []).ShouldBeNull();
 
     [Fact]
     public void A_course_with_only_a_retirement_and_no_version_is_no_published_course() =>
         PublishedCourse.Of(
             course,
             [],
-            [Retirement(CourseVersionId.From(Guid.CreateVersion7()))]).HasValue.ShouldBeFalse();
+            [Retirement(CourseVersionId.From(Guid.CreateVersion7()))]).ShouldBeNull();
 
     [Fact]
     public void A_course_with_one_version_has_it_as_its_latest_and_current_version()
     {
         var first = Version(1, "Kühlkette");
 
-        var published = PublishedCourse.Of(course, [first], []).Value;
+        var published = PublishedCourse.Of(course, [first], []).ShouldNotBeNull();
 
         published.Course.ShouldBe(course);
         published.Latest.ShouldBeSameAs(first);
         published.Title.ShouldBe(CourseTitle.From("Kühlkette"));
         published.State.ShouldBe(PublishedCourseState.Available);
-        published.CurrentVersion().Value.ShouldBeSameAs(first);
+        published.CurrentVersion().ShouldNotBeNull().ShouldBeSameAs(first);
     }
 
     [Theory]
@@ -40,12 +40,12 @@ public class PublishedCourseTests
         var newer = Version(2, "Kühlkette 2");
         IReadOnlyCollection<CourseVersion> arrived = newerFirst ? [newer, older] : [older, newer];
 
-        var published = PublishedCourse.Of(course, arrived, []).Value;
+        var published = PublishedCourse.Of(course, arrived, []).ShouldNotBeNull();
 
         published.Latest.ShouldBeSameAs(newer);
         published.Title.ShouldBe(CourseTitle.From("Kühlkette 2"));
         published.State.ShouldBe(PublishedCourseState.Available);
-        published.CurrentVersion().Value.ShouldBeSameAs(newer);
+        published.CurrentVersion().ShouldNotBeNull().ShouldBeSameAs(newer);
     }
 
     [Fact]
@@ -54,10 +54,10 @@ public class PublishedCourseTests
         var older = Version(1, "Kühlkette 1");
         var newer = Version(2, "Kühlkette 2");
 
-        var published = PublishedCourse.Of(course, [older, newer], [Retirement(newer.Id)]).Value;
+        var published = PublishedCourse.Of(course, [older, newer], [Retirement(newer.Id)]).ShouldNotBeNull();
 
         published.State.ShouldBe(PublishedCourseState.Retired);
-        published.CurrentVersion().HasValue.ShouldBeFalse();
+        published.CurrentVersion().ShouldBeNull();
         published.Latest.ShouldBeSameAs(newer);
         published.Title.ShouldBe(CourseTitle.From("Kühlkette 2"));
     }
@@ -68,10 +68,10 @@ public class PublishedCourseTests
         var older = Version(1, "Kühlkette 1");
         var newer = Version(2, "Kühlkette 2");
 
-        var published = PublishedCourse.Of(course, [older, newer], [Retirement(older.Id)]).Value;
+        var published = PublishedCourse.Of(course, [older, newer], [Retirement(older.Id)]).ShouldNotBeNull();
 
         published.State.ShouldBe(PublishedCourseState.Available);
-        published.CurrentVersion().Value.ShouldBeSameAs(newer);
+        published.CurrentVersion().ShouldNotBeNull().ShouldBeSameAs(newer);
     }
 
     [Fact]
@@ -82,10 +82,10 @@ public class PublishedCourseTests
         var published = PublishedCourse.Of(
             course,
             [first],
-            [Retirement(CourseVersionId.From(Guid.CreateVersion7()))]).Value;
+            [Retirement(CourseVersionId.From(Guid.CreateVersion7()))]).ShouldNotBeNull();
 
         published.State.ShouldBe(PublishedCourseState.Available);
-        published.CurrentVersion().Value.ShouldBeSameAs(first);
+        published.CurrentVersion().ShouldNotBeNull().ShouldBeSameAs(first);
     }
 
     [Fact]
@@ -95,13 +95,13 @@ public class PublishedCourseTests
         var second = Version(2, "Kühlkette 2");
         var retirementOfSecond = Retirement(second.Id);
 
-        var beforeItArrived = PublishedCourse.Of(course, [first], [retirementOfSecond]).Value;
-        var onceItArrived = PublishedCourse.Of(course, [first, second], [retirementOfSecond]).Value;
+        var beforeItArrived = PublishedCourse.Of(course, [first], [retirementOfSecond]).ShouldNotBeNull();
+        var onceItArrived = PublishedCourse.Of(course, [first, second], [retirementOfSecond]).ShouldNotBeNull();
 
         beforeItArrived.State.ShouldBe(PublishedCourseState.Available);
-        beforeItArrived.CurrentVersion().Value.ShouldBeSameAs(first);
+        beforeItArrived.CurrentVersion().ShouldNotBeNull().ShouldBeSameAs(first);
         onceItArrived.State.ShouldBe(PublishedCourseState.Retired);
-        onceItArrived.CurrentVersion().HasValue.ShouldBeFalse();
+        onceItArrived.CurrentVersion().ShouldBeNull();
         onceItArrived.Latest.ShouldBeSameAs(second);
     }
 
@@ -112,10 +112,10 @@ public class PublishedCourseTests
         var second = Version(2, "Kühlkette 2");
         var retirementOfFirst = Retirement(first.Id);
 
-        var published = PublishedCourse.Of(course, [first, second], [retirementOfFirst]).Value;
+        var published = PublishedCourse.Of(course, [first, second], [retirementOfFirst]).ShouldNotBeNull();
 
         published.State.ShouldBe(PublishedCourseState.Available);
-        published.CurrentVersion().Value.ShouldBeSameAs(second);
+        published.CurrentVersion().ShouldNotBeNull().ShouldBeSameAs(second);
     }
 
     [Fact]

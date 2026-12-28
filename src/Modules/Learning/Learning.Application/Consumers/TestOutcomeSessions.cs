@@ -18,12 +18,12 @@ internal static class TestOutcomeSessions
         CancellationToken cancellationToken)
     {
         var loaded = await sessions.LoadAsync<LearningSession>(sessionId.ToLearningSessionId(), cancellationToken);
-        if (!loaded.HasValue)
+        if (loaded is not { } loadedValue)
         {
             throw new InvalidOperationException($"{outcome} names session {sessionId}, but Learning holds no session {sessionId}.");
         }
 
-        var session = loaded.Value;
+        var session = loadedValue;
         Compare(outcome, sessionId, "PersonId", personId, session.Learner.Value);
         Compare(outcome, sessionId, "CourseId", courseId, session.Course.Value);
         Compare(outcome, sessionId, "CourseVersionId", courseVersionId, session.CourseVersion.Value);

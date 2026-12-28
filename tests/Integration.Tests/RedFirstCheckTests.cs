@@ -9,6 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// commits main gained since would count as the pull request's own, and their <c>src/</c> files would demand quoted tests.
 /// Each test builds a small repository in a temporary directory.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class RedFirstCheckTests
 {
     private static readonly string Scripts = Path.GetFullPath(Path.Combine(

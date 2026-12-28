@@ -35,7 +35,7 @@ public class MixedCommitTests
         var store = new TestAggregateStore(documents);
         store.StageIn(new MartenStagedEvents());
         var aggregate = Substitute.For<IEventSourced>();
-        var id = Substitute.For<IAggregateId>();
+        var id = Substitute.For<IAggregateIdentifier>();
         id.Value.Returns(Guid.CreateVersion7());
         aggregate.Id.Returns(id);
         aggregate.PendingEvents.Returns([Substitute.For<IDomainEvent>()]);

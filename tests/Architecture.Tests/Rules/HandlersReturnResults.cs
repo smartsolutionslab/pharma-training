@@ -6,6 +6,8 @@ public sealed class HandlersReturnResults : IArchitectureRule
 {
     public string Description => "Every handler in an Application assembly returns a Result.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model, "Application");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
@@ -24,19 +26,20 @@ public sealed class HandlersReturnResults : IArchitectureRule
             {
                 if (!IsResult(method.ReturnType))
                 {
-                    yield return $"{handler.FullName}.{method.Name} returns {method.ReturnType.Name}, not a Result.";
+                    yield return $"{handler.FullName}.{method.Name} returns {Unwrapped(method.ReturnType).Name}, not a Result<T>.";
                 }
             }
         }
     }
 
+    private static Type Unwrapped(Type type) =>
+        type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>) ? type.GetGenericArguments()[0] : type;
+
+    // Result<T>, whose failure is an ApiError; the Domain's Result<T, TError> is mapped before a handler returns it.
     private static bool IsResult(Type type)
     {
-        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>))
-        {
-            type = type.GetGenericArguments()[0];
-        }
+        type = Unwrapped(type);
 
-        return type.IsGenericType && type.GetGenericTypeDefinition().FullName == "SmartSolutionsLab.PharmaTraining.Kernel.Result`2";
+        return type.IsGenericType && type.GetGenericTypeDefinition().FullName == "SmartSolutionsLab.PharmaTraining.Kernel.Result`1";
     }
 }

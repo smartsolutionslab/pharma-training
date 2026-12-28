@@ -16,7 +16,7 @@ public sealed class CourseVersionStore(ComplianceDbContext context) : ICourseVer
         CancellationToken cancellationToken) =>
         context.Set<CourseVersion>().AnyAsync(stored => stored.Id == version, cancellationToken);
 
-    public async Task<Option<CourseVersionId>> FindByNumberAsync(
+    public async Task<CourseVersionId?> FindByNumberAsync(
         CourseId course,
         VersionNumber number,
         CancellationToken cancellationToken) =>
@@ -24,9 +24,7 @@ public sealed class CourseVersionStore(ComplianceDbContext context) : ICourseVer
             .AsNoTracking()
             .Where(version => version.Course == course && version.Number == number)
             .Select(version => version.Id)
-            .SingleOrDefaultAsync(cancellationToken) is { } stored
-            ? Option<CourseVersionId>.Some(stored)
-            : Option<CourseVersionId>.None;
+            .SingleOrDefaultAsync(cancellationToken);
 
     public void Add(CourseVersion version) => context.Add(version);
 
@@ -37,7 +35,7 @@ public sealed class CourseVersionStore(ComplianceDbContext context) : ICourseVer
 
     public void Add(CourseVersionRetirement retirement) => context.Add(retirement);
 
-    public async Task<Option<PublishedCourse>> FindCourseAsync(
+    public async Task<PublishedCourse?> FindCourseAsync(
         CourseId course,
         CancellationToken cancellationToken)
     {
@@ -61,10 +59,9 @@ public sealed class CourseVersionStore(ComplianceDbContext context) : ICourseVer
         List<PublishedCourse> found = [];
         foreach (var course in asked)
         {
-            var published = PublishedCourse.Of(course, [.. versionsOf[course]], [.. retirementsOf[course]]);
-            if (published.HasValue)
+            if (PublishedCourse.Of(course, [.. versionsOf[course]], [.. retirementsOf[course]]) is { } published)
             {
-                found.Add(published.Value);
+                found.Add(published);
             }
         }
 

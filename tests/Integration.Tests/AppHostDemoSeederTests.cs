@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// leave the seeder on (#457 PR 2). The edge is told the environment it was published for (<c>Edge__Environment</c>), which
 /// its <c>/api/config.json</c> reports and the seeder checks before it sends a credential to staging.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class AppHostDemoSeederTests
 {
     private const string Seeder = "demo-seeder";

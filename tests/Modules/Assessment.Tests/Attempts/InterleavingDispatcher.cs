@@ -18,7 +18,7 @@ internal sealed class InterleavingDispatcher(
         CancellationToken cancellationToken)
     {
         var result = await inner.SendAsync(command, cancellationToken);
-        if (command is StartAttempt && result is Result<AttemptId, ApiError> { IsSuccess: true })
+        if (command is StartAttempt && result is Result<AttemptId> started && started is AttemptId)
         {
             await afterStart();
         }

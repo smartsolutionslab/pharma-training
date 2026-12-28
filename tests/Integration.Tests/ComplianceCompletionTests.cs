@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// new event identifier, changes nothing; a certificate issued before the assignment does not fulfil it. Members and
 /// courses reach Compliance as their events; each test has pharmacies and a course of its own.
 /// </summary>
+[Trait("Module", "Compliance")]
 public class ComplianceCompletionTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";

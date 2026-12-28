@@ -31,13 +31,25 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var learningSessionStartedV1 = (SmartSolutionsLab.PharmaTraining.Contracts.Learning.LearningSessionStartedV1)context.Envelope.Message;
 
-            SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consumers.LearningSessionStartedV1Consumer");
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consumers.LearningSessionStartedV1Consumer");
-            var learningSessionStartedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consumers.LearningSessionStartedV1Consumer(assignmentStore, learnerProgressStore, complianceUnitOfWork, _timeProvider);
-            
-            // The actual message execution
-            await learningSessionStartedV1Consumer.HandleAsync(learningSessionStartedV1, cancellation).ConfigureAwait(false);
+            var consumerEntry = SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.ConsumerEntry.Start(context.Runtime, "SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consumers.LearningSessionStartedV1Consumer.HandleAsync(LearningSessionStartedV1)", "LearningSessionStartedV1Consumer", cancellation);
+            try
+            {
+                SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consumers.LearningSessionStartedV1Consumer");
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consumers.LearningSessionStartedV1Consumer");
+                var learningSessionStartedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consumers.LearningSessionStartedV1Consumer(assignmentStore, learnerProgressStore, complianceUnitOfWork, _timeProvider);
+                
+                // The actual message execution
+                await learningSessionStartedV1Consumer.HandleAsync(learningSessionStartedV1, cancellation).ConfigureAwait(false);
+            }
+            catch (System.Exception consumerException) when (consumerEntry.Threw(consumerException))
+            {
+                throw;
+            }
+            finally
+            {
+                consumerEntry.Dispose();
+            }
         }
     }
 

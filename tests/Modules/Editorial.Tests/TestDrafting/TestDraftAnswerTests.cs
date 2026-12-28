@@ -14,19 +14,19 @@ public class TestDraftAnswerTests
     public void A_sound_answer_maps_each_question_to_its_chapters_id_type_text_and_options()
     {
         var version = TestDraftVersions.WithTextChapters(3, "Händehygiene");
-        version.AddChapter(Chapter.OfPdf(
+        (version.AddChapter(Chapter.OfPdf(
             ChapterId.New(),
             ChapterTitle.From("Merkblatt"),
             BlobReference.From("chapters/merkblatt.pdf"),
             PdfTextExtraction.NoText,
-            null)).IsSuccess.ShouldBeTrue();
+            null)) is ChapterId).ShouldBeTrue();
         var flaechen = ChapterId.New();
-        version.AddChapter(Chapter.OfText(
+        (version.AddChapter(Chapter.OfText(
             flaechen,
             ChapterTitle.From("Flächen"),
-            MarkdownText.From("Rezepturtisch und Waage täglich."))).IsSuccess.ShouldBeTrue();
+            MarkdownText.From("Rezepturtisch und Waage täglich."))) is ChapterId).ShouldBeTrue();
         var haende = TestDraftVersions.TextChapterIds(version)[0];
-        var request = TestDraftRequest.For(version).Value;
+        var request = TestDraftRequest.For(version).ShouldSucceed();
         var answer = Answer(
             Question(
                 1,
@@ -48,7 +48,7 @@ public class TestDraftAnswerTests
                 ("Mit Händedesinfektionsmittel", true),
                 ("Mit Wasser", false)));
 
-        var drafted = answer.ToDraftedQuestions(request).Value;
+        var drafted = answer.ToDraftedQuestions(request).ShouldSucceed();
 
         drafted.Count.ShouldBe(3);
         drafted[0].Chapter.ShouldBe(haende);
@@ -73,7 +73,7 @@ public class TestDraftAnswerTests
             ("  Vor der Rezeptur ", true),
             ("\tEinmal am Tag", false)));
 
-        var drafted = answer.ToDraftedQuestions(request).Value.ShouldHaveSingleItem();
+        var drafted = answer.ToDraftedQuestions(request).ShouldSucceed().ShouldHaveSingleItem();
 
         drafted.Text.Value.ShouldBe("Wann desinfizieren Sie die Hände?");
         drafted.Options.Select(option => option.Text.Value).ShouldBe(["Vor der Rezeptur", "Einmal am Tag"]);
@@ -90,7 +90,7 @@ public class TestDraftAnswerTests
             (new string('a', AnswerText.MaxLength), true),
             ("Nein", false)));
 
-        answer.ToDraftedQuestions(request).IsSuccess.ShouldBeTrue();
+        answer.ToDraftedQuestions(request).ShouldSucceed();
     }
 
     [Theory]
@@ -160,7 +160,7 @@ public class TestDraftAnswerTests
         Malformed(
             Answer(WithOptions(DraftedQuestion.MaxOptions + 1)).ToDraftedQuestions(request),
             TestDraftDefect.TooManyOptions);
-        Answer(WithOptions(DraftedQuestion.MaxOptions)).ToDraftedQuestions(request).Value.ShouldHaveSingleItem().Options.Count.ShouldBe(DraftedQuestion.MaxOptions);
+        Answer(WithOptions(DraftedQuestion.MaxOptions)).ToDraftedQuestions(request).ShouldSucceed().ShouldHaveSingleItem().Options.Count.ShouldBe(DraftedQuestion.MaxOptions);
     }
 
     [Theory]
@@ -199,8 +199,8 @@ public class TestDraftAnswerTests
 
         var result = Answer(question).ToDraftedQuestions(request);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.ShouldHaveSingleItem().Options.Count.ShouldBe(question.Options.Count);
+        result.ShouldSucceed();
+        result.ShouldSucceed().ShouldHaveSingleItem().Options.Count.ShouldBe(question.Options.Count);
     }
 
     [Fact]
@@ -212,8 +212,8 @@ public class TestDraftAnswerTests
 
         var result = answer.ToDraftedQuestions(request);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.ShouldAllBe(question => question.Chapter == request.Chapters[0].Id);
+        result.ShouldSucceed();
+        result.ShouldSucceed().ShouldAllBe(question => question.Chapter == request.Chapters[0].Id);
     }
 
     internal static TestDraftAnswer Answer(params TestDraftAnswerQuestion[] questions) => new(questions);
@@ -238,7 +238,7 @@ public class TestDraftAnswerTests
     private static TestDraftRequest Request(
         int questions,
         params string[] chapters) =>
-        TestDraftRequest.For(TestDraftVersions.WithTextChapters(questions, chapters)).Value;
+        TestDraftRequest.For(TestDraftVersions.WithTextChapters(questions, chapters)).ShouldSucceed();
 
     private static TestDraftAnswerQuestion WithOptions(int count) =>
         Question(

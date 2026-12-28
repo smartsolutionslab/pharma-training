@@ -6,9 +6,7 @@ import {
   usePutEditorialCourseVersionsIdDescription,
 } from '@/api/generated';
 import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
-
-/** What changing a version's details came to: ok, or a failure carrying what the call rejected with (errorText). */
-export type DetailsChange = { ok: true } | { ok: false; error: unknown };
+import { settleChange } from '@/lib/settleChange';
 
 /**
  * Sets a version's description and removes its thumbnail (#503). Afterwards the version is stale, also after a
@@ -28,19 +26,10 @@ export function useCourseDetails(versionId: MaybeRefOrGetter<string>) {
   const describing = usePutEditorialCourseVersionsIdDescription({ mutation });
   const removing = useDeleteEditorialCourseVersionsIdThumbnail({ mutation });
 
-  const settle = async (change: Promise<unknown>): Promise<DetailsChange> => {
-    try {
-      await change;
-      return { ok: true };
-    } catch (error) {
-      return { ok: false, error };
-    }
-  };
-
   return {
     describe: (description: string) =>
-      settle(describing.mutateAsync({ id: toValue(versionId), data: { description } })),
-    removeThumbnail: () => settle(removing.mutateAsync({ id: toValue(versionId) })),
+      settleChange(describing.mutateAsync({ id: toValue(versionId), data: { description } })),
+    removeThumbnail: () => settleChange(removing.mutateAsync({ id: toValue(versionId) })),
     refresh,
     isSaving: describing.isPending,
     isRemoving: removing.isPending,

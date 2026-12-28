@@ -1,7 +1,12 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using NSubstitute;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventStore;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using Wolverine;
+using Wolverine.EntityFrameworkCore;
 using Wolverine.Runtime;
 
 namespace SmartSolutionsLab.PharmaTraining.AdvisoryLocks.Tests;
@@ -21,6 +26,9 @@ public sealed class EventSourcedUnitOfWorkTests(ApplicationDatabase database)
         await other.Database.ExecuteSqlAsync(
             $"CREATE TABLE IF NOT EXISTS held_copies (id uuid PRIMARY KEY)",
             cancellationToken);
+        // The unit of work commits a transaction with Wolverine's outbox, also without an event, and that asks the runtime
+        // for its message database.
+        using var host = Messaging();
         await using (var context = Context())
         {
             await context.Database.BeginTransactionAsync(cancellationToken);
@@ -30,12 +38,24 @@ public sealed class EventSourcedUnitOfWorkTests(ApplicationDatabase database)
             var unitOfWork = new EventSourcedUnitOfWork(
                 context,
                 Substitute.For<IAggregateStore, IMartenAggregateStore>(),
-                Substitute.For<IWolverineRuntime>());
+                host.Services.GetRequiredService<IWolverineRuntime>());
             await unitOfWork.CommitAsync(cancellationToken);
         }
 
         var stored = await other.Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM held_copies WHERE id = {copy}").SingleAsync(cancellationToken);
         stored.ShouldBe(1);
+    }
+
+    private IHost Messaging()
+    {
+        var builder = Host.CreateApplicationBuilder();
+        builder.Services.AddWolverine(options =>
+        {
+            options.Discovery.DisableConventionalDiscovery();
+            options.PersistModuleMessages(database.ConnectionString);
+            options.UseEntityFrameworkCoreTransactions();
+        });
+        return builder.Build();
     }
 
     private LockContext Context() =>

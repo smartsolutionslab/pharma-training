@@ -8,6 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// each of them, a pharmacy owner is forbidden, and a caller without a token is unauthorized.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
 public class EditorialCourseVersionRoleTests(AspireFixture aspire)
 {
     [Theory]

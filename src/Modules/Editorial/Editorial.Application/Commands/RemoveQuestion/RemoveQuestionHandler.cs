@@ -6,9 +6,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 public sealed class RemoveQuestionHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork)
-    : ICommandHandler<RemoveQuestion, Result<Unit, ApiError>>
+    : ICommandHandler<RemoveQuestion, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         RemoveQuestion command,
         CancellationToken cancellationToken)
     {
@@ -17,7 +17,7 @@ public sealed class RemoveQuestionHandler(
         return await versions.ChangeAsync(
             unitOfWork,
             command.Version,
-            version => version.RemoveQuestion(command.Question).MapError(error => CourseVersionFailures.From(error)),
+            version => version.RemoveQuestion(command.Question).WithApiErrors(),
             cancellationToken);
     }
 }

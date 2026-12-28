@@ -71,8 +71,8 @@ public class DeadlockedSaveTests
         var ended = await new EndMembershipHandler(store, store, new FakeTimeProvider())
             .HandleAsync(new EndMembership(pharmacy.Id, anna, Owner), TestContext.Current.CancellationToken);
 
-        ended.IsFailure.ShouldBeTrue();
-        ended.Error.Code.ShouldBe("organisation.concurrent-save");
+        (ended is ApiError).ShouldBeTrue();
+        ended.ShouldBeRefused().Code.ShouldBe("organisation.concurrent-save");
         store.Commits.ShouldBe(0);
     }
 }

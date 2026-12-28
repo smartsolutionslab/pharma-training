@@ -38,11 +38,10 @@ public sealed class CourseVersionPublishedV3Consumer(
         // retry resolves, refused here with the version it conflicts with rather than by the index.
         var course = message.ToCourseId();
         var number = message.ToVersionNumber();
-        var stored = await versions.FindByNumberAsync(course, number, cancellationToken);
-        if (stored.HasValue)
+        if (await versions.FindByNumberAsync(course, number, cancellationToken) is { } stored)
         {
             throw new InvalidOperationException(
-                $"Course version {version} of course {course} has number {number}, which version {stored.Value} of that course already has.");
+                $"Course version {version} of course {course} has number {number}, which version {stored} of that course already has.");
         }
 
         versions.Add(CourseVersion.Published(

@@ -2,18 +2,16 @@
 import { useForm } from 'vee-validate';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useQueryClient } from '@tanstack/vue-query';
-import {
-  getCertificationPharmaciesIdCertificatesExport,
-  getGetOrganisationPharmaciesMineQueryKey,
-} from '@/api/generated';
+import { getCertificationPharmaciesIdCertificatesExport } from '@/api/generated';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { toTypedSchema } from '@/forms/toTypedSchema';
 import { i18n, type MessageKey, t as translate } from '@/i18n';
 import { type ErrorMessage, messageText } from '@/i18n/errorText';
 import { notify } from '@/lib/notify';
 import { useCurrentPharmacy } from '@/shell/useCurrentPharmacy';
+import { useReadMembershipsAgain } from '@/shell/useReadMembershipsAgain';
 import { exportRefusal } from './exportErrors';
 import { defaultPeriod, type ExportPeriod, exportSchema } from './exportSchema';
 import RetentionPeriodSection from './RetentionPeriodSection.vue';
@@ -32,7 +30,7 @@ const toField = 'export-to';
 
 const { t } = useI18n();
 const { current } = useCurrentPharmacy();
-const queryClient = useQueryClient();
+const readMembershipsAgain = useReadMembershipsAgain();
 
 const { defineField, errors, handleSubmit, isSubmitting, setFieldError } = useForm({
   validationSchema: toTypedSchema(exportSchema()),
@@ -121,7 +119,7 @@ function refuse(error: unknown) {
   failure.value = refusal.message;
   if (refusal.pharmacyGone) {
     // The membership is gone: the switcher and the audience catch up with the memberships read again.
-    void queryClient.invalidateQueries({ queryKey: getGetOrganisationPharmaciesMineQueryKey() });
+    void readMembershipsAgain();
   }
 }
 
@@ -187,38 +185,28 @@ async function submit(event: Event) {
     </p>
     <form class="flex flex-col gap-4" novalidate @submit="submit">
       <div class="flex flex-wrap gap-4">
-        <div class="flex flex-col gap-2">
-          <label :for="fromField" class="text-body font-medium">{{ t('certification.export.from') }}</label>
+        <FormField
+          v-slot="{ control }"
+          :id="fromField"
+          :label="t('certification.export.from')"
+          :error="errors.from && fieldText(errors.from)"
+        >
           <Input
-            :id="fromField"
             v-model="from"
-            v-bind="fromAttributes"
+            v-bind="{ ...control, ...fromAttributes }"
             type="date"
             aria-required="true"
-            :aria-invalid="errors.from ? true : undefined"
-            :aria-describedby="errors.from ? `${fromField}-error` : undefined"
             class="w-fit"
           />
-          <p v-if="errors.from" :id="`${fromField}-error`" role="alert" class="text-caption text-destructive">
-            {{ fieldText(errors.from) }}
-          </p>
-        </div>
-        <div class="flex flex-col gap-2">
-          <label :for="toField" class="text-body font-medium">{{ t('certification.export.to') }}</label>
-          <Input
-            :id="toField"
-            v-model="to"
-            v-bind="toAttributes"
-            type="date"
-            aria-required="true"
-            :aria-invalid="errors.to ? true : undefined"
-            :aria-describedby="errors.to ? `${toField}-error` : undefined"
-            class="w-fit"
-          />
-          <p v-if="errors.to" :id="`${toField}-error`" role="alert" class="text-caption text-destructive">
-            {{ fieldText(errors.to) }}
-          </p>
-        </div>
+        </FormField>
+        <FormField
+          v-slot="{ control }"
+          :id="toField"
+          :label="t('certification.export.to')"
+          :error="errors.to && fieldText(errors.to)"
+        >
+          <Input v-model="to" v-bind="{ ...control, ...toAttributes }" type="date" aria-required="true" class="w-fit" />
+        </FormField>
       </div>
       <div>
         <Button

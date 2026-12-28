@@ -15,10 +15,10 @@ public class AiTestDraftApplyTests
     public void Applying_a_draft_returns_the_ids_of_the_drafted_questions_in_their_order()
     {
         var version = DraftWithQuestion(out var chapter, out var approved);
-        version.SetBlueprint(
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(3), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
-        version.ApproveQuestion(approved, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
+        (version.ApproveQuestion(approved, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         var first = QuestionId.New();
         var second = QuestionId.New();
         var handedOut = new Queue<QuestionId>([first, second]);
@@ -28,8 +28,8 @@ public class AiTestDraftApplyTests
             handedOut.Dequeue,
             AnswerOptionId.New);
 
-        applied.IsSuccess.ShouldBeTrue();
-        applied.Value.ShouldBe([first, second]);
+        applied.ShouldSucceed();
+        applied.ShouldSucceed().ShouldBe([first, second]);
         version.Questions.Select(question => question.Id).ShouldBe([approved, first, second]);
         version.Questions.Skip(1).ShouldAllBe(question => question.Provenance == Provenance.AiDrafted && question.Review == ReviewState.Unreviewed);
     }
@@ -42,8 +42,8 @@ public class AiTestDraftApplyTests
 
         var applied = version.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New);
 
-        applied.IsFailure.ShouldBeTrue();
-        applied.Error.ShouldBeOfType<NotADraft>();
+        applied.ShouldBeRefused();
+        applied.ShouldBeRefused().ShouldBeOfType<NotADraft>();
         version.Questions.Select(question => question.Id).ShouldBe(before);
     }
 
@@ -51,30 +51,30 @@ public class AiTestDraftApplyTests
     public void Ai_drafted_questions_keep_the_version_from_being_published_until_each_is_approved()
     {
         var version = DraftWithChapter(out var chapter);
-        version.SetBlueprint(
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(2), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
         var first = QuestionId.New();
         var second = QuestionId.New();
         var handedOut = new Queue<QuestionId>([first, second]);
         version.ApplyAiTestDraft(
             [SingleChoice(chapter), SingleChoice(chapter)],
             handedOut.Dequeue,
-            AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+            AnswerOptionId.New).ShouldSucceed();
 
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue("submitting does not ask for approval");
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue("submitting does not ask for approval");
         var refused = version.Publish(Reviewer, ReviewPolicy.SingleEditor, Now);
 
-        refused.IsFailure.ShouldBeTrue();
-        refused.Error.Value.ShouldBeOfType<QuestionNotApproved>().Question.ShouldBe(first);
+        (refused is CourseVersionWorkflowError).ShouldBeTrue();
+        refused.ShouldBeRefused().Value.ShouldBeOfType<QuestionNotApproved>().Question.ShouldBe(first);
         version.Status.ShouldBe(CourseVersionStatus.InReview);
 
-        version.ApproveQuestion(first, Reviewer, ReviewersName, Now).IsSuccess.ShouldBeTrue();
-        version.ApproveQuestion(second, Reviewer, ReviewersName, Now).IsSuccess.ShouldBeTrue();
+        (version.ApproveQuestion(first, Reviewer, ReviewersName, Now) is Unit).ShouldBeTrue();
+        (version.ApproveQuestion(second, Reviewer, ReviewersName, Now) is Unit).ShouldBeTrue();
         var published = version.Publish(Reviewer, ReviewPolicy.SingleEditor, Now);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Published);
     }
 }

@@ -9,12 +9,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Api;
 /// </summary>
 public static class AssessmentCaller
 {
-    public static Option<PersonId> PersonOf(ClaimsPrincipal user)
+    public static PersonId? PersonOf(ClaimsPrincipal user)
     {
         Ensure.That(user).IsNotNull();
 
-        if (user.SubjectId() is { } person) return Option<PersonId>.Some(PersonId.From(person));
-
-        return Option<PersonId>.None;
+        return user.SubjectId() is { } person ? PersonId.From(person) : null;
     }
 }

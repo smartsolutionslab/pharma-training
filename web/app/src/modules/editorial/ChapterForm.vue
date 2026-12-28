@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { EditorialChapterDto, EditorialChapterRequest, EditorialQuestionDto } from '@/api/generated';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { toTypedSchema } from '@/forms/toTypedSchema';
 import type { MessageKey } from '@/i18n';
@@ -209,22 +210,20 @@ const submit = handleSubmit(
 
 <template>
   <form novalidate class="flex flex-col gap-4" @submit="submit">
-    <div class="flex flex-col gap-2">
-      <label :for="fields.title" class="text-body font-medium">{{ t('editorial.chapterForm.title') }}</label>
+    <FormField
+      v-slot="{ control }"
+      :id="fields.title"
+      :label="t('editorial.chapterForm.title')"
+      :error="errors.title && t(errors.title)"
+    >
       <Input
-        :id="fields.title"
         v-model="title"
-        v-bind="titleAttributes"
+        v-bind="{ ...control, ...titleAttributes }"
         autocomplete="off"
         aria-required="true"
         :disabled="transferring"
-        :aria-invalid="errors.title ? true : undefined"
-        :aria-describedby="errors.title ? `${fields.title}-error` : undefined"
       />
-      <p v-if="errors.title" :id="`${fields.title}-error`" role="alert" class="text-caption text-destructive">
-        {{ t(errors.title) }}
-      </p>
-    </div>
+    </FormField>
     <div class="flex flex-col gap-2">
       <span :id="fields.kind" class="text-body font-medium">{{ t('editorial.chapterForm.kind') }}</span>
       <div role="radiogroup" :aria-labelledby="fields.kind" class="flex flex-wrap gap-4">
@@ -254,27 +253,24 @@ const submit = handleSubmit(
       </p>
     </template>
     <template v-else>
-      <div class="flex flex-col gap-2">
-        <label :for="fields.file" class="text-body font-medium">{{
-          t(`editorial.chapterForm.file.${fileKind}`)
-        }}</label>
+      <FormField
+        v-slot="{ control }"
+        :id="fields.file"
+        :label="t(`editorial.chapterForm.file.${fileKind}`)"
+        :error="fileError && t(fileError.key, { max: n(fileError.max, 'megabytes') })"
+      >
         <input
-          :id="fields.file"
+          v-bind="control"
           :key="fileKind"
           type="file"
           :accept="fileLimits[fileKind].contentType"
           :disabled="transferring"
           :aria-required="keepsFile ? undefined : true"
-          :aria-invalid="fileError ? true : undefined"
-          :aria-describedby="fileError ? `${fields.file}-error` : undefined"
           class="text-body file:bg-secondary file:text-secondary-foreground file:mr-3 file:rounded-md file:border-0 file:px-3 file:py-1"
           @change="choose"
         />
         <p v-if="keepsFile" class="text-caption text-muted-foreground">{{ t('editorial.chapterForm.fileKept') }}</p>
-        <p v-if="fileError" :id="`${fields.file}-error`" role="alert" class="text-caption text-destructive">
-          {{ t(fileError.key, { max: n(fileError.max, 'megabytes') }) }}
-        </p>
-      </div>
+      </FormField>
       <div v-if="fileKind === 'Video'" class="flex flex-col gap-2">
         <label :for="fields.duration" class="text-body font-medium">{{ t('editorial.chapterForm.duration') }}</label>
         <Input

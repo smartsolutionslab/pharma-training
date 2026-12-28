@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Exports;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Queries.ExportPharmacyCertificates;
 using Microsoft.AspNetCore.Builder;
@@ -38,14 +39,22 @@ public sealed class CertificateExportEndpoint : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        // A token naming no person is the empty caller, which the handler answers 403 identity-incomplete.
-        var caller = CertificationCaller.PersonOf(user).Match(person => person.Value, () => Guid.Empty);
+        // A token naming no person is answered 403 identity-incomplete, as the handler answers the empty caller.
+        if (CertificationCaller.PersonOf(user) is not { } caller)
+        {
+            return CertificateFailures.IdentityIncomplete().ToProblem();
+        }
+
         var export = await dispatcher.QueryAsync(
-            new ExportPharmacyCertificates(id, caller, from, to),
+            new ExportPharmacyCertificates(id, caller.Value, from, to),
             cancellationToken);
-        return export.ToStreamHttpResult(archive => TypedResults.Stream(
-            body => archive.WriteAsync(body, cancellationToken),
-            CertificateExportArchive.ContentType,
-            archive.FileName));
+        return export switch
+        {
+            ApiError error => error.ToProblem(),
+            CertificateExportArchive archive => TypedResults.Stream(
+                body => archive.WriteAsync(body, cancellationToken),
+                CertificateExportArchive.ContentType,
+                archive.FileName),
+        };
     }
 }

@@ -15,6 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// same commit, so a later pass finds the marker and announces nothing again: Learning, which notes each lock by its
 /// EventIdentifier (docs/adr/0025), and Compliance hear of it once.
 /// </summary>
+[Trait("Module", "Assessment")]
 public class AssessmentLockAnnouncementSweepTests(AspireFixture aspire)
 {
     private const string ExhaustedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Assessment.AttemptsExhaustedV1";

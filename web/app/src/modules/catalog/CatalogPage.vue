@@ -2,14 +2,15 @@
 import { BookOpen } from '@lucide/vue';
 import { computed, nextTick, useId, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute, useRouter } from 'vue-router';
 import { type CatalogCourseDto, useGetCatalogCourses } from '@/api/generated';
 import CourseCard from '@/components/course/CourseCard.vue';
 import CourseCardGrid from '@/components/course/CourseCardGrid.vue';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { LoadFailure } from '@/components/ui/load-failure';
+import { lastPageInstead, useReplacePage } from '@/lib/lastPage';
+import { usePageAddress } from '@/lib/paging';
 import { useCurrentPharmacy } from '@/shell/useCurrentPharmacy';
-import { parseCatalogQuery, toLocationQuery } from './catalogQuery';
 import { titleKey } from './titleKey';
 
 // The catalog (#504): the published courses as cards (ADR 0052), 20 a page, the page in the address. Each card shows
@@ -22,13 +23,11 @@ const pageSize = 20;
 const none: CatalogCourseDto[] = [];
 
 const { t, n } = useI18n();
-const route = useRoute();
-const router = useRouter();
+const { page, goToPage } = usePageAddress(pageSize);
+const replacePage = useReplacePage();
 const { current } = useCurrentPharmacy();
 const headingId = useId();
 const heading = useTemplateRef<HTMLElement>('heading');
-
-const page = computed(() => parseCatalogQuery(route.query).page);
 
 const { data, error, isPending, isFetching, refetch, dataUpdatedAt } = useGetCatalogCourses(
   () => ({ page: page.value, pageSize }),
@@ -39,20 +38,16 @@ const items = computed(() => data.value?.items ?? none);
 const failed = computed(() => error.value !== null && data.value === undefined);
 const canAssign = computed(() => current.value?.canAssignCourses === true);
 
-// Once settled, a page past the last one is replaced by the last. Replaced, not pushed: Back leaves the page instead of
-// returning to an address that shows nothing.
+// Once settled, a page past the last one is replaced by the last.
 watch([data, isFetching], ([shown, fetching]) => {
-  if (shown === undefined || fetching || shown.items.length > 0) {
-    return;
-  }
-  const last = Math.max(1, Math.ceil(Number(shown.totalCount) / Number(shown.pageSize)));
-  if (page.value > last) {
-    void router.replace({ query: toLocationQuery({ page: last }) });
+  const last = shown === undefined || fetching ? undefined : lastPageInstead(page.value, shown);
+  if (last !== undefined) {
+    void replacePage(last);
   }
 });
 
 async function choosePage(next: number) {
-  void router.push({ query: toLocationQuery({ page: next }) });
+  void goToPage(next);
   await nextTick();
   heading.value?.focus();
 }
@@ -70,10 +65,7 @@ const months = (course: CatalogCourseDto) => Number(course.validityMonths);
     <CourseCardGrid v-if="isPending" :items="none" :paging="undefined" pending busy :item-key="keyOf">
       <template #card />
     </CourseCardGrid>
-    <div v-else-if="failed" role="alert" class="flex flex-col items-start gap-2">
-      <p class="text-body">{{ t('catalog.courses.loadFailed') }}</p>
-      <Button type="button" variant="outline" @click="refetch()">{{ t('catalog.courses.retry') }}</Button>
-    </div>
+    <LoadFailure v-else-if="failed" @retry="refetch()">{{ t('catalog.courses.loadFailed') }}</LoadFailure>
     <section v-else :aria-labelledby="headingId" class="flex min-w-0 flex-col gap-4">
       <h2 :id="headingId" ref="heading" tabindex="-1" class="text-body font-semibold outline-none">
         {{ t('catalog.courses.title') }}

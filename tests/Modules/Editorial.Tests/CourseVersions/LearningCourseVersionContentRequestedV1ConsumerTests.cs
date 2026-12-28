@@ -18,8 +18,8 @@ public class LearningCourseVersionContentRequestedV1ConsumerTests
 
     public LearningCourseVersionContentRequestedV1ConsumerTests()
     {
-        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>())
-            .Returns(Result<Unit, ApiError>.Success(Unit.Value));
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit>>>(), Arg.Any<CancellationToken>())
+            .Returns((Result<Unit>)Unit.Value);
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public class LearningCourseVersionContentRequestedV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         await dispatcher.Received(1).SendAsync(
-            Arg.Is<ICommand<Result<Unit, ApiError>>>(command => command is ReleaseCourseVersionContent && ((ReleaseCourseVersionContent)command).Version == CourseVersionId.From(version)),
+            Arg.Is<ICommand<Result<Unit>>>(command => command is ReleaseCourseVersionContent && ((ReleaseCourseVersionContent)command).Version == CourseVersionId.From(version)),
             Arg.Any<CancellationToken>());
         dispatcher.ReceivedCalls().Count().ShouldBe(1);
     }
@@ -47,7 +47,7 @@ public class LearningCourseVersionContentRequestedV1ConsumerTests
         await consumer.HandleAsync(requested, TestContext.Current.CancellationToken);
 
         await dispatcher.Received(2).SendAsync(
-            Arg.Any<ICommand<Result<Unit, ApiError>>>(),
+            Arg.Any<ICommand<Result<Unit>>>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -61,6 +61,35 @@ public class LearningCourseVersionContentRequestedV1ConsumerTests
 
         refused.ParamName.ShouldBe(nameof(LearningCourseVersionContentRequestedV1.CourseVersionId));
         dispatcher.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_release_that_fails_throws_with_its_code_so_the_request_is_retried()
+    {
+        var version = Guid.CreateVersion7();
+        ApiError refusal = new ReleaseRefused();
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit>>>(), Arg.Any<CancellationToken>())
+            .Returns((Result<Unit>)refusal);
+
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(() =>
+            new LearningCourseVersionContentRequestedV1Consumer(dispatcher).HandleAsync(
+                Requested(version),
+                TestContext.Current.CancellationToken));
+
+        thrown.Message.ShouldBe($"Releasing course version {version:D} failed: tests.release-refused.");
+    }
+
+    /// <summary>What a dispatcher nobody set up answers: neither a value nor an error, and never a release that worked.</summary>
+    [Fact]
+    public async Task A_release_that_answers_nothing_is_no_success()
+    {
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit>>>(), Arg.Any<CancellationToken>())
+            .Returns(default(Result<Unit>));
+
+        await Should.ThrowAsync<InvalidOperationException>(() =>
+            new LearningCourseVersionContentRequestedV1Consumer(dispatcher).HandleAsync(
+                Requested(Guid.CreateVersion7()),
+                TestContext.Current.CancellationToken));
     }
 
     private static LearningCourseVersionContentRequestedV1 Requested(Guid version) =>

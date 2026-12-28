@@ -1,0 +1,51 @@
+using System.Diagnostics.CodeAnalysis;
+
+namespace SmartSolutionsLab.PharmaTraining.Kernel;
+
+/// <summary>
+/// The Domain's result: a value or the error a domain rule reports, a <see cref="DomainError"/> or a module's union of
+/// them, never an <see cref="ApiError"/>. Application passes the error on as an <see cref="ApiError"/> with the status it
+/// chooses: <c>if (paid is DomainError error) return ApiError.From(error, HttpStatusCode.Conflict);</c>.
+/// </summary>
+/// <remarks>
+/// As with <see cref="Result{T}"/>, a default one holds neither case, and the members below, which the compiler matches
+/// a pattern with, throw for it instead of passing it as a success.
+/// </remarks>
+public union Result<T, TError>(
+    T,
+    TError)
+    where T : notnull
+    where TError : notnull
+{
+    /// <summary>Whether the result holds a case; one nobody set holds none. <c>result is null</c> asks it.</summary>
+    public bool HasValue => Value is not null;
+
+    private object Held => Value ?? throw new InvalidOperationException(
+        "The result was never set: it holds neither a value nor an error.");
+
+    /// <summary>What <c>result is T value</c> asks: write that. Throws for a result nobody set.</summary>
+    public bool TryGetValue([MaybeNullWhen(false)] out T value)
+    {
+        if (Held is T held)
+        {
+            value = held;
+            return true;
+        }
+
+        value = default;
+        return false;
+    }
+
+    /// <summary>What <c>result is TError error</c> asks: write that. Throws for a result nobody set.</summary>
+    public bool TryGetValue([MaybeNullWhen(false)] out TError value)
+    {
+        if (Held is TError held)
+        {
+            value = held;
+            return true;
+        }
+
+        value = default;
+        return false;
+    }
+}

@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// whose <c>origin</c> is a bare repository beside it, and answers <c>gh</c> with a stub that reads from files and
 /// records every write.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class BoardJanitorTests
 {
     private const string Repository = "owner/repository";

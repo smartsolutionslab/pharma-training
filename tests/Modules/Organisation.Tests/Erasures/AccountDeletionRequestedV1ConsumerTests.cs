@@ -33,7 +33,7 @@ public class AccountDeletionRequestedV1ConsumerTests
     public async Task The_account_is_deleted_and_the_keycloak_step_recorded_at_now()
     {
         var erasure = Forgotten();
-        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(AnAccount()));
+        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(AnAccount());
         time.Advance(TimeSpan.FromMinutes(4));
 
         await Consumer().HandleAsync(
@@ -53,7 +53,7 @@ public class AccountDeletionRequestedV1ConsumerTests
     {
         var erasure = Forgotten();
         erasure.Person.ShouldBe(person, "the erasure holds its person until the account's step completes");
-        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(AnAccount()));
+        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(AnAccount());
 
         await Consumer().HandleAsync(
             new AccountDeletionRequestedV1(erasure.Id.Value, person.Value),
@@ -67,7 +67,7 @@ public class AccountDeletionRequestedV1ConsumerTests
     public async Task A_missing_account_records_the_step_without_deleting()
     {
         var erasure = Forgotten();
-        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.None);
+        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns((Account?)null);
 
         await Consumer().HandleAsync(
             new AccountDeletionRequestedV1(erasure.Id.Value, person.Value),
@@ -100,7 +100,7 @@ public class AccountDeletionRequestedV1ConsumerTests
         var erasure = Forgotten();
         accounts.FindAsync(
             person,
-            Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(AnAccount() with { IsServiceAccount = true }));
+            Arg.Any<CancellationToken>()).Returns(AnAccount() with { IsServiceAccount = true });
 
         await Consumer().HandleAsync(
             new AccountDeletionRequestedV1(erasure.Id.Value, person.Value),
@@ -121,7 +121,7 @@ public class AccountDeletionRequestedV1ConsumerTests
         var erasure = Forgotten();
         accounts.FindAsync(
             person,
-            Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(AnAccount() with { HoldsStaffRole = true }));
+            Arg.Any<CancellationToken>()).Returns(AnAccount() with { HoldsStaffRole = true });
 
         await Consumer().HandleAsync(
             new AccountDeletionRequestedV1(erasure.Id.Value, person.Value),
@@ -150,7 +150,7 @@ public class AccountDeletionRequestedV1ConsumerTests
         var erasure = Forgotten();
         accounts.FindAsync(
             person,
-            Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(AnAccount() with { IsServiceAccount = true, HoldsStaffRole = true }));
+            Arg.Any<CancellationToken>()).Returns(AnAccount() with { IsServiceAccount = true, HoldsStaffRole = true });
 
         await Consumer().HandleAsync(
             new AccountDeletionRequestedV1(erasure.Id.Value, person.Value),
@@ -174,7 +174,7 @@ public class AccountDeletionRequestedV1ConsumerTests
         }
         else
         {
-            accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(AnAccount()));
+            accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(AnAccount());
             accounts.DeleteAsync(person, Arg.Any<CancellationToken>()).ThrowsAsync(unavailable);
         }
 
@@ -225,7 +225,7 @@ public class AccountDeletionRequestedV1ConsumerTests
     }
 
     private static Account AnAccount() => new(
-        Option<EmailAddress>.Some(EmailAddress.From("account@example.org")),
+        EmailAddress.From("account@example.org"),
         IsServiceAccount: false,
         HoldsStaffRole: false);
 

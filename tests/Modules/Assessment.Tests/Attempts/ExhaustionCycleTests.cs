@@ -29,7 +29,7 @@ public class ExhaustionCycleTests
         await fixture.OpenAsync();
         await FailThreeTimesAsync();
         fixture.UnitOfWork.Published.OfType<AttemptsExhaustedV1>().ShouldHaveSingleItem();
-        (await fixture.StartAsync()).Error.Code.ShouldBe("assessment.examination-not-unlocked");
+        (await fixture.StartAsync()).ShouldBeRefused().Code.ShouldBe("assessment.examination-not-unlocked");
         fixture.Time.Advance(TimeSpan.FromHours(1));
 
         var completed = Completed();
@@ -37,10 +37,10 @@ public class ExhaustionCycleTests
         await DeliverAsync(completed);
 
         var restarted = await fixture.StartAsync();
-        restarted.IsSuccess.ShouldBeTrue();
-        (await fixture.CurrentAttemptAsync()).Value.Number.ShouldBe(1);
-        (await fixture.AnswerAsync(Q1, D)).IsSuccess.ShouldBeTrue();
-        (await fixture.SubmitAsync()).IsSuccess.ShouldBeTrue();
+        (restarted is AttemptId).ShouldBeTrue();
+        (await fixture.CurrentAttemptAsync()).ShouldSucceed().Number.ShouldBe(1);
+        ((await fixture.AnswerAsync(Q1, D)) is Unit).ShouldBeTrue();
+        ((await fixture.SubmitAsync()) is AttemptId).ShouldBeTrue();
         await FailAsync();
         await FailAsync();
         fixture.UnitOfWork.Published.OfType<TestFailedV1>().Select(failure => failure.AttemptNumber).ShouldBe([1, 2, 3, 1, 2, 3]);
@@ -58,8 +58,8 @@ public class ExhaustionCycleTests
         await DeliverAsync(Completed());
 
         fixture.UnitOfWork.Published.Count.ShouldBe(published);
-        (await fixture.StartAsync()).IsSuccess.ShouldBeTrue();
-        (await fixture.CurrentAttemptAsync()).Value.Number.ShouldBe(2);
+        ((await fixture.StartAsync()) is AttemptId).ShouldBeTrue();
+        (await fixture.CurrentAttemptAsync()).ShouldSucceed().Number.ShouldBe(2);
     }
 
     private async Task FailThreeTimesAsync()
@@ -69,7 +69,7 @@ public class ExhaustionCycleTests
         await FailAsync();
     }
 
-    private async Task FailAsync() => (await fixture.AttemptAsync([D], [B, C])).IsSuccess.ShouldBeTrue();
+    private async Task FailAsync() => ((await fixture.AttemptAsync([D], [B, C])) is AttemptId).ShouldBeTrue();
 
     private ContentCompletedV1 Completed() =>
         new(fixture.Session.Value, fixture.Learner.Value, fixture.Course.Value, fixture.Version.Value)

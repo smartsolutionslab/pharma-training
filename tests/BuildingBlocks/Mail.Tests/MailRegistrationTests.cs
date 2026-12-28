@@ -37,6 +37,21 @@ public class MailRegistrationTests
     }
 
     [Fact]
+    public void The_links_alone_register_once_without_a_sender_read_nothing_and_return_the_collection_to_chain_on()
+    {
+        var configuration = new UnreadableConfiguration();
+        var services = new ServiceCollection();
+
+        var returned = services.AddFrontendLinks(configuration).AddFrontendLinks(configuration);
+
+        returned.ShouldBeSameAs(services);
+        services.Count(service => service.ServiceType == typeof(IFrontendLinks)).ShouldBe(1);
+        services.ShouldNotContain(service => service.ServiceType == typeof(IMailSender));
+        using var provider = services.BuildServiceProvider();
+        provider.GetRequiredService<IFrontendLinks>().ShouldBeOfType<FrontendLinks>();
+    }
+
+    [Fact]
     public async Task Outside_development_a_host_without_the_mail_settings_fails_to_start_naming_each()
     {
         using var host = Host(Environments.Production);

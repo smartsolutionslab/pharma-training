@@ -33,13 +33,25 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var membershipChangedV1 = (SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipChangedV1)context.Envelope.Message;
 
-            SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.MembershipChangedV1Consumer");
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.MembershipChangedV1Consumer");
-            var membershipChangedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.MembershipChangedV1Consumer(membershipCopies, erasedPersonStore, personalMessagePurge, learningUnitOfWork, _loggerOfMembershipChangedV1Consumer);
-            
-            // The actual message execution
-            await membershipChangedV1Consumer.HandleAsync(membershipChangedV1, cancellation).ConfigureAwait(false);
+            var consumerEntry = SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.ConsumerEntry.Start(context.Runtime, "SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.MembershipChangedV1Consumer.HandleAsync(MembershipChangedV1)", "MembershipChangedV1Consumer", cancellation);
+            try
+            {
+                SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.MembershipChangedV1Consumer");
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.MembershipChangedV1Consumer");
+                var membershipChangedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.MembershipChangedV1Consumer(membershipCopies, erasedPersonStore, personalMessagePurge, learningUnitOfWork, _loggerOfMembershipChangedV1Consumer);
+                
+                // The actual message execution
+                await membershipChangedV1Consumer.HandleAsync(membershipChangedV1, cancellation).ConfigureAwait(false);
+            }
+            catch (System.Exception consumerException) when (consumerEntry.Threw(consumerException))
+            {
+                throw;
+            }
+            finally
+            {
+                consumerEntry.Dispose();
+            }
         }
     }
 

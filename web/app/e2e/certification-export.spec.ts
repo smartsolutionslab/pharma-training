@@ -74,90 +74,98 @@ async function openExport(page: Page, name: string) {
   await expect(page.getByRole('heading', { level: 1, name: 'Nachweise exportieren' })).toBeVisible();
 }
 
-test('a manager exports a range that holds a certificate and gets its row in index.csv', async ({ page }) => {
-  const name = pharmacyName('Export');
-  const course = courseTitle('Export');
-  const pharmacy = await registerPharmacy(page.request, name);
-  await waitUntilCertificationKnows(page, pharmacy);
+test(
+  'a manager exports a range that holds a certificate and gets its row in index.csv',
+  { tag: ['@certification', '@compliance', '@organisation'] },
+  async ({ page }) => {
+    const name = pharmacyName('Export');
+    const course = courseTitle('Export');
+    const pharmacy = await registerPharmacy(page.request, name);
+    await waitUntilCertificationKnows(page, pharmacy);
 
-  // After the membership began: Certification knows it by now, and the instant is a second ahead of this one.
-  const issuedAt = new Date(Math.floor(Date.now() / 1000) * 1000 + 1000);
-  const validUntil = addDays(dayInGermany(issuedAt), 365);
-  const certificate = seedCertificate({
-    holderId: pharmacy.developerPersonId,
-    holderName: developer,
-    courseTitle: course,
-    issuedAt: issuedAt.toISOString().replace(/\.\d+Z$/, 'Z'),
-    validUntil,
-  });
+    // After the membership began: Certification knows it by now, and the instant is a second ahead of this one.
+    const issuedAt = new Date(Math.floor(Date.now() / 1000) * 1000 + 1000);
+    const validUntil = addDays(dayInGermany(issuedAt), 365);
+    const certificate = seedCertificate({
+      holderId: pharmacy.developerPersonId,
+      holderName: developer,
+      courseTitle: course,
+      issuedAt: issuedAt.toISOString().replace(/\.\d+Z$/, 'Z'),
+      validUntil,
+    });
 
-  await openExport(page, name);
-  const { from, to } = defaultPeriod();
-  await expect(page.getByLabel('Ausgestellt ab')).toHaveValue(from);
-  await expect(page.getByLabel('Ausgestellt bis')).toHaveValue(to);
+    await openExport(page, name);
+    const { from, to } = defaultPeriod();
+    await expect(page.getByLabel('Ausgestellt ab')).toHaveValue(from);
+    await expect(page.getByLabel('Ausgestellt bis')).toHaveValue(to);
 
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: 'ZIP herunterladen' }).click(),
-  ]);
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'ZIP herunterladen' }).click(),
+    ]);
 
-  expect(download.suggestedFilename()).toBe(`teilnahmebestaetigungen_${from}_${to}.zip`);
-  const archive = await readFile(await download.path());
-  expect(archive.subarray(0, 4)).toEqual(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+    expect(download.suggestedFilename()).toBe(`teilnahmebestaetigungen_${from}_${to}.zip`);
+    const archive = await readFile(await download.path());
+    expect(archive.subarray(0, 4)).toEqual(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
 
-  const entries = zipEntries(archive);
-  const [first, ...rest] = [...entries.keys()];
-  expect(first).toBe('index.csv');
-  for (const entry of rest) {
-    expect(entry).toMatch(/^pdf\/[0-9a-f-]{36}\.pdf$/);
-  }
-  const csv = (entries.get('index.csv') ?? Buffer.alloc(0)).toString('utf8').replace(/^\uFEFF/, '');
-  const rows = csv.split('\r\n');
-  expect(rows[0]).toBe(csvHeader);
-  const row = rows.find((line) => line.startsWith(`${certificate};`)) ?? '';
-  expect(row.split(';')).toEqual([
-    certificate,
-    developer,
-    course,
-    '1',
-    dayInGermany(issuedAt),
-    validUntil,
-    '100',
-    expect.any(String),
-    'noch nicht erstellt',
-  ]);
-  expect(entries.has(`pdf/${certificate}.pdf`)).toBe(false);
-
-  await expect(page.getByText('Der Download wurde gestartet.')).toBeVisible();
-});
-
-test('an end before the start shows the error at Bis, and nothing is asked of the host', async ({ page }) => {
-  const name = pharmacyName('Export Zeitraum');
-  await registerPharmacy(page.request, name);
-
-  const exports: string[] = [];
-  page.on('request', (request) => {
-    if (request.url().includes('/certificates/export')) {
-      exports.push(request.url());
+    const entries = zipEntries(archive);
+    const [first, ...rest] = [...entries.keys()];
+    expect(first).toBe('index.csv');
+    for (const entry of rest) {
+      expect(entry).toMatch(/^pdf\/[0-9a-f-]{36}\.pdf$/);
     }
-  });
-  let downloads = 0;
-  page.on('download', () => {
-    downloads += 1;
-  });
+    const csv = (entries.get('index.csv') ?? Buffer.alloc(0)).toString('utf8').replace(/^\uFEFF/, '');
+    const rows = csv.split('\r\n');
+    expect(rows[0]).toBe(csvHeader);
+    const row = rows.find((line) => line.startsWith(`${certificate};`)) ?? '';
+    expect(row.split(';')).toEqual([
+      certificate,
+      developer,
+      course,
+      '1',
+      dayInGermany(issuedAt),
+      validUntil,
+      '100',
+      expect.any(String),
+      'noch nicht erstellt',
+    ]);
+    expect(entries.has(`pdf/${certificate}.pdf`)).toBe(false);
 
-  await openExport(page, name);
-  const today = dayInGermany(new Date());
-  await page.getByLabel('Ausgestellt ab').fill(today);
-  await page.getByLabel('Ausgestellt bis').fill(addDays(today, -1));
-  await page.getByRole('button', { name: 'ZIP herunterladen' }).click();
+    await expect(page.getByText('Der Download wurde gestartet.')).toBeVisible();
+  },
+);
 
-  const until = page.getByLabel('Ausgestellt bis');
-  await expect(page.getByRole('alert').filter({ hasText: periodOrder })).toBeVisible();
-  await expect(until).toHaveAttribute('aria-invalid', 'true');
-  await expect(until).toHaveAccessibleDescription(periodOrder);
-  // The button is ready again: the form's check is done, and it sent nothing.
-  await expect(page.getByRole('button', { name: 'ZIP herunterladen' })).toBeEnabled();
-  expect(exports).toEqual([]);
-  expect(downloads).toBe(0);
-});
+test(
+  'an end before the start shows the error at Bis, and nothing is asked of the host',
+  { tag: ['@certification', '@compliance', '@organisation'] },
+  async ({ page }) => {
+    const name = pharmacyName('Export Zeitraum');
+    await registerPharmacy(page.request, name);
+
+    const exports: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/certificates/export')) {
+        exports.push(request.url());
+      }
+    });
+    let downloads = 0;
+    page.on('download', () => {
+      downloads += 1;
+    });
+
+    await openExport(page, name);
+    const today = dayInGermany(new Date());
+    await page.getByLabel('Ausgestellt ab').fill(today);
+    await page.getByLabel('Ausgestellt bis').fill(addDays(today, -1));
+    await page.getByRole('button', { name: 'ZIP herunterladen' }).click();
+
+    const until = page.getByLabel('Ausgestellt bis');
+    await expect(page.getByRole('alert').filter({ hasText: periodOrder })).toBeVisible();
+    await expect(until).toHaveAttribute('aria-invalid', 'true');
+    await expect(until).toHaveAccessibleDescription(periodOrder);
+    // The button is ready again: the form's check is done, and it sent nothing.
+    await expect(page.getByRole('button', { name: 'ZIP herunterladen' })).toBeEnabled();
+    expect(exports).toEqual([]);
+    expect(downloads).toBe(0);
+  },
+);

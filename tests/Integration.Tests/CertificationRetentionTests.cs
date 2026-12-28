@@ -17,6 +17,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// membership and a certificate in a pharmacy of its own and asks the store at a <c>keptAt</c> of the case's choosing,
 /// since the service's clock cannot be set.
 /// </summary>
+[Trait("Module", "Certification")]
 public class CertificationRetentionTests(AspireFixture aspire)
 {
     [Theory]

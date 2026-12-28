@@ -63,10 +63,10 @@ public class CertificateIssuedV1FollowUpRequestTests
     {
         var predecessor = Stored(RecurrenceInterval.Yearly);
         var issued = CertificateEvents.Issued(learner.Value, course.Value, IssuedAt);
-        predecessor.Complete(
+        (predecessor.Complete(
             CertificateId.From(issued.CertificateId),
-            Timestamp.From(IssuedAt)).IsSuccess.ShouldBeTrue();
-        var followUp = predecessor.FollowUp(AssignmentId.New(), Timestamp.From(IssuedAt)).Value;
+            Timestamp.From(IssuedAt)) is Unit).ShouldBeTrue();
+        var followUp = predecessor.FollowUp(AssignmentId.New(), Timestamp.From(IssuedAt)).ShouldNotBeNull();
         store.Stored.Add(followUp);
 
         // The first delivery kept its copy of the certificate (docs/adr/0028), so the redelivery finds it.
@@ -81,7 +81,7 @@ public class CertificateIssuedV1FollowUpRequestTests
 
         store.Published.ShouldBeEmpty();
         followUp.Status.ShouldBe(AssignmentStatus.Open);
-        followUp.Certificate.ShouldBeNull();
+        followUp.Completion.ShouldBeOfType<NotCompleted>();
         store.Commits.ShouldBe(0);
     }
 
@@ -97,7 +97,7 @@ public class CertificateIssuedV1FollowUpRequestTests
             Due,
             recurrence,
             Manager,
-            Timestamp.From(AssignedAt)).Value;
+            Timestamp.From(AssignedAt)).ShouldSucceed();
         store.Stored.Add(assignment);
         return assignment;
     }

@@ -9,6 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// container through the claim check (#547), and is stored in its own tables with its questions, options and correctness,
 /// once, however often it arrives.
 /// </summary>
+[Trait("Module", "Assessment")]
 public class AssessmentTestDefinitionCopiesTests(AspireFixture aspire)
 {
     [Fact]

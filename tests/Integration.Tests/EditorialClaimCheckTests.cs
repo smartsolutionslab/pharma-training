@@ -21,6 +21,12 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// message, are no longer sent.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Assessment")]
+[Trait("Module", "Catalog")]
+[Trait("Module", "Certification")]
+[Trait("Module", "Compliance")]
+[Trait("Module", "Editorial")]
+[Trait("Module", "Learning")]
 public class EditorialClaimCheckTests(AspireFixture aspire)
 {
     private const string CourseVersionPublishedV3Exchange = CourseVersionClaimChecks.PublishedType;

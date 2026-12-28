@@ -41,7 +41,7 @@ public sealed partial class EditorialRepublishLock(
     /// gives the context an unpooled connection, which cannot change while the connection is open, and a
     /// connection the scope opened before would be a pooled session the lock could not end with the run.
     /// </summary>
-    public async Task<Option<IAsyncDisposable>> TryTakeAsync(CancellationToken cancellationToken)
+    public async Task<IAsyncDisposable?> TryTakeAsync(CancellationToken cancellationToken)
     {
         var pooled = context.Database.GetConnectionString()
             ?? throw new InvalidOperationException("Editorial's context has no connection string to take the republish's lock on.");
@@ -66,10 +66,10 @@ public sealed partial class EditorialRepublishLock(
             if (!taken)
             {
                 await CloseAsync(context);
-                return Option<IAsyncDisposable>.None;
+                return null;
             }
 
-            return Option<IAsyncDisposable>.Some(new Held(context, logger));
+            return new Held(context, logger);
         }
         catch
         {

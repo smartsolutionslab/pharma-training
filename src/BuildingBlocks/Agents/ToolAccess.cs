@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Identity;
 
 namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 
@@ -19,17 +20,17 @@ internal static class ToolAccess
     /// token's <c>sub</c>, or <see cref="ClaimTypes.NameIdentifier"/> where the handler mapped it, a Guid other than the
     /// empty one. None outside an HTTP request, for a caller not signed in, or for a subject that is no such Guid.
     /// </summary>
-    public static Option<Guid> Subject()
+    public static Guid? Subject()
     {
         var user = new HttpContextAccessor().HttpContext?.User;
-        if (user?.Identity?.IsAuthenticated != true) return Option<Guid>.None;
+        if (user?.Identity?.IsAuthenticated != true) return null;
 
         var subject = new[] { "sub", ClaimTypes.NameIdentifier }
             .Select(type => user.FindFirst(type)?.Value)
             .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
-        if (Guid.TryParse(subject, out var person) && person != Guid.Empty) return Option<Guid>.Some(person);
+        if (Guid.TryParse(subject, out var person) && person != Guid.Empty) return person;
 
-        return Option<Guid>.None;
+        return null;
     }
 
     /// <summary>Why the request may not be sent for this caller, or null when it may.</summary>
@@ -75,6 +76,11 @@ internal static class ToolAccess
             var result = await authorization.AuthorizeAsync(context.User, context, policy);
             if (!result.Succeeded)
             {
+                if (result.Failure?.FailedRequirements.OfType<TokenNamesAPerson>().Any() == true)
+                {
+                    return $"{endpoint.DisplayName}, which sends {request.Name}, requires a signed-in person, and the caller's token names none.";
+                }
+
                 var named = authorizeData.Select(data => data.Policy).OfType<string>().ToList();
                 var requirement = named.Count == 0 ? "a signed-in user" : $"the policy {string.Join(" and ", named)}";
                 return $"{endpoint.DisplayName}, which sends {request.Name}, requires {requirement}, and the caller does not meet it.";

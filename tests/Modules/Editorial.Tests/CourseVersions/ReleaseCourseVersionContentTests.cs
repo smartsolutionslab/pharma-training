@@ -58,7 +58,7 @@ public class ReleaseCourseVersionContentTests
     public async Task A_retired_version_is_released_again_too()
     {
         var version = Published();
-        version.Retire(Reviewer, Now).IsSuccess.ShouldBeTrue();
+        (version.Retire(Reviewer, Now) is Unit).ShouldBeTrue();
         store.Stored.Add(version);
         time.Advance(TimeSpan.FromDays(3));
 
@@ -98,20 +98,20 @@ public class ReleaseCourseVersionContentTests
             new ReleaseCourseVersionContent(version.Id),
             TestContext.Current.CancellationToken);
 
-        released.IsSuccess.ShouldBeTrue(released.IsFailure ? released.Error.Code : string.Empty);
+        released.ShouldSucceed();
         writes.Writes.Count.ShouldBe(2, "the content and the test definition");
-        var written = writes.ContentWrites.ShouldHaveSingleItem();
-        var hash = ContentDocuments.Sha256Of(written.Content);
-        written.Name.ShouldBe(BlobName.From($"course-versions/{version.Id.Value:D}/published/content-{hash}.json"));
-        written.ContentType.ShouldBe("application/json");
-        ContentDocuments.Deserialize<CourseVersionContentV1>(written.Content).CourseVersionId.ShouldBe(version.Id.Value);
-        var test = writes.TestDefinitionWrites.ShouldHaveSingleItem();
-        var testHash = ContentDocuments.Sha256Of(test.Content);
-        test.Name.ShouldBe(BlobName.From($"course-versions/{version.Id.Value:D}/published/test-definition-{testHash}.json"));
-        test.ContentType.ShouldBe("application/json");
-        ContentDocuments.Deserialize<TestDefinitionContentV1>(test.Content).CourseVersionId.ShouldBe(version.Id.Value);
+        var (name, bytes, contentType, _) = writes.ContentWrites.ShouldHaveSingleItem();
+        var hash = ContentDocuments.Sha256Of(bytes);
+        name.ShouldBe(BlobName.From($"course-versions/{version.Id.Value:D}/published/content-{hash}.json"));
+        contentType.ShouldBe("application/json");
+        ContentDocuments.Deserialize<CourseVersionContentV1>(bytes).CourseVersionId.ShouldBe(version.Id.Value);
+        var (testName, testBytes, testContentType, _) = writes.TestDefinitionWrites.ShouldHaveSingleItem();
+        var testHash = ContentDocuments.Sha256Of(testBytes);
+        testName.ShouldBe(BlobName.From($"course-versions/{version.Id.Value:D}/published/test-definition-{testHash}.json"));
+        testContentType.ShouldBe("application/json");
+        ContentDocuments.Deserialize<TestDefinitionContentV1>(testBytes).CourseVersionId.ShouldBe(version.Id.Value);
         urls.Reads.ShouldBe(
-            [(written.Name, lifetime, BlobReadHeaders.Attachment("application/json")), (test.Name, lifetime, BlobReadHeaders.Attachment("application/json"))],
+            [(name, lifetime, BlobReadHeaders.Attachment("application/json")), (testName, lifetime, BlobReadHeaders.Attachment("application/json"))],
             ignoreOrder: true);
         store.Published.Select(announced => announced.GetType()).ShouldBe(
             [typeof(CourseVersionPublishedV3), typeof(TestDefinitionPublishedV2)],
@@ -120,7 +120,7 @@ public class ReleaseCourseVersionContentTests
         announced.CourseVersionId.ShouldBe(version.Id.Value);
         var expected = new ContentReleaseV1(
             hash,
-            urls.UrlFor(written.Name, lifetime, "r").Url,
+            urls.UrlFor(name, lifetime, "r").Url,
             Start.AddDays(3).AddMinutes(15));
         announced.Content.ShouldBe(expected);
         var questions = store.Published.OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem();
@@ -129,7 +129,7 @@ public class ReleaseCourseVersionContentTests
         questions.MaxAttempts.ShouldBe(3);
         var expectedContentRelease = new ContentReleaseV1(
             testHash,
-            urls.UrlFor(test.Name, lifetime, "r").Url,
+            urls.UrlFor(testName, lifetime, "r").Url,
             Start.AddDays(3).AddMinutes(15));
         questions.Questions.ShouldBe(expectedContentRelease);
         store.PublishedPerCommit.ShouldHaveSingleItem().Count.ShouldBe(2, "both in one commit");
@@ -137,10 +137,10 @@ public class ReleaseCourseVersionContentTests
     }
 
     private void ShouldHaveSentNothing(
-        Result<Unit, ApiError> released,
+        Result<Unit> released,
         CourseVersionId version)
     {
-        released.IsSuccess.ShouldBeTrue("a retry cannot publish a version Editorial never published");
+        (released is Unit).ShouldBeTrue("a retry cannot publish a version Editorial never published");
         writes.Writes.ShouldBeEmpty();
         urls.Reads.ShouldBeEmpty();
         store.Published.ShouldBeEmpty();

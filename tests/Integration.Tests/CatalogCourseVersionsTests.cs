@@ -9,6 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// versions are read back by their id, and the courses are listed as their current version while it is not retired,
 /// whatever order the events arrive in and however often.
 /// </summary>
+[Trait("Module", "Catalog")]
 public class CatalogCourseVersionsTests(AspireFixture aspire)
 {
     // #547: Catalog consumes V3, whose chapters travel by claim check; a version without a description reads as V3 without one.

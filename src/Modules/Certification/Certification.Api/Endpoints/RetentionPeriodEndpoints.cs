@@ -47,9 +47,14 @@ public sealed class RetentionPeriodEndpoints : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        // A token naming no person is the empty caller, which the handler answers 403 identity-incomplete.
-        var caller = CertificationCaller.PersonOf(user).Match(person => person.Value, () => Guid.Empty);
-        return (await dispatcher.QueryAsync(new GetRetentionPeriod(id, caller), cancellationToken)).ToHttpResult();
+        // A token naming no person is answered 403 identity-incomplete, as the handler answers the empty caller.
+        if (CertificationCaller.PersonOf(user) is not { } caller)
+        {
+            return CertificateFailures.IdentityIncomplete().ToProblem();
+        }
+
+        var query = new GetRetentionPeriod(id, caller.Value);
+        return (await dispatcher.QueryAsync(query, cancellationToken)).ToHttpResult();
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> SetAsync(
@@ -68,10 +73,10 @@ public sealed class RetentionPeriodEndpoints : IEndpoint
     }
 
     /// <summary>The pharmacy the route names; the empty Guid names none, which the handler answers 404.</summary>
-    private static Option<PharmacyId> PharmacyOf(Guid id)
+    private static PharmacyId? PharmacyOf(Guid id)
     {
-        if (id == Guid.Empty) return Option<PharmacyId>.None;
+        if (id == Guid.Empty) return null;
 
-        return Option<PharmacyId>.Some(id.ToPharmacyId());
+        return id.ToPharmacyId();
     }
 }

@@ -6,6 +6,7 @@ import {
   type Fetch,
   answering,
   emergency,
+  erased,
   hygiene,
   matrixHost,
   type MatrixHost,
@@ -381,6 +382,41 @@ describe('the pager', () => {
     await waitFor(() => expect(router.currentRoute.value.path).toBe('/'));
   });
 
+  test('paging keeps the filters and the rest of the address', async () => {
+    const user = userEvent.setup();
+    host.matrix = pagedTeam(60);
+    const { router } = await renderMatrixPage({
+      address: `/compliance?from=mail&course=${hygiene.courseId}&jobFunction=Pta`,
+    });
+
+    await screen.findByText('Einträge 1–50 von 60');
+    await user.click(screen.getByRole('button', { name: 'Nächste Seite' }));
+
+    await waitFor(() =>
+      expect(router.currentRoute.value.query).toEqual({
+        from: 'mail',
+        course: hygiene.courseId,
+        jobFunction: 'Pta',
+        page: '2',
+      }),
+    );
+  });
+
+  test('a page past the last one is replaced and keeps the rest of the address', async () => {
+    host.matrix = pagedTeam(60);
+    const { router } = await renderMatrixPage({ address: '/compliance?from=mail&page=9' });
+
+    await screen.findByText('Einträge 51–60 von 60');
+    expect(router.currentRoute.value.query).toEqual({ from: 'mail', page: '2' });
+  });
+
+  test('a page size in the address changes nothing', async () => {
+    await renderMatrixPage({ address: '/compliance?pageSize=100' });
+
+    await rowHeaderOf('Anna Albers');
+    expect(readsOf(fetch, matrixPath())).toEqual([{ page: '1', pageSize: '50' }]);
+  });
+
   test('is named and worded in English once switched', async () => {
     setLanguage('en-GB', { remember: false });
     host.matrix = pagedTeam(60);
@@ -389,5 +425,19 @@ describe('the pager', () => {
     expect(await screen.findByText('Showing 1–50 of 60')).toBeInTheDocument();
     const pager = screen.getByRole('navigation', { name: 'Pages' });
     expect(within(pager).getByRole('button', { name: 'Next page' })).toBeInTheDocument();
+  });
+});
+
+describe('an erased person', () => {
+  test.each([
+    ['de-DE', 'Gelöschte Person', 'Gelöschte Person, Schulungsstand anzeigen'],
+    ['en-GB', 'Erased person', 'Erased person, show training status'],
+  ] as const)('has a row named in the app’s own words, in %s', async (language, name, label) => {
+    setLanguage(language, { remember: false });
+    host.matrix = async () => Response.json(matrixOf([erased]));
+    await renderMatrixPage();
+
+    const header = await screen.findByRole('rowheader');
+    expect(within(header).getByRole('button', { name: label })).toHaveTextContent(name);
   });
 });

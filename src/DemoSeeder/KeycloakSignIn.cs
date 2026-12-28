@@ -37,12 +37,12 @@ public sealed class KeycloakSignIn(
         using (var page = await http.GetAsync(authorize, cancellationToken))
         {
             var html = await page.Content.ReadAsStringAsync(cancellationToken);
-            action = page.IsSuccessStatusCode ? FormAction(html) ?? string.Empty : string.Empty;
-            if (action.Length == 0)
+            if (!page.IsSuccessStatusCode || FormAction(html) is not { Length: > 0 } found)
             {
                 throw new SeedingException($"Signing {username} in: the authorization endpoint answered {(int)page.StatusCode} with the page '{Title(html)}' and no login form.");
             }
 
+            action = found;
             cookies = Cookies(page);
         }
 

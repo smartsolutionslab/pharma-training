@@ -13,10 +13,11 @@ public sealed class CourseChapterConfiguration : IEntityTypeConfiguration<Course
         Ensure.That(builder).IsNotNull();
 
         builder.ToTable("course_chapters");
+        // The identifiers and the value objects map to their backing values by convention (module.ddd-depth: strict).
         // A chapter's id may repeat in the next version of its course.
-        builder.HasKey(chapter => new { chapter.CourseVersionId, chapter.ChapterId }).HasName("pk_course_chapters");
+        builder.HasKey(chapter => new { chapter.CourseVersionId, chapter.Id }).HasName("pk_course_chapters");
         builder.Property(chapter => chapter.CourseVersionId).HasColumnName("course_version_id").ValueGeneratedNever();
-        builder.Property(chapter => chapter.ChapterId).HasColumnName("chapter_id").ValueGeneratedNever();
+        builder.Property(chapter => chapter.Id).HasColumnName("chapter_id").ValueGeneratedNever();
         builder.Property(chapter => chapter.Position).HasColumnName("position").IsRequired();
         builder.Property(chapter => chapter.Title).HasColumnName("title").HasColumnType("text").IsRequired();
         builder.Property(chapter => chapter.Kind).HasColumnName("kind").HasConversion<string>().HasMaxLength(KindLength).IsRequired();

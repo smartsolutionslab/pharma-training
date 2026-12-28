@@ -34,8 +34,8 @@ and ADR 0041 (an erasure leaves an account holding a staff role alone).
   them.
 - **Stored events stay readable (#507's review).** Learning and Assessment are event-sourced, and a stored event is never
   edited or removed, nor its type renamed without a Marten alias (AGENTS.md, "Module style: event-sourced" and "Event
-  store: Marten"). So their `Sample`, `SampleId`, `SampleName` and `SampleCreated` stay in the Domain projects, with
-  `Sample`'s `Apply`, and their unit tests (created, and loaded again from its events). Nothing else of the sample stays
+  store: Marten"). So their `Sample`, `SampleIdentifier` (`SampleId` until fabric 0.14.0, #747), `SampleName` and
+  `SampleCreated` stay in the Domain projects, with `Sample`'s `Apply`, and their unit tests (created, and loaded again from its events). Nothing else of the sample stays
   there: no endpoint, command, query, handler, store, projection or table, and no code creates a sample. Any
   `sample_created` event already in `learning.mt_events` or `assessment.mt_events` stays where it is and can still be
   read by its stream. The CRUD and DDD modules keep no sample type: their table is gone with its rows.

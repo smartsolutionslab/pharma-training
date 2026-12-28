@@ -1,33 +1,31 @@
 <script setup lang="ts">
 import { BookOpenCheck } from '@lucide/vue';
-import { useQueryClient } from '@tanstack/vue-query';
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '@/api/baseApi';
-import { getGetOrganisationPharmaciesMineQueryKey } from '@/api/generated';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { messageText } from '@/i18n/errorText';
+import { lastPageInstead, useReplacePage } from '@/lib/lastPage';
+import { usePageAddress } from '@/lib/paging';
 import { useCurrentPharmacy } from '@/shell/useCurrentPharmacy';
+import { useReadMembershipsAgain } from '@/shell/useReadMembershipsAgain';
 import MyCoursesList from './MyCoursesList.vue';
 import { myCoursesFailure, myCoursesRetryable } from './myCoursesErrors';
-import { parseMyCoursesQuery, toLocationQuery } from './myCoursesQuery';
 import { titleKey } from './titleKey';
-import { useMyCourses } from './useMyCourses';
+import { myCoursesPageSize, useMyCourses } from './useMyCourses';
 
 // My courses (#38): the caller's assigned courses in the current pharmacy, in the host's order, each with Start or
 // Continue. Only the page is in the address. Whether the caller may see them the host decides (ADR 0003), and a refusal
 // takes the place of the list.
 
 const { t } = useI18n();
-const route = useRoute();
-const router = useRouter();
-const queryClient = useQueryClient();
+const readMembershipsAgain = useReadMembershipsAgain();
 const { current } = useCurrentPharmacy();
 const list = useTemplateRef<InstanceType<typeof MyCoursesList>>('list');
 
-const address = computed(() => parseMyCoursesQuery(route.query));
+const { page: addressPage, goToPage } = usePageAddress(myCoursesPageSize);
+const replacePage = useReplacePage();
 
 // Another pharmacy chosen lists its courses from the first page: the address loses its page, and until it has, the
 // first page is asked, never the old pharmacy's page of the new one. Synchronous, so the query never sees the other.
@@ -39,13 +37,13 @@ watch(
       return;
     }
     switching.value = true;
-    void router.replace({ query: toLocationQuery({ page: 1 }) }).finally(() => {
+    void replacePage(1).finally(() => {
       switching.value = false;
     });
   },
   { flush: 'sync' },
 );
-const page = computed(() => (switching.value ? 1 : address.value.page));
+const page = computed(() => (switching.value ? 1 : addressPage.value));
 
 const { assignments, items, paging } = useMyCourses(current, page);
 const { data, error, isPending, isFetching, dataUpdatedAt } = assignments;
@@ -60,25 +58,18 @@ const showsList = computed(() => failure.value === undefined || data.value !== u
 // The host counts the caller a member no more: the memberships are read again, so the shell lets go of this one.
 watch(error, (refusal) => {
   if (refusal instanceof ApiError && refusal.code === 'compliance.pharmacy-not-found') {
-    void queryClient.invalidateQueries({ queryKey: getGetOrganisationPharmaciesMineQueryKey() });
+    void readMembershipsAgain();
   }
 });
 
-// Once settled, a page past the last one is replaced by the last, or by the first with nothing to show. Replaced, not
-// pushed: Back leaves the page instead of returning to an address that shows nothing.
+// Once settled, a page past the last one is replaced by the last, or by the first with nothing to show.
 watch([data, isFetching], ([shown, fetching]) => {
-  if (shown === undefined || fetching || switching.value || shown.items.length > 0) {
-    return;
-  }
-  const last = Math.max(1, Math.ceil(Number(shown.totalCount) / Number(shown.pageSize)));
-  if (address.value.page > last) {
-    void router.replace({ query: toLocationQuery({ page: last }) });
+  const last =
+    shown === undefined || fetching || switching.value ? undefined : lastPageInstead(addressPage.value, shown);
+  if (last !== undefined) {
+    void replacePage(last);
   }
 });
-
-function choosePage(next: number) {
-  void router.push({ query: toLocationQuery({ page: next }) });
-}
 
 // After Retry the focus stays on its button until the alert goes; once the courses are shown, it moves to the list's
 // heading, since the button that held it is gone. (Read again without data, the query is pending until it answers.)
@@ -123,7 +114,7 @@ watch(
       :pending="isPending"
       :busy="isFetching"
       :received-at="dataUpdatedAt"
-      @update:page="choosePage"
+      @update:page="goToPage"
     >
       <template #empty>
         <EmptyState>

@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
+[Trait("Module", "All")]
 public class HostTests(AspireFixture aspire)
 {
     private static readonly TimeSpan ResourceTimeout = TimeSpan.FromMinutes(2);

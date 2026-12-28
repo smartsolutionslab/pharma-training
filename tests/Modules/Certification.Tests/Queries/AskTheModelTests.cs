@@ -12,11 +12,10 @@ public class AskTheModelTests
         var handler = new AskTheModelHandler(model);
 
         var result = await handler.HandleAsync(
-            new AskTheModel("When was invoice 7 paid?"),
+            new AskTheModel(Question.From("When was invoice 7 paid?")),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.ShouldBe("Paid on 3 March.");
+        result.Value.ShouldBeOfType<Answer>().Value.ShouldBe("Paid on 3 March.");
         model.Requests.ShouldHaveSingleItem().ShouldHaveSingleItem().Text.ShouldBe("When was invoice 7 paid?");
     }
 }

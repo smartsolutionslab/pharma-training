@@ -178,12 +178,12 @@ public class PharmacyFailuresTests
         tooSoon.Status.ShouldBe(HttpStatusCode.TooManyRequests);
         tooSoon.Message.ShouldNotBeNullOrWhiteSpace();
         tooSoon.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(renewAt.Value);
-        tooSoon.ShouldBeOfType<RetryLaterFailure>().RefusedAt.ShouldBe(Option<DateTimeOffset>.Some(refusedAt.Value));
+        tooSoon.ShouldBeOfType<RetryLaterFailure>().RefusedAt.ShouldBe(refusedAt.Value);
         tooMany.Code.ShouldBe("organisation.too-many-invitations-today");
         tooMany.Status.ShouldBe(HttpStatusCode.TooManyRequests);
         tooMany.Message.ShouldNotBeNullOrWhiteSpace();
         tooMany.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(tomorrow.Value);
-        tooMany.ShouldBeOfType<RetryLaterFailure>().RefusedAt.ShouldBe(Option<DateTimeOffset>.Some(refusedAt.Value));
+        tooMany.ShouldBeOfType<RetryLaterFailure>().RefusedAt.ShouldBe(refusedAt.Value);
     }
 
     [Fact]
@@ -206,11 +206,11 @@ public class PharmacyFailuresTests
         recently.Message.ShouldNotBeNullOrWhiteSpace();
         recently.Message.ShouldNotContain(address.Value);
         recently.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(mailAgainAt.Value);
-        recently.ShouldBeOfType<RetryLaterFailure>().RefusedAt.ShouldBe(Option<DateTimeOffset>.Some(refusedAt.Value));
+        recently.ShouldBeOfType<RetryLaterFailure>().RefusedAt.ShouldBe(refusedAt.Value);
         tooMany.Code.ShouldBe("organisation.too-many-invitations-sent-today");
         tooMany.Status.ShouldBe(HttpStatusCode.TooManyRequests);
         tooMany.Message.ShouldNotBeNullOrWhiteSpace();
         tooMany.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(tomorrow.Value);
-        tooMany.ShouldBeOfType<RetryLaterFailure>().RefusedAt.ShouldBe(Option<DateTimeOffset>.Some(refusedAt.Value));
+        tooMany.ShouldBeOfType<RetryLaterFailure>().RefusedAt.ShouldBe(refusedAt.Value);
     }
 }

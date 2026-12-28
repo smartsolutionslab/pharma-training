@@ -114,14 +114,16 @@ public class ExaminationViewProjectionTests
     {
         var fixture = new AttemptFixture();
         await fixture.OpenAsync();
-        (await fixture.StartAsync()).IsSuccess.ShouldBeTrue();
-        (await fixture.AnswerAsync(AttemptFixture.Q2, AttemptFixture.C, AttemptFixture.B)).IsSuccess.ShouldBeTrue();
-        var examination = (await fixture.Store.LoadAsync<Examination>(fixture.Examination, AttemptFixture.Token)).Value;
+        ((await fixture.StartAsync()) is AttemptId).ShouldBeTrue();
+        ((await fixture.AnswerAsync(AttemptFixture.Q2, AttemptFixture.C, AttemptFixture.B)) is Unit).ShouldBeTrue();
+        var examination = (await fixture.Store.LoadAsync<Examination>(
+            fixture.Examination,
+            AttemptFixture.Token)).ShouldNotBeNull();
         var attempt = ExaminationViews.Project(fixture.Stream()).Attempts.ShouldHaveSingleItem();
 
         var viewed = attempt.ToAssessmentAttemptDto(fixture.Copy());
 
-        viewed.ShouldBeEquivalentTo(examination.CurrentAttempt.Value.ToAssessmentAttemptDto(fixture.Copy()));
+        viewed.ShouldBeEquivalentTo(examination.CurrentAttempt.ShouldNotBeNull().ToAssessmentAttemptDto(fixture.Copy()));
     }
 
     /// <summary>

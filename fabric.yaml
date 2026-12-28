@@ -1,7 +1,7 @@
 # Written by fabric. These choices are fixed for this project (ADR-0001 of the generator).
 fabric: 1
-generator: 0.13.0
-catalog: sha256:8313a8314b652a98b0c208b9436eea5ad86587ec692fb151f07c93484068155c
+generator: 0.14.0
+catalog: sha256:bd7fad22b108afa74ea3417a4f6bb7bebdb2d1a4ef86b1f018c55aeba07bebbc
 name: pharma-training
 namespace: SmartSolutionsLab.PharmaTraining
 profile: saas-services-vue
@@ -15,9 +15,9 @@ project:
   backend.api-style: minimal-apis
   backend.api-protocols: [rest]
   backend.errors: result
-  backend.result-style: typed-outcomes
+  backend.result-style: union
   backend.guards: ensure-that
-  backend.absence: option
+  backend.absence: nullable
   backend.auth: keycloak
   backend.authorization: [roles]
   backend.tenancy: none
@@ -58,6 +58,7 @@ project:
   backend.email: none
 settings:
   backend.llm.extras.evals.threshold: 4
+  backend.test.integration.aspire-fixture.shards: 1
 module-defaults:
   module.style: ddd
   module.ddd-depth: strict
@@ -101,6 +102,7 @@ modules:
     module.cqrs: logical
     module.communication: [integration-events]
   catalog:
-    module.style: crud
-    module.cqrs: none
+    module.style: ddd
+    module.ddd-depth: strict
+    module.cqrs: logical
     module.communication: [integration-events]

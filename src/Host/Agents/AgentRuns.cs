@@ -4,7 +4,6 @@ using AGUI.Abstractions;
 using AGUI.Server;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 
@@ -37,7 +36,7 @@ public static partial class AgentRuns
         Ensure.That(dispatcher).IsNotNull();
         Ensure.That(loggers).IsNotNull();
 
-        if (conversations.Find(name) is not { } conversation) return Problem(new AgentNotFound());
+        if (conversations.Find(name) is not { } conversation) return new AgentNotFound().ToProblem();
 
         RunAgentInput? input;
         try
@@ -46,32 +45,43 @@ public static partial class AgentRuns
         }
         catch (JsonException)
         {
-            return Problem(new AgentRunInvalid());
+            return new AgentRunInvalid().ToProblem();
         }
 
-        if (input is null || !HoldsNoNull(input)) return Problem(new AgentRunInvalid());
+        if (input is null || !HoldsNoNull(input)) return new AgentRunInvalid().ToProblem();
+
+        // The bounds count every message the browser sent, those left out here included. They go before the confirmations
+        // are verified, so that none of them stands between a turn's calls and their results.
+        var arrived = input.Messages.Count;
+        input.Messages = WithoutReasoningAndActivities(input.Messages);
 
         // A confirmation in resume is verified against the history before the model or any tool sees the run, and the
         // browser's declared tools are dropped, so the model reaches data only through the module's use cases.
-        var confirmed = AgentConfirmations.Verify(input, request.HttpContext);
-        if (!confirmed.IsSuccess) return Problem(confirmed.Error);
+        var verified = AgentConfirmations.Verify(input, request.HttpContext);
+        if (verified is ApiError refused) return refused.ToProblem();
+        if (verified is not ConfirmedRun confirmed)
+        {
+            throw new InvalidOperationException("A verified run holds its confirmed run or an error.");
+        }
 
         var logger = loggers.CreateLogger(typeof(AgentRuns).FullName ?? nameof(AgentRuns));
-        var converted = Conversation(confirmed.Value.Input, logger);
-        if (!converted.HasValue) return Problem(new AgentRunInvalid());
+        if (Conversation(confirmed.Input, logger) is not { } context) return new AgentRunInvalid().ToProblem();
 
         // The agent's own instructions are its module's: the browser's system and developer messages are not passed on.
         // A tool call an earlier run left unanswered gets a result saying it was interrupted, or that the user did not
         // confirm it, or the provider refuses the history.
-        var context = converted.Value;
         List<ChatMessage> sent = [.. context.Messages.Where(message => message.Role != ChatRole.System && message.Role.Value != "developer")];
-        var messages = sent.WithInterruptedCallsAnswered(confirmed.Value.Results);
-        if (AgentRunLimits.Refusal(messages) is { HasValue: true } refusal) return Problem(refusal.Value);
+        var messages = sent.WithInterruptedCallsAnswered(confirmed.Results);
+        if (AgentRunLimits.Refusal(arrived, messages) is { } refusal) return refusal.ToProblem();
 
         var result = await dispatcher.QueryAsync(conversation.Start(messages, input.State), cancellationToken);
-        if (!result.IsSuccess) return Problem(result.Error);
-
-        return new AgentEvents(result.Value.AsAGUIEventStreamAsync(context, cancellationToken));
+        return result switch
+        {
+            ApiError error => error.ToProblem(),
+            IAsyncEnumerable<ChatResponseUpdate> updates => new AgentEvents(updates.AsAGUIEventStreamAsync(
+                context,
+                cancellationToken)),
+        };
     }
 
     /// <summary>
@@ -89,21 +99,28 @@ public static partial class AgentRuns
         });
 
     /// <summary>
+    /// The messages an agent can be sent. AG-UI's client keeps what a model streams as reasoning as a message and sends
+    /// it back with the next question; the SDK reads it, but cannot convert it, nor a message about an activity.
+    /// </summary>
+    private static List<AGUIMessage> WithoutReasoningAndActivities(IEnumerable<AGUIMessage> messages) =>
+        [.. messages.Where(message => message is not (AGUIReasoningMessage or AGUIActivityMessage))];
+
+    /// <summary>
     /// The run as chat messages, or none for a run AG-UI's types read but cannot convert (#750): a message of a role
-    /// with no chat role (<c>reasoning</c>, <c>activity</c>) throws <see cref="InvalidOperationException"/>, media
+    /// with no chat role throws <see cref="InvalidOperationException"/>, media
     /// that does not decode <see cref="FormatException"/> (a link that does not parse,
     /// <see cref="UriFormatException"/>, is one), media without a media type <see cref="ArgumentException"/>, a
     /// source the library does not convert <see cref="NotSupportedException"/> and a tool call whose arguments are not
     /// JSON <see cref="JsonException"/>. Each is the caller's mistake, refused with one message; the exception's text
     /// never reaches the caller, and nothing the run holds reaches the model.
     /// </summary>
-    private static Option<ChatRequestContext> Conversation(
+    private static ChatRequestContext? Conversation(
         RunAgentInput input,
         ILogger logger)
     {
         try
         {
-            return Option<ChatRequestContext>.Some(input.ToChatRequestContext(Json));
+            return input.ToChatRequestContext(Json);
         }
         catch (Exception exception) when (exception is InvalidOperationException
             or FormatException
@@ -114,7 +131,7 @@ public static partial class AgentRuns
             var refused = exception.GetType();
             Unconvertible(logger, refused);
 
-            return Option<ChatRequestContext>.None;
+            return null;
         }
     }
 
@@ -126,11 +143,4 @@ public static partial class AgentRuns
     private static partial void Unconvertible(
         ILogger logger,
         Type exceptionType);
-
-    /// <summary>The problem details every other endpoint answers an <c>ApiError</c> with: its status, its message and its code.</summary>
-    private static ProblemHttpResult Problem(ApiError error) =>
-        TypedResults.Problem(
-            title: error.Message,
-            statusCode: (int)error.Status,
-            extensions: new Dictionary<string, object?> { ["code"] = error.Code });
 }

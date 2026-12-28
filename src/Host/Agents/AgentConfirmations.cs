@@ -10,7 +10,8 @@ namespace SmartSolutionsLab.PharmaTraining.Host.Agents;
 /// approval is read from the run's <c>resume</c> alone, never from a message or the state: each entry is a tool
 /// approval (<c>resolved</c>, with <c>approved</c> and the <c>toolCall</c>'s id, name and object of arguments) or a cancellation
 /// (<c>cancelled</c>, with <c>metadata.toolCallId</c>), names an open call, answers no call another entry answers, and
-/// together they answer every open call; otherwise the run is refused as <see cref="AgentConfirmationInvalid"/>. An
+/// together they answer every open call; otherwise the run is refused as <see cref="AgentConfirmationInvalid"/>, and a
+/// cancellation that names no call as <see cref="AgentRunContentUnsupported"/>, as anything else the host does not take. An
 /// approval whose name or arguments (as JSON values) differ from its open call's is refused as
 /// <see cref="AgentConfirmationMismatch"/>; a decline runs nothing, so its name and arguments are not compared and it
 /// is never confirmed. A run without <c>resume</c> passes as before, its open calls answered as
@@ -25,7 +26,7 @@ public static class AgentConfirmations
     /// <summary>The result a call the user did not confirm gets, for the model to read.</summary>
     public const string NotConfirmed = "Not confirmed: the user did not confirm this call, so nothing was sent.";
 
-    public static Result<ConfirmedRun, ApiError> Verify(
+    public static Result<ConfirmedRun> Verify(
         RunAgentInput input,
         HttpContext context)
     {
@@ -37,15 +38,26 @@ public static class AgentConfirmations
         Dictionary<string, Answer> answers = [with(StringComparer.Ordinal)];
         foreach (var entry in entries)
         {
-            var answer = Read(entry);
-            if (!answer.HasValue || !open.ContainsKey(answer.Value.CallId)) return Invalid();
-            if (!answers.TryAdd(answer.Value.CallId, answer.Value)) return Invalid();
+            if (entry.Status == ResumeStatus.Cancelled && CancelledCall(entry) is null)
+            {
+                return new AgentRunContentUnsupported();
+            }
+
+            if (Read(entry) is not { } answer || !open.ContainsKey(answer.CallId))
+            {
+                return new AgentConfirmationInvalid();
+            }
+
+            if (!answers.TryAdd(answer.CallId, answer)) return new AgentConfirmationInvalid();
         }
 
-        if (entries.Count > 0 && answers.Count != open.Count) return Invalid();
+        if (entries.Count > 0 && answers.Count != open.Count) return new AgentConfirmationInvalid();
 
         List<Answer> resolved = [.. answers.Values.Where(answer => !answer.Cancelled)];
-        if (resolved.Any(answer => answer.Approved && !Matches(open[answer.CallId], answer))) return Mismatch();
+        if (resolved.Any(answer => answer.Approved && !Matches(open[answer.CallId], answer)))
+        {
+            return new AgentConfirmationMismatch();
+        }
 
         HashSet<AGUIToolCall> removed = [.. resolved.Select(answer => open[answer.CallId])];
         Dictionary<string, string> results = [with(StringComparer.Ordinal)];
@@ -76,7 +88,7 @@ public static class AgentConfirmations
             ForwardedProperties = input.ForwardedProperties,
             Resume = resolved.Count == 0 ? null : [.. resolved.Select(answer => answer.Entry)],
         };
-        return Success(new ConfirmedRun(passed, results));
+        return new ConfirmedRun(passed, results);
     }
 
     /// <summary>
@@ -122,15 +134,11 @@ public static class AgentConfirmations
     }
 
     /// <summary>A resume entry as a tool approval or a cancellation of a call, or none when it is neither.</summary>
-    private static Option<Answer> Read(AGUIResume entry)
+    private static Answer? Read(AGUIResume entry)
     {
         if (entry.Status == ResumeStatus.Cancelled)
         {
-            if (entry.Metadata is not { ValueKind: JsonValueKind.Object } metadata
-                || Text(metadata, "toolCallId") is not { Length: > 0 } cancelled)
-            {
-                return Option<Answer>.None;
-            }
+            if (CancelledCall(entry) is not { } cancelled) return null;
 
             var cancellation = new Answer(
                 entry,
@@ -139,7 +147,7 @@ public static class AgentConfirmations
                 Approved: false,
                 string.Empty,
                 default);
-            return Option<Answer>.Some(cancellation);
+            return cancellation;
         }
 
         if (entry.Status != ResumeStatus.Resolved
@@ -153,7 +161,7 @@ public static class AgentConfirmations
             || !call.TryGetProperty("arguments", out var arguments)
             || arguments.ValueKind != JsonValueKind.Object)
         {
-            return Option<Answer>.None;
+            return null;
         }
 
         var answer = new Answer(
@@ -163,12 +171,15 @@ public static class AgentConfirmations
             approved.GetBoolean(),
             name,
             arguments.Clone());
-        return Option<Answer>.Some(answer);
+        return answer;
     }
 
-    private static FailureOutcome<ApiError> Invalid() => Failure<ApiError>(new AgentConfirmationInvalid());
-
-    private static FailureOutcome<ApiError> Mismatch() => Failure<ApiError>(new AgentConfirmationMismatch());
+    /// <summary>The id of the call a cancellation names, or none when it names no call.</summary>
+    private static string? CancelledCall(AGUIResume entry) =>
+        entry.Metadata is { ValueKind: JsonValueKind.Object } metadata
+        && Text(metadata, "toolCallId") is { Length: > 0 } callId
+            ? callId
+            : null;
 
     private static string? Text(
         JsonElement element,

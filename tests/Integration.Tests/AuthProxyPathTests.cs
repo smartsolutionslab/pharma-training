@@ -14,6 +14,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// Keycloak's admin API answers 200 with that token, or 401 or 403 if Keycloak judges it; one the proxy refuses answers
 /// 404 (or 400).
 /// </summary>
+[Trait("Scope", "Platform")]
 public class AuthProxyPathTests(AspireFixture aspire)
 {
     private static readonly string[] Variants =

@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// route is Compliance's <c>POST /compliance/pharmacies/{id}/assignments</c>, limited to 65 536 bytes; it refuses the
 /// body before its handler runs, so no pharmacy or course is needed.
 /// </summary>
+[Trait("Module", "Compliance")]
 public class EdgeRequestBodyLimitTests(AspireFixture aspire)
 {
     // The issue's bar: fifty refusals in a row, none of them a 502.
