@@ -1,3 +1,5 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
+
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
 
 /// <summary>
@@ -12,19 +14,19 @@ public static class AssistantCourseAssignmentMappings
         /// </summary>
         public AssistantCourseAssignmentDto ToAssistantCourseAssignmentDto(
             string courseTitle,
-            DateOnly dueDate,
-            IReadOnlyDictionary<Guid, string> names)
+            DueDate dueDate,
+            IReadOnlyDictionary<PersonIdentifier, LearnerName> names)
         {
             Ensure.That(outcome).IsNotNull();
             Ensure.That(names).IsNotNull();
 
             return new AssistantCourseAssignmentDto(
                 courseTitle,
-                dueDate,
-                [.. outcome.Assigned.Select(person => names[person])],
+                dueDate.Value,
+                [.. outcome.Assigned.Select(person => names[person].Value)],
                 [.. outcome.Refused.Select(refused => new AssistantRefusedLearnerDto(
-                    names[refused.PersonId],
-                    refused.Code))]);
+                    names[refused.PersonId].Value,
+                    refused.Code.Value))]);
         }
     }
 }

@@ -10,12 +10,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Membersh
 /// forget the holder's name when the person is erased (#115). Whether it has ended is a <see cref="MembershipEnding"/>
 /// of its own, a later role a <see cref="MembershipChange"/>.
 /// </summary>
-public sealed class Membership : Entity<MembershipId>
+public sealed class Membership : Entity<MembershipIdentifier>
 {
     private Membership(
-        MembershipId id,
-        PersonId person,
-        PharmacyId pharmacy,
+        MembershipIdentifier id,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy,
         HolderName holderName,
         MembershipRole role,
         Timestamp startedAt)
@@ -28,9 +28,9 @@ public sealed class Membership : Entity<MembershipId>
         StartedAt = startedAt;
     }
 
-    public PersonId Person { get; }
+    public PersonIdentifier Person { get; }
 
-    public PharmacyId Pharmacy { get; }
+    public PharmacyIdentifier Pharmacy { get; }
 
     /// <summary>
     /// The name a certificate's holder is given; <see langword="null"/> once the person was erased (#115). An erased
@@ -44,9 +44,9 @@ public sealed class Membership : Entity<MembershipId>
     public Timestamp StartedAt { get; }
 
     public static Membership Started(
-        MembershipId id,
-        PersonId person,
-        PharmacyId pharmacy,
+        MembershipIdentifier id,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy,
         HolderName holderName,
         MembershipRole role,
         Timestamp startedAt)

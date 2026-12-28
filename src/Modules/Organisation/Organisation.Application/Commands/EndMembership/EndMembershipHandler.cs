@@ -20,7 +20,7 @@ public sealed class EndMembershipHandler(
 
         if (await pharmacies.LoadAsync(command.Pharmacy, cancellationToken) is not { } pharmacy)
         {
-            return PharmacyFailures.NotFound(command.Pharmacy.Value);
+            return PharmacyFailures.NotFound(command.Pharmacy);
         }
 
         var access = pharmacy.Require(command.By, Capability.ManageMembers);
@@ -35,7 +35,7 @@ public sealed class EndMembershipHandler(
         }
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved is LostRace race) return PharmacyFailures.LostRace(race, command.Pharmacy.Value);
+        if (saved is LostRace race) return PharmacyFailures.LostRace(race, command.Pharmacy);
 
         return Unit.Value;
     }

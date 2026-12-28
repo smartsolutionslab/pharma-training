@@ -30,14 +30,14 @@ public sealed record ExportPeriod
     public Timestamp End => Timestamp.StartOfDayInGermany(To.NextDay());
 
     public static Result<ExportPeriod> Of(
-        DateOnly? from,
-        DateOnly? to)
+        CalendarDate? from,
+        CalendarDate? to)
     {
-        if (from is not { } first || to is not { } last || last < first || last > first.AddYears(MaxYears))
+        if (from is not { } first || to is not { } last || last < first || last.Value > first.Value.AddYears(MaxYears))
         {
             return ExportFailures.InvalidPeriod();
         }
 
-        return new ExportPeriod(CalendarDate.From(first), CalendarDate.From(last));
+        return new ExportPeriod(first, last);
     }
 }

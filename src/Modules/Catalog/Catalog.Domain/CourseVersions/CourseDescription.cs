@@ -16,9 +16,7 @@ public sealed record CourseDescription : IValueObject<string>
 
     public static CourseDescription From(string value)
     {
-        Ensure.That(value).IsNotNullOrWhiteSpace().HasMaxLength(MaxLength).Satisfies(
-            CatalogText.HoldsNoNul,
-            CatalogText.NoNul);
+        Ensure.That(value).IsNotNullOrWhiteSpace().HasMaxLength(MaxLength).HasNoNulCharacter();
         return new CourseDescription(value);
     }
 

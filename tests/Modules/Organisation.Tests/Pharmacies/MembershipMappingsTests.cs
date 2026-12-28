@@ -7,8 +7,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 /// <summary>An active membership maps to a member, an invited one to an invitation; any other pairing is a bug.</summary>
 public class MembershipMappingsTests
 {
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public void An_active_membership_maps_to_a_member()

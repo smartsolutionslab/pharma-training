@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Polly;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Infrastructure.Edge;
 
@@ -123,17 +124,18 @@ public sealed class EdgeModules(
     }
 
     public async Task<Result<PagedResult<PharmacyMember>>> ListMembersAsync(
-        Guid pharmacy,
+        PharmacyIdentifier pharmacy,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken)
     {
+        Ensure.That(pharmacy).IsNotNull();
         Ensure.That(page).IsNotNull();
         Ensure.That(pageSize).IsNotNull();
 
         var path = string.Create(
             CultureInfo.InvariantCulture,
-            $"/compliance/pharmacies/{pharmacy:D}/members?page={page.Value}&pageSize={pageSize.Value}");
+            $"/compliance/pharmacies/{pharmacy.Value:D}/members?page={page.Value}&pageSize={pageSize.Value}");
         return await GetAsync<MembersAnswer>(path, cancellationToken) switch
         {
             ApiError error => error,
@@ -146,17 +148,26 @@ public sealed class EdgeModules(
     }
 
     public async Task<Result<CourseAssignmentOutcome>> AssignAsync(
-        Guid pharmacy,
-        Guid course,
-        IReadOnlyList<Guid> personIds,
-        DateOnly dueDate,
-        int? recurrenceMonths,
+        PharmacyIdentifier pharmacy,
+        CourseIdentifier course,
+        IReadOnlyList<PersonIdentifier> people,
+        DueDate dueDate,
+        RecurrenceInterval? recurrence,
         CancellationToken cancellationToken)
     {
-        Ensure.That(personIds).IsNotNull();
+        Ensure.That(pharmacy).IsNotNull();
+        Ensure.That(course).IsNotNull();
+        Ensure.That(people).IsNotNull();
+        Ensure.That(dueDate).IsNotNull();
 
-        var path = string.Create(CultureInfo.InvariantCulture, $"/compliance/pharmacies/{pharmacy:D}/assignments");
-        var request = new AssignRequest(course, personIds, dueDate, recurrenceMonths);
+        var path = string.Create(
+            CultureInfo.InvariantCulture,
+            $"/compliance/pharmacies/{pharmacy.Value:D}/assignments");
+        var request = new AssignRequest(
+            course.Value,
+            [.. people.Select(person => person.Value)],
+            dueDate.Value,
+            recurrence?.Value);
         var answer = await SendAsync<AssignAnswer>(
             token => http.PostAsJsonAsync(new Uri(path, UriKind.Relative), request, Json, token),
             cancellationToken);
@@ -298,7 +309,7 @@ public sealed class EdgeModules(
         int Page,
         int PageSize) : IAnswer
     {
-        public bool IsWhole => Items.All(course => course is not null);
+        public bool IsWhole => Items.All(course => course is not null && course.CourseId != Guid.Empty);
     }
 
     /// <summary>A page of a pharmacy's active members from Compliance.</summary>
@@ -308,7 +319,7 @@ public sealed class EdgeModules(
         int Page,
         int PageSize) : IAnswer
     {
-        public bool IsWhole => Items.All(member => member is not null);
+        public bool IsWhole => Items.All(member => member is not null && member.PersonId != Guid.Empty);
     }
 
     /// <summary>A member of the pharmacy, without a name once erased (#115); the job function is not read.</summary>
@@ -316,7 +327,9 @@ public sealed class EdgeModules(
         Guid PersonId,
         string? Name)
     {
-        public PharmacyMember ToMember() => new(PersonId, Name);
+        public PharmacyMember ToMember() => new(
+            PersonIdentifier.From(PersonId),
+            Name is null ? null : LearnerName.From(Name));
     }
 
     /// <summary>What Compliance's assign endpoint takes, its <c>AssignComplianceCourseRequest</c>'s JSON shape.</summary>
@@ -332,11 +345,14 @@ public sealed class EdgeModules(
         IReadOnlyList<RefusedAnswer> Refused) : IAnswer
     {
         public bool IsWhole =>
-            Assigned.All(assigned => assigned is not null) && Refused.All(refused => refused is not null);
+            Assigned.All(assigned => assigned is not null && assigned.PersonId != Guid.Empty)
+            && Refused.All(refused => refused is not null && refused.PersonId != Guid.Empty);
 
         public CourseAssignmentOutcome ToOutcome() => new(
-            [.. Assigned.Select(assigned => assigned.PersonId)],
-            [.. Refused.Select(refused => new RefusedPerson(refused.PersonId, refused.Code))]);
+            [.. Assigned.Select(assigned => PersonIdentifier.From(assigned.PersonId))],
+            [.. Refused.Select(refused => new RefusedPerson(
+                PersonIdentifier.From(refused.PersonId),
+                RefusalCode.From(refused.Code)))]);
     }
 
     /// <summary>A person Compliance assigned; the assignment's id is not read.</summary>

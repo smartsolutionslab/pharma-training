@@ -34,7 +34,7 @@ public sealed class RecordErasureAccountDeletedHandler(
 
         if (await erasures.LoadAsync(command.Erasure, cancellationToken) is not { } erasure)
         {
-            return ErasureFailures.NotFound(command.Erasure.Value);
+            return ErasureFailures.NotFound(command.Erasure);
         }
 
         if (erasure.HasCompleted(ErasureModule.Keycloak)) return Unit.Value;

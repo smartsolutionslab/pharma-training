@@ -1,6 +1,8 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
+
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 
-/// <summary>The erasure a request answers: its id, and whether this request created it or found it pending (#514).</summary>
+/// <summary>The erasure a request answers, and how the request came by it (#514).</summary>
 public sealed record RequestedErasure(
-    Guid Id,
-    bool Created);
+    ErasureIdentifier Id,
+    ErasureRequestOutcome Outcome);

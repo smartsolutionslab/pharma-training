@@ -16,7 +16,7 @@ public class CallerClaimsTests
         var caller = CallerClaims.Of(user);
 
         var expected = new Caller(
-            PersonId.From(Subject),
+            PersonIdentifier.From(Subject),
             DisplayName.From("Olaf Owner"),
             EmailAddress.From("owner@example.com"));
         caller.ShouldBe(expected);
@@ -33,7 +33,7 @@ public class CallerClaimsTests
         var caller = CallerClaims.Of(user);
 
         var expected = new Caller(
-            PersonId.From(Subject),
+            PersonIdentifier.From(Subject),
             DisplayName.From("Olaf Owner"),
             EmailAddress.From("owner@example.com"));
         caller.ShouldBe(expected);
@@ -62,7 +62,6 @@ public class CallerClaimsTests
         var user = User([.. claims]);
 
         CallerClaims.Of(user).ShouldBeNull();
-        CallerClaims.PersonOf(user).ShouldBeNull();
     }
 
     [Theory]
@@ -100,13 +99,6 @@ public class CallerClaimsTests
         var user = User(("sub", Subject.ToString()), ("email", "owner@example.com"));
 
         CallerClaims.Of(user).ShouldBeNull();
-    }
-
-    [Fact]
-    public void The_person_is_read_from_the_subject_alone()
-    {
-        CallerClaims.PersonOf(User(("sub", Subject.ToString()))).ShouldBe(PersonId.From(Subject));
-        CallerClaims.PersonOf(User((ClaimTypes.NameIdentifier, Subject.ToString()))).ShouldBe(PersonId.From(Subject));
     }
 
     [Theory]

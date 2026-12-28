@@ -1,4 +1,5 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Mail;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 
@@ -39,11 +40,18 @@ public class InvitationMailsTests
             Case.Sensitive);
     }
 
+    [Fact]
+    public void The_link_never_prints_its_secret()
+    {
+        InvitationPageLink.From(Link).ToString().ShouldNotContain("0123456789abcdef");
+        Should.Throw<GuardException>(() => InvitationPageLink.From(new Uri("/invitations/accept", UriKind.Relative)));
+    }
+
     /// <summary>The mail of an invitation of anna@example.org to "Apotheke am Markt" made at <see cref="Now"/>.</summary>
     private static OutgoingMail Compose() =>
         InvitationMails.Compose(
             PharmacyName.From("Apotheke am Markt"),
             EmailAddress.From("anna@example.org"),
             Now.PlusDays(Pharmacy.InvitationValidityDays),
-            Link);
+            InvitationPageLink.From(Link));
 }

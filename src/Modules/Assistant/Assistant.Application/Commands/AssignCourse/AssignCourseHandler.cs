@@ -1,7 +1,6 @@
-using System.Buffers;
-using System.Text;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Commands.AssignCourse;
 
@@ -36,7 +35,7 @@ public sealed class AssignCourseHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        if (!run.Allows(command.Pharmacy)) return AssistantFailures.NotTheSelectedPharmacy();
+        if (!run.Allows(command.Pharmacy.Value)) return AssistantFailures.NotTheSelectedPharmacy();
         if (!IsValid(command)) return AssistantFailures.InvalidAssignment();
 
         return await ResolveLearnersAsync(command, cancellationToken) switch
@@ -48,40 +47,13 @@ public sealed class AssignCourseHandler(
 
     private static bool IsValid(AssignCourse command)
     {
-        if (!IsValidText(command.CourseTitle)) return false;
+        if (!command.CourseTitle.CanName) return false;
         if (command.Learners is null) return false;
         if (command.Learners.Count is 0 or > AssignCourse.MaximumLearners) return false;
-        if (!command.Learners.All(IsValidText)) return false;
+        if (!command.Learners.All(learner => learner is { CanName: true })) return false;
 
-        var distinct = command.Learners.Select(Key).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+        var distinct = command.Learners.Distinct(LearnerName.SameName).Count();
         return distinct == command.Learners.Count;
-    }
-
-    private static bool IsValidText(string? text) =>
-        !string.IsNullOrWhiteSpace(text) && text.Trim().Length <= AssignCourse.MaximumTextLength;
-
-    /// <summary>
-    /// What a name or title is compared by, ignoring case: trimmed, its inner whitespace collapsed to one space and
-    /// normalised to NFC. Text that is no valid UTF-16 (a lone surrogate) cannot be normalised and is kept as
-    /// collapsed, which no valid text equals.
-    /// </summary>
-    private static string Key(string text)
-    {
-        var collapsed = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        return IsValidUtf16(collapsed) ? collapsed.Normalize(NormalizationForm.FormC) : collapsed;
-    }
-
-    private static bool IsValidUtf16(string text)
-    {
-        var rest = text.AsSpan();
-        while (!rest.IsEmpty)
-        {
-            if (Rune.DecodeFromUtf16(rest, out _, out var consumed) != OperationStatus.Done) return false;
-
-            rest = rest[consumed..];
-        }
-
-        return true;
     }
 
     /// <summary>
@@ -117,7 +89,7 @@ public sealed class AssignCourseHandler(
     /// first name that names nobody or several. An erased member has no name, so no name names them.
     /// </summary>
     private static Result<List<NamedMember>> Named(
-        IReadOnlyList<string> learners,
+        IReadOnlyList<LearnerName> learners,
         List<PharmacyMember> listed)
     {
         List<NamedMember> named = [];
@@ -128,11 +100,11 @@ public sealed class AssignCourseHandler(
             named.Add(new NamedMember(member.PersonId, memberName));
         }
 
-        var byKey = named.ToLookup(member => Key(member.Name), StringComparer.OrdinalIgnoreCase);
+        var byName = named.ToLookup(member => member.Name, LearnerName.SameName);
         List<NamedMember> people = [];
         foreach (var name in learners)
         {
-            var matches = byKey[Key(name)].ToList();
+            var matches = byName[name].ToList();
             if (matches.Count == 0) return AssistantFailures.LearnerNotFound();
             if (matches.Count > 1) return AssistantFailures.LearnerAmbiguous();
 
@@ -144,13 +116,12 @@ public sealed class AssignCourseHandler(
 
     /// <summary>The one course listed with the title, or why there is none.</summary>
     private static Result<AssistantCourseDto> Titled(
-        string title,
+        CourseTitle title,
         List<AssistantCourseDto> listed)
     {
-        var key = Key(title);
         var matches = listed
             .DistinctBy(course => course.CourseId)
-            .Where(course => string.Equals(Key(course.Title), key, StringComparison.OrdinalIgnoreCase))
+            .Where(course => title.IsSameTitleAs(course.ToCourseTitle()))
             .ToList();
         if (matches.Count == 0) return AssistantFailures.CourseNotFound();
         if (matches.Count > 1) return AssistantFailures.CourseAmbiguous();
@@ -162,7 +133,7 @@ public sealed class AssignCourseHandler(
         CourseAssignmentOutcome outcome,
         AssistantCourseDto course,
         AssignCourse command,
-        Dictionary<Guid, string> names)
+        Dictionary<PersonIdentifier, LearnerName> names)
     {
         // A person Compliance names that the assistant did not send: the contract broke.
         var answered = outcome.Assigned.Concat(outcome.Refused.Select(refused => refused.PersonId));
@@ -183,7 +154,7 @@ public sealed class AssignCourseHandler(
         };
 
     private async Task<Result<AssistantCourseDto>> ResolveCourseAsync(
-        string title,
+        CourseTitle title,
         CancellationToken cancellationToken) =>
         await ReadAsync<AssistantCourseDto>(
             (page, pageSize) => catalog.ListCoursesAsync(page, pageSize, cancellationToken),
@@ -213,7 +184,7 @@ public sealed class AssignCourseHandler(
         var names = people.ToDictionary(person => person.PersonId, person => person.Name);
         var answer = await assignments.AssignAsync(
             command.Pharmacy,
-            course.CourseId,
+            course.ToCourseIdentifier(),
             [.. people.Select(person => person.PersonId)],
             command.DueDate,
             command.RecurrenceMonths,
@@ -227,6 +198,6 @@ public sealed class AssignCourseHandler(
 
     /// <summary>A member who has a name: in the member list Compliance's, among the learners the one the user gave.</summary>
     private sealed record NamedMember(
-        Guid PersonId,
-        string Name);
+        PersonIdentifier PersonId,
+        LearnerName Name);
 }

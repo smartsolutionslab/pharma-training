@@ -17,13 +17,11 @@ public static class PharmacyFailures
 
     public static ApiError IdentityIncomplete() => new IdentityIncomplete();
 
-    public static ApiError NotFound(Guid id) => new PharmacyNotFound(id);
+    public static ApiError NotFound(PharmacyIdentifier id) => new PharmacyNotFound(id);
 
     public static ApiError CapabilityMissing() => new CapabilityMissing();
 
-    public static ApiError MembershipNotFound(Guid id) => new MembershipNotFound(id);
-
-    public static ApiError Changed(Guid id) => new PharmacyChanged(id);
+    public static ApiError Changed(PharmacyIdentifier id) => new PharmacyChanged(id);
 
     /// <summary>An accept lost the race to another change of the invitation; it names no pharmacy, which the caller does not belong to.</summary>
     public static ApiError InvitationChanged() => new InvitationChanged();
@@ -34,7 +32,7 @@ public static class PharmacyFailures
     /// <summary>How a save of the pharmacy lost a race.</summary>
     public static ApiError LostRace(
         LostRace race,
-        Guid id) => race switch
+        PharmacyIdentifier id) => race switch
         {
             VersionMovedOn => Changed(id),
             SaveDeadlocked => ConcurrentSave(),
@@ -48,8 +46,6 @@ public static class PharmacyFailures
     };
 
     public static ApiError InvalidEmail() => new InvalidEmail();
-
-    public static ApiError OpenInvitationNotFound(Guid id) => new OpenInvitationNotFound(id);
 
     /// <summary>No pharmacy holds the link; the same answer as a pharmacy's <see cref="InvitationNotFound"/>, so the two cannot be told apart.</summary>
     public static ApiError InvitationLinkNotFound() => new InvitationLinkNotFound();

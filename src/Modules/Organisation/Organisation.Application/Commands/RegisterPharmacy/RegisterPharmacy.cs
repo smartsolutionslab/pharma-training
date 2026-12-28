@@ -10,6 +10,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 public sealed record RegisterPharmacy(
     PharmacyName Name,
     JobFunction FounderJobFunction,
-    PersonId Founder,
+    PersonIdentifier Founder,
     DisplayName FounderName,
-    AccountEmail FounderEmail) : ICommand<Result<Guid>>;
+    AccountEmail FounderEmail) : ICommand<Result<PharmacyIdentifier>>;

@@ -8,9 +8,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Que
 
 /// <summary>
 /// Signs a read URL on a certificate's stored PDF for its holder (#50, docs/adr/0002, docs/adr/0030), checking in this
-/// order, the first that fails answering: the caller is a person (403); a certificate of that person has the id, with
-/// someone else's not found like an unknown one, so nobody learns which ids exist (404); its document is stored (409).
-/// The URL lives five minutes and is signed inline as <c>application/pdf</c>, so the bytes go from storage to the
+/// order, the first that fails answering: a certificate of that person has the id, with someone else's not found
+/// like an unknown one, so nobody learns which ids exist (404); its document is stored (409). The URL lives five minutes and is signed inline as <c>application/pdf</c>, so the bytes go from storage to the
 /// browser and never through the service. Nothing is signed for a refused caller.
 /// </summary>
 public sealed class GetCertificateDocumentHandler(
@@ -26,20 +25,13 @@ public sealed class GetCertificateDocumentHandler(
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Caller == Guid.Empty) return CertificateFailures.IdentityIncomplete();
-
-        // The empty Guid is no certificate; it is not found like any other.
-        if (query.CertificateId == Guid.Empty) return CertificateFailures.NotFound(query.CertificateId);
-
-        var found = await certificates.FindAsync(CertificateId.From(query.CertificateId), cancellationToken);
-        if (found is not { } certificate || certificate.Holder != PersonId.From(query.Caller))
-        {
-            return CertificateFailures.NotFound(query.CertificateId);
-        }
+        var (id, caller) = query;
+        var found = await certificates.FindAsync(id, cancellationToken);
+        if (found is not { } certificate || certificate.Holder != caller) return CertificateFailures.NotFound(id);
 
         if (certificate.Document != DocumentState.Stored || certificate.DocumentLocation is null)
         {
-            return CertificateFailures.DocumentNotReady(query.CertificateId);
+            return CertificateFailures.DocumentNotReady(id);
         }
 
         var url = await urls.CreateReadUrlAsync(

@@ -1,20 +1,25 @@
-using System.Security.Claims;
+using System.Text.Json.Serialization;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Identity;
-using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Certificates;
+using Microsoft.AspNetCore.Http;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Api;
 
 /// <summary>
-/// Reads the calling person from the access token's subject (<see cref="SubjectClaims.SubjectId"/>).
+/// Who calls: the person the access token names (<see cref="SubjectClaims.SubjectId"/>). An endpoint takes it as a
+/// parameter and passes it to the request's mapping, which makes the module's own identifier of it. It binds nothing
+/// where the token names no person, which the host answers with 400; the module's group refuses such a token before.
+/// It is a parameter only, bare: never a member of a request, which a client fills.
 /// </summary>
-public static class CertificationCaller
+[JsonConverter(typeof(NotFromJson<CertificationCaller>))]
+public sealed record CertificationCaller(Guid Person)
 {
-    public static PersonId? PersonOf(ClaimsPrincipal user)
+    public static ValueTask<CertificationCaller?> BindAsync(HttpContext context)
     {
-        Ensure.That(user).IsNotNull();
+        Ensure.That(context).IsNotNull();
 
-        if (user.SubjectId() is { } person) return PersonId.From(person);
-
-        return null;
+        var caller = context.User.SubjectId() is { } person
+            ? new CertificationCaller(person)
+            : null;
+        return ValueTask.FromResult(caller);
     }
 }

@@ -3,6 +3,8 @@ using PdfSharp.Drawing;
 using PdfSharp.Fonts;
 using PdfSharp.Pdf;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Documents;
+using System.Globalization;
+using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Certificates;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure.Documents;
 
@@ -43,7 +45,7 @@ public sealed class CertificatePdfRenderer : ICertificateRenderer
 
     private static readonly XColor Accent = XColor.FromArgb(37, 99, 235);
 
-    public byte[] Render(CertificateContent content)
+    public BinaryData Render(CertificateContent content)
     {
         Ensure.That(content).IsNotNull();
         _ = Fonts.Value;
@@ -51,8 +53,8 @@ public sealed class CertificatePdfRenderer : ICertificateRenderer
         using var document = new PdfDocument();
         document.Info.Title = Title;
         document.Info.Creator = Creator;
-        document.Info.CreationDate = content.IssuedAt.UtcDateTime;
-        document.Info.ModificationDate = content.IssuedAt.UtcDateTime;
+        document.Info.CreationDate = content.IssuedAt.Value.UtcDateTime;
+        document.Info.ModificationDate = content.IssuedAt.Value.UtcDateTime;
 
         var page = document.AddPage();
         page.Size = PdfSharp.PageSize.A4;
@@ -64,7 +66,7 @@ public sealed class CertificatePdfRenderer : ICertificateRenderer
 
         using var output = new MemoryStream();
         document.Save(output, closeStream: false);
-        return output.ToArray();
+        return BinaryData.FromBytes(output.ToArray());
     }
 
     private static void Draw(
@@ -88,13 +90,13 @@ public sealed class CertificatePdfRenderer : ICertificateRenderer
         graphics.DrawLine(new XPen(Accent, 1.5), (width / 2) - 40, y + 14, (width / 2) + 40, y + 14);
 
         y += 60;
-        y = Centered(graphics, content.HolderName, name, Ink, width, y, column);
+        y = Centered(graphics, content.HolderName.Value, name, Ink, width, y, column);
         y += 14;
-        y = Centered(graphics, content.Statement, body, Ink, width, y, column);
+        y = Centered(graphics, Statement(content), body, Ink, width, y, column);
 
         y += 44;
         string[] labels = ["Datum", "Ergebnis", "Gültig bis"];
-        string[] values = [content.IssuedOn, content.Score, content.ValidUntil];
+        string[] values = [Day(content.IssuedOn), Percent(content.Score), Day(content.ValidUntil)];
         var cell = column / labels.Length;
         for (var index = 0; index < labels.Length; index++)
         {
@@ -127,10 +129,21 @@ public sealed class CertificatePdfRenderer : ICertificateRenderer
 
         // The link on a line of its own, never broken: someone without a QR scanner types or copies it, and a deployed
         // host makes it wider than the column at the small size (#631).
-        var link = content.VerificationLink.AbsoluteUri;
+        var link = content.VerificationLink.Value.AbsoluteUri;
         var below = Centered(graphics, "Echtheit prüfen:", small, Muted, width, top + QrCodeSide + 6, column);
         Centered(graphics, link, LinkFont(graphics, link, column), Muted, width, below, column);
     }
+
+    /// <summary>The sentence under the holder's name.</summary>
+    private static string Statement(CertificateContent content)
+    {
+        var version = content.CourseVersionNumber.Value.ToString(CultureInfo.InvariantCulture);
+        return $"hat die Schulung „{content.CourseTitle.Value}“ (Version {version}) erfolgreich abgeschlossen.";
+    }
+
+    private static string Day(CalendarDate day) => day.Value.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+
+    private static string Percent(ScorePercent score) => $"{score.Value.ToString(CultureInfo.InvariantCulture)} %";
 
     /// <summary>
     /// The font of the verification link: the largest size from <see cref="LinkSize"/> down to

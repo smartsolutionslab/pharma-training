@@ -4,9 +4,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Certific
 
 [DeliberatelyUnhandled("TestPassedV1Consumer announces it as CertificateIssuedV1 and requests its PDF with CertificateDocumentRequestedV1 in the same commit; rendering must not be lost, so it is no reaction (docs/adr/0030).")]
 public sealed record CertificateIssued(
-    CertificateId Certificate,
-    PersonId Holder,
-    CourseId Course,
-    CourseVersionId CourseVersion,
+    CertificateIdentifier Certificate,
+    PersonIdentifier Holder,
+    CourseIdentifier Course,
+    CourseVersionIdentifier CourseVersion,
     Timestamp IssuedAt,
     CalendarDate ValidUntil) : IDomainEvent;

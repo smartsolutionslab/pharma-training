@@ -10,9 +10,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 public class EndMembershipTests
 {
     private static readonly DateTimeOffset Start = new(2027, 4, 1, 8, 0, 0, TimeSpan.Zero);
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Ben = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Ben = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task A_manager_ends_an_employees_membership_and_it_is_announced_with_the_commit()
@@ -115,7 +115,7 @@ public class EndMembershipTests
             new EndMembership(pharmacy.Id, anna, Ben),
             TestContext.Current.CancellationToken);
         var unknown = await handler.HandleAsync(
-            new EndMembership(PharmacyId.New(), anna, Owner),
+            new EndMembership(PharmacyIdentifier.New(), anna, Owner),
             TestContext.Current.CancellationToken);
 
         stranger.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
@@ -138,7 +138,7 @@ public class EndMembershipTests
         pharmacy.Stored(store);
         var elsewhere = TestPharmacies.FounderOf(TestPharmacies.Register(Owner, "Markt-Apotheke").Stored(store));
         var handler = Handler(store);
-        List<MembershipId> notActiveHere = [MembershipId.New(), invited, ended, elsewhere];
+        List<MembershipIdentifier> notActiveHere = [MembershipIdentifier.New(), invited, ended, elsewhere];
 
         foreach (var membership in notActiveHere)
         {

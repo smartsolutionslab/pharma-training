@@ -10,7 +10,7 @@ public static class InvitationRecipientErrors
 {
     /// <summary>Mailing the recipient within its cooldown, before <paramref name="retryAt"/>, refused at <paramref name="refusedAt"/>.</summary>
     public static RecipientMailError MailedRecently(
-        InvitationRecipientId recipient,
+        InvitationRecipientIdentifier recipient,
         Timestamp retryAt,
         Timestamp refusedAt) => new RecipientMailedRecently(recipient, retryAt, refusedAt);
 }

@@ -31,9 +31,9 @@ public class MembershipChangedV1ConsumerTests
                 TestContext.Current.CancellationToken);
 
         var change = store.Changes.ShouldHaveSingleItem();
-        change.Membership.ShouldBe(MembershipId.From(membershipId));
-        change.Person.ShouldBe(PersonId.From(personId));
-        change.Pharmacy.ShouldBe(PharmacyId.From(pharmacyId));
+        change.Membership.ShouldBe(MembershipIdentifier.From(membershipId));
+        change.Person.ShouldBe(PersonIdentifier.From(personId));
+        change.Pharmacy.ShouldBe(PharmacyIdentifier.From(pharmacyId));
         change.Version.ShouldBe(MembershipVersion.From(2));
         change.Role.ShouldBe(MembershipRole.Manager);
         store.Memberships.ShouldBeEmpty();
@@ -121,7 +121,7 @@ public class MembershipChangedV1ConsumerTests
                 MembershipEvents.Started(membershipId, personId, pharmacyId, "Ada"),
                 TestContext.Current.CancellationToken);
 
-        store.Changes.ShouldHaveSingleItem().Membership.ShouldBe(MembershipId.From(membershipId));
+        store.Changes.ShouldHaveSingleItem().Membership.ShouldBe(MembershipIdentifier.From(membershipId));
         var membership = store.Memberships.ShouldHaveSingleItem();
         membership.Role.ShouldBe(MembershipRole.Employee);
         membership.CurrentRole(store.Changes).ShouldBe(MembershipRole.Manager);
@@ -247,7 +247,7 @@ public class MembershipChangedV1ConsumerTests
             Guid.CreateVersion7(),
             MembershipRoleV1.Manager,
             2);
-        erased.Tombstone(PersonId.From(changed.PersonId), MembershipEvents.StartedAt);
+        erased.Tombstone(PersonIdentifier.From(changed.PersonId), MembershipEvents.StartedAt);
 
         await new MembershipChangedV1Consumer(store, erased, store, logger).HandleAsync(
             changed,

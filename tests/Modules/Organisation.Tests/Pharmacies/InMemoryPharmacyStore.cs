@@ -26,8 +26,8 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
     private readonly List<InvitationRecipient> addedRecipients = [];
     private readonly List<InvitationSender> addedSenders = [];
     private readonly List<Erasure> addedErasures = [];
-    private readonly List<InvitationRecipientId> removedRecipients = [];
-    private readonly List<PersonId> removedSenders = [];
+    private readonly List<InvitationRecipientIdentifier> removedRecipients = [];
+    private readonly List<PersonIdentifier> removedSenders = [];
     private readonly List<IntegrationEvent> queued = [];
 
     private bool loseNextCommit;
@@ -88,7 +88,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
             return Task.FromResult<Result<InvitationRecipient, LostRace>>(LockTimedOut);
         }
 
-        var id = InvitationRecipientId.For(address);
+        var id = InvitationRecipientIdentifier.For(address);
         if ((StoredRecipients.SingleOrDefault(recipient => recipient.Id == id) ?? addedRecipients.SingleOrDefault(recipient => recipient.Id == id)) is { } known)
         {
             return Task.FromResult<Result<InvitationRecipient, LostRace>>(known);
@@ -103,16 +103,16 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
 
     /// <summary>The stored erasure itself, so what a command changes on it is what the next read finds once committed.</summary>
     public Task<Erasure?> LoadAsync(
-        ErasureId id,
+        ErasureIdentifier id,
         CancellationToken cancellationToken) => Task.FromResult(LookupErasure(id));
 
     public Task<Erasure?> FindAsync(
-        ErasureId id,
+        ErasureIdentifier id,
         CancellationToken cancellationToken) => Task.FromResult(LookupErasure(id));
 
     /// <summary>The one stored erasure that still holds the person, as the database's unique index filtered to pending ones finds it (#514).</summary>
     public Task<Erasure?> FindPendingForAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         ErasureSteps.Add("find pending");
@@ -121,7 +121,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
 
     /// <summary>Holds the person until the unit of work ends (#513); here it only records the step.</summary>
     public Task<Result<Unit, LostRace>> HoldPersonAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         ErasureSteps.Add("hold person");
@@ -136,7 +136,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         IReadOnlyCollection<EmailAddress> addresses,
         CancellationToken cancellationToken)
     {
-        var held = addresses.Distinct().OrderBy(address => InvitationRecipientId.For(address).Value).Select(address => address.Value);
+        var held = addresses.Distinct().OrderBy(address => InvitationRecipientIdentifier.For(address).Value).Select(address => address.Value);
         ErasureSteps.Add($"hold addresses {string.Join(',', held)}");
         return Task.FromResult(Held());
     }
@@ -146,7 +146,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
     /// was a member of the pharmacy (#513).
     /// </summary>
     public Task<bool> IsPendingForAddressAsync(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         EmailAddress address,
         CancellationToken cancellationToken)
     {
@@ -158,17 +158,18 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
     }
 
     /// <summary>The stored erasures the actor requested strictly after <paramref name="since"/>, whatever their confirmation (#514).</summary>
-    public Task<int> CountRequestedByAsync(
-        PersonId requestedBy,
+    public Task<RequestedErasureCount> CountRequestedByAsync(
+        PersonIdentifier requestedBy,
         Timestamp since,
         CancellationToken cancellationToken)
     {
         RequesterSteps.Add("count");
-        return Task.FromResult(StoredErasures.Count(erasure => erasure.RequestedBy == requestedBy && erasure.RequestedAt > since));
+        var count = StoredErasures.Count(erasure => erasure.RequestedBy == requestedBy && erasure.RequestedAt > since);
+        return Task.FromResult(RequestedErasureCount.From(count));
     }
 
     public Task<Result<Unit, LostRace>> HoldRequesterAsync(
-        PersonId requestedBy,
+        PersonIdentifier requestedBy,
         CancellationToken cancellationToken)
     {
         RequesterSteps.Add("hold");
@@ -185,7 +186,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
 
     /// <summary>Every stored pharmacy where the person is or was a member: a membership of theirs, whatever its status (#513).</summary>
     public Task<IReadOnlyList<Pharmacy>> LoadWithMemberAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         ErasureSteps.Add("load");
@@ -195,7 +196,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
 
     /// <summary>The distinct addresses of the person's stored memberships, in every pharmacy.</summary>
     public Task<IReadOnlyList<EmailAddress>> AddressesOfAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         List<EmailAddress> addresses = [.. Stored
@@ -207,7 +208,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
     }
 
     public Task RemoveAsync(
-        InvitationRecipientId id,
+        InvitationRecipientIdentifier id,
         CancellationToken cancellationToken)
     {
         removedRecipients.Add(id);
@@ -215,7 +216,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
     }
 
     public Task RemoveAsync(
-        PersonId id,
+        PersonIdentifier id,
         CancellationToken cancellationToken)
     {
         removedSenders.Add(id);
@@ -229,7 +230,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
     /// instead and discards what the command did, as its transaction is ended.
     /// </summary>
     public Task<Result<InvitationSender, LostRace>> LoadForMailAsync(
-        PersonId id,
+        PersonIdentifier id,
         Timestamp now,
         CancellationToken cancellationToken)
     {
@@ -257,7 +258,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
     public void TimeOutNextSenderLock() => timeOutNextSenderLock = true;
 
     public Task<Pharmacy?> FindAsync(
-        PharmacyId id,
+        PharmacyIdentifier id,
         CancellationToken cancellationToken)
     {
         if (failNextFind is { } failure)
@@ -271,13 +272,13 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
 
     /// <summary>The stored pharmacy with everyone's memberships: a caller that reads another's is caught against PostgreSQL only.</summary>
     public Task<Pharmacy?> FindWithoutOtherMembersAsync(
-        PharmacyId id,
-        PersonId person,
+        PharmacyIdentifier id,
+        PersonIdentifier person,
         CancellationToken cancellationToken) => FindAsync(id, cancellationToken);
 
     /// <summary>The stored pharmacy itself, so what a command changes on it is what the next read finds once committed.</summary>
     public Task<Pharmacy?> LoadAsync(
-        PharmacyId id,
+        PharmacyIdentifier id,
         CancellationToken cancellationToken) => Task.FromResult(Lookup(id));
 
     /// <summary>The one stored pharmacy whose memberships hold the hash, as the database's unique index on it finds it.</summary>
@@ -287,7 +288,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         Task.FromResult(Stored.SingleOrDefault(pharmacy => pharmacy.Memberships.Any(membership => membership.InvitationLinks.Any(link => link.Hash == hash))));
 
     public Task<PagedResult<MyPharmacyDto>> ListWithActiveMemberAsync(
-        PersonId person,
+        PersonIdentifier person,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken)
@@ -303,7 +304,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
 
     /// <summary>The pharmacy's Active memberships, by name (ordinal), then id, a page at a time, with how many it has.</summary>
     public Task<PagedResult<PharmacyMemberDto>> ListActiveMembershipsAsync(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken)
@@ -317,7 +318,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
 
     /// <summary>The pharmacy's Invited memberships, open or run out, by expiry, then id, a page at a time, with how many it has.</summary>
     public Task<PagedResult<PharmacyInvitationDto>> ListInvitedMembershipsAsync(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken)
@@ -403,7 +404,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         return Task.CompletedTask;
     }
 
-    private Pharmacy? Lookup(PharmacyId id) => Stored.SingleOrDefault(pharmacy => pharmacy.Id == id);
+    private Pharmacy? Lookup(PharmacyIdentifier id) => Stored.SingleOrDefault(pharmacy => pharmacy.Id == id);
 
     private void Discard()
     {
@@ -416,7 +417,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         queued.Clear();
     }
 
-    private Erasure? LookupErasure(ErasureId id) => StoredErasures.SingleOrDefault(erasure => erasure.Id == id);
+    private Erasure? LookupErasure(ErasureIdentifier id) => StoredErasures.SingleOrDefault(erasure => erasure.Id == id);
 
     private static PagedResult<TItem> PageOf<TItem>(
         List<TItem> all,
@@ -428,7 +429,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
     }
 
     private IEnumerable<Membership> MembershipsOf(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         MembershipStatus status) =>
         Stored.Where(stored => stored.Id == pharmacy).SelectMany(stored => stored.Memberships).Where(membership => membership.Status == status);
 }

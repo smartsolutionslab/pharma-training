@@ -19,7 +19,7 @@ public sealed class VerifyCertificateHandler(
     {
         Ensure.That(query).IsNotNull();
 
-        if (!VerificationCode.TryFrom(query.Code, out var code)) return VerificationFailures.NotVerifiable();
+        if (query.Code is not { } code) return VerificationFailures.NotVerifiable();
 
         var found = await certificates.FindByVerificationCodeAsync(code, cancellationToken);
         if (found is not { } certificate) return VerificationFailures.NotVerifiable();

@@ -7,10 +7,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Tests.Retention
 /// <summary>The pharmacies' retention periods in memory: a set replaces the pharmacy's period at once, as the upsert does.</summary>
 internal sealed class InMemoryPharmacyRetentionStore : IPharmacyRetentionStore
 {
-    public Dictionary<PharmacyId, PharmacyRetention> Stored { get; } = [];
+    public Dictionary<PharmacyIdentifier, PharmacyRetention> Stored { get; } = [];
 
     public Task<PharmacyRetention?> FindAsync(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         CancellationToken cancellationToken) =>
         Task.FromResult(Stored.GetValueOrDefault(pharmacy));
 
@@ -24,7 +24,7 @@ internal sealed class InMemoryPharmacyRetentionStore : IPharmacyRetentionStore
 
     /// <summary>Stores that the pharmacy keeps certificates for so many years.</summary>
     public void Keep(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         int years) =>
         Stored[pharmacy] = PharmacyRetention.Chosen(pharmacy, RetentionPeriod.From(years));
 }

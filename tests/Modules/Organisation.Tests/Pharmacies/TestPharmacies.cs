@@ -11,12 +11,12 @@ internal static class TestPharmacies
 
     /// <summary>A pharmacy whose founder is its only active manager.</summary>
     public static Pharmacy Register(
-        PersonId founder,
+        PersonIdentifier founder,
         string name = "Stadt-Apotheke") =>
         Pharmacy.Register(
-            PharmacyId.New(),
+            PharmacyIdentifier.New(),
             PharmacyName.From(name),
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             founder,
             DisplayName.From("Olaf Owner"),
             EmailAddress.From($"owner-{founder.Value:N}@example.org"),
@@ -24,45 +24,45 @@ internal static class TestPharmacies
             RegisteredAt);
 
     /// <summary>The founder's membership.</summary>
-    public static MembershipId FounderOf(Pharmacy pharmacy) => pharmacy.Memberships[0].Id;
+    public static MembershipIdentifier FounderOf(Pharmacy pharmacy) => pharmacy.Memberships[0].Id;
 
     /// <summary>Invites the person and lets them accept, so they are an active member with the role given.</summary>
-    public static MembershipId AddMember(
+    public static MembershipIdentifier AddMember(
         Pharmacy pharmacy,
-        PersonId person,
+        PersonIdentifier person,
         MembershipRole role,
         JobFunction jobFunction = JobFunction.Pta,
         string name = "Anna Berger")
     {
         var token = Token();
         var email = EmailAddress.From($"member-{person.Value:N}@example.org");
-        var membership = MembershipId.New();
+        var membership = MembershipIdentifier.New();
         (pharmacy.Invite(
             membership,
             email,
             jobFunction,
             role,
             RegisteredAt,
-            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipIdentifier).ShouldBeTrue();
         (pharmacy.IssueInvitationLink(membership, token, RegisteredAt) is Timestamp).ShouldBeTrue();
         (pharmacy.AcceptInvitation(token, person, DisplayName.From(name), email, RegisteredAt) is Unit).ShouldBeTrue();
         return membership;
     }
 
     /// <summary>An invitation nobody has accepted yet, whose mail has not issued its link yet, made at the time given (by default when the pharmacy was registered), so it runs out 14 days later.</summary>
-    public static MembershipId Invite(
+    public static MembershipIdentifier Invite(
         Pharmacy pharmacy,
         string email,
         Timestamp? at = null)
     {
-        var membership = MembershipId.New();
+        var membership = MembershipIdentifier.New();
         (pharmacy.Invite(
             membership,
             EmailAddress.From(email),
             JobFunction.Pta,
             MembershipRole.Employee,
             at ?? RegisteredAt,
-            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipIdentifier).ShouldBeTrue();
         return membership;
     }
 
@@ -76,7 +76,7 @@ internal static class TestPharmacies
             return pharmacy;
         }
 
-        public Membership Membership(MembershipId id) => pharmacy.Memberships.Single(membership => membership.Id == id);
+        public Membership Membership(MembershipIdentifier id) => pharmacy.Memberships.Single(membership => membership.Id == id);
     }
 
     private static InvitationToken Token() => InvitationToken.From(RandomNumberGenerator.GetHexString(64));

@@ -9,6 +9,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 /// </summary>
 public sealed record AcceptInvitation(
     InvitationToken Token,
-    PersonId Person,
+    PersonIdentifier Person,
     DisplayName Name,
-    AccountEmail Email) : ICommand<Result<Guid>>;
+    AccountEmail Email) : ICommand<Result<PharmacyIdentifier>>;
