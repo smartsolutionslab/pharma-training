@@ -518,13 +518,13 @@ public class TalkToTheAssistantTests
         call.CallId.ShouldBe("call-1");
         contents.OfType<FunctionResultContent>().ShouldBeEmpty("nothing ran: the user has not confirmed");
         model.Offered.Count.ShouldBe(1, "the run ends with the approval request; the model is not asked again");
-        await members.DidNotReceiveWithAnyArgs().ListMembersAsync(default, default!, default!, cancellationToken);
+        await members.DidNotReceiveWithAnyArgs().ListMembersAsync(default!, default!, default!, cancellationToken);
         await courseCatalog.DidNotReceiveWithAnyArgs().ListCoursesAsync(default!, default!, cancellationToken);
         await assignments.DidNotReceiveWithAnyArgs().AssignAsync(
-            default,
-            default,
             default!,
-            default,
+            default!,
+            default!,
+            default!,
             default,
             cancellationToken);
     }

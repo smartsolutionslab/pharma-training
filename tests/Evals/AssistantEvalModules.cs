@@ -1,5 +1,6 @@
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
 
 namespace SmartSolutionsLab.PharmaTraining.Evals;
 
@@ -86,16 +87,17 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
     }
 
     public Task<Result<PagedResult<PharmacyMember>>> ListMembersAsync(
-        Guid pharmacy,
+        PharmacyIdentifier pharmacy,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken)
     {
+        Ensure.That(pharmacy).IsNotNull();
         Ensure.That(page).IsNotNull();
         Ensure.That(pageSize).IsNotNull();
 
         Result<PagedResult<PharmacyMember>> result = AssistantFailures.ModuleNotFound();
-        if (pharmacy == AssistantExamples.Pharmacy)
+        if (pharmacy.Value == AssistantExamples.Pharmacy)
         {
             result = PageOf(AssistantExamples.Members, page, pageSize);
         }
@@ -104,19 +106,20 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
     }
 
     public Task<Result<CourseAssignmentOutcome>> AssignAsync(
-        Guid pharmacy,
-        Guid course,
-        IReadOnlyList<Guid> personIds,
-        DateOnly dueDate,
-        int? recurrenceMonths,
+        PharmacyIdentifier pharmacy,
+        CourseIdentifier course,
+        IReadOnlyList<PersonIdentifier> people,
+        DueDate dueDate,
+        RecurrenceInterval? recurrence,
         CancellationToken cancellationToken)
     {
-        Ensure.That(personIds).IsNotNull();
+        Ensure.That(pharmacy).IsNotNull();
+        Ensure.That(people).IsNotNull();
 
         Result<CourseAssignmentOutcome> result = AssistantFailures.ModuleNotFound();
-        if (pharmacy == AssistantExamples.Pharmacy)
+        if (pharmacy.Value == AssistantExamples.Pharmacy)
         {
-            result = new CourseAssignmentOutcome([.. personIds], []);
+            result = new CourseAssignmentOutcome([.. people], []);
         }
 
         return Task.FromResult(result);

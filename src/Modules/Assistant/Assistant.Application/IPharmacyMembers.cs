@@ -1,3 +1,5 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
+
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 
 /// <summary>
@@ -9,7 +11,7 @@ public interface IPharmacyMembers
 {
     /// <summary>A page of the pharmacy's active members, as Compliance pages them.</summary>
     Task<Result<PagedResult<PharmacyMember>>> ListMembersAsync(
-        Guid pharmacy,
+        PharmacyIdentifier pharmacy,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken);
