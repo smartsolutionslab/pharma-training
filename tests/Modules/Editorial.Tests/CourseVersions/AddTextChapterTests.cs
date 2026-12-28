@@ -16,8 +16,8 @@ public class AddTextChapterTests
 
         var added = await Handler(store).HandleAsync(Command(version.Id), TestContext.Current.CancellationToken);
 
-        added.ShouldSucceed().Version.ShouldBe(7);
-        version.Chapters.Select(chapter => chapter.Id.Value).ShouldBe([first.Value, added.ShouldSucceed()]);
+        added.ShouldSucceed().Value.Version.ShouldBe(7);
+        version.Chapters.Select(chapter => chapter.Id.Value).ShouldBe([first.Value, added.ShouldSucceed().Value]);
         var chapter = version.Chapters[1];
         chapter.Kind.ShouldBe(ChapterKind.Text);
         chapter.Title.ShouldBe(ChapterTitle.From("Flächendesinfektion"));

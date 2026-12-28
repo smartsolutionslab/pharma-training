@@ -34,22 +34,22 @@ public sealed partial class CourseContentIndex(
 
         return index.ReplaceAsync(
             PrefixOf(course),
-            [.. passages.Select(passage => new IndexedText(passage.Key, passage.Text))],
+            [.. passages.Select(passage => new IndexedText(passage.Key.Value, passage.Text.Value))],
             cancellationToken);
     }
 
     public async Task<IReadOnlyList<FoundCourseContent>> SearchPublishedAsync(
-        string question,
-        int count,
+        SearchQuestion question,
+        SearchCount count,
         CancellationToken cancellationToken)
     {
-        Ensure.That(question).IsNotNullOrWhiteSpace();
-        Ensure.That(count).AtLeast(1);
+        Ensure.That(question).IsNotNull();
+        Ensure.That(count).IsNotNull();
 
-        List<(PassageKey Key, RetrievedPassage Passage)> retrieved = [];
-        foreach (var passage in await index.SearchAsync(question, count, cancellationToken))
+        List<(ParsedKey Key, RetrievedPassage Passage)> retrieved = [];
+        foreach (var passage in await index.SearchAsync(question.Value, count.Value, cancellationToken))
         {
-            if (PassageKey.Parse(passage.Key) is not { } key)
+            if (ParsedKey.Parse(passage.Key) is not { } key)
             {
                 UnreadableKey(logger, passage.Key);
                 continue;
@@ -88,8 +88,8 @@ public sealed partial class CourseContentIndex(
                 chapter.Chapter,
                 chapter.CourseTitle,
                 chapter.ChapterTitle,
-                passage.Text,
-                passage.Distance);
+                PassageText.From(passage.Text),
+                PassageDistance.From(passage.Distance));
             found.Add(foundCourseContent);
         }
 
@@ -115,12 +115,12 @@ public sealed partial class CourseContentIndex(
     /// <summary>
     /// What a passage's key names (#616 D3): <c>course/{course:N}/version/{version:N}/chapter/{chapter:N}/{number}</c>.
     /// </summary>
-    private sealed record PassageKey(
+    private sealed record ParsedKey(
         CourseIdentifier Course,
         CourseVersionIdentifier Version,
         ChapterIdentifier Chapter)
     {
-        public static PassageKey? Parse(string key)
+        internal static ParsedKey? Parse(string key)
         {
             var parts = key.Split(Separator);
             if (parts is not ["course", var course, "version", var version, "chapter", var chapter, var number]
@@ -133,7 +133,7 @@ public sealed partial class CourseContentIndex(
                 return null;
             }
 
-            return new PassageKey(
+            return new ParsedKey(
                 CourseIdentifier.From(courseId),
                 CourseVersionIdentifier.From(versionId),
                 ChapterIdentifier.From(chapterId));

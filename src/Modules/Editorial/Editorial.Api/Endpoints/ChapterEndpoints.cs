@@ -34,7 +34,7 @@ public sealed class ChapterEndpoints : IEndpoint
                         id,
                         content,
                         dispatcher,
-                        cancellationToken)).ToCreatedHttpResult(Location),
+                        cancellationToken)).ToCreatedHttpResult(chapter => chapter.Value, Location),
                 };
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
@@ -70,7 +70,7 @@ public sealed class ChapterEndpoints : IEndpoint
             }).RequireAuthorization(EditorialPolicyNames.Edit);
     }
 
-    private static async Task<Result<Guid>> AddAsync(
+    private static async Task<Result<ChapterIdentifier>> AddAsync(
         CourseVersionIdentifier version,
         ChapterContent content,
         IDispatcher dispatcher,

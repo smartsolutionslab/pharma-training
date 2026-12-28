@@ -113,8 +113,8 @@ public class ErasedReviewerTests
         var drafted = await new DraftNextVersionHandler(store, store, store)
             .HandleAsync(new DraftNextVersion(source.Id, Author), TestContext.Current.CancellationToken);
 
-        (drafted is Guid).ShouldBeTrue();
-        var next = store.Stored.Single(version => version.Id.Value == drafted.ShouldSucceed());
+        (drafted is CourseVersionIdentifier).ShouldBeTrue();
+        var next = store.Stored.Single(version => version.Id == drafted.ShouldSucceed());
         var theirs = next.Questions.Single(question => question.ReviewedBy == erased);
         theirs.Review.ShouldBe(ReviewState.Approved, "the approval is copied, only the name is not");
         theirs.ReviewedByName.ShouldBeNull();

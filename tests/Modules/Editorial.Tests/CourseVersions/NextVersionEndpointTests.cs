@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Claims;
 using System.Text.Json;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Api.Endpoints;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
@@ -42,7 +43,7 @@ public class NextVersionEndpointTests
         status.ShouldBe((int)HttpStatusCode.BadRequest, "POST …/next by a caller whose token names no person");
         CodeOf(body).ShouldBeNull();
         await dispatcher.DidNotReceive().SendAsync(
-            Arg.Any<ICommand<Result<Guid>>>(),
+            Arg.Any<ICommand<Result<CourseVersionIdentifier>>>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -56,7 +57,7 @@ public class NextVersionEndpointTests
         status.ShouldBe((int)HttpStatusCode.BadRequest);
         CodeOf(body).ShouldBeNull();
         await dispatcher.DidNotReceive().SendAsync(
-            Arg.Any<ICommand<Result<Guid>>>(),
+            Arg.Any<ICommand<Result<CourseVersionIdentifier>>>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -76,8 +77,8 @@ public class NextVersionEndpointTests
     private static IDispatcher Dispatching(Guid newId)
     {
         var dispatcher = Substitute.For<IDispatcher>();
-        dispatcher.SendAsync(Arg.Any<ICommand<Result<Guid>>>(), Arg.Any<CancellationToken>())
-            .Returns((Result<Guid>)newId);
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<CourseVersionIdentifier>>>(), Arg.Any<CancellationToken>())
+            .Returns((Result<CourseVersionIdentifier>)CourseVersionIdentifier.From(newId));
         return dispatcher;
     }
 

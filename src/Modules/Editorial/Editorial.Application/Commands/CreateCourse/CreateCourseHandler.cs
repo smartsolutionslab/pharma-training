@@ -6,9 +6,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 public sealed class CreateCourseHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork)
-    : ICommandHandler<CreateCourse, Result<Guid>>
+    : ICommandHandler<CreateCourse, Result<CourseVersionIdentifier>>
 {
-    public async Task<Result<Guid>> HandleAsync(
+    public async Task<Result<CourseVersionIdentifier>> HandleAsync(
         CreateCourse command,
         CancellationToken cancellationToken)
     {
@@ -21,6 +21,6 @@ public sealed class CreateCourseHandler(
             command.Editor);
         versions.Add(version);
         await unitOfWork.CommitAsync(cancellationToken);
-        return version.Id.Value;
+        return version.Id;
     }
 }

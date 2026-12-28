@@ -23,7 +23,7 @@ public interface ICourseContentIndex
     /// with a PDF's text.
     /// </summary>
     Task<IReadOnlyList<FoundCourseContent>> SearchPublishedAsync(
-        string question,
-        int count,
+        SearchQuestion question,
+        SearchCount count,
         CancellationToken cancellationToken);
 }

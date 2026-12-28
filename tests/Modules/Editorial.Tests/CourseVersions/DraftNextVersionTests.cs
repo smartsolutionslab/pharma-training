@@ -28,10 +28,10 @@ public class DraftNextVersionTests
             new DraftNextVersion(source.Id, Editor),
             TestContext.Current.CancellationToken);
 
-        (drafted is Guid).ShouldBeTrue();
+        (drafted is CourseVersionIdentifier).ShouldBeTrue();
         store.Stored.Count.ShouldBe(2);
         var next = store.Stored.Single(version => version.Id != source.Id);
-        next.Id.Value.ShouldBe(drafted.ShouldSucceed());
+        next.Id.ShouldBe(drafted.ShouldSucceed());
         next.Course.ShouldBe(source.Course);
         next.Number.ShouldBe(VersionNumber.From(2));
         next.Status.ShouldBe(CourseVersionStatus.Draft);
@@ -165,7 +165,7 @@ public class DraftNextVersionTests
             new DraftNextVersion(source.Id, Editor),
             TestContext.Current.CancellationToken);
 
-        (drafted is Guid).ShouldBeTrue();
+        (drafted is CourseVersionIdentifier).ShouldBeTrue();
         await unitOfWork.Received(1).TryCommitAsync(Arg.Any<CancellationToken>());
         await unitOfWork.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
     }
@@ -182,8 +182,8 @@ public class DraftNextVersionTests
             new DraftNextVersion(source.Id, Editor),
             TestContext.Current.CancellationToken);
 
-        (drafted is Guid).ShouldBeTrue();
-        var next = store.Stored.Single(version => version.Id.Value == drafted.ShouldSucceed());
+        (drafted is CourseVersionIdentifier).ShouldBeTrue();
+        var next = store.Stored.Single(version => version.Id == drafted.ShouldSucceed());
         next.Questions.Count.ShouldBe(2);
         next.Questions.ShouldAllBe(question => question.Review == ReviewState.Approved);
         next.Questions.ShouldAllBe(question => question.ReviewedBy == Approver);

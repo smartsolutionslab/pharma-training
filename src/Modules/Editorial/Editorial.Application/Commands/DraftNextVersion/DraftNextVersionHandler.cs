@@ -14,11 +14,11 @@ public sealed class DraftNextVersionHandler(
     ICourseVersionStore versions,
     IErasedPersonStore erased,
     IEditorialUnitOfWork unitOfWork)
-    : ICommandHandler<DraftNextVersion, Result<Guid>>
+    : ICommandHandler<DraftNextVersion, Result<CourseVersionIdentifier>>
 {
     private readonly IErasedPersonStore erased = erased;
 
-    public async Task<Result<Guid>> HandleAsync(
+    public async Task<Result<CourseVersionIdentifier>> HandleAsync(
         DraftNextVersion command,
         CancellationToken cancellationToken)
     {
@@ -42,7 +42,7 @@ public sealed class DraftNextVersionHandler(
         };
     }
 
-    private async Task<Result<Guid>> SaveAsync(
+    private async Task<Result<CourseVersionIdentifier>> SaveAsync(
         CourseVersion next,
         CourseVersionIdentifier source,
         CancellationToken cancellationToken)
@@ -54,7 +54,7 @@ public sealed class DraftNextVersionHandler(
         return await unitOfWork.TryCommitAsync(cancellationToken) switch
         {
             LostRace race => await LostAsync(race, next, source, cancellationToken),
-            Unit => next.Id.Value,
+            Unit => next.Id,
         };
     }
 

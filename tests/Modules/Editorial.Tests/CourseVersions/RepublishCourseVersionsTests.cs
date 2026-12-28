@@ -610,8 +610,8 @@ public class RepublishCourseVersionsTests
         var drafted = await new DraftNextVersionHandler(store, store, store).HandleAsync(
             new DraftNextVersion(published.Id, Author),
             TestContext.Current.CancellationToken);
-        (drafted is Guid).ShouldBeTrue();
-        var next = store.Stored.Single(version => version.Id.Value == drafted.ShouldSucceed());
+        (drafted is CourseVersionIdentifier).ShouldBeTrue();
+        var next = store.Stored.Single(version => version.Id == drafted.ShouldSucceed());
         next.Describe(CourseVersionBuilder.DefaultDescription).ShouldSucceed();
         next.SubmitForReview(Author).ShouldSucceed();
         await PublishAsync(next);

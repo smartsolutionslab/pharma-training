@@ -79,8 +79,14 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
             cancellationToken);
         await ShouldHoldAmongTheNearestAsync(pdfWord, KeyOf(version, pdf), cancellationToken);
 
-        var pdfHits = await index.SearchPublishedAsync(pdfWord, Breadth, cancellationToken);
-        var textHits = await index.SearchPublishedAsync(textWord, Breadth, cancellationToken);
+        var pdfHits = await index.SearchPublishedAsync(
+            SearchQuestion.From(pdfWord),
+            SearchCount.From(Breadth),
+            cancellationToken);
+        var textHits = await index.SearchPublishedAsync(
+            SearchQuestion.From(textWord),
+            SearchCount.From(Breadth),
+            cancellationToken);
 
         pdfHits.ShouldNotContain(
             hit => hit.Chapter == pdf.Id,
@@ -120,8 +126,14 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
             cancellationToken);
         await ShouldHoldAmongTheNearestAsync(videoWord, KeyOf(version, video), cancellationToken);
 
-        var videoHits = await index.SearchPublishedAsync(videoWord, Breadth, cancellationToken);
-        var textHits = await index.SearchPublishedAsync(textWord, Breadth, cancellationToken);
+        var videoHits = await index.SearchPublishedAsync(
+            SearchQuestion.From(videoWord),
+            SearchCount.From(Breadth),
+            cancellationToken);
+        var textHits = await index.SearchPublishedAsync(
+            SearchQuestion.From(textWord),
+            SearchCount.From(Breadth),
+            cancellationToken);
 
         videoHits.ShouldNotContain(
             hit => hit.Chapter == video.Id,
@@ -154,7 +166,9 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
         CourseVersion version,
         Chapter chapter,
         string body) =>
-        new(KeyOf(version, chapter), $"{version.Title.Value} — {chapter.Title.Value}\n\n{body}");
+        new(
+            PassageKey.From(KeyOf(version, chapter)),
+            PassageText.From($"{version.Title.Value} — {chapter.Title.Value}\n\n{body}"));
 
     /// <summary>A version published with exactly the given chapters, its one approved question on the first.</summary>
     private static CourseVersion PublishedWith(

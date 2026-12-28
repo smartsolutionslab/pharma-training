@@ -1,4 +1,5 @@
 using System.Net;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.ContentIndexing;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.SearchCourseContent;
@@ -7,46 +8,36 @@ using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.Queries;
 
 /// <summary>
-/// A search of published course content (#616 D8): a blank or too long question and a count outside 1–8 are refused
-/// with their codes before the index is asked; the index's hits come back nearest first as the module's DTOs.
+/// A search of published course content (#616 D8): a blank or too long question and a count outside 1–8 are no values
+/// of the search, which the endpoint refuses with their codes before the index is asked; the index's hits come back
+/// nearest first as the module's DTOs.
 /// </summary>
 public class SearchCourseContentTests
 {
     [Theory]
+    [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public async Task A_blank_question_is_refused_and_nothing_is_searched(string question)
+    public void A_blank_question_is_no_search_question(string? question)
     {
-        var index = new StubCourseContentIndex([]);
-
-        var result = await new SearchCourseContentHandler(index).HandleAsync(
-            new SearchCourseContent(question, 5),
-            TestContext.Current.CancellationToken);
-
-        (result is ApiError).ShouldBeTrue();
-        result.ShouldBeRefused().Code.ShouldBe("editorial.invalid-search-question");
-        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.BadRequest);
-        index.Searches.ShouldBeEmpty();
+        SearchQuestion.TryFrom(question, out var asked).ShouldBeFalse();
+        asked.ShouldBeNull();
+        Should.Throw<GuardException>(() => SearchQuestion.From(question!));
     }
 
     [Fact]
-    public async Task A_question_longer_than_the_maximum_is_refused_and_one_at_the_maximum_is_searched()
+    public async Task A_question_longer_than_the_maximum_is_none_and_one_at_the_maximum_is_searched()
     {
         var index = new StubCourseContentIndex([]);
         var handler = new SearchCourseContentHandler(index);
         var longest = new string('a', SearchCourseContent.MaximumQuestionLength);
 
-        var refused = await handler.HandleAsync(
-            new SearchCourseContent(longest + "a", 5),
-            TestContext.Current.CancellationToken);
         var searched = await handler.HandleAsync(
-            new SearchCourseContent(longest, 5),
+            new SearchCourseContent(SearchQuestion.From(longest), SearchCount.From(5)),
             TestContext.Current.CancellationToken);
 
         SearchCourseContent.MaximumQuestionLength.ShouldBe(1000);
-        (refused is ApiError).ShouldBeTrue();
-        refused.ShouldBeRefused().Code.ShouldBe("editorial.invalid-search-question");
-        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.BadRequest);
+        SearchQuestion.TryFrom(longest + "a", out _).ShouldBeFalse();
         (searched is EditorialCourseContentSearchDto).ShouldBeTrue();
         index.Searches.ShouldBe([(longest, 5)]);
     }
@@ -55,19 +46,24 @@ public class SearchCourseContentTests
     [InlineData(0)]
     [InlineData(9)]
     [InlineData(-1)]
-    public async Task A_count_outside_one_to_eight_is_refused_and_nothing_is_searched(int count)
+    public void A_count_outside_one_to_eight_is_no_search_count(int count)
     {
-        var index = new StubCourseContentIndex([]);
-
-        var result = await new SearchCourseContentHandler(index).HandleAsync(
-            new SearchCourseContent("Händehygiene", count),
-            TestContext.Current.CancellationToken);
-
         SearchCourseContent.MaximumCount.ShouldBe(8);
-        (result is ApiError).ShouldBeTrue();
-        result.ShouldBeRefused().Code.ShouldBe("editorial.invalid-search-count");
-        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.BadRequest);
-        index.Searches.ShouldBeEmpty();
+        SearchCount.TryFrom(count, out var wanted).ShouldBeFalse();
+        wanted.ShouldBeNull();
+        Should.Throw<GuardException>(() => SearchCount.From(count));
+    }
+
+    [Fact]
+    public void A_question_or_a_count_the_endpoint_refuses_answers_its_own_code()
+    {
+        var question = CourseContentFailures.InvalidSearchQuestion();
+        var count = CourseContentFailures.InvalidSearchCount();
+
+        question.Code.ShouldBe("editorial.invalid-search-question");
+        question.Status.ShouldBe(HttpStatusCode.BadRequest);
+        count.Code.ShouldBe("editorial.invalid-search-count");
+        count.Status.ShouldBe(HttpStatusCode.BadRequest);
     }
 
     [Theory]
@@ -78,7 +74,7 @@ public class SearchCourseContentTests
         var index = new StubCourseContentIndex([]);
 
         var result = await new SearchCourseContentHandler(index).HandleAsync(
-            new SearchCourseContent("Händehygiene", count),
+            new SearchCourseContent(SearchQuestion.From("Händehygiene"), SearchCount.From(count)),
             TestContext.Current.CancellationToken);
 
         (result is EditorialCourseContentSearchDto).ShouldBeTrue();
@@ -94,7 +90,7 @@ public class SearchCourseContentTests
         var index = new StubCourseContentIndex([nearest, further]);
 
         var result = await new SearchCourseContentHandler(index).HandleAsync(
-            new SearchCourseContent("Wann desinfizieren?", 5),
+            new SearchCourseContent(SearchQuestion.From("Wann desinfizieren?"), SearchCount.From(5)),
             TestContext.Current.CancellationToken);
 
         (result is EditorialCourseContentSearchDto).ShouldBeTrue();
@@ -114,8 +110,8 @@ public class SearchCourseContentTests
             ChapterIdentifier.New(),
             CourseTitle.From(courseTitle),
             ChapterTitle.From(chapterTitle),
-            text,
-            distance);
+            PassageText.From(text),
+            PassageDistance.From(distance));
 
     private static void ShouldDescribe(
         EditorialCourseContentPassageDto passage,
@@ -126,6 +122,6 @@ public class SearchCourseContentTests
         passage.ChapterId.ShouldBe(found.Chapter.Value);
         passage.CourseTitle.ShouldBe(found.CourseTitle.Value);
         passage.ChapterTitle.ShouldBe(found.ChapterTitle.Value);
-        passage.Text.ShouldBe(found.Text);
+        passage.Text.ShouldBe(found.Text.Value);
     }
 }

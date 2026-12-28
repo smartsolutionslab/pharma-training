@@ -30,8 +30,8 @@ internal sealed class RecordingCourseContentIndex : ICourseContentIndex
     }
 
     public Task<IReadOnlyList<FoundCourseContent>> SearchPublishedAsync(
-        string question,
-        int count,
+        SearchQuestion question,
+        SearchCount count,
         CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<FoundCourseContent>>([]);
 }

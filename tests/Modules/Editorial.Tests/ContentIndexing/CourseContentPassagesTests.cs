@@ -24,12 +24,12 @@ public class CourseContentPassagesTests
 
         var passages = CourseContentPassages.Of(version);
 
-        passages.Select(passage => Body(passage.Text)).ShouldBe(
+        passages.Select(passage => Body(passage.Text.Value)).ShouldBe(
         [
             string.Join(Separator, paragraphs[..3]),
             string.Join(Separator, paragraphs[3..]),
         ]);
-        passages.ShouldAllBe(passage => Body(passage.Text).Length <= Limit);
+        passages.ShouldAllBe(passage => Body(passage.Text.Value).Length <= Limit);
     }
 
     [Fact]
@@ -45,13 +45,13 @@ public class CourseContentPassagesTests
         var passages = CourseContentPassages.Of(version);
 
         passages.Count.ShouldBeGreaterThan(1);
-        passages.ShouldAllBe(passage => Body(passage.Text).Length <= Limit);
-        var first = Body(passages[0].Text).Trim();
+        passages.ShouldAllBe(passage => Body(passage.Text.Value).Length <= Limit);
+        var first = Body(passages[0].Text.Value).Trim();
         first.Length.ShouldBeGreaterThan(
             Limit - 100,
             "cut at the last whitespace before the limit");
         var pieces = passages
-            .Select(passage => Body(passage.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Select(passage => Body(passage.Text.Value).Split(' ', StringSplitOptions.RemoveEmptyEntries))
             .ToList();
         pieces.ShouldAllBe(piece => piece.All(part => part == word), "no word is cut in two");
         pieces.Sum(piece => piece.Length).ShouldBe(words, "nothing is lost and nothing overlaps");
@@ -66,9 +66,9 @@ public class CourseContentPassagesTests
 
         var passages = CourseContentPassages.Of(version);
 
-        passages.ShouldAllBe(passage => Body(passage.Text).Length <= Limit);
-        passages.ShouldAllBe(passage => strict.GetByteCount(passage.Text) > 0, "every passage is valid UTF-8");
-        string.Concat(passages.Select(passage => Body(passage.Text))).ShouldBe(paragraph, "nothing is lost");
+        passages.ShouldAllBe(passage => Body(passage.Text.Value).Length <= Limit);
+        passages.ShouldAllBe(passage => strict.GetByteCount(passage.Text.Value) > 0, "every passage is valid UTF-8");
+        string.Concat(passages.Select(passage => Body(passage.Text.Value))).ShouldBe(paragraph, "nothing is lost");
     }
 
     [Fact]
@@ -96,14 +96,14 @@ public class CourseContentPassagesTests
 
         var passages = CourseContentPassages.Of(version);
 
-        passages.Select(passage => passage.Key).ShouldBe(
+        passages.Select(passage => passage.Key.Value).ShouldBe(
             [KeyOf(version, text, 1)],
             "only the text chapter gives passages, one for its one paragraph");
         passages.ShouldAllBe(
-            passage => !passage.Text.Contains(complete, StringComparison.Ordinal),
+            passage => !passage.Text.Value.Contains(complete, StringComparison.Ordinal),
             "a PDF's text extracted whole is never indexed");
         passages.ShouldAllBe(
-            passage => !passage.Text.Contains(truncated, StringComparison.Ordinal),
+            passage => !passage.Text.Value.Contains(truncated, StringComparison.Ordinal),
             "a PDF's text extracted in part is never indexed");
     }
 
@@ -139,10 +139,10 @@ public class CourseContentPassagesTests
         var passages = CourseContentPassages.Of(version);
 
         passages.ShouldNotBeEmpty();
-        passages.ShouldAllBe(passage => !passage.Text.Contains(question.Text.Value, StringComparison.Ordinal));
+        passages.ShouldAllBe(passage => !passage.Text.Value.Contains(question.Text.Value, StringComparison.Ordinal));
         foreach (var option in question.Options)
         {
-            passages.ShouldAllBe(passage => !passage.Text.Contains(option.Text.Value, StringComparison.Ordinal));
+            passages.ShouldAllBe(passage => !passage.Text.Value.Contains(option.Text.Value, StringComparison.Ordinal));
         }
     }
 
@@ -159,15 +159,15 @@ public class CourseContentPassagesTests
 
         var passages = CourseContentPassages.Of(version);
 
-        passages.Select(passage => passage.Key).ShouldBe(
+        passages.Select(passage => passage.Key.Value).ShouldBe(
         [
             KeyOf(version, first, 1),
             KeyOf(version, first, 2),
             KeyOf(version, second, 1),
         ]);
         var prefix = $"course/{version.Course.Value:N}/";
-        passages.ShouldAllBe(passage => passage.Key.StartsWith(prefix, StringComparison.Ordinal));
-        passages.Select(passage => passage.Text).ShouldBe(
+        passages.ShouldAllBe(passage => passage.Key.Value.StartsWith(prefix, StringComparison.Ordinal));
+        passages.Select(passage => passage.Text.Value).ShouldBe(
         [
             $"Hygiene 2027 — Händehygiene{Separator}{paragraphs[0]}",
             $"Hygiene 2027 — Händehygiene{Separator}{paragraphs[1]}",

@@ -29,7 +29,7 @@ public sealed class CourseEndpoints : IEndpoint
 
                 return (await dispatcher.SendAsync(
                     caller.ToCreateCourse(title),
-                    cancellationToken)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
+                    cancellationToken)).ToCreatedHttpResult(version => version.Value, CourseVersionEndpoints.Location);
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapPost(
@@ -37,7 +37,7 @@ public sealed class CourseEndpoints : IEndpoint
             async (CourseVersionIdentifier id, EditorialCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 (await dispatcher.SendAsync(
                     id.ToDraftNextVersion(caller),
-                    cancellationToken)).ToCreatedHttpResult(CourseVersionEndpoints.Location))
+                    cancellationToken)).ToCreatedHttpResult(version => version.Value, CourseVersionEndpoints.Location))
             .RequireAuthorization(EditorialPolicyNames.Edit);
     }
 }

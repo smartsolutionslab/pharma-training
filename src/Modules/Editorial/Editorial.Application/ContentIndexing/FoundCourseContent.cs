@@ -12,5 +12,5 @@ public sealed record FoundCourseContent(
     ChapterIdentifier Chapter,
     CourseTitle CourseTitle,
     ChapterTitle ChapterTitle,
-    string Text,
-    double Distance);
+    PassageText Text,
+    PassageDistance Distance);

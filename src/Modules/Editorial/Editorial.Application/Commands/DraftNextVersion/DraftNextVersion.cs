@@ -6,4 +6,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// <summary>Drafts the next version of a published one, by this editor, and answers the new version's id.</summary>
 public sealed record DraftNextVersion(
     CourseVersionIdentifier Version,
-    PersonIdentifier Editor) : ICommand<Result<Guid>>;
+    PersonIdentifier Editor) : ICommand<Result<CourseVersionIdentifier>>;

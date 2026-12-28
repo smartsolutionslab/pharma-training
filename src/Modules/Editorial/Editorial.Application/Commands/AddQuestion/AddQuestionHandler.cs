@@ -6,9 +6,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 public sealed class AddQuestionHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork)
-    : ICommandHandler<AddQuestion, Result<Guid>>
+    : ICommandHandler<AddQuestion, Result<QuestionIdentifier>>
 {
-    public async Task<Result<Guid>> HandleAsync(
+    public async Task<Result<QuestionIdentifier>> HandleAsync(
         AddQuestion command,
         CancellationToken cancellationToken)
     {
@@ -25,7 +25,7 @@ public sealed class AddQuestionHandler(
         return added switch
         {
             ApiError error => error,
-            QuestionIdentifier question => question.Value,
+            QuestionIdentifier question => question,
         };
     }
 }

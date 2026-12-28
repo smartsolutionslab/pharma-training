@@ -65,10 +65,10 @@ public class CourseContentIndexRequestedV1ConsumerTests
         course.ShouldBe(published.Course);
         passages.ShouldNotBeEmpty();
         passages.ShouldAllBe(
-            passage => passage.Key.StartsWith(textChapter, StringComparison.Ordinal),
+            passage => passage.Key.Value.StartsWith(textChapter, StringComparison.Ordinal),
             "only the text chapter gives passages");
         passages.ShouldAllBe(
-            passage => !passage.Text.Contains(extracted, StringComparison.Ordinal),
+            passage => !passage.Text.Value.Contains(extracted, StringComparison.Ordinal),
             "a PDF's extracted text is never indexed");
     }
 

@@ -156,7 +156,14 @@ public class MappingsTests
     [Fact]
     public void Republished_events_map_to_a_dto_with_their_five_counts()
     {
-        var dto = new RepublishedEvents(5, 4, 3, 2, 1).ToDto();
+        var sent = new RepublishedEvents(
+            EventCount.From(5),
+            EventCount.From(4),
+            EventCount.From(3),
+            EventCount.From(2),
+            EventCount.From(1));
+
+        var dto = sent.ToDto();
 
         dto.ShouldBe(new EditorialRepublishedEventsDto(5, 4, 3, 2, 1));
         dto.CourseVersions.ShouldBe(5);

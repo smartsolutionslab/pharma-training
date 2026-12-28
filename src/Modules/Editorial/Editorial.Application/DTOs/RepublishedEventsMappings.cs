@@ -12,11 +12,11 @@ public static class RepublishedEventsMappings
             Ensure.That(events).IsNotNull();
 
             return new EditorialRepublishedEventsDto(
-                events.CourseVersions,
-                events.TestDefinitions,
-                events.FileReleases,
-                events.Retirements,
-                events.ThumbnailReleases);
+                events.CourseVersions.Value,
+                events.TestDefinitions.Value,
+                events.FileReleases.Value,
+                events.Retirements.Value,
+                events.ThumbnailReleases.Value);
         }
     }
 }

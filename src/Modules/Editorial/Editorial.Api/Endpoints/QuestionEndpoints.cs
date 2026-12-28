@@ -33,7 +33,7 @@ public sealed class QuestionEndpoints : IEndpoint
                     ApiError error => error.ToProblem(),
                     DraftedQuestion drafted => (await dispatcher.SendAsync(
                         id.ToAddQuestion(drafted),
-                        cancellationToken)).ToCreatedHttpResult(Location),
+                        cancellationToken)).ToCreatedHttpResult(question => question.Value, Location),
                 };
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 

@@ -10,9 +10,9 @@ public sealed class AddFileChapterHandler(
     IEditorialUnitOfWork unitOfWork,
     IStoredBlobs blobs,
     IPdfTextExtractor extractor)
-    : ICommandHandler<AddFileChapter, Result<Guid>>
+    : ICommandHandler<AddFileChapter, Result<ChapterIdentifier>>
 {
-    public async Task<Result<Guid>> HandleAsync(
+    public async Task<Result<ChapterIdentifier>> HandleAsync(
         AddFileChapter command,
         CancellationToken cancellationToken)
     {
@@ -26,7 +26,7 @@ public sealed class AddFileChapterHandler(
             cancellationToken);
     }
 
-    private async Task<Result<Guid>> AddAsync(
+    private async Task<Result<ChapterIdentifier>> AddAsync(
         CourseVersion version,
         AddFileChapter command,
         CancellationToken cancellationToken)
@@ -49,7 +49,7 @@ public sealed class AddFileChapterHandler(
         };
     }
 
-    private async Task<Result<Guid>> AddAcceptedAsync(
+    private async Task<Result<ChapterIdentifier>> AddAcceptedAsync(
         CourseVersion version,
         AddFileChapter command,
         ChapterIdentifier chapter,
@@ -66,7 +66,7 @@ public sealed class AddFileChapterHandler(
         };
     }
 
-    private static Result<Guid> Add(
+    private static Result<ChapterIdentifier> Add(
         CourseVersion version,
         AddFileChapter command,
         ChapterIdentifier chapter,
@@ -74,6 +74,6 @@ public sealed class AddFileChapterHandler(
         version.AddChapter(FileChapters.Of(chapter, command.Title, command.File, command.Duration, text)) switch
         {
             DomainError refusal => CourseVersionFailures.From(refusal),
-            ChapterIdentifier added => added.Value,
+            ChapterIdentifier added => added,
         };
 }
