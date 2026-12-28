@@ -12,8 +12,8 @@
 ## Decision
 
 - **One pure domain service, `AttemptShuffle`** (`Assessment.Domain/Examinations/AttemptShuffle.cs`, BCL only):
-  - `IReadOnlyList<QuestionVersionId> Questions(AttemptId attempt, IEnumerable<QuestionVersionId> questions)`;
-  - `IReadOnlyList<AnswerOptionId> Options(AttemptId attempt, IEnumerable<AnswerOptionId> options)`.
+  - `IReadOnlyList<QuestionVersionIdentifier> Questions(AttemptIdentifier attempt, IEnumerable<QuestionVersionIdentifier> questions)`;
+  - `IReadOnlyList<AnswerOptionIdentifier> Options(AttemptIdentifier attempt, IEnumerable<AnswerOptionIdentifier> options)`.
 - **The ordering.** Each item's key is `SHA-256(attempt's Guid ‖ item's Guid)`, where both Guids are written big-endian, 16 bytes each, as `ExaminationIdentifier.For` writes them (ADR 0012). The items are ordered by their keys' bytes ascending, unsigned and lexicographic. A tie, which does not happen in practice, falls back to the item's own big-endian bytes. The order the items are given in does not matter, and a duplicate item is refused with a `GuardException`.
 - **Questions.** `StartAttemptHandler` computes the question order once, from the new attempt's id and the definition's questions, and `AttemptStarted.Questions` stores it ("Gestellte Fragenversionen in fester Reihenfolge").
 - **Options.** The option order is computed on every read from the stored attempt id and the copy's option ids. Both are immutable: the attempt id is in the stream, and the copy is written once per version (ADR 0012). The order is therefore a pure function of stored data: the same on every device and every reload, and different per attempt.
