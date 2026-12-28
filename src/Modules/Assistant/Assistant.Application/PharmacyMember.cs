@@ -1,3 +1,5 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
+
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 
 /// <summary>
@@ -5,5 +7,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 /// is erased (#115).
 /// </summary>
 public sealed record PharmacyMember(
-    Guid PersonId,
-    string? Name);
+    PersonIdentifier PersonId,
+    LearnerName? Name);

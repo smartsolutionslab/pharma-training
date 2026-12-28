@@ -35,12 +35,11 @@ public sealed class AssignmentEndpoints : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        if (request is not { CourseTitle: { } courseTitle, Learners: { } learners, DueDate: { } dueDate })
+        if (!request.TryToAssignCourse(pharmacyId, out var command))
         {
             return AssistantFailures.InvalidAssignment().ToProblem();
         }
 
-        var command = new AssignCourse(pharmacyId, courseTitle, learners, dueDate, request.RecurrenceMonths);
         return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
     }
 }

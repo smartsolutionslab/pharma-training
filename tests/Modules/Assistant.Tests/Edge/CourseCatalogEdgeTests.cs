@@ -138,6 +138,21 @@ public sealed class CourseCatalogEdgeTests : IDisposable
     }
 
     [Fact]
+    public async Task A_course_with_an_empty_id_fails_as_the_module_unavailable()
+    {
+        edge.Answer(
+            HttpStatusCode.OK,
+            $$"""{"items":[{"courseId":"{{Guid.Empty:D}}","title":"Hygiene"}],"totalCount":1,"page":1,"pageSize":20}""");
+
+        var result = await Catalog(Signed("Bearer " + CallerToken)).ListCoursesAsync(
+            Page.First,
+            PageSize.Default,
+            TestContext.Current.CancellationToken);
+
+        result.ShouldBeRefused().Code.ShouldBe("assistant.module-unavailable");
+    }
+
+    [Fact]
     public void The_module_registers_the_course_catalog()
     {
         var services = new ServiceCollection();

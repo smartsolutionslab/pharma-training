@@ -9,6 +9,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Http.Resilience;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Api;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Tests.Edge;
 
@@ -23,6 +24,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Tests.Edge;
 public sealed class CourseAssignmentEdgeTests : IDisposable
 {
     private const string CallerToken = "the-callers-access-token";
+
+    private static readonly DueDate Due = DueDate.From(new DateOnly(2027, 1, 31));
+
+    private static readonly RecurrenceInterval Yearly = RecurrenceInterval.From(12);
 
     /// <summary>
     /// Held for a whole test that builds the host's pipeline: the first pipeline built in a process sets up the
@@ -57,7 +62,7 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
             """);
 
         var result = await Modules<IPharmacyMembers>(Signed()).ListMembersAsync(
-            pharmacy,
+            PharmacyIdentifier.From(pharmacy),
             PageOf(2),
             SizeOf(100),
             TestContext.Current.CancellationToken);
@@ -70,7 +75,9 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
         query["page"].ToString().ShouldBe("2");
         query["pageSize"].ToString().ShouldBe("100");
         request.Authorization.ShouldBe("Bearer " + CallerToken, "Compliance decides whether the caller may assign");
-        IReadOnlyList<PharmacyMember> expected = [new PharmacyMember(anna, "Anna Schmidt")];
+        IReadOnlyList<PharmacyMember> expected = [new PharmacyMember(
+            PersonIdentifier.From(anna),
+            LearnerName.From("Anna Schmidt"))];
         value.Items.ShouldBe(expected);
         value.TotalCount.ShouldBe(101);
         value.Page.ShouldBe(2);
@@ -91,15 +98,15 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
             """);
 
         var result = await Modules<IPharmacyMembers>(Signed()).ListMembersAsync(
-            Guid.CreateVersion7(),
+            NewPharmacy(),
             Page.First,
             SizeOf(100),
             TestContext.Current.CancellationToken);
 
         var value = result.ShouldSucceed("one erased person must not hide the rest of the team");
-        value.Items.Select(member => member.PersonId).ShouldBe([erased, anna]);
+        value.Items.Select(member => member.PersonId.Value).ShouldBe([erased, anna]);
         value.Items[0].Name.ShouldBeNull();
-        value.Items[1].Name.ShouldBe("Anna Schmidt");
+        value.Items[1].Name.ShouldBe(LearnerName.From("Anna Schmidt"));
     }
 
     /// <summary>A name may be null, never left out: without the key the contract broke.</summary>
@@ -113,13 +120,50 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
             """);
 
         var result = await Modules<IPharmacyMembers>(Signed()).ListMembersAsync(
-            Guid.CreateVersion7(),
+            NewPharmacy(),
             Page.First,
             SizeOf(100),
             TestContext.Current.CancellationToken);
 
         var error = result.ShouldBeRefused();
         error.Code.ShouldBe("assistant.module-unavailable");
+    }
+
+    /// <summary>An empty id is nobody's: the contract broke, and the caller sent nothing wrong.</summary>
+    [Fact]
+    public async Task A_member_row_with_an_empty_id_fails_as_the_module_unavailable()
+    {
+        edge.Answer(
+            HttpStatusCode.OK,
+            $$"""
+            {"items":[{"personId":"{{Guid.Empty:D}}","name":"Anna Schmidt"}],"totalCount":1,"page":1,"pageSize":100}
+            """);
+
+        var result = await Modules<IPharmacyMembers>(Signed()).ListMembersAsync(
+            NewPharmacy(),
+            Page.First,
+            SizeOf(100),
+            TestContext.Current.CancellationToken);
+
+        result.ShouldBeRefused().Code.ShouldBe("assistant.module-unavailable");
+    }
+
+    [Theory]
+    [InlineData("""{"assigned":[{"personId":"00000000-0000-0000-0000-000000000000"}],"refused":[]}""")]
+    [InlineData("""{"assigned":[],"refused":[{"personId":"00000000-0000-0000-0000-000000000000","code":"compliance.x"}]}""")]
+    public async Task An_outcome_that_names_an_empty_id_fails_as_the_module_unavailable(string answer)
+    {
+        edge.Answer(HttpStatusCode.OK, answer);
+
+        var result = await Modules<ICourseAssignments>(Signed()).AssignAsync(
+            NewPharmacy(),
+            NewCourse(),
+            [NewPerson()],
+            Due,
+            null,
+            TestContext.Current.CancellationToken);
+
+        result.ShouldBeRefused().Code.ShouldBe("assistant.module-unavailable");
     }
 
     [Theory]
@@ -132,7 +176,7 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
         edge.Answer(answered, """{"code":"compliance.something","detail":"Compliance's own message."}""");
 
         var result = await Modules<IPharmacyMembers>(Signed()).ListMembersAsync(
-            Guid.CreateVersion7(),
+            NewPharmacy(),
             Page.First,
             SizeOf(100),
             TestContext.Current.CancellationToken);
@@ -156,11 +200,11 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
             """);
 
         var result = await Modules<ICourseAssignments>(Signed()).AssignAsync(
-            pharmacy,
-            course,
-            [anna, ben],
-            new DateOnly(2027, 1, 31),
-            12,
+            PharmacyIdentifier.From(pharmacy),
+            CourseIdentifier.From(course),
+            [PersonIdentifier.From(anna), PersonIdentifier.From(ben)],
+            Due,
+            Yearly,
             TestContext.Current.CancellationToken);
 
         var value = result.ShouldSucceed();
@@ -177,8 +221,10 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
         root.GetProperty("personIds").EnumerateArray().Select(id => id.GetGuid()).ShouldBe([anna, ben]);
         root.GetProperty("dueDate").GetString().ShouldBe("2027-01-31");
         root.GetProperty("recurrenceMonths").GetInt32().ShouldBe(12);
-        value.Assigned.ShouldBe([anna]);
-        IReadOnlyList<RefusedPerson> expected = [new RefusedPerson(ben, "compliance.learner-already-assigned")];
+        value.Assigned.ShouldBe([PersonIdentifier.From(anna)]);
+        IReadOnlyList<RefusedPerson> expected = [new RefusedPerson(
+            PersonIdentifier.From(ben),
+            RefusalCode.From("compliance.learner-already-assigned"))];
         value.Refused.ShouldBe(expected);
     }
 
@@ -188,10 +234,10 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
         edge.Answer(HttpStatusCode.OK, """{"assigned":[],"refused":[]}""");
 
         var result = await Modules<ICourseAssignments>(Signed()).AssignAsync(
-            Guid.CreateVersion7(),
-            Guid.CreateVersion7(),
-            [Guid.CreateVersion7()],
-            new DateOnly(2027, 1, 31),
+            NewPharmacy(),
+            NewCourse(),
+            [NewPerson()],
+            Due,
             null,
             TestContext.Current.CancellationToken);
 
@@ -211,11 +257,11 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
         edge.Answer(answered, """{"code":"compliance.something","detail":"Compliance's own message."}""");
 
         var result = await Modules<ICourseAssignments>(Signed()).AssignAsync(
-            Guid.CreateVersion7(),
-            Guid.CreateVersion7(),
-            [Guid.CreateVersion7()],
-            new DateOnly(2027, 1, 31),
-            12,
+            NewPharmacy(),
+            NewCourse(),
+            [NewPerson()],
+            Due,
+            Yearly,
             TestContext.Current.CancellationToken);
 
         var error = result.ShouldBeRefused();
@@ -226,11 +272,11 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
     public async Task Without_a_request_assigning_sends_nothing_and_fails_as_no_caller()
     {
         var result = await Modules<ICourseAssignments>(new FixedHttpContextAccessor(null)).AssignAsync(
-            Guid.CreateVersion7(),
-            Guid.CreateVersion7(),
-            [Guid.CreateVersion7()],
-            new DateOnly(2027, 1, 31),
-            12,
+            NewPharmacy(),
+            NewCourse(),
+            [NewPerson()],
+            Due,
+            Yearly,
             TestContext.Current.CancellationToken);
 
         var error = result.ShouldBeRefused();
@@ -242,7 +288,7 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
     public async Task Without_a_request_listing_the_members_sends_nothing_and_fails_as_no_caller()
     {
         var result = await Modules<IPharmacyMembers>(new FixedHttpContextAccessor(null)).ListMembersAsync(
-            Guid.CreateVersion7(),
+            NewPharmacy(),
             Page.First,
             SizeOf(100),
             TestContext.Current.CancellationToken);
@@ -262,11 +308,11 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
         {
             await using var provider = Host();
             var result = await provider.GetRequiredService<ICourseAssignments>().AssignAsync(
-                Guid.CreateVersion7(),
-                Guid.CreateVersion7(),
-                [Guid.CreateVersion7()],
-                new DateOnly(2027, 1, 31),
-                12,
+                NewPharmacy(),
+                NewCourse(),
+                [NewPerson()],
+                Due,
+                Yearly,
                 TestContext.Current.CancellationToken);
 
             var error = result.ShouldBeRefused();
@@ -299,6 +345,12 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
         context.Request.Headers.Authorization = "Bearer " + CallerToken;
         return new FixedHttpContextAccessor(context);
     }
+
+    private static PharmacyIdentifier NewPharmacy() => PharmacyIdentifier.From(Guid.CreateVersion7());
+
+    private static CourseIdentifier NewCourse() => CourseIdentifier.From(Guid.CreateVersion7());
+
+    private static PersonIdentifier NewPerson() => PersonIdentifier.From(Guid.CreateVersion7());
 
     private static Page PageOf(int value)
     {
