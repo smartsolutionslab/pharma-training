@@ -15,8 +15,8 @@ public sealed class LearnerProgress
     private readonly IReadOnlyList<IssuedCertificate> certificates;
 
     private LearnerProgress(
-        PersonId learner,
-        CourseId course,
+        PersonIdentifier learner,
+        CourseIdentifier course,
         IReadOnlyList<LearningSessionStart> starts,
         IReadOnlyList<IssuedCertificate> certificates)
     {
@@ -26,14 +26,14 @@ public sealed class LearnerProgress
         this.certificates = certificates;
     }
 
-    public PersonId Learner { get; }
+    public PersonIdentifier Learner { get; }
 
-    public CourseId Course { get; }
+    public CourseIdentifier Course { get; }
 
     /// <summary>The learner's progress in the course; every start and certificate given must be the learner's, of the course.</summary>
     public static LearnerProgress Of(
-        PersonId learner,
-        CourseId course,
+        PersonIdentifier learner,
+        CourseIdentifier course,
         IReadOnlyCollection<LearningSessionStart> starts,
         IReadOnlyCollection<IssuedCertificate> certificates)
     {

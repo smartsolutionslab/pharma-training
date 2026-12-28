@@ -37,10 +37,10 @@ public sealed class ComplianceQueriesTests(ApplicationDatabase database) : IAsyn
     private readonly CommandWatch watch = new();
     private readonly FakeTimeProvider time = new(Now);
     private readonly List<ComplianceDbContext> contexts = [];
-    private readonly PharmacyId pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private readonly PersonId manager = PersonId.From(Guid.CreateVersion7());
-    private readonly PersonId anna = PersonId.From(Guid.CreateVersion7());
-    private readonly PersonId berta = PersonId.From(Guid.CreateVersion7());
+    private readonly PharmacyIdentifier pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier manager = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier anna = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier berta = PersonIdentifier.From(Guid.CreateVersion7());
 
     private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
 
@@ -278,7 +278,7 @@ public sealed class ComplianceQueriesTests(ApplicationDatabase database) : IAsyn
         var running = await CourseAsync("2 Läuft");
         var inProgress = Assigned(anna, running.Id, InThreeWeeks);
         inProgress.MarkStarted(At(2026, 11, 3));
-        var session = LearningSessionId.From(Guid.CreateVersion7());
+        var session = LearningSessionIdentifier.From(Guid.CreateVersion7());
 
         var pictured = await CourseAsync("3 Gesperrt");
         var locked = Assigned(anna, pictured.Id, InThreeWeeks);
@@ -289,16 +289,18 @@ public sealed class ComplianceQueriesTests(ApplicationDatabase database) : IAsyn
 
         var certified = await CourseAsync("5 Erledigt");
         var completed = Assigned(anna, certified.Id, InThreeWeeks);
-        var certificate = CertificateId.From(Guid.CreateVersion7());
+        var certificate = CertificateIdentifier.From(Guid.CreateVersion7());
         (completed.Complete(certificate, At(2026, 11, 2)) is Unit).ShouldBeTrue();
 
         // Without a copy of its certificate.
         var completedLate = Assigned(anna, (await CourseAsync("6 Verspätet")).Id, MidOctober);
-        (completedLate.Complete(CertificateId.From(Guid.CreateVersion7()), At(2026, 11, 2)) is Unit).ShouldBeTrue();
+        (completedLate.Complete(
+            CertificateIdentifier.From(Guid.CreateVersion7()),
+            At(2026, 11, 2)) is Unit).ShouldBeTrue();
 
         var first = Assigned(anna, (await CourseAsync("7 Wiederholt")).Id, MidOctober);
-        (first.Complete(CertificateId.From(Guid.CreateVersion7()), At(2026, 10, 10)) is Unit).ShouldBeTrue();
-        var followUp = first.FollowUp(AssignmentId.New(), At(2026, 10, 11)).ShouldNotBeNull();
+        (first.Complete(CertificateIdentifier.From(Guid.CreateVersion7()), At(2026, 10, 10)) is Unit).ShouldBeTrue();
+        var followUp = first.FollowUp(AssignmentIdentifier.New(), At(2026, 10, 11)).ShouldNotBeNull();
 
         var cancelled = Assigned(anna, (await CourseAsync("8 Storniert")).Id, InThreeWeeks);
         var mistaken = ChangeReason.From("Versehentlich zugewiesen");
@@ -327,11 +329,11 @@ public sealed class ComplianceQueriesTests(ApplicationDatabase database) : IAsyn
     /// <summary>Berta started as a trainee under another name and was changed since.</summary>
     private async Task SaveMembersAsync()
     {
-        var marasMembership = MembershipId.From(Guid.CreateVersion7());
-        var annasMembership = MembershipId.From(Guid.CreateVersion7());
-        var bertasMembership = MembershipId.From(Guid.CreateVersion7());
-        var gone = PersonId.From(Guid.CreateVersion7());
-        var left = MembershipId.From(Guid.CreateVersion7());
+        var marasMembership = MembershipIdentifier.From(Guid.CreateVersion7());
+        var annasMembership = MembershipIdentifier.From(Guid.CreateVersion7());
+        var bertasMembership = MembershipIdentifier.From(Guid.CreateVersion7());
+        var gone = PersonIdentifier.From(Guid.CreateVersion7());
+        var left = MembershipIdentifier.From(Guid.CreateVersion7());
         await SaveAsync(
             Started(marasMembership, manager, "Mara Manager", JobFunction.Pharmacist, MembershipRole.Manager),
             Started(annasMembership, anna, "Anna Arndt", JobFunction.Pta, MembershipRole.Employee),
@@ -349,8 +351,8 @@ public sealed class ComplianceQueriesTests(ApplicationDatabase database) : IAsyn
     }
 
     private Member Started(
-        MembershipId membership,
-        PersonId person,
+        MembershipIdentifier membership,
+        PersonIdentifier person,
         string name,
         JobFunction jobFunction,
         MembershipRole role) =>
@@ -359,9 +361,9 @@ public sealed class ComplianceQueriesTests(ApplicationDatabase database) : IAsyn
     /// <summary>A course of two versions: the first valid for 12 months under an old title, the latest for 24 under this one.</summary>
     private async Task<Course> CourseAsync(string title)
     {
-        var course = CourseId.From(Guid.CreateVersion7());
-        var first = CourseVersionId.From(Guid.CreateVersion7());
-        var latest = CourseVersionId.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        var first = CourseVersionIdentifier.From(Guid.CreateVersion7());
+        var latest = CourseVersionIdentifier.From(Guid.CreateVersion7());
         await SaveAsync(
             CourseVersion.Published(
                 first,
@@ -381,11 +383,11 @@ public sealed class ComplianceQueriesTests(ApplicationDatabase database) : IAsyn
 
     /// <summary>A yearly assignment of the course to the learner on 2026-10-01.</summary>
     private Assignment Assigned(
-        PersonId learner,
-        CourseId course,
+        PersonIdentifier learner,
+        CourseIdentifier course,
         DateOnly dueDate) =>
         Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             learner,
             pharmacy,
             course,
@@ -415,9 +417,9 @@ public sealed class ComplianceQueriesTests(ApplicationDatabase database) : IAsyn
     }
 
     private sealed record Course(
-        CourseId Id,
-        CourseVersionId First,
-        CourseVersionId Latest);
+        CourseIdentifier Id,
+        CourseVersionIdentifier First,
+        CourseVersionIdentifier Latest);
 
     /// <summary>The assignments as they were saved; all but Berta's are Anna's.</summary>
     private sealed record Team(

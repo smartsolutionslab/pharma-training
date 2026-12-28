@@ -49,7 +49,7 @@ public sealed class MyAssignmentEndpoints : IEndpoint
 
         var query = new ListMyAssignments(
             caller,
-            id.ToPharmacyId(),
+            id.ToPharmacyIdentifier(),
             page ?? Page.First,
             pageSize ?? PageSize.Default);
         return (await dispatcher.QueryAsync(query, cancellationToken)).ToHttpResult();

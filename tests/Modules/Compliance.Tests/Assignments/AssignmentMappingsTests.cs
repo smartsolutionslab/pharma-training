@@ -12,8 +12,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Assignments;
 public class AssignmentMappingsTests
 {
     private static readonly DateTimeOffset Monday = new(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1));
-    private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Manager = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly DueDate EndOfMarch = DueDate.From(new DateOnly(2027, 3, 31));
     private static readonly DueDate EndOfApril = DueDate.From(new DateOnly(2027, 4, 30));
 
@@ -50,10 +50,10 @@ public class AssignmentMappingsTests
     [Fact]
     public void An_assignment_without_a_recurrence_maps_every_field_and_no_recurrence()
     {
-        var course = CourseId.From(Guid.CreateVersion7());
-        var pharmacy = PharmacyId.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        var pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
         var assignment = Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             Anna,
             pharmacy,
             course,
@@ -82,10 +82,10 @@ public class AssignmentMappingsTests
     public void A_completed_yearly_assignment_maps_its_recurrence_and_its_instants()
     {
         var assignment = Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             Anna,
-            PharmacyId.From(Guid.CreateVersion7()),
-            CourseId.From(Guid.CreateVersion7()),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
             EndOfMarch,
             RecurrenceInterval.Yearly,
             Manager,
@@ -94,7 +94,7 @@ public class AssignmentMappingsTests
         var completed = Monday.AddHours(2);
         assignment.MarkStarted(Timestamp.From(started));
         (assignment.Complete(
-            CertificateId.From(Guid.CreateVersion7()),
+            CertificateIdentifier.From(Guid.CreateVersion7()),
             Timestamp.From(completed)) is Unit).ShouldBeTrue();
 
         var dto = assignment.ToDto();
@@ -153,10 +153,10 @@ public class AssignmentMappingsTests
     public void An_assignments_history_maps_entry_by_entry_in_the_order_it_was_kept()
     {
         var assignment = Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             Anna,
-            PharmacyId.From(Guid.CreateVersion7()),
-            CourseId.From(Guid.CreateVersion7()),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
             EndOfMarch,
             null,
             Manager,

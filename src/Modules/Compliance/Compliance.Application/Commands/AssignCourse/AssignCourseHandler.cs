@@ -44,7 +44,7 @@ public sealed class AssignCourseHandler(
         Ensure.That(command).IsNotNull();
         Ensure.That(command.Learners).IsNotNull();
 
-        List<PersonId> learners = [.. command.Learners.Distinct()];
+        List<PersonIdentifier> learners = [.. command.Learners.Distinct()];
         if (learners.Count == 0) return AssignmentFailures.NoLearners();
 
         if (learners.Count > AssignCourse.MaximumLearners) return AssignmentFailures.TooManyLearners();
@@ -65,7 +65,7 @@ public sealed class AssignCourseHandler(
     /// <summary>What the caller may do: assigns the course to the learners who can take it.</summary>
     private async Task<Result<ComplianceCourseAssignmentDto>> AssignAsync(
         AssignCourse command,
-        List<PersonId> learners,
+        List<PersonIdentifier> learners,
         CancellationToken cancellationToken)
     {
         var now = Timestamp.From(time.GetUtcNow());
@@ -117,7 +117,7 @@ public sealed class AssignCourseHandler(
             }
 
             var assigning = Assignment.Assign(
-                AssignmentId.New(),
+                AssignmentIdentifier.New(),
                 learner,
                 command.Pharmacy,
                 command.Course,

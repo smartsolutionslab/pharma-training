@@ -14,7 +14,7 @@ public static class CourseThumbnails
 {
     /// <summary>Where Compliance keeps its copy of the version's thumbnail.</summary>
     public static BlobName NameFor(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         ThumbnailType type)
     {
         Ensure.That(version).IsNotNull();
@@ -49,7 +49,7 @@ public static class CourseThumbnails
     {
         /// <summary>A read URL on Compliance's copy, for the longest a signed URL lives (15 minutes).</summary>
         public async Task<Uri> SignReadUrlAsync(
-            CourseVersionId version,
+            CourseVersionIdentifier version,
             ThumbnailType type,
             CancellationToken cancellationToken)
         {

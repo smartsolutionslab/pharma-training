@@ -11,12 +11,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Comman
 /// recurring. Answers, per learner, the assignment created or why none was.
 /// </summary>
 public sealed record AssignCourse(
-    PharmacyId Pharmacy,
-    CourseId Course,
-    IReadOnlyList<PersonId> Learners,
+    PharmacyIdentifier Pharmacy,
+    CourseIdentifier Course,
+    IReadOnlyList<PersonIdentifier> Learners,
     DueDate DueDate,
     RecurrenceInterval? Recurrence,
-    PersonId By)
+    PersonIdentifier By)
     : ICommand<Result<ComplianceCourseAssignmentDto>>
 {
     /// <summary>The most distinct learners one request assigns.</summary>

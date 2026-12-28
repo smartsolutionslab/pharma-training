@@ -13,14 +13,14 @@ public class CourseAssignmentMappingsTests
     [Fact]
     public void A_batch_maps_each_assigned_and_refused_learner_with_its_code_and_message()
     {
-        var anna = PersonId.From(Guid.CreateVersion7());
-        var ben = PersonId.From(Guid.CreateVersion7());
-        var clara = PersonId.From(Guid.CreateVersion7());
-        var annasAssignment = AssignmentId.New();
-        var bensAssignment = AssignmentId.New();
+        var anna = PersonIdentifier.From(Guid.CreateVersion7());
+        var ben = PersonIdentifier.From(Guid.CreateVersion7());
+        var clara = PersonIdentifier.From(Guid.CreateVersion7());
+        var annasAssignment = AssignmentIdentifier.New();
+        var bensAssignment = AssignmentIdentifier.New();
         var refusal = AssignmentFailures.AlreadyActive(AssignmentErrors.AlreadyActive(
             clara,
-            CourseId.From(Guid.CreateVersion7())));
+            CourseIdentifier.From(Guid.CreateVersion7())));
         IReadOnlyList<LearnerAssigned> assigned =
         [
             new LearnerAssigned(anna, annasAssignment),

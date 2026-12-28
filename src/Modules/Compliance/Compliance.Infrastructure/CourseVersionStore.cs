@@ -12,12 +12,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Infrastructure;
 public sealed class CourseVersionStore(ComplianceDbContext context) : ICourseVersionStore
 {
     public Task<bool> ExistsAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken) =>
         context.Set<CourseVersion>().AnyAsync(stored => stored.Id == version, cancellationToken);
 
-    public async Task<CourseVersionId?> FindByNumberAsync(
-        CourseId course,
+    public async Task<CourseVersionIdentifier?> FindByNumberAsync(
+        CourseIdentifier course,
         VersionNumber number,
         CancellationToken cancellationToken) =>
         await context.Set<CourseVersion>()
@@ -29,14 +29,14 @@ public sealed class CourseVersionStore(ComplianceDbContext context) : ICourseVer
     public void Add(CourseVersion version) => context.Add(version);
 
     public Task<bool> IsRetiredAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken) =>
         context.Set<CourseVersionRetirement>().AnyAsync(retirement => retirement.Id == version, cancellationToken);
 
     public void Add(CourseVersionRetirement retirement) => context.Add(retirement);
 
     public async Task<PublishedCourse?> FindCourseAsync(
-        CourseId course,
+        CourseIdentifier course,
         CancellationToken cancellationToken)
     {
         var versions = await context.Set<CourseVersion>().AsNoTracking().Where(version => version.Course == course).ToListAsync(cancellationToken);
@@ -45,12 +45,12 @@ public sealed class CourseVersionStore(ComplianceDbContext context) : ICourseVer
     }
 
     public async Task<IReadOnlyList<PublishedCourse>> FindCoursesAsync(
-        IReadOnlyCollection<CourseId> courses,
+        IReadOnlyCollection<CourseIdentifier> courses,
         CancellationToken cancellationToken)
     {
         Ensure.That(courses).IsNotNull();
 
-        List<CourseId> asked = [.. courses.Distinct()];
+        List<CourseIdentifier> asked = [.. courses.Distinct()];
         var versions = await context.Set<CourseVersion>().AsNoTracking().Where(version => asked.Contains(version.Course)).ToListAsync(cancellationToken);
         var retirements = await context.Set<CourseVersionRetirement>().AsNoTracking().Where(retirement => asked.Contains(retirement.Course)).ToListAsync(cancellationToken);
         var versionsOf = versions.ToLookup(version => version.Course);
@@ -69,19 +69,19 @@ public sealed class CourseVersionStore(ComplianceDbContext context) : ICourseVer
     }
 
     public Task<bool> HasThumbnailAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken) =>
         context.Set<CourseVersionThumbnail>().AnyAsync(thumbnail => thumbnail.Id == version, cancellationToken);
 
     public void Add(CourseVersionThumbnail thumbnail) => context.Add(thumbnail);
 
     public async Task<IReadOnlyList<CourseVersionThumbnail>> FindThumbnailsAsync(
-        IReadOnlyCollection<CourseVersionId> versions,
+        IReadOnlyCollection<CourseVersionIdentifier> versions,
         CancellationToken cancellationToken)
     {
         Ensure.That(versions).IsNotNull();
 
-        List<CourseVersionId> asked = [.. versions.Distinct()];
+        List<CourseVersionIdentifier> asked = [.. versions.Distinct()];
         return await context.Set<CourseVersionThumbnail>().AsNoTracking().Where(thumbnail => asked.Contains(thumbnail.Id)).ToListAsync(cancellationToken);
     }
 }

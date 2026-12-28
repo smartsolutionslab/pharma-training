@@ -28,11 +28,11 @@ public class PersonErasureRequestedV1ConsumerTests
     private readonly InMemoryAssignmentStore assignments = new();
     private readonly IPersonalMessagePurge purge = Substitute.For<IPersonalMessagePurge>();
     private readonly FakeTimeProvider time = new(Monday);
-    private readonly PersonId manager = PersonId.From(Guid.CreateVersion7());
-    private readonly PersonId person = PersonId.From(Guid.CreateVersion7());
-    private readonly PersonId colleague = PersonId.From(Guid.CreateVersion7());
-    private readonly PharmacyId pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private readonly PharmacyId otherPharmacy = PharmacyId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier manager = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier person = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier colleague = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly PharmacyIdentifier pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private readonly PharmacyIdentifier otherPharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
     private readonly Guid erasure = Guid.CreateVersion7();
 
     [Fact]
@@ -100,7 +100,7 @@ public class PersonErasureRequestedV1ConsumerTests
         await ComplianceMembers.StartAsync(store, person, pharmacy, MembershipRole.Employee);
         var completed = Seed(person, pharmacy);
         (completed.Complete(
-            CertificateId.From(Guid.CreateVersion7()),
+            CertificateIdentifier.From(Guid.CreateVersion7()),
             Timestamp.From(Monday.AddHours(2))) is Unit).ShouldBeTrue();
         var colleagues = Seed(colleague, pharmacy);
 
@@ -211,18 +211,18 @@ public class PersonErasureRequestedV1ConsumerTests
 
     private PersonErasureRequestedV1Consumer Consumer() => new(store, store, assignments, purge, store, time);
 
-    private PersonErasureRequestedV1 Requested(PersonId erased) => new(erasure, erased.Value);
+    private PersonErasureRequestedV1 Requested(PersonIdentifier erased) => new(erasure, erased.Value);
 
     /// <summary>An open assignment of a course of its own, stored as if committed earlier.</summary>
     private Assignment Seed(
-        PersonId learner,
-        PharmacyId at)
+        PersonIdentifier learner,
+        PharmacyIdentifier at)
     {
         var assignment = Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             learner,
             at,
-            CourseId.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
             EndOfMarch,
             null,
             manager,

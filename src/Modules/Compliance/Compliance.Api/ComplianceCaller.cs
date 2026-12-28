@@ -9,10 +9,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Api;
 /// </summary>
 public static class ComplianceCaller
 {
-    public static PersonId? PersonOf(ClaimsPrincipal user)
+    public static PersonIdentifier? PersonOf(ClaimsPrincipal user)
     {
         Ensure.That(user).IsNotNull();
 
-        return user.SubjectId() is { } person ? PersonId.From(person) : null;
+        return user.SubjectId() is { } person ? PersonIdentifier.From(person) : null;
     }
 }

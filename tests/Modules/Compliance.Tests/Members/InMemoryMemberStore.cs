@@ -42,7 +42,7 @@ internal sealed class InMemoryMemberStore : IMemberStore, IErasedPersonStore, IC
     public List<string> MembershipCalls { get; } = [];
 
     /// <summary>Each person held in a pharmacy, once per person a hold was given.</summary>
-    public List<(PharmacyId Pharmacy, PersonId Person)> HeldMemberships { get; } = [];
+    public List<(PharmacyIdentifier Pharmacy, PersonIdentifier Person)> HeldMemberships { get; } = [];
 
     /// <summary>While set, a hold waits past its lock timeout: it answers <c>SaveDeadlocked</c> (55P03) and holds nobody.</summary>
     public bool HoldsTimeOut { get; set; }
@@ -55,14 +55,14 @@ internal sealed class InMemoryMemberStore : IMemberStore, IErasedPersonStore, IC
     public Func<Task>? NextHoldWaitsFor { get; set; }
 
     public Task<bool> ExistsAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         CancellationToken cancellationToken) =>
         Task.FromResult(Members.Any(member => member.Id == membership));
 
     public void Add(Member member) => addedMembers.Add(member);
 
     public Task<bool> IsEndedAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         CancellationToken cancellationToken)
     {
         MembershipCalls.Add("is-ended");
@@ -72,7 +72,7 @@ internal sealed class InMemoryMemberStore : IMemberStore, IErasedPersonStore, IC
     public void Add(MembershipEnding ending) => addedEndings.Add(ending);
 
     public Task<bool> HasChangeAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         MembershipVersion version,
         CancellationToken cancellationToken) =>
         Task.FromResult(Changes.Any(change => change.Membership == membership && change.Version == version));
@@ -80,8 +80,8 @@ internal sealed class InMemoryMemberStore : IMemberStore, IErasedPersonStore, IC
     public void Add(MembershipChange change) => addedChanges.Add(change);
 
     public Task<IReadOnlyList<CurrentMembership>> ActiveMembershipsAsync(
-        PersonId person,
-        PharmacyId pharmacy,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy,
         CancellationToken cancellationToken)
     {
         MembershipCalls.Add("active-memberships");
@@ -97,7 +97,7 @@ internal sealed class InMemoryMemberStore : IMemberStore, IErasedPersonStore, IC
     }
 
     public Task<IReadOnlyList<CurrentMembership>> ActiveMembershipsInPharmacyAsync(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         CancellationToken cancellationToken)
     {
         IReadOnlyList<CurrentMembership> active =
@@ -111,13 +111,13 @@ internal sealed class InMemoryMemberStore : IMemberStore, IErasedPersonStore, IC
         return Task.FromResult(active);
     }
 
-    public Task<IReadOnlySet<PersonId>> ActiveMembersAsync(
-        PharmacyId pharmacy,
-        IReadOnlyCollection<PersonId> persons,
+    public Task<IReadOnlySet<PersonIdentifier>> ActiveMembersAsync(
+        PharmacyIdentifier pharmacy,
+        IReadOnlyCollection<PersonIdentifier> persons,
         CancellationToken cancellationToken)
     {
         MembershipCalls.Add("active-members");
-        IReadOnlySet<PersonId> active = Members
+        IReadOnlySet<PersonIdentifier> active = Members
             .Where(member => member.Pharmacy == pharmacy && persons.Contains(member.Person) && !Endings.Any(ending => ending.Id == member.Id))
             .Select(member => member.Person)
             .ToHashSet();
@@ -126,7 +126,7 @@ internal sealed class InMemoryMemberStore : IMemberStore, IErasedPersonStore, IC
 
     /// <summary>The stored instances themselves, so what the caller changes is "tracked" and stays changed.</summary>
     public Task<IReadOnlyList<Member>> MembersOfPersonAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         IReadOnlyList<Member> found = [.. Members.Where(member => member.Person == person)];
@@ -135,7 +135,7 @@ internal sealed class InMemoryMemberStore : IMemberStore, IErasedPersonStore, IC
 
     /// <summary>The stored instances themselves, so what the caller changes is "tracked" and stays changed.</summary>
     public Task<IReadOnlyList<MembershipChange>> ChangesOfPersonAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         IReadOnlyList<MembershipChange> found = [.. Changes.Where(change => change.Person == person)];
@@ -147,8 +147,8 @@ internal sealed class InMemoryMemberStore : IMemberStore, IErasedPersonStore, IC
     /// finished; while <see cref="HoldsTimeOut"/> is set, answers that it waited past its lock timeout and holds nobody.
     /// </summary>
     public async Task<Result<Unit, LostRace>> HoldMembershipsAsync(
-        PharmacyId pharmacy,
-        IReadOnlyCollection<PersonId> persons,
+        PharmacyIdentifier pharmacy,
+        IReadOnlyCollection<PersonIdentifier> persons,
         CancellationToken cancellationToken)
     {
         MembershipCalls.Add("hold");
@@ -165,7 +165,7 @@ internal sealed class InMemoryMemberStore : IMemberStore, IErasedPersonStore, IC
     }
 
     public Task HoldAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         PersonCalls.Add("hold");
@@ -173,7 +173,7 @@ internal sealed class InMemoryMemberStore : IMemberStore, IErasedPersonStore, IC
     }
 
     public Task<bool> IsErasedAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         PersonCalls.Add("is-erased");

@@ -51,7 +51,7 @@ public sealed class MemberEndpoints : IEndpoint
         }
 
         var query = new ListPharmacyMembers(
-            id.ToPharmacyId(),
+            id.ToPharmacyIdentifier(),
             caller,
             jobFunction?.ToDomain(),
             page ?? Page.First,

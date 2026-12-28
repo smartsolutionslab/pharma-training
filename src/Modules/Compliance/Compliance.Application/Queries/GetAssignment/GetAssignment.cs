@@ -7,7 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Querie
 
 /// <summary>A member who may assign courses in the pharmacy reads one of its assignments with its history.</summary>
 public sealed record GetAssignment(
-    PharmacyId Pharmacy,
-    AssignmentId Assignment,
-    PersonId By)
+    PharmacyIdentifier Pharmacy,
+    AssignmentIdentifier Assignment,
+    PersonIdentifier By)
     : IQuery<Result<ComplianceAssignmentDto>>;

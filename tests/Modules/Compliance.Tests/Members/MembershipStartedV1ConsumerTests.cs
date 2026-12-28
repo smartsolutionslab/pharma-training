@@ -33,9 +33,9 @@ public class MembershipStartedV1ConsumerTests
                 TestContext.Current.CancellationToken);
 
         var member = store.Members.ShouldHaveSingleItem();
-        member.Id.ShouldBe(MembershipId.From(membershipId));
-        member.Person.ShouldBe(PersonId.From(personId));
-        member.Pharmacy.ShouldBe(PharmacyId.From(pharmacyId));
+        member.Id.ShouldBe(MembershipIdentifier.From(membershipId));
+        member.Person.ShouldBe(PersonIdentifier.From(personId));
+        member.Pharmacy.ShouldBe(PharmacyIdentifier.From(pharmacyId));
         member.Name.ShouldBe(MemberName.From("Ada Lovelace"));
         member.JobFunction.ShouldBe(JobFunction.Pharmacist);
         member.Role.ShouldBe(MembershipRole.Manager);
@@ -156,7 +156,7 @@ public class MembershipStartedV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         store.Members.Count.ShouldBe(2);
-        store.Members.ShouldAllBe(member => member.Person == PersonId.From(personId));
+        store.Members.ShouldAllBe(member => member.Person == PersonIdentifier.From(personId));
         store.Members.Select(member => member.Pharmacy).Distinct().Count().ShouldBe(2);
     }
 

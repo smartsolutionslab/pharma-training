@@ -14,8 +14,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Queries;
 /// </summary>
 public class ListPharmacyMembersTests
 {
-    private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Manager = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task A_manager_lists_the_active_members_sorted_by_name()
@@ -28,7 +28,7 @@ public class ListPharmacyMembersTests
             MembershipRole.Manager,
             "Mara Manager",
             JobFunction.Pharmacist);
-        var berta = PersonId.From(Guid.CreateVersion7());
+        var berta = PersonIdentifier.From(Guid.CreateVersion7());
         await ComplianceMembers.StartAsync(
             store,
             berta,
@@ -36,7 +36,7 @@ public class ListPharmacyMembersTests
             MembershipRole.Employee,
             "Berta Braun",
             JobFunction.Pka);
-        var anna = PersonId.From(Guid.CreateVersion7());
+        var anna = PersonIdentifier.From(Guid.CreateVersion7());
         await ComplianceMembers.StartAsync(
             store,
             anna,
@@ -44,7 +44,7 @@ public class ListPharmacyMembersTests
             MembershipRole.Employee,
             "anna Arndt",
             JobFunction.Pta);
-        var clara = PersonId.From(Guid.CreateVersion7());
+        var clara = PersonIdentifier.From(Guid.CreateVersion7());
         await ComplianceMembers.StartAsync(
             store,
             clara,
@@ -77,7 +77,7 @@ public class ListPharmacyMembersTests
             MembershipRole.Manager,
             "Mara Manager",
             JobFunction.Pharmacist);
-        var erased = PersonId.From(Guid.CreateVersion7());
+        var erased = PersonIdentifier.From(Guid.CreateVersion7());
         await ComplianceMembers.StartAsync(
             store,
             erased,
@@ -106,7 +106,7 @@ public class ListPharmacyMembersTests
             MembershipRole.Manager,
             "Mara Manager",
             JobFunction.Pharmacist);
-        var anna = PersonId.From(Guid.CreateVersion7());
+        var anna = PersonIdentifier.From(Guid.CreateVersion7());
         await ComplianceMembers.StartAsync(
             store,
             anna,
@@ -116,12 +116,12 @@ public class ListPharmacyMembersTests
             JobFunction.Pta);
         await ComplianceMembers.StartAsync(
             store,
-            PersonId.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             Pharmacy,
             MembershipRole.Employee,
             "Berta Braun",
             JobFunction.Pka);
-        var clara = PersonId.From(Guid.CreateVersion7());
+        var clara = PersonIdentifier.From(Guid.CreateVersion7());
         await ComplianceMembers.StartAsync(
             store,
             clara,
@@ -148,7 +148,7 @@ public class ListPharmacyMembersTests
             MembershipRole.Manager,
             "Mara Manager",
             JobFunction.Other);
-        var anna = PersonId.From(Guid.CreateVersion7());
+        var anna = PersonIdentifier.From(Guid.CreateVersion7());
         var membership = await ComplianceMembers.StartAsync(
             store,
             anna,
@@ -189,7 +189,7 @@ public class ListPharmacyMembersTests
             MembershipRole.Manager,
             "Mara Manager",
             JobFunction.Pharmacist);
-        var anna = PersonId.From(Guid.CreateVersion7());
+        var anna = PersonIdentifier.From(Guid.CreateVersion7());
         var membership = await ComplianceMembers.StartAsync(
             store,
             anna,
@@ -227,7 +227,7 @@ public class ListPharmacyMembersTests
     {
         var store = new InMemoryMemberStore();
         await ComplianceMembers.StartAsync(store, Manager, Pharmacy, MembershipRole.Manager, "Mara Manager");
-        var leaver = PersonId.From(Guid.CreateVersion7());
+        var leaver = PersonIdentifier.From(Guid.CreateVersion7());
         var membership = await ComplianceMembers.StartAsync(
             store,
             leaver,
@@ -249,8 +249,8 @@ public class ListPharmacyMembersTests
         await ComplianceMembers.StartAsync(store, Manager, Pharmacy, MembershipRole.Manager, "Mara Manager");
         await ComplianceMembers.StartAsync(
             store,
-            PersonId.From(Guid.CreateVersion7()),
-            PharmacyId.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             MembershipRole.Employee,
             "Anna Arndt");
 
@@ -265,10 +265,10 @@ public class ListPharmacyMembersTests
     {
         var store = new InMemoryMemberStore();
         await ComplianceMembers.StartAsync(store, Manager, Pharmacy, MembershipRole.Manager, "Mara Manager");
-        var anna = PersonId.From(Guid.CreateVersion7());
+        var anna = PersonIdentifier.From(Guid.CreateVersion7());
         var ids = InOrder(Guid.CreateVersion7(), Guid.CreateVersion7());
-        var older = MembershipId.From(ids[0]);
-        var newer = MembershipId.From(ids[1]);
+        var older = MembershipIdentifier.From(ids[0]);
+        var newer = MembershipIdentifier.From(ids[1]);
         newer.Value.CompareTo(older.Value).ShouldBePositive();
         await ComplianceMembers.StartAsync(
             store,
@@ -300,8 +300,8 @@ public class ListPharmacyMembersTests
         var store = new InMemoryMemberStore();
         await ComplianceMembers.StartAsync(store, Manager, Pharmacy, MembershipRole.Manager, "Mara Manager");
         var ids = InOrder(Guid.CreateVersion7(), Guid.CreateVersion7());
-        var first = PersonId.From(ids[0]);
-        var second = PersonId.From(ids[1]);
+        var first = PersonIdentifier.From(ids[0]);
+        var second = PersonIdentifier.From(ids[1]);
         first.Value.CompareTo(second.Value).ShouldBeNegative();
         await ComplianceMembers.StartAsync(store, second, Pharmacy, MembershipRole.Employee, "Anna Arndt");
         await ComplianceMembers.StartAsync(store, first, Pharmacy, MembershipRole.Employee, "Anna Arndt");
@@ -320,7 +320,7 @@ public class ListPharmacyMembersTests
         {
             await ComplianceMembers.StartAsync(
                 store,
-                PersonId.From(Guid.CreateVersion7()),
+                PersonIdentifier.From(Guid.CreateVersion7()),
                 Pharmacy,
                 MembershipRole.Employee,
                 name);
@@ -341,7 +341,7 @@ public class ListPharmacyMembersTests
         await ComplianceMembers.StartAsync(store, Manager, Pharmacy, MembershipRole.Manager, "Mara Manager");
         await ComplianceMembers.StartAsync(
             store,
-            PersonId.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             Pharmacy,
             MembershipRole.Employee,
             "Anna Arndt");
@@ -360,7 +360,7 @@ public class ListPharmacyMembersTests
         var store = new InMemoryMemberStore();
         await ComplianceMembers.StartAsync(store, Manager, Pharmacy, MembershipRole.Manager, "Mara Manager");
 
-        var result = await ListAsync(store, PersonId.From(Guid.CreateVersion7()));
+        var result = await ListAsync(store, PersonIdentifier.From(Guid.CreateVersion7()));
 
         var error = result.ShouldBeRefused();
         error.Code.ShouldBe("compliance.pharmacy-not-found");
@@ -379,7 +379,7 @@ public class ListPharmacyMembersTests
             "Mara Manager");
         await ComplianceMembers.StartAsync(
             store,
-            PersonId.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             Pharmacy,
             MembershipRole.Employee,
             "Anna Arndt");
@@ -396,7 +396,7 @@ public class ListPharmacyMembersTests
     public async Task An_employee_lacks_the_capability()
     {
         var store = new InMemoryMemberStore();
-        var employee = PersonId.From(Guid.CreateVersion7());
+        var employee = PersonIdentifier.From(Guid.CreateVersion7());
         await ComplianceMembers.StartAsync(store, employee, Pharmacy, MembershipRole.Employee, "Anna Arndt");
 
         var result = await ListAsync(store, employee);
@@ -436,7 +436,7 @@ public class ListPharmacyMembersTests
     public async Task An_employee_promoted_by_a_later_change_may_list()
     {
         var store = new InMemoryMemberStore();
-        var anna = PersonId.From(Guid.CreateVersion7());
+        var anna = PersonIdentifier.From(Guid.CreateVersion7());
         var membership = await ComplianceMembers.StartAsync(
             store,
             anna,
@@ -452,7 +452,7 @@ public class ListPharmacyMembersTests
 
     private static Task<Result<PagedResult<ComplianceMemberDto>>> ListAsync(
         InMemoryMemberStore store,
-        PersonId by,
+        PersonIdentifier by,
         JobFunction? jobFunction = null,
         Page? page = null,
         PageSize? pageSize = null) =>

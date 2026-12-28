@@ -5,7 +5,7 @@ public abstract record AssignmentCompletion
 {
     /// <summary>The completion from the two values it is stored as; without both there is none.</summary>
     public static AssignmentCompletion Of(
-        CertificateId? certificate,
+        CertificateIdentifier? certificate,
         Timestamp? completedAt) =>
         certificate is not null && completedAt is not null
             ? new CompletedWith(certificate, completedAt)

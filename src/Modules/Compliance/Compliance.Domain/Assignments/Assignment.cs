@@ -9,21 +9,21 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments
 /// A course a learner must complete in a pharmacy by a due date, perhaps again and again. Which state it shows on a day
 /// follows from its stored status and the due date (<see cref="StateOn"/>).
 /// </summary>
-public sealed class Assignment : AggregateRoot<AssignmentId>
+public sealed class Assignment : AggregateRoot<AssignmentIdentifier>
 {
     private readonly List<AssignmentChange> history = [];
 
     /// <summary>EF Core loads through it too, and then sets what it does not take.</summary>
     private Assignment(
-        AssignmentId id,
-        PersonId learner,
-        PharmacyId pharmacy,
-        CourseId course,
+        AssignmentIdentifier id,
+        PersonIdentifier learner,
+        PharmacyIdentifier pharmacy,
+        CourseIdentifier course,
         DueDate dueDate,
         RecurrenceInterval? recurrence,
-        PersonId assignedBy,
+        PersonIdentifier assignedBy,
         Timestamp assignedAt,
-        AssignmentId? follows)
+        AssignmentIdentifier? follows)
         : base(id)
     {
         Learner = learner;
@@ -38,17 +38,17 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
         TestAccess = TestAccess.Available;
     }
 
-    public PersonId Learner { get; }
+    public PersonIdentifier Learner { get; }
 
-    public PharmacyId Pharmacy { get; }
+    public PharmacyIdentifier Pharmacy { get; }
 
-    public CourseId Course { get; }
+    public CourseIdentifier Course { get; }
 
     public DueDate DueDate { get; private set; }
 
     public RecurrenceInterval? Recurrence { get; }
 
-    public PersonId AssignedBy { get; }
+    public PersonIdentifier AssignedBy { get; }
 
     public Timestamp AssignedAt { get; }
 
@@ -65,7 +65,7 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
     public AssignmentCompletion Completion => AssignmentCompletion.Of(Certificate, CompletedAt);
 
     /// <summary>The assignment this one follows up, when it was created by <see cref="FollowUp"/>; null for one assigned by hand.</summary>
-    public AssignmentId? Follows { get; }
+    public AssignmentIdentifier? Follows { get; }
 
     /// <summary>A read-only view: a cast does not lead back to the list behind it.</summary>
     public IReadOnlyList<AssignmentChange> History => history.AsReadOnly();
@@ -74,7 +74,7 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
     private Timestamp? CompletedAt { get; set; }
 
     /// <summary>A column of the completion, set with <see cref="CompletedAt"/>; read <see cref="Completion"/>.</summary>
-    private CertificateId? Certificate { get; set; }
+    private CertificateIdentifier? Certificate { get; set; }
 
     private bool IsActive => Status is AssignmentStatus.Open or AssignmentStatus.InProgress;
 
@@ -83,13 +83,13 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
     /// the Application checks it through the store and a unique index backs it up.
     /// </summary>
     public static Result<Assignment, AssignmentError> Assign(
-        AssignmentId id,
-        PersonId learner,
-        PharmacyId pharmacy,
-        CourseId course,
+        AssignmentIdentifier id,
+        PersonIdentifier learner,
+        PharmacyIdentifier pharmacy,
+        CourseIdentifier course,
         DueDate dueDate,
         RecurrenceInterval? recurrence,
-        PersonId assignedBy,
+        PersonIdentifier assignedBy,
         Timestamp now)
     {
         Ensure.That(id).IsNotNull();
@@ -110,7 +110,7 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
 
     public Result<Unit, AssignmentError> ChangeDueDate(
         DueDate newDueDate,
-        PersonId changedBy,
+        PersonIdentifier changedBy,
         ChangeReason? reason,
         Timestamp now)
     {
@@ -139,7 +139,7 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
     }
 
     public Result<Unit, AssignmentError> Cancel(
-        PersonId cancelledBy,
+        PersonIdentifier cancelledBy,
         ChangeReason reason,
         Timestamp now)
     {
@@ -221,7 +221,7 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
     /// it, whatever the two services' clocks say (docs/adr/0026).
     /// </summary>
     public Result<Unit, AssignmentError> Complete(
-        CertificateId certificate,
+        CertificateIdentifier certificate,
         Timestamp issuedAt)
     {
         Ensure.That(certificate).IsNotNull();
@@ -247,7 +247,7 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
     /// the consumer of the follow-up request (docs/adr/0026).
     /// </summary>
     public Assignment? FollowUp(
-        AssignmentId id,
+        AssignmentIdentifier id,
         Timestamp now)
     {
         Ensure.That(id).IsNotNull();

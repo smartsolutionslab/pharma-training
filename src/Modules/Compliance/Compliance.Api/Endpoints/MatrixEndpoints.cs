@@ -51,7 +51,7 @@ public sealed class MatrixEndpoints : IEndpoint
         }
 
         var query = new GetComplianceMatrix(
-            id.ToPharmacyId(),
+            id.ToPharmacyIdentifier(),
             caller,
             jobFunction?.ToDomain(),
             page ?? Page.First,

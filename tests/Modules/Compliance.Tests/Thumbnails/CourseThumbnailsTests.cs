@@ -13,7 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Thumbnails;
 /// </summary>
 public class CourseThumbnailsTests
 {
-    private static readonly CourseVersionId Version = CourseVersionId.From(Guid.Parse("0193a1b2-1111-7000-8000-00000000000a"));
+    private static readonly CourseVersionIdentifier Version = CourseVersionIdentifier.From(Guid.Parse("0193a1b2-1111-7000-8000-00000000000a"));
 
     [Theory]
     [InlineData(ThumbnailType.Png, "course-versions/0193a1b2-1111-7000-8000-00000000000a/thumbnail.png")]

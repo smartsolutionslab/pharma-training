@@ -87,9 +87,9 @@ public sealed class AssignmentEndpoints : IEndpoint
         }
 
         var command = new AssignCourse(
-            id.ToPharmacyId(),
-            courseId.ToCourseId(),
-            [.. request.PersonIds.Select(each => each.ToPersonId())],
+            id.ToPharmacyIdentifier(),
+            courseId.ToCourseIdentifier(),
+            [.. request.PersonIds.Select(each => each.ToPersonIdentifier())],
             dueDate.ToDueDate(),
             recurrence,
             caller);

@@ -18,11 +18,11 @@ public class ChangeAssignmentDueDateTests
 {
     private static readonly DateTimeOffset Monday = new(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1));
     private static readonly DateTimeOffset Tuesday = Monday.AddDays(1);
-    private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private static readonly CourseId Hygiene = CourseId.From(Guid.CreateVersion7());
-    private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Bea = PersonId.From(Guid.CreateVersion7());
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private static readonly CourseIdentifier Hygiene = CourseIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Manager = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Bea = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly DueDate EndOfMarch = DueDate.From(new DateOnly(2027, 3, 31));
     private static readonly DueDate EndOfApril = DueDate.From(new DateOnly(2027, 4, 30));
 
@@ -158,7 +158,7 @@ public class ChangeAssignmentDueDateTests
             assignment.Id,
             EndOfApril,
             reason: null,
-            by: PersonId.From(Guid.CreateVersion7()));
+            by: PersonIdentifier.From(Guid.CreateVersion7()));
 
         result.ShouldBeRefused().Code.ShouldBe("compliance.pharmacy-not-found");
         result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
@@ -171,7 +171,7 @@ public class ChangeAssignmentDueDateTests
     {
         await SeedAsync();
 
-        var result = await ChangeAsync(AssignmentId.New(), EndOfApril, reason: null);
+        var result = await ChangeAsync(AssignmentIdentifier.New(), EndOfApril, reason: null);
 
         result.ShouldBeRefused().Code.ShouldBe("compliance.assignment-not-found");
         result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
@@ -182,7 +182,7 @@ public class ChangeAssignmentDueDateTests
     public async Task An_assignment_of_another_pharmacy_is_not_found_through_this_one()
     {
         await SeedAsync();
-        var otherPharmacy = PharmacyId.From(Guid.CreateVersion7());
+        var otherPharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
         await ComplianceMembers.StartAsync(members, Manager, otherPharmacy, MembershipRole.Manager);
         await ComplianceMembers.StartAsync(members, Anna, otherPharmacy, MembershipRole.Employee);
         var elsewhere = Assigned(otherPharmacy);
@@ -265,9 +265,9 @@ public class ChangeAssignmentDueDateTests
         assignments.Commits.ShouldBe(0);
     }
 
-    private static Assignment Assigned(PharmacyId pharmacy) =>
+    private static Assignment Assigned(PharmacyIdentifier pharmacy) =>
         Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             Anna,
             pharmacy,
             Hygiene,
@@ -283,7 +283,7 @@ public class ChangeAssignmentDueDateTests
         if (status == AssignmentStatus.Completed)
         {
             (assignment.Complete(
-                CertificateId.From(Guid.CreateVersion7()),
+                CertificateIdentifier.From(Guid.CreateVersion7()),
                 Timestamp.From(Monday.AddHours(2))) is Unit).ShouldBeTrue();
         }
         else
@@ -300,7 +300,7 @@ public class ChangeAssignmentDueDateTests
     private Assignment Own()
     {
         var own = Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             Manager,
             Pharmacy,
             Hygiene,
@@ -322,10 +322,10 @@ public class ChangeAssignmentDueDateTests
     }
 
     private Task<Result<Unit>> ChangeAsync(
-        AssignmentId assignment,
+        AssignmentIdentifier assignment,
         DueDate dueDate,
         ChangeReason? reason,
-        PersonId? by = null) =>
+        PersonIdentifier? by = null) =>
         new ChangeAssignmentDueDateHandler(members, assignments, assignments, time)
             .HandleAsync(
                 new ChangeAssignmentDueDate(Pharmacy, assignment, dueDate, reason, by ?? Manager),

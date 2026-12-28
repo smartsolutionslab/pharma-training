@@ -94,8 +94,8 @@ public class AssignmentTallyTests
         AssignmentState state,
         DateOnly? validUntil = null) =>
         new(
-            CourseId.From(Guid.CreateVersion7()),
-            AssignmentId.New(),
+            CourseIdentifier.From(Guid.CreateVersion7()),
+            AssignmentIdentifier.New(),
             state,
             DueDate.From(new DateOnly(2026, 12, 15)),
             null,

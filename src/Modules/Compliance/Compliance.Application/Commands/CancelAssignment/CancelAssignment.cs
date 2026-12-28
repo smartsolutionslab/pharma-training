@@ -6,7 +6,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Comman
 
 /// <summary>A member who may assign courses in the pharmacy withdraws one of its assignments.</summary>
 public sealed record CancelAssignment(
-    PharmacyId Pharmacy,
-    AssignmentId Assignment,
-    PersonId By)
+    PharmacyIdentifier Pharmacy,
+    AssignmentIdentifier Assignment,
+    PersonIdentifier By)
     : ICommand<Result<Unit>>;

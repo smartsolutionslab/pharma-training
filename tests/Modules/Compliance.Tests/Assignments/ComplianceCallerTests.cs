@@ -15,7 +15,7 @@ public class ComplianceCallerTests
         var person = ComplianceCaller.PersonOf(Caller(new Claim("sub", Subject)));
 
         person.ShouldNotBeNull();
-        person.ShouldBe(PersonId.From(Guid.Parse(Subject)));
+        person.ShouldBe(PersonIdentifier.From(Guid.Parse(Subject)));
     }
 
     [Fact]
@@ -24,7 +24,7 @@ public class ComplianceCallerTests
         var person = ComplianceCaller.PersonOf(Caller(new Claim(ClaimTypes.NameIdentifier, Subject)));
 
         person.ShouldNotBeNull();
-        person.ShouldBe(PersonId.From(Guid.Parse(Subject)));
+        person.ShouldBe(PersonIdentifier.From(Guid.Parse(Subject)));
     }
 
     [Theory]

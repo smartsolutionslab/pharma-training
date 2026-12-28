@@ -12,8 +12,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Assignments;
 /// </summary>
 public class ComplianceAccessTests
 {
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
-    private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task A_stranger_is_told_the_pharmacy_does_not_exist()
@@ -23,7 +23,7 @@ public class ComplianceAccessTests
 
         var refused = await ComplianceAccess.RequireAsync(
             store,
-            PersonId.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             Pharmacy,
             Capability.AssignCourses,
             TestContext.Current.CancellationToken);
@@ -37,7 +37,11 @@ public class ComplianceAccessTests
     public async Task A_manager_of_another_pharmacy_is_told_the_pharmacy_does_not_exist()
     {
         var store = new InMemoryMemberStore();
-        await ComplianceMembers.StartAsync(store, Anna, PharmacyId.From(Guid.CreateVersion7()), MembershipRole.Manager);
+        await ComplianceMembers.StartAsync(
+            store,
+            Anna,
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
+            MembershipRole.Manager);
 
         var refused = await ComplianceAccess.RequireAsync(
             store,

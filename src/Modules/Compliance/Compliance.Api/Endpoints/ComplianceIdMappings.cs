@@ -12,12 +12,12 @@ internal static class ComplianceIdMappings
 {
     extension(Guid id)
     {
-        public AssignmentId ToAssignmentId() => AssignmentId.From(id);
+        public AssignmentIdentifier ToAssignmentIdentifier() => AssignmentIdentifier.From(id);
 
-        public CourseId ToCourseId() => CourseId.From(id);
+        public CourseIdentifier ToCourseIdentifier() => CourseIdentifier.From(id);
 
-        public PersonId ToPersonId() => PersonId.From(id);
+        public PersonIdentifier ToPersonIdentifier() => PersonIdentifier.From(id);
 
-        public PharmacyId ToPharmacyId() => PharmacyId.From(id);
+        public PharmacyIdentifier ToPharmacyIdentifier() => PharmacyIdentifier.From(id);
     }
 }

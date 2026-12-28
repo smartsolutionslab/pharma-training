@@ -49,7 +49,7 @@ public sealed class AssignmentChangeEndpoints : IEndpoint
         if (Unknown(id, assignmentId) is { } unknown) return unknown.ToProblem();
 
         return (await dispatcher.QueryAsync(
-            new GetAssignment(id.ToPharmacyId(), assignmentId.ToAssignmentId(), caller),
+            new GetAssignment(id.ToPharmacyIdentifier(), assignmentId.ToAssignmentIdentifier(), caller),
             cancellationToken)).ToHttpResult();
     }
 
@@ -81,8 +81,8 @@ public sealed class AssignmentChangeEndpoints : IEndpoint
         }
 
         var command = new ChangeAssignmentDueDate(
-            id.ToPharmacyId(),
-            assignmentId.ToAssignmentId(),
+            id.ToPharmacyIdentifier(),
+            assignmentId.ToAssignmentIdentifier(),
             dueDate.ToDueDate(),
             reason,
             caller);
@@ -104,7 +104,7 @@ public sealed class AssignmentChangeEndpoints : IEndpoint
         if (Unknown(id, assignmentId) is { } unknown) return unknown.ToProblem();
 
         return (await dispatcher.SendAsync(
-            new CancelAssignment(id.ToPharmacyId(), assignmentId.ToAssignmentId(), caller),
+            new CancelAssignment(id.ToPharmacyIdentifier(), assignmentId.ToAssignmentIdentifier(), caller),
             cancellationToken)).ToHttpResult();
     }
 
