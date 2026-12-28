@@ -10,7 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Erasures;
 /// <summary>Support reads an erasure back from the log: its request, its confirmation and its steps in order.</summary>
 public class GetErasureTests
 {
-    private static readonly PersonId Support = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Support = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly DateTimeOffset Start = new(2027, 5, 3, 10, 0, 0, TimeSpan.Zero);
 
     [Fact]
@@ -18,8 +18,8 @@ public class GetErasureTests
     {
         var store = new InMemoryPharmacyStore();
         var erasure = Erasure.Request(
-            ErasureId.New(),
-            PersonId.From(Guid.CreateVersion7()),
+            ErasureIdentifier.New(),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             Support,
             Timestamp.From(Start));
         erasure.ConfirmationHandled(ErasureConfirmation.Mailed, Timestamp.From(Start.AddMinutes(1)));
@@ -29,7 +29,7 @@ public class GetErasureTests
         store.StoredErasures.Add(erasure);
 
         var read = await new GetErasureHandler(store).HandleAsync(
-            new GetErasure(erasure.Id.Value),
+            new GetErasure(erasure.Id),
             TestContext.Current.CancellationToken);
 
         (read is OrganisationErasureDto).ShouldBeTrue();
@@ -52,15 +52,15 @@ public class GetErasureTests
     {
         var store = new InMemoryPharmacyStore();
         var erasure = Erasure.Request(
-            ErasureId.New(),
-            PersonId.From(Guid.CreateVersion7()),
+            ErasureIdentifier.New(),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             Support,
             Timestamp.From(Start));
         erasure.ConfirmationHandled(ErasureConfirmation.NoAddress, Timestamp.From(Start.AddMinutes(1)));
         store.StoredErasures.Add(erasure);
 
         var read = await new GetErasureHandler(store).HandleAsync(
-            new GetErasure(erasure.Id.Value),
+            new GetErasure(erasure.Id),
             TestContext.Current.CancellationToken);
 
         read.ShouldSucceed().ConfirmationMailed.ShouldBeFalse();
@@ -80,8 +80,8 @@ public class GetErasureTests
     {
         var store = new InMemoryPharmacyStore();
         var erasure = Erasure.Request(
-            ErasureId.New(),
-            PersonId.From(Guid.CreateVersion7()),
+            ErasureIdentifier.New(),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             Support,
             Timestamp.From(Start));
         if (state != ErasureConfirmation.Pending)
@@ -92,7 +92,7 @@ public class GetErasureTests
         store.StoredErasures.Add(erasure);
 
         var read = await new GetErasureHandler(store).HandleAsync(
-            new GetErasure(erasure.Id.Value),
+            new GetErasure(erasure.Id),
             TestContext.Current.CancellationToken);
 
         read.ShouldSucceed().Confirmation.ShouldBe(expected);
@@ -105,12 +105,10 @@ public class GetErasureTests
         var handler = new GetErasureHandler(new InMemoryPharmacyStore());
 
         var unknown = await handler.HandleAsync(
-            new GetErasure(Guid.CreateVersion7()),
+            new GetErasure(ErasureIdentifier.New()),
             TestContext.Current.CancellationToken);
-        var empty = await handler.HandleAsync(new GetErasure(Guid.Empty), TestContext.Current.CancellationToken);
 
         unknown.ShouldBeRefused().Code.ShouldBe("organisation.erasure-not-found");
         unknown.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
-        empty.ShouldBeRefused().Code.ShouldBe("organisation.erasure-not-found");
     }
 }

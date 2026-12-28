@@ -12,26 +12,30 @@ const userButton = (page: Page) => page.getByRole('banner').getByRole('button', 
 
 test.use({ viewport: { width: 1280, height: 600 } });
 
-test('bringing an open menu item into view leaves the page and the menu where they are', async ({ page }) => {
-  await signIn(page);
-  await page.locator('main').evaluate((main) => {
-    main.style.minHeight = '3000px';
-  });
+test(
+  'bringing an open menu item into view leaves the page and the menu where they are',
+  { tag: '@app' },
+  async ({ page }) => {
+    await signIn(page);
+    await page.locator('main').evaluate((main) => {
+      main.style.minHeight = '3000px';
+    });
 
-  await userButton(page).click();
-  await page.getByRole('menuitem', { name: 'Sprache: Deutsch' }).click();
-  const english = page.getByRole('menuitemradio', { name: 'English' });
-  await expect(english).toBeVisible();
-  // Measured once the submenu has finished opening: without reduced motion it zooms in.
-  await english.evaluate((item) =>
-    Promise.all((item.closest('[role="menu"]') ?? item).getAnimations({ subtree: true }).map((a) => a.finished)),
-  );
-  const before = await english.boundingBox();
+    await userButton(page).click();
+    await page.getByRole('menuitem', { name: 'Sprache: Deutsch' }).click();
+    const english = page.getByRole('menuitemradio', { name: 'English' });
+    await expect(english).toBeVisible();
+    // Measured once the submenu has finished opening: without reduced motion it zooms in.
+    await english.evaluate((item) =>
+      Promise.all((item.closest('[role="menu"]') ?? item).getAnimations({ subtree: true }).map((a) => a.finished)),
+    );
+    const before = await english.boundingBox();
 
-  await english.evaluate((item) => item.scrollIntoView({ block: 'start' }));
+    await english.evaluate((item) => item.scrollIntoView({ block: 'start' }));
 
-  expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  expect(await english.boundingBox()).toEqual(before);
-  await chooseInSubmenu(page, english);
-  await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
-});
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(await english.boundingBox()).toEqual(before);
+    await chooseInSubmenu(page, english);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
+  },
+);

@@ -14,6 +14,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// still guarded by its row version, so of two saves that change it the second loses. The same module's step saved twice
 /// at once is refused by the key (erasure_id, module), and recorded once.
 /// </summary>
+[Trait("Module", "Organisation")]
 public class ErasureStepRacesTests(AspireFixture aspire)
 {
     private static readonly string[] Modules = ["organisation", "compliance", "editorial", "learning", "certification"];
@@ -115,14 +116,14 @@ public class ErasureStepRacesTests(AspireFixture aspire)
         return new OrganisationDbContext(options.Options, NoReactions.Dependencies());
     }
 
-    private static async Task<ErasureId> RequestAsync(
+    private static async Task<ErasureIdentifier> RequestAsync(
         string connectionString,
         CancellationToken cancellationToken)
     {
         var erasure = Erasure.Request(
-            ErasureId.New(),
-            PersonId.From(Guid.CreateVersion7()),
-            PersonId.From(Guid.CreateVersion7()),
+            ErasureIdentifier.New(),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             Timestamp.From(TimeProvider.System.GetUtcNow()));
         await using var context = Context(connectionString);
         context.Add(erasure);

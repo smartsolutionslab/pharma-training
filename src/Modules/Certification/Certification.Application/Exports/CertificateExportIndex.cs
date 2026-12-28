@@ -38,29 +38,29 @@ public static class CertificateExportIndex
     private static readonly UTF8Encoding Utf8WithBom = new(encoderShouldEmitUTF8Identifier: true);
 
     /// <summary>Where a certificate's PDF lies in the archive.</summary>
-    public static string EntryNameFor(CertificateId id)
+    public static ExportFileName EntryNameFor(CertificateIdentifier id)
     {
         Ensure.That(id).IsNotNull();
-        return $"pdf/{id.Value:D}.pdf";
+        return ExportFileName.From($"pdf/{id.Value:D}.pdf");
     }
 
     /// <summary>
     /// Where the certificate's PDF lies in blob storage: none while it is pending, and none for a row marked stored without a
     /// location, which the domain never writes; the index lists such a certificate as pending and the archive leaves it out alike.
     /// </summary>
-    public static Option<BlobName> StoredPdfOf(Certificate certificate)
+    public static BlobName? StoredPdfOf(Certificate certificate)
     {
         Ensure.That(certificate).IsNotNull();
 
         if (certificate.Document == DocumentState.Stored && certificate.DocumentLocation is not null)
         {
-            return Option<BlobName>.Some(BlobName.From(certificate.DocumentLocation.Value));
+            return BlobName.From(certificate.DocumentLocation.Value);
         }
 
-        return Option<BlobName>.None;
+        return null;
     }
 
-    public static byte[] Write(IReadOnlyList<Certificate> certificates)
+    public static BinaryData Write(IReadOnlyList<Certificate> certificates)
     {
         Ensure.That(certificates).IsNotNull();
 
@@ -71,7 +71,8 @@ public static class CertificateExportIndex
             AppendRow(text, RowOf(certificate));
         }
 
-        return [.. Utf8WithBom.GetPreamble(), .. Utf8WithBom.GetBytes(text.ToString())];
+        byte[] bytes = [.. Utf8WithBom.GetPreamble(), .. Utf8WithBom.GetBytes(text.ToString())];
+        return BinaryData.FromBytes(bytes);
     }
 
     private static string[] RowOf(Certificate certificate) =>
@@ -84,7 +85,7 @@ public static class CertificateExportIndex
         certificate.ValidUntil.ToString(),
         certificate.Score.Value.ToString(CultureInfo.InvariantCulture),
         certificate.VerificationCode.Value,
-        StoredPdfOf(certificate).HasValue ? EntryNameFor(certificate.Id) : PendingMarker,
+        StoredPdfOf(certificate) is not null ? EntryNameFor(certificate.Id).Value : PendingMarker,
     ];
 
     private static void AppendRow(

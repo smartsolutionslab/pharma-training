@@ -6,19 +6,19 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.ErasedPe
 public sealed class ErasedPerson
 {
     private ErasedPerson(
-        PersonId person,
+        PersonIdentifier person,
         Timestamp erasedAt)
     {
         Person = person;
         ErasedAt = erasedAt;
     }
 
-    public PersonId Person { get; }
+    public PersonIdentifier Person { get; }
 
     public Timestamp ErasedAt { get; }
 
     public static ErasedPerson Of(
-        PersonId person,
+        PersonIdentifier person,
         Timestamp erasedAt)
     {
         Ensure.That(person).IsNotNull();

@@ -46,4 +46,17 @@ public sealed class ArchitectureModel
         IReadOnlyList<Assembly> moduleAssemblies,
         IReadOnlyList<Assembly> projectAssemblies) =>
         new(moduleAssemblies, projectAssemblies);
+
+    /// <summary>The name of a module's Domain assembly.</summary>
+    public static string DomainName(string module) => $"SmartSolutionsLab.PharmaTraining.Modules.{module}.Domain";
+
+    /// <summary>A module's assemblies: its Domain, Application, Infrastructure and Api, as far as it has them.</summary>
+    public IEnumerable<Assembly> AssembliesOf(string module) =>
+        ModuleAssemblies.Where(assembly => assembly.GetName().Name!.StartsWith(
+            $"SmartSolutionsLab.PharmaTraining.Modules.{module}.",
+            StringComparison.Ordinal));
+
+    /// <summary>A module's Domain assembly, or nothing for a module without one.</summary>
+    public IEnumerable<Assembly> DomainOf(string module) =>
+        ModuleAssemblies.Where(assembly => assembly.GetName().Name == DomainName(module));
 }

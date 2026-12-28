@@ -15,26 +15,26 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Infrastructure;
 public sealed class LearnerProgressStore(ComplianceDbContext context) : ILearnerProgressStore
 {
     public Task<bool> HasSessionStartAsync(
-        LearningSessionId session,
+        LearningSessionIdentifier session,
         CancellationToken cancellationToken) =>
         context.Set<LearningSessionStart>().AnyAsync(start => start.Id == session, cancellationToken);
 
     public void Add(LearningSessionStart start) => context.Add(start);
 
     public Task<bool> HasCertificateAsync(
-        CertificateId certificate,
+        CertificateIdentifier certificate,
         CancellationToken cancellationToken) =>
         context.Set<IssuedCertificate>().AnyAsync(issued => issued.Id == certificate, cancellationToken);
 
     public void Add(IssuedCertificate certificate) => context.Add(certificate);
 
     public async Task<IReadOnlyList<IssuedCertificate>> FindCertificatesAsync(
-        IReadOnlyCollection<CertificateId> certificates,
+        IReadOnlyCollection<CertificateIdentifier> certificates,
         CancellationToken cancellationToken)
     {
         Ensure.That(certificates).IsNotNull();
 
-        List<CertificateId> asked = [.. certificates.Distinct()];
+        List<CertificateIdentifier> asked = [.. certificates.Distinct()];
         if (asked.Count == 0) return [];
 
         return await context.Set<IssuedCertificate>()
@@ -44,14 +44,14 @@ public sealed class LearnerProgressStore(ComplianceDbContext context) : ILearner
     }
 
     public async Task<IReadOnlyList<LearnerProgress>> OfLearnerAsync(
-        PersonId learner,
-        IReadOnlyCollection<CourseId> courses,
+        PersonIdentifier learner,
+        IReadOnlyCollection<CourseIdentifier> courses,
         CancellationToken cancellationToken)
     {
         Ensure.That(learner).IsNotNull();
         Ensure.That(courses).IsNotNull();
 
-        List<CourseId> asked = [.. courses.Distinct()];
+        List<CourseIdentifier> asked = [.. courses.Distinct()];
         var starts = await context.Set<LearningSessionStart>()
             .AsNoTracking()
             .Where(start => start.Learner == learner && asked.Contains(start.Course))

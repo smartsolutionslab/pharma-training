@@ -23,7 +23,8 @@ public class MembershipChangedV1ConsumerTests
                 TestContext.Current.CancellationToken);
 
         var change = copies.Changes.ShouldHaveSingleItem();
-        (change.MembershipId, change.Version, change.PersonId, change.PharmacyId).ShouldBe((changed.MembershipId, 2, changed.PersonId, changed.PharmacyId));
+        (change.MembershipId.Value, change.Version.Value, change.PersonId.Value, change.PharmacyId.Value)
+            .ShouldBe((changed.MembershipId, 2, changed.PersonId, changed.PharmacyId));
         copies.Members.ShouldBeEmpty();
         copies.Endings.ShouldBeEmpty();
         copies.Commits.ShouldBe(1);
@@ -46,7 +47,7 @@ public class MembershipChangedV1ConsumerTests
             MembershipEvents.Changed(changed.MembershipId, changed.PersonId, changed.PharmacyId, 2),
             TestContext.Current.CancellationToken);
 
-        copies.Changes.ShouldHaveSingleItem().MembershipId.ShouldBe(changed.MembershipId);
+        copies.Changes.ShouldHaveSingleItem().MembershipId.Value.ShouldBe(changed.MembershipId);
         copies.Commits.ShouldBe(1);
     }
 
@@ -71,8 +72,8 @@ public class MembershipChangedV1ConsumerTests
             MembershipEvents.Changed(membershipId, personId, pharmacyId, 3),
             TestContext.Current.CancellationToken);
 
-        copies.Changes.ShouldAllBe(change => change.MembershipId == membershipId);
-        copies.Changes.Select(change => change.Version).ShouldBe([2, 3], ignoreOrder: true);
+        copies.Changes.ShouldAllBe(change => change.MembershipId.Value == membershipId);
+        copies.Changes.Select(change => change.Version.Value).ShouldBe([2, 3], ignoreOrder: true);
         copies.Commits.ShouldBe(2);
     }
 
@@ -101,8 +102,8 @@ public class MembershipChangedV1ConsumerTests
                 MembershipEvents.Started(membershipId, personId, pharmacyId),
                 TestContext.Current.CancellationToken);
 
-        copies.Changes.ShouldHaveSingleItem().MembershipId.ShouldBe(membershipId);
-        copies.Members.ShouldHaveSingleItem().Id.ShouldBe(membershipId);
+        copies.Changes.ShouldHaveSingleItem().MembershipId.Value.ShouldBe(membershipId);
+        copies.Members.ShouldHaveSingleItem().Id.Value.ShouldBe(membershipId);
         copies.Commits.ShouldBe(2);
     }
 

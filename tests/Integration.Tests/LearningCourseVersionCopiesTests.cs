@@ -7,6 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// Learning's local copy of Editorial's published course versions through the running application: the announcement
 /// reaches Learning through the broker and is stored in its own tables with its chapters, once, however often it arrives.
 /// </summary>
+[Trait("Module", "Learning")]
 public class LearningCourseVersionCopiesTests(AspireFixture aspire)
 {
     [Fact]

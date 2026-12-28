@@ -31,18 +31,17 @@ public sealed class CourseVersionPublishedV3Consumer(
             ConsumerGuards.IsText(message.Description, nameof(message.Description), CourseDescription.MaxLength);
         }
 
-        var version = message.ToCourseVersionId();
+        var version = message.ToCourseVersionIdentifier();
         if (await versions.ExistsAsync(version, cancellationToken)) return;
 
         // Backs the unique (course, number) index: a number its course already has under another id is a conflict no
         // retry resolves, refused here with the version it conflicts with rather than by the index.
-        var course = message.ToCourseId();
+        var course = message.ToCourseIdentifier();
         var number = message.ToVersionNumber();
-        var stored = await versions.FindByNumberAsync(course, number, cancellationToken);
-        if (stored.HasValue)
+        if (await versions.FindByNumberAsync(course, number, cancellationToken) is { } stored)
         {
             throw new InvalidOperationException(
-                $"Course version {version} of course {course} has number {number}, which version {stored.Value} of that course already has.");
+                $"Course version {version} of course {course} has number {number}, which version {stored} of that course already has.");
         }
 
         versions.Add(CourseVersion.Published(

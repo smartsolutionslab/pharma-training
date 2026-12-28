@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Certificates;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Memberships;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Retention;
@@ -17,6 +18,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// membership and a certificate in a pharmacy of its own and asks the store at a <c>keptAt</c> of the case's choosing,
 /// since the service's clock cannot be set.
 /// </summary>
+[Trait("Module", "Certification")]
 public class CertificationRetentionTests(AspireFixture aspire)
 {
     [Theory]
@@ -45,8 +47,8 @@ public class CertificationRetentionTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         var issued = At(issuedAt);
         var asked = At(keptAt);
-        var pharmacy = PharmacyId.From(Guid.CreateVersion7());
-        var holder = PersonId.From(Guid.CreateVersion7());
+        var pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+        var holder = PersonIdentifier.From(Guid.CreateVersion7());
         var keptFor = RetentionPeriod.From(years);
         var certificate = Issue(holder, issued);
         certificate.IsKeptByPharmaciesAt(asked, keptFor).ShouldBe(kept, "the case must be the domain's answer");
@@ -56,7 +58,7 @@ public class CertificationRetentionTests(AspireFixture aspire)
         await using (var context = new CertificationDbContext(options, NoReactions.Dependencies()))
         {
             context.Add(Membership.Started(
-                MembershipId.From(Guid.CreateVersion7()),
+                MembershipIdentifier.From(Guid.CreateVersion7()),
                 holder,
                 pharmacy,
                 HolderName.From("Anna Berger"),
@@ -74,10 +76,10 @@ public class CertificationRetentionTests(AspireFixture aspire)
                 Timestamp.From(issued.Value.AddDays(1)),
                 asked,
                 keptFor,
-                10,
+                CertificateLimit.From(10),
                 cancellationToken);
 
-            CertificateId[] expected = kept ? [certificate.Id] : [];
+            CertificateIdentifier[] expected = kept ? [certificate.Id] : [];
             found.Select(item => item.Id).ShouldBe(expected);
         }
     }
@@ -86,15 +88,15 @@ public class CertificationRetentionTests(AspireFixture aspire)
         Timestamp.From(DateTimeOffset.Parse(instant, System.Globalization.CultureInfo.InvariantCulture));
 
     private static Certificate Issue(
-        PersonId holder,
+        PersonIdentifier holder,
         Timestamp issuedAt) =>
         Certificate.Issue(
-            CertificateId.From(Guid.CreateVersion7()),
-            AttemptId.From(Guid.CreateVersion7()),
+            CertificateIdentifier.From(Guid.CreateVersion7()),
+            AttemptIdentifier.From(Guid.CreateVersion7()),
             holder,
             HolderName.From("Anna Berger"),
-            CourseId.From(Guid.CreateVersion7()),
-            CourseVersionId.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
             CourseTitle.From("Hygiene 2027"),
             CourseVersionNumber.From(3),
             RecurrenceInterval.Yearly,

@@ -1,7 +1,6 @@
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
-using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Queries.VerifyCertificate;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -26,7 +25,7 @@ public sealed class VerifyCertificateEndpoint : IEndpoint
         endpoints.MapGet(
             "/verify/{code}",
             async (string code, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-                (await dispatcher.QueryAsync(new VerifyCertificate(code), cancellationToken)).ToHttpResult())
+                (await dispatcher.QueryAsync(code.ToVerifyCertificate(), cancellationToken)).ToHttpResult())
             .AllowAnonymous()
             // The code is a credential: telemetry records the route's template, never the path (#311, docs/adr/0035).
             .WithMetadata(new RedactedRoute())

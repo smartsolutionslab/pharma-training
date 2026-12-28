@@ -40,16 +40,14 @@ public sealed partial class CertificateDocumentRequestedV1Consumer(
         Ensure.That(message).IsNotNull();
         Ensure.That(message.CertificateId).IsNotEmpty();
 
-        var id = message.ToCertificateId();
-        var found = await certificates.LoadAsync(id, cancellationToken);
-        if (!found.HasValue)
+        var id = message.ToCertificateIdentifier();
+        if (await certificates.LoadAsync(id, cancellationToken) is not { } certificate)
         {
             // Saved in the same commit as this request, so it is gone only because an erasure removed it (#115).
             CertificateGone(logger, message.CertificateId);
             return;
         }
 
-        var certificate = found.Value;
         // Held as the erasure holds the person, then asked again from the database: an erasure that committed while this
         // waited removed the certificate unless a pharmacy keeps it. A retained certificate keeps its name and PDF
         // (docs/adr/0036, decision 3), so its render goes on; only a removed one is dropped, and no PDF comes back.
@@ -70,11 +68,11 @@ public sealed partial class CertificateDocumentRequestedV1Consumer(
 
         // Composed before rendering, so a missing web app address fails before anything is written.
         var link = links.LinkTo($"/verify/{certificate.VerificationCode.Value}");
-        var pdf = renderer.Render(certificate.ToContent(link));
+        var pdf = renderer.Render(certificate.ToCertificateContent(link));
         var name = CertificateDocuments.NameFor(id);
         if (await blobs.CreateAsync(
             name,
-            BinaryData.FromBytes(pdf),
+            pdf,
             CertificateDocuments.ContentType,
             cancellationToken) == BlobWriteOutcome.AlreadyThere)
         {

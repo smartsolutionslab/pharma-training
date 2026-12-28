@@ -11,8 +11,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Commands
 /// Records the reported progress on the learner's own session. Only an active member of any pharmacy may report it
 /// (docs/adr/0017, #242): anyone else, a former member on their own session included, is refused with
 /// learning.membership-missing before the session is loaded, and nothing is stored, so a non-member is refused alike
-/// for any well-formed session id. The endpoint answers before the handler runs: an empty session id with 404, a bad
-/// percent or chapter with 400. The check reads Learning's eventually consistent copy of the memberships, so a report
+/// for any well-formed session id. The endpoint answers before the handler runs: an empty session id, a bad percent or
+/// a bad chapter with 400. The check reads Learning's eventually consistent copy of the memberships, so a report
 /// processed while an ending is still on its way may land, the window ADR 0017 accepts, as for starting a session.
 /// For an active member another person's session is not found, like an unknown one. A report that adds nothing stores
 /// nothing. The session's events are committed together with the ContentCompletedV1 its ContentCompleted, raised once per
@@ -29,9 +29,9 @@ public sealed class ReportProgressHandler(
     IAnnouncedEvents announced,
     ICourseVersionCopies versions,
     TimeProvider time)
-    : ICommandHandler<ReportProgress, Result<Unit, ApiError>>
+    : ICommandHandler<ReportProgress, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         ReportProgress command,
         CancellationToken cancellationToken)
     {
@@ -40,25 +40,24 @@ public sealed class ReportProgressHandler(
         // Only an active member reports progress (docs/adr/0017); it is checked before the session is loaded, so a
         // non-member is refused alike for any well-formed id and learns nothing of the sessions Learning holds.
         var access = await LearnerAccess.RequireActiveMemberAsync(memberships, command.Learner, cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
+        if (access is ApiError error) return error;
 
         var loaded = await store.LoadAsync<LearningSession>(command.Session, cancellationToken);
-        if (!loaded.HasValue || loaded.Value.Learner != command.Learner)
+        if (loaded is not { } session || session.Learner != command.Learner)
         {
-            return Failure(LearningSessionFailures.SessionNotFound(command.Session.Value));
+            return LearningSessionFailures.SessionNotFound(command.Session);
         }
 
-        var session = loaded.Value;
         var duration = await versions.FindVideoDurationAsync(session.CourseVersion, command.Chapter, cancellationToken);
-        var now = time.GetUtcNow();
-        var recorded = session.RecordProgress(command.Chapter, command.Progress, duration, Timestamp.From(now));
-        if (recorded.IsFailure) return Failure(LearningSessionFailures.From(recorded.Error));
+        var now = Timestamp.From(time.GetUtcNow());
+        var recorded = session.RecordProgress(command.Chapter, command.Progress, duration, now);
+        if (recorded is RecordProgressError refusal) return LearningSessionFailures.From(refusal);
 
         // Saving clears the pending events, so what is announced is taken before, with the version Marten stores each
         // at: the session's version before the save plus its place among the pending events, counted from 1.
         var sourced = (IEventSourced)session;
         var pending = sourced.PendingEvents;
-        if (pending.Count == 0) return Success(Unit.Value);
+        if (pending.Count == 0) return Unit.Value;
 
         var completed = pending
             .Select((pendingEvent, index) => (Event: pendingEvent, StreamVersion: sourced.Version + index + 1))
@@ -73,12 +72,18 @@ public sealed class ReportProgressHandler(
         foreach (var (content, streamVersion) in completed)
         {
             await unitOfWork.PublishAsync(content.ToIntegrationEvent());
-            announced.Add(new AnnouncedEvent { StreamId = command.Session.Value, StreamVersion = streamVersion, AnnouncedAt = now });
+            var marker = new AnnouncedEvent
+            {
+                StreamId = command.Session,
+                StreamVersion = StreamVersion.From(streamVersion),
+                AnnouncedAt = now,
+            };
+            announced.Add(marker);
         }
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(LearningSessionFailures.LostRace(saved.Error, command.Session.Value));
+        if (saved is LostRace race) return LearningSessionFailures.LostRace(race, command.Session);
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }

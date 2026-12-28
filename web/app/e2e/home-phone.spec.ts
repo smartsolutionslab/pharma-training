@@ -7,19 +7,23 @@ import { signIn } from './signIn';
 
 test.use({ viewport: { width: 375, height: 812 } });
 
-test('a long pharmacy name on the start page wraps and nothing scrolls sideways', async ({ page, request }) => {
-  const long = pharmacyName('Gesundheitszentrumsapotheke am Hauptbahnhof Nordwestseite mit Botendienst');
-  await registerPharmacy(request, long);
-  await registerPharmacy(request, pharmacyName('Zweite'));
+test(
+  'a long pharmacy name on the start page wraps and nothing scrolls sideways',
+  { tag: ['@compliance', '@organisation'] },
+  async ({ page, request }) => {
+    const long = pharmacyName('Gesundheitszentrumsapotheke am Hauptbahnhof Nordwestseite mit Botendienst');
+    await registerPharmacy(request, long);
+    await registerPharmacy(request, pharmacyName('Zweite'));
 
-  await signIn(page);
+    await signIn(page);
 
-  const choice = page.getByRole('button', { name: new RegExp(`^${long}`) });
-  await expect(choice).toBeVisible();
-  const box = await choice.boundingBox();
-  expect(box).not.toBeNull();
-  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(375);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(
-    false,
-  );
-});
+    const choice = page.getByRole('button', { name: new RegExp(`^${long}`) });
+    await expect(choice).toBeVisible();
+    const box = await choice.boundingBox();
+    expect(box).not.toBeNull();
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(375);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(
+      false,
+    );
+  },
+);

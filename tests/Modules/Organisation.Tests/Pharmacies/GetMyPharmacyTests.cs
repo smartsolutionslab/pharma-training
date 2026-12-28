@@ -10,8 +10,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 public class GetMyPharmacyTests
 {
     private static readonly Timestamp Now = Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly EmailAddress AnnaMail = EmailAddress.From("anna@example.org");
 
     [Fact]
@@ -22,7 +22,7 @@ public class GetMyPharmacyTests
         store.Stored.Add(pharmacy);
 
         var mine = await new GetMyPharmacyHandler(store).HandleAsync(
-            new GetMyPharmacy(pharmacy.Id.Value, Owner),
+            new GetMyPharmacy(pharmacy.Id, Owner),
             TestContext.Current.CancellationToken);
 
         var expected = new MyPharmacyDto(
@@ -42,20 +42,20 @@ public class GetMyPharmacyTests
         var store = new InMemoryPharmacyStore();
         var pharmacy = Register();
         (pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             AnnaMail,
             JobFunction.Pta,
             MembershipRole.Employee,
             Now,
-            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipIdentifier).ShouldBeTrue();
         store.Stored.Add(pharmacy);
         var handler = new GetMyPharmacyHandler(store);
 
         var invited = await handler.HandleAsync(
-            new GetMyPharmacy(pharmacy.Id.Value, Anna),
+            new GetMyPharmacy(pharmacy.Id, Anna),
             TestContext.Current.CancellationToken);
         var stranger = await handler.HandleAsync(
-            new GetMyPharmacy(pharmacy.Id.Value, PersonId.From(Guid.CreateVersion7())),
+            new GetMyPharmacy(pharmacy.Id, PersonIdentifier.From(Guid.CreateVersion7())),
             TestContext.Current.CancellationToken);
 
         invited.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
@@ -65,21 +65,16 @@ public class GetMyPharmacyTests
     }
 
     [Fact]
-    public async Task An_unknown_id_and_the_empty_guid_are_not_found()
+    public async Task An_unknown_id_is_not_found()
     {
         var handler = new GetMyPharmacyHandler(new InMemoryPharmacyStore());
 
         var unknown = await handler.HandleAsync(
-            new GetMyPharmacy(Guid.CreateVersion7(), Owner),
-            TestContext.Current.CancellationToken);
-        var empty = await handler.HandleAsync(
-            new GetMyPharmacy(Guid.Empty, Owner),
+            new GetMyPharmacy(PharmacyIdentifier.New(), Owner),
             TestContext.Current.CancellationToken);
 
         unknown.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
         unknown.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
-        empty.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
-        empty.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -91,14 +86,14 @@ public class GetMyPharmacyTests
         PharmacyFailures.InvalidJobFunction().Status.ShouldBe(HttpStatusCode.BadRequest);
         PharmacyFailures.IdentityIncomplete().Code.ShouldBe("organisation.identity-incomplete");
         PharmacyFailures.IdentityIncomplete().Status.ShouldBe(HttpStatusCode.Forbidden);
-        PharmacyFailures.NotFound(Guid.CreateVersion7()).Status.ShouldBe(HttpStatusCode.NotFound);
+        PharmacyFailures.NotFound(PharmacyIdentifier.New()).Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     private static Pharmacy Register() =>
         Pharmacy.Register(
-            PharmacyId.New(),
+            PharmacyIdentifier.New(),
             PharmacyName.From("Stadt-Apotheke"),
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             Owner,
             DisplayName.From("Olaf Owner"),
             EmailAddress.From("owner@example.com"),

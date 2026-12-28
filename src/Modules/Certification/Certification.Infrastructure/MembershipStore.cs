@@ -14,21 +14,21 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure;
 public sealed class MembershipStore(CertificationDbContext context) : IMembershipStore
 {
     public Task<bool> ExistsAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         CancellationToken cancellationToken) =>
         context.Set<Membership>().AnyAsync(stored => stored.Id == membership, cancellationToken);
 
     public void Add(Membership membership) => context.Add(membership);
 
     public Task<bool> IsEndedAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         CancellationToken cancellationToken) =>
         context.Set<MembershipEnding>().AnyAsync(ending => ending.Id == membership, cancellationToken);
 
     public void Add(MembershipEnding ending) => context.Add(ending);
 
     public Task<bool> HasChangeAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         MembershipVersion version,
         CancellationToken cancellationToken) =>
         context.Set<MembershipChange>().AnyAsync(
@@ -38,8 +38,8 @@ public sealed class MembershipStore(CertificationDbContext context) : IMembershi
     public void Add(MembershipChange change) => context.Add(change);
 
     public async Task<IReadOnlyList<MembershipRole>> ActiveRolesAsync(
-        PersonId person,
-        PharmacyId pharmacy,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy,
         CancellationToken cancellationToken)
     {
         var active = context.Set<Membership>()
@@ -54,8 +54,8 @@ public sealed class MembershipStore(CertificationDbContext context) : IMembershi
         return [.. found.Select(membership => membership.CurrentRole([.. changes.Where(change => change.Membership == membership.Id)]))];
     }
 
-    public async Task<Option<HolderName>> FindHolderNameAsync(
-        PersonId person,
+    public async Task<HolderName?> FindHolderNameAsync(
+        PersonIdentifier person,
         CancellationToken cancellationToken) =>
         await context.Set<Membership>()
             .AsNoTracking()
@@ -63,12 +63,10 @@ public sealed class MembershipStore(CertificationDbContext context) : IMembershi
             .OrderByDescending(membership => membership.StartedAt)
             .ThenByDescending(membership => membership.Id)
             .Select(membership => membership.HolderName)
-            .FirstOrDefaultAsync(cancellationToken) is { } name
-            ? Option<HolderName>.Some(name)
-            : Option<HolderName>.None;
+            .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Membership>> OfPersonAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();
@@ -77,7 +75,7 @@ public sealed class MembershipStore(CertificationDbContext context) : IMembershi
     }
 
     public async Task<IReadOnlyList<MembershipEnding>> EndingsOfPersonAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();

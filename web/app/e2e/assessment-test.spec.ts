@@ -87,68 +87,74 @@ async function submit(page: Page) {
   await expect(page).toHaveURL(/\/assessment\/sessions\/[^/]+\/result$/);
 }
 
-test('a learner fails the test, keeps an answer over a reload, and passes on the next attempt', async ({ page }) => {
-  test.setTimeout(180_000);
-  const pharmacy = pharmacyName('Test');
-  await registerPharmacy(page.request, pharmacy);
-  const course = await publishTestCourse(page.request, 'Test bestehen');
-  await waitUntilLearnable(page.request, course);
-  await signInTo(page, pharmacy);
+test(
+  'a learner fails the test, keeps an answer over a reload, and passes on the next attempt',
+  { tag: ['@assessment', '@catalog', '@compliance', '@editorial', '@learning', '@organisation'] },
+  async ({ page }) => {
+    test.setTimeout(180_000);
+    const pharmacy = pharmacyName('Test');
+    await registerPharmacy(page.request, pharmacy);
+    const course = await publishTestCourse(page.request, 'Test bestehen');
+    await waitUntilLearnable(page.request, course);
+    await signInTo(page, pharmacy);
 
-  await completeContentAndOpenTest(page, course);
+    await completeContentAndOpenTest(page, course);
 
-  // A wrong answer, saved, is still chosen after a reload: the server keeps it.
-  await startAndChoose(page, 1, '5 Sekunden');
-  await page.reload();
-  await expect(question(page).getByRole('radio', { name: '5 Sekunden' })).toBeChecked();
+    // A wrong answer, saved, is still chosen after a reload: the server keeps it.
+    await startAndChoose(page, 1, '5 Sekunden');
+    await page.reload();
+    await expect(question(page).getByRole('radio', { name: '5 Sekunden' })).toBeChecked();
 
-  await submit(page);
-  await expect(page.getByRole('heading', { level: 1, name: `Ergebnis: ${course.title}` })).toBeVisible();
-  await expect(page.getByText('Versuch 1', { exact: true })).toBeVisible();
-  await expect(page.getByText('Nicht bestanden', { exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Einleitung' })).toHaveAttribute(
-    'href',
-    `/learning/courses/${course.versionId}?chapter=${course.chapterId}`,
-  );
-  await expect(page.getByText('Noch 2 Versuche', { exact: true })).toBeVisible();
-
-  await page.getByRole('link', { name: 'Nächsten Versuch beginnen' }).click();
-  await startAndChoose(page, 2, '30 Sekunden');
-  await submit(page);
-  await expect(page.getByText('Versuch 2', { exact: true })).toBeVisible();
-  await expect(page.getByText('Bestanden', { exact: true })).toBeVisible();
-  await expect(page.getByText('Ihre Teilnahmebestätigung wird ausgestellt.')).toBeVisible();
-});
-
-test('after three failed attempts the test is locked and the result links to the chapter to work through again', async ({
-  page,
-}) => {
-  test.setTimeout(180_000);
-  const pharmacy = pharmacyName('Sperre');
-  await registerPharmacy(page.request, pharmacy);
-  const course = await publishTestCourse(page.request, 'Test gesperrt');
-  await waitUntilLearnable(page.request, course);
-  await signInTo(page, pharmacy);
-
-  await completeContentAndOpenTest(page, course);
-
-  for (const attempt of [1, 2, 3]) {
-    await startAndChoose(page, attempt, '5 Sekunden');
     await submit(page);
-    // The result of this attempt, not the one before it: a stale result would let the loop pass.
-    await expect(page.getByText(`Versuch ${attempt}`, { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: `Ergebnis: ${course.title}` })).toBeVisible();
+    await expect(page.getByText('Versuch 1', { exact: true })).toBeVisible();
     await expect(page.getByText('Nicht bestanden', { exact: true })).toBeVisible();
-    if (attempt < 3) {
-      await page.getByRole('link', { name: 'Nächsten Versuch beginnen' }).click();
-    }
-  }
+    await expect(page.getByRole('link', { name: 'Einleitung' })).toHaveAttribute(
+      'href',
+      `/learning/courses/${course.versionId}?chapter=${course.chapterId}`,
+    );
+    await expect(page.getByText('Noch 2 Versuche', { exact: true })).toBeVisible();
 
-  await expect(
-    page.getByText(
-      'Sie haben alle Versuche aufgebraucht; der Test ist gesperrt. Bearbeiten Sie diese Kapitel erneut, dann wird er wieder freigeschaltet:',
-    ),
-  ).toBeVisible();
-  const chapter = page.getByRole('link', { name: 'Einleitung' });
-  await expect(chapter).toHaveAttribute('href', new RegExp(`\\?chapter=${course.chapterId}$`));
-  await expect(page.getByRole('link', { name: 'Nächsten Versuch beginnen' })).toHaveCount(0);
-});
+    await page.getByRole('link', { name: 'Nächsten Versuch beginnen' }).click();
+    await startAndChoose(page, 2, '30 Sekunden');
+    await submit(page);
+    await expect(page.getByText('Versuch 2', { exact: true })).toBeVisible();
+    await expect(page.getByText('Bestanden', { exact: true })).toBeVisible();
+    await expect(page.getByText('Ihre Teilnahmebestätigung wird ausgestellt.')).toBeVisible();
+  },
+);
+
+test(
+  'after three failed attempts the test is locked and the result links to the chapter to work through again',
+  { tag: ['@assessment', '@catalog', '@compliance', '@editorial', '@learning', '@organisation'] },
+  async ({ page }) => {
+    test.setTimeout(180_000);
+    const pharmacy = pharmacyName('Sperre');
+    await registerPharmacy(page.request, pharmacy);
+    const course = await publishTestCourse(page.request, 'Test gesperrt');
+    await waitUntilLearnable(page.request, course);
+    await signInTo(page, pharmacy);
+
+    await completeContentAndOpenTest(page, course);
+
+    for (const attempt of [1, 2, 3]) {
+      await startAndChoose(page, attempt, '5 Sekunden');
+      await submit(page);
+      // The result of this attempt, not the one before it: a stale result would let the loop pass.
+      await expect(page.getByText(`Versuch ${attempt}`, { exact: true })).toBeVisible();
+      await expect(page.getByText('Nicht bestanden', { exact: true })).toBeVisible();
+      if (attempt < 3) {
+        await page.getByRole('link', { name: 'Nächsten Versuch beginnen' }).click();
+      }
+    }
+
+    await expect(
+      page.getByText(
+        'Sie haben alle Versuche aufgebraucht; der Test ist gesperrt. Bearbeiten Sie diese Kapitel erneut, dann wird er wieder freigeschaltet:',
+      ),
+    ).toBeVisible();
+    const chapter = page.getByRole('link', { name: 'Einleitung' });
+    await expect(chapter).toHaveAttribute('href', new RegExp(`\\?chapter=${course.chapterId}$`));
+    await expect(page.getByRole('link', { name: 'Nächsten Versuch beginnen' })).toHaveCount(0);
+  },
+);

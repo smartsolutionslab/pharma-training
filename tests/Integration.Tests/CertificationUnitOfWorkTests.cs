@@ -17,6 +17,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// with the next person in a transaction of their own. A COMMIT is made to fail by a unique constraint checked only at
 /// the commit (<c>DEFERRABLE INITIALLY DEFERRED</c>) on a temporary table holding duplicates in the same transaction.
 /// </summary>
+[Trait("Module", "Certification")]
 public class CertificationUnitOfWorkTests(AspireFixture aspire)
 {
     private const string DuplicatesCheckedAtCommit =
@@ -33,7 +34,7 @@ public class CertificationUnitOfWorkTests(AspireFixture aspire)
         await using var scope = services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<CertificationDbContext>();
         var unitOfWork = UnitOfWork(context);
-        var person = PersonId.From(Guid.CreateVersion7());
+        var person = PersonIdentifier.From(Guid.CreateVersion7());
 
         await new ErasedPersonStore(context).HoldAsync(person, cancellationToken);
         context.Add(Started(person));
@@ -47,7 +48,7 @@ public class CertificationUnitOfWorkTests(AspireFixture aspire)
 
         context.Database.CurrentTransaction.ShouldBeNull("a failed COMMIT's transaction must not stay the context's for the next person");
         context.ChangeTracker.Entries().ShouldBeEmpty();
-        await new ErasedPersonStore(context).HoldAsync(PersonId.From(Guid.CreateVersion7()), cancellationToken);
+        await new ErasedPersonStore(context).HoldAsync(PersonIdentifier.From(Guid.CreateVersion7()), cancellationToken);
         context.Database.CurrentTransaction.ShouldNotBeNull("the next person's hold begins a transaction of its own");
         await context.Database.RollbackTransactionAsync(cancellationToken);
     }
@@ -57,7 +58,7 @@ public class CertificationUnitOfWorkTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var services = await ServicesAsync(cancellationToken);
-        var person = PersonId.From(Guid.CreateVersion7());
+        var person = PersonIdentifier.From(Guid.CreateVersion7());
         await using (var scope = services.CreateAsyncScope())
         {
             var context = scope.ServiceProvider.GetRequiredService<CertificationDbContext>();
@@ -89,11 +90,11 @@ public class CertificationUnitOfWorkTests(AspireFixture aspire)
             NullLogger<CertificationUnitOfWork>.Instance,
             context);
 
-    private static Membership Started(PersonId person) =>
+    private static Membership Started(PersonIdentifier person) =>
         Membership.Started(
-            MembershipId.From(Guid.CreateVersion7()),
+            MembershipIdentifier.From(Guid.CreateVersion7()),
             person,
-            PharmacyId.From(Guid.CreateVersion7()),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             HolderName.From("Anna Berger"),
             MembershipRole.Employee,
             Timestamp.From(TimeProvider.System.GetUtcNow()));

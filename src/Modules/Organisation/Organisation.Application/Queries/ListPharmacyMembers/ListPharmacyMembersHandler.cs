@@ -14,20 +14,16 @@ public sealed class ListPharmacyMembersHandler(IPharmacyStore pharmacies)
     {
         Ensure.That(query).IsNotNull();
 
-        if (await pharmacies.FindAsync(query.Pharmacy, cancellationToken) is not { } pharmacy)
-        {
-            return PharmacyFailures.NotFound(query.Pharmacy.Value);
-        }
+        var found = await pharmacies.FindWithoutOtherMembersAsync(query.Pharmacy, query.By, cancellationToken);
+        if (found is not { } pharmacy) return PharmacyFailures.NotFound(query.Pharmacy);
 
         var access = pharmacy.Require(query.By, Capability.ManageMembers);
         if (access is ApiError error) return error;
 
-        var page = await pharmacies.ListActiveMembershipsAsync(
+        return await pharmacies.ListActiveMembershipsAsync(
             query.Pharmacy,
             query.Page,
             query.PageSize,
             cancellationToken);
-        List<PharmacyMemberDto> items = [.. page.Items.Select(membership => membership.ToPharmacyMemberDto())];
-        return new PagedResult<PharmacyMemberDto>(items, page.TotalCount, page.Page, page.PageSize);
     }
 }

@@ -26,13 +26,25 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var courseVersionRetiredV1 = (SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionRetiredV1)context.Envelope.Message;
 
-            SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consumers.CourseVersionRetiredV1Consumer");
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consumers.CourseVersionRetiredV1Consumer");
-            var courseVersionRetiredV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consumers.CourseVersionRetiredV1Consumer(courseVersionStore, complianceUnitOfWork);
-            
-            // The actual message execution
-            await courseVersionRetiredV1Consumer.HandleAsync(courseVersionRetiredV1, cancellation).ConfigureAwait(false);
+            var consumerEntry = SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.ConsumerEntry.Start(context.Runtime, "SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consumers.CourseVersionRetiredV1Consumer.HandleAsync(CourseVersionRetiredV1)", "CourseVersionRetiredV1Consumer", cancellation);
+            try
+            {
+                SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consumers.CourseVersionRetiredV1Consumer");
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consumers.CourseVersionRetiredV1Consumer");
+                var courseVersionRetiredV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consumers.CourseVersionRetiredV1Consumer(courseVersionStore, complianceUnitOfWork);
+                
+                // The actual message execution
+                await courseVersionRetiredV1Consumer.HandleAsync(courseVersionRetiredV1, cancellation).ConfigureAwait(false);
+            }
+            catch (System.Exception consumerException) when (consumerEntry.Threw(consumerException))
+            {
+                throw;
+            }
+            finally
+            {
+                consumerEntry.Dispose();
+            }
         }
     }
 

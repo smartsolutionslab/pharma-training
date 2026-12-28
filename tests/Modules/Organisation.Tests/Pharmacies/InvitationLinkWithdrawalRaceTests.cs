@@ -15,7 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 /// </summary>
 public class InvitationLinkWithdrawalRaceTests
 {
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly EmailAddress Anna = EmailAddress.From("anna@example.org");
 
     private readonly InMemoryPharmacyStore store = new();
@@ -54,7 +54,7 @@ public class InvitationLinkWithdrawalRaceTests
     /// <summary>The pharmacy as a manager's revoke left it in the store: a separate instance, so the consumer's copy stays stale.</summary>
     private void RevokedByAnotherWriter(
         Pharmacy pharmacy,
-        MembershipId membership)
+        MembershipIdentifier membership)
     {
         var founder = pharmacy.Membership(TestPharmacies.FounderOf(pharmacy));
         var revoked = Pharmacy.Register(
@@ -63,7 +63,7 @@ public class InvitationLinkWithdrawalRaceTests
             founder.Id,
             Owner,
             DisplayName.From("Olaf Owner"),
-            founder.Email!,
+            founder.Active().Email,
             JobFunction.Pharmacist,
             TestPharmacies.RegisteredAt);
         (revoked.Invite(
@@ -72,7 +72,7 @@ public class InvitationLinkWithdrawalRaceTests
             JobFunction.Pta,
             MembershipRole.Employee,
             TestPharmacies.RegisteredAt,
-            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipIdentifier).ShouldBeTrue();
         (revoked.RevokeInvitation(membership) is Unit).ShouldBeTrue();
         revoked.ClearDomainEvents();
         store.Stored[store.Stored.IndexOf(pharmacy)] = revoked;

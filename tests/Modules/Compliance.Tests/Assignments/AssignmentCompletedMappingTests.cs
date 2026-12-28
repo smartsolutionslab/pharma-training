@@ -49,19 +49,19 @@ public class AssignmentCompletedMappingTests
         Should.Throw<GuardException>(() => ((AssignmentCompleted)null!).ToIntegrationEvent());
     }
 
-    private static (Assignment Assignment, CertificateId Certificate) Completed(Timestamp completedAt)
+    private static (Assignment Assignment, CertificateIdentifier Certificate) Completed(Timestamp completedAt)
     {
         var assignment = Assignment.Assign(
-            AssignmentId.New(),
-            PersonId.From(Guid.CreateVersion7()),
-            PharmacyId.From(Guid.CreateVersion7()),
-            CourseId.From(Guid.CreateVersion7()),
+            AssignmentIdentifier.New(),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
             Due,
             null,
-            PersonId.From(Guid.CreateVersion7()),
-            AssignedAt).Value;
-        var certificate = CertificateId.From(Guid.CreateVersion7());
-        assignment.Complete(certificate, completedAt).IsSuccess.ShouldBeTrue();
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            AssignedAt).ShouldSucceed();
+        var certificate = CertificateIdentifier.From(Guid.CreateVersion7());
+        (assignment.Complete(certificate, completedAt) is Unit).ShouldBeTrue();
         return (assignment, certificate);
     }
 }

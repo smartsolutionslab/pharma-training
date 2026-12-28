@@ -15,6 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// so ends that membership before it asserts the refusal, so she is never an active member when another test runs.
 /// The tests of a class run one after another.
 /// </summary>
+[Trait("Module", "Learning")]
 public class LearningMembershipTests(AspireFixture aspire)
 {
     private const string MembershipMissing = "learning.membership-missing";
@@ -131,6 +132,43 @@ public class LearningMembershipTests(AspireFixture aspire)
             HttpStatusCode.Forbidden,
             await unknown.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(unknown, cancellationToken)).ShouldBe(MembershipMissing);
+    }
+
+    /// <summary>
+    /// The empty id is refused as invalid input before the membership is read (docs/adr/0017, D3), whoever asks; a
+    /// well-formed id that is not the caller's stays refused as a non-member's, whether Learning holds it or not.
+    /// </summary>
+    [Fact]
+    public async Task The_empty_session_id_answers_400_to_a_non_member_and_a_former_member_and_a_well_formed_one_403()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var published = await PublishedToLearningAsync(cancellationToken);
+        using var employeeA = await aspire.CreateHostClientAsync("employee-a");
+        await MemberAsync(aspire, SubjectOf(employeeA), cancellationToken);
+        using var started = await StartAsync(employeeA, published.CourseVersionId, cancellationToken);
+        started.StatusCode.ShouldBe(HttpStatusCode.Created, await started.Content.ReadAsStringAsync(cancellationToken));
+        var anothers = (await BodyOfAsync(started, cancellationToken)).Id;
+        using var visitor = await aspire.CreateHostClientAsync("visitor");
+        using var former = await aspire.CreateHostClientAsync("former-employee");
+        var pharmacy = Guid.CreateVersion7();
+        var membership = await MemberAsync(aspire, SubjectOf(former), pharmacy, cancellationToken);
+        await EndAsync(aspire, membership, SubjectOf(former), pharmacy, cancellationToken);
+
+        foreach (var caller in new[] { visitor, former })
+        {
+            using var empty = await ReadSessionAsync(caller, Guid.Empty, cancellationToken);
+            using var another = await ReadSessionAsync(caller, anothers, cancellationToken);
+            using var unknown = await ReadSessionAsync(caller, Guid.CreateVersion7(), cancellationToken);
+
+            empty.StatusCode.ShouldBe(
+                HttpStatusCode.BadRequest,
+                await empty.Content.ReadAsStringAsync(cancellationToken));
+            (await CodeOfAsync(empty, cancellationToken)).ShouldBe("invalid-argument");
+            another.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            (await CodeOfAsync(another, cancellationToken)).ShouldBe(MembershipMissing);
+            unknown.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            (await CodeOfAsync(unknown, cancellationToken)).ShouldBe(MembershipMissing);
+        }
     }
 
     [Fact]

@@ -1,9 +1,7 @@
-using System.Security.Claims;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.DTOs;
-using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Queries.ListMyAssignments;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -30,29 +28,16 @@ public sealed class MyAssignmentEndpoints : IEndpoint
     }
 
     private static async Task<Results<Ok<PagedResult<ComplianceMyAssignmentDto>>, ProblemHttpResult>> ListAsync(
-        Guid? pharmacyId,
+        PharmacyIdentifier? pharmacyId,
         Page? page,
         PageSize? pageSize,
-        ClaimsPrincipal user,
+        ComplianceCaller caller,
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var caller = ComplianceCaller.PersonOf(user);
-        if (!caller.HasValue) return Refused(AssignmentFailures.IdentityIncomplete());
+        if (pharmacyId is not { } id) return AssignmentFailures.PharmacyMissing().ToProblem();
 
-        if (pharmacyId is not { } id) return Refused(AssignmentFailures.PharmacyMissing());
-
-        // The empty Guid is no pharmacy Compliance holds; it is not found like any other.
-        if (id == Guid.Empty) return Refused(AssignmentFailures.PharmacyNotFound(id));
-
-        var query = new ListMyAssignments(
-            caller.Value,
-            id.ToPharmacyId(),
-            page ?? Page.First,
-            pageSize ?? PageSize.Default);
+        var query = id.ToListMyAssignments(caller, page ?? Page.First, pageSize ?? PageSize.Default);
         return (await dispatcher.QueryAsync(query, cancellationToken)).ToHttpResult();
     }
-
-    private static Results<Ok<PagedResult<ComplianceMyAssignmentDto>>, ProblemHttpResult> Refused(ApiError error) =>
-        Result<PagedResult<ComplianceMyAssignmentDto>, ApiError>.Failure(error).ToHttpResult();
 }

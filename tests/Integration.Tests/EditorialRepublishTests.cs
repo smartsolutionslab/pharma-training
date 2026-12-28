@@ -23,6 +23,11 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// The database is shared with the other tests, so every queue is read for the test's own versions only.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Catalog")]
+[Trait("Module", "Certification")]
+[Trait("Module", "Compliance")]
+[Trait("Module", "Editorial")]
+[Trait("Module", "Learning")]
 public class EditorialRepublishTests(AspireFixture aspire)
 {
     // #547: Catalog, Learning, Certification and Compliance take the version from V3, Assessment's test definition goes by claim check in V2.
@@ -334,7 +339,7 @@ public class EditorialRepublishTests(AspireFixture aspire)
         var logger = new FakeLogger<EditorialRepublishLock>();
 
         var taken = await new EditorialRepublishLock(context, logger).TryTakeAsync(cancellationToken);
-        taken.HasValue.ShouldBeTrue("no other run may hold the republish's lock while this test takes it");
+        taken.ShouldNotBeNull("no other run may hold the republish's lock while this test takes it");
         await context.Database.ExecuteSqlRawAsync("BEGIN", cancellationToken);
         await Should.ThrowAsync<PostgresException>(() => context.Database.ExecuteSqlRawAsync(
             "SELECT 1 / 0",
@@ -342,7 +347,7 @@ public class EditorialRepublishTests(AspireFixture aspire)
         Exception? released = null;
         try
         {
-            await taken.Value.DisposeAsync();
+            await taken.DisposeAsync();
         }
         catch (PostgresException exception)
         {
@@ -371,11 +376,11 @@ public class EditorialRepublishTests(AspireFixture aspire)
         await using (var context = new EditorialDbContext(options, NoReactions.Dependencies()))
         {
             var taken = await new EditorialRepublishLock(context, logger).TryTakeAsync(cancellationToken);
-            taken.HasValue.ShouldBeTrue("no other run may hold the republish's lock while this test takes it");
+            taken.ShouldNotBeNull("no other run may hold the republish's lock while this test takes it");
             await context.Database.OpenConnectionAsync(cancellationToken);
             try
             {
-                await taken.Value.DisposeAsync();
+                await taken.DisposeAsync();
             }
             catch (InvalidOperationException exception)
             {
@@ -407,11 +412,11 @@ public class EditorialRepublishTests(AspireFixture aspire)
         var logger = new FakeLogger<EditorialRepublishLock>();
 
         var taken = await new EditorialRepublishLock(context, logger).TryTakeAsync(cancellationToken);
-        taken.HasValue.ShouldBeTrue("no other run may hold the republish's lock while this test takes it");
+        taken.ShouldNotBeNull("no other run may hold the republish's lock while this test takes it");
         Exception? released = null;
         try
         {
-            await taken.Value.DisposeAsync();
+            await taken.DisposeAsync();
         }
         catch (TimeoutException exception)
         {
@@ -443,11 +448,11 @@ public class EditorialRepublishTests(AspireFixture aspire)
         var logger = new FakeLogger<EditorialRepublishLock>();
 
         var taken = await new EditorialRepublishLock(context, logger).TryTakeAsync(cancellationToken);
-        taken.HasValue.ShouldBeTrue("no other run may hold the republish's lock while this test takes it");
+        taken.ShouldNotBeNull("no other run may hold the republish's lock while this test takes it");
         Exception? released = null;
         try
         {
-            await taken.Value.DisposeAsync();
+            await taken.DisposeAsync();
         }
         catch (InvalidOperationException exception)
         {

@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// without waiting for Keycloak, whose metadata it reads on its first request; and the broker runs one version on every
 /// machine, by digest.
 /// </summary>
+[Trait("Scope", "Platform")]
 public class AppHostStartupTests
 {
     private const string Keycloak = "keycloak";

@@ -23,9 +23,9 @@ public class SearchCourseContentTests
             new SearchCourseContent(question, 5),
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("editorial.invalid-search-question");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        (result is ApiError).ShouldBeTrue();
+        result.ShouldBeRefused().Code.ShouldBe("editorial.invalid-search-question");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.BadRequest);
         index.Searches.ShouldBeEmpty();
     }
 
@@ -44,10 +44,10 @@ public class SearchCourseContentTests
             TestContext.Current.CancellationToken);
 
         SearchCourseContent.MaximumQuestionLength.ShouldBe(1000);
-        refused.IsFailure.ShouldBeTrue();
-        refused.Error.Code.ShouldBe("editorial.invalid-search-question");
-        refused.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
-        searched.IsSuccess.ShouldBeTrue();
+        (refused is ApiError).ShouldBeTrue();
+        refused.ShouldBeRefused().Code.ShouldBe("editorial.invalid-search-question");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.BadRequest);
+        (searched is EditorialCourseContentSearchDto).ShouldBeTrue();
         index.Searches.ShouldBe([(longest, 5)]);
     }
 
@@ -64,9 +64,9 @@ public class SearchCourseContentTests
             TestContext.Current.CancellationToken);
 
         SearchCourseContent.MaximumCount.ShouldBe(8);
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("editorial.invalid-search-count");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        (result is ApiError).ShouldBeTrue();
+        result.ShouldBeRefused().Code.ShouldBe("editorial.invalid-search-count");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.BadRequest);
         index.Searches.ShouldBeEmpty();
     }
 
@@ -81,8 +81,8 @@ public class SearchCourseContentTests
             new SearchCourseContent("Händehygiene", count),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.Passages.ShouldBeEmpty();
+        (result is EditorialCourseContentSearchDto).ShouldBeTrue();
+        result.ShouldSucceed().Passages.ShouldBeEmpty();
         index.Searches.ShouldBe([("Händehygiene", count)]);
     }
 
@@ -97,10 +97,10 @@ public class SearchCourseContentTests
             new SearchCourseContent("Wann desinfizieren?", 5),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.Passages.Count.ShouldBe(2);
-        ShouldDescribe(result.Value.Passages[0], nearest);
-        ShouldDescribe(result.Value.Passages[1], further);
+        (result is EditorialCourseContentSearchDto).ShouldBeTrue();
+        result.ShouldSucceed().Passages.Count.ShouldBe(2);
+        ShouldDescribe(result.ShouldSucceed().Passages[0], nearest);
+        ShouldDescribe(result.ShouldSucceed().Passages[1], further);
     }
 
     private static FoundCourseContent Found(

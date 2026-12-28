@@ -10,13 +10,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application;
 public interface ICourseVersionStore
 {
     Task<bool> ExistsAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken);
 
     void Add(CourseVersion version);
 
     /// <summary>The version stored under that id; none while it has not arrived.</summary>
-    Task<Option<CourseVersion>> FindAsync(
-        CourseVersionId version,
+    Task<CourseVersion?> FindAsync(
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken);
 }

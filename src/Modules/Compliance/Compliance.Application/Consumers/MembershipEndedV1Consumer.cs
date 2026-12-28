@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
@@ -40,14 +41,14 @@ public sealed class MembershipEndedV1Consumer(
         Ensure.That(message.PersonId).IsNotEmpty();
         Ensure.That(message.PharmacyId).IsNotEmpty();
 
-        var membership = message.ToMembershipId();
-        var person = message.ToPersonId();
-        var pharmacy = message.ToPharmacyId();
+        var membership = message.ToMembershipIdentifier();
+        var person = message.ToPersonIdentifier();
+        var pharmacy = message.ToPharmacyIdentifier();
 
         var held = await members.HoldMembershipsAsync(pharmacy, [person], cancellationToken);
-        if (held.IsFailure)
+        if (held is LostRace race)
         {
-            throw new InvalidOperationException($"The end of a membership in pharmacy {pharmacy.Value} waited past the lock timeout for the person's hold there (SqlState {held.Error.SqlState()}); the delivery is tried again.");
+            throw new InvalidOperationException($"The end of a membership in pharmacy {pharmacy.Value} waited past the lock timeout for the person's hold there (SqlState {race.SqlState()}); the delivery is tried again.");
         }
 
         var changed = false;
@@ -68,9 +69,9 @@ public sealed class MembershipEndedV1Consumer(
                 cancellationToken))
             {
                 var cancelled = assignment.Cancel(person, ChangeReason.MembershipEnded, now);
-                if (cancelled.IsFailure)
+                if (cancelled is AssignmentError refusal)
                 {
-                    throw new UnreachableException($"An active assignment {assignment.Id} was refused cancelling: {cancelled.Error}.");
+                    throw new UnreachableException($"An active assignment {assignment.Id} was refused cancelling: {refusal}.");
                 }
 
                 changed = true;

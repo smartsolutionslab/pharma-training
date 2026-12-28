@@ -13,7 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Tests.Exports;
 /// </summary>
 public class CertificateExportArchiveTests
 {
-    private static readonly PersonId Holder = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Holder = PersonIdentifier.From(Guid.CreateVersion7());
 
     private readonly InMemoryBlobReads blobs = new();
 
@@ -23,7 +23,7 @@ public class CertificateExportArchiveTests
         var archive = new CertificateExportArchive(Period(), [], blobs);
 
         CertificateExportArchive.ContentType.ShouldBe("application/zip");
-        archive.FileName.ShouldBe("teilnahmebestaetigungen_2025-05-01_2025-06-30.zip");
+        archive.FileName.Value.ShouldBe("teilnahmebestaetigungen_2025-05-01_2025-06-30.zip");
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public class CertificateExportArchiveTests
             $"pdf/{first.Id.Value:D}.pdf",
             $"pdf/{second.Id.Value:D}.pdf",
         ]);
-        entries[0].Content.ShouldBe(CertificateExportIndex.Write(certificates));
+        entries[0].Content.ShouldBe(CertificateExportIndex.Write(certificates).ToArray());
         entries[1].Content.ShouldBe(blobs.Blobs[BlobName.From(ExportCertificates.LocationOf(first))]);
         entries[2].Content.ShouldBe(blobs.Blobs[BlobName.From(ExportCertificates.LocationOf(second))]);
     }
@@ -87,7 +87,7 @@ public class CertificateExportArchiveTests
     {
         var entries = await EntriesOfAsync(new CertificateExportArchive(Period(), [], blobs));
 
-        entries.ShouldHaveSingleItem().Content.ShouldBe(CertificateExportIndex.Write([]));
+        entries.ShouldHaveSingleItem().Content.ShouldBe(CertificateExportIndex.Write([]).ToArray());
     }
 
     [Fact]
@@ -182,7 +182,10 @@ public class CertificateExportArchiveTests
         named.ShouldBe(entries.Skip(1).Select(entry => entry.Name).ToList());
     }
 
-    private static ExportPeriod Period() => ExportPeriod.Of(new DateOnly(2025, 5, 1), new DateOnly(2025, 6, 30)).Value;
+    private static ExportPeriod Period() => ExportPeriod.Of(
+        CalendarDate.From(new DateOnly(2025, 5, 1)),
+        CalendarDate.From(new DateOnly(2025, 6, 30)))
+        .Value.ShouldBeOfType<ExportPeriod>();
 
     private static async Task<byte[]> WrittenAsync(CertificateExportArchive archive)
     {

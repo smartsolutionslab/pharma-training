@@ -6,7 +6,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Courses;
 /// <summary>#698: how long a completion stays valid is the course's rule, not the matrix's.</summary>
 public class CourseValidityTests
 {
-    private readonly CourseId course = CourseId.From(Guid.CreateVersion7());
+    private readonly CourseIdentifier course = CourseIdentifier.From(Guid.CreateVersion7());
 
     [Theory]
     [InlineData("2027-03-01T10:00:00+01:00", 24, "2029-03-01")]
@@ -31,25 +31,25 @@ public class CourseValidityTests
     {
         var first = Version(1, 12);
         var second = Version(2, 36);
-        var published = PublishedCourse.Of(course, [first, second], []).Value;
+        var published = PublishedCourse.Of(course, [first, second], []).ShouldNotBeNull();
 
-        published.ValidityOf(Option<CourseVersionId>.Some(first.Id)).ShouldBe(ValidityMonths.From(12));
+        published.ValidityOf(first.Id).ShouldBe(ValidityMonths.From(12));
     }
 
     [Fact]
     public void Without_a_certified_version_the_latest_versions_validity_counts()
     {
-        var published = PublishedCourse.Of(course, [Version(1, 12), Version(2, 36)], []).Value;
+        var published = PublishedCourse.Of(course, [Version(1, 12), Version(2, 36)], []).ShouldNotBeNull();
 
-        published.ValidityOf(Option<CourseVersionId>.None).ShouldBe(ValidityMonths.From(36));
+        published.ValidityOf(null).ShouldBe(ValidityMonths.From(36));
     }
 
     [Fact]
     public void A_certified_version_that_has_not_arrived_counts_the_latest_versions_validity()
     {
-        var published = PublishedCourse.Of(course, [Version(1, 12)], []).Value;
+        var published = PublishedCourse.Of(course, [Version(1, 12)], []).ShouldNotBeNull();
 
-        published.ValidityOf(Option<CourseVersionId>.Some(CourseVersionId.From(Guid.CreateVersion7())))
+        published.ValidityOf(CourseVersionIdentifier.From(Guid.CreateVersion7()))
             .ShouldBe(ValidityMonths.From(12));
     }
 
@@ -57,7 +57,7 @@ public class CourseValidityTests
         int number,
         int months) =>
         CourseVersion.Published(
-            CourseVersionId.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
             course,
             VersionNumber.From(number),
             CourseTitle.From("Kühlkette"),

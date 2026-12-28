@@ -126,34 +126,38 @@ async function waitUntilDocumentReady(request: APIRequestContext, title: string)
   return certificateId;
 }
 
-test('a learner opens the PDF of a certificate whose document is ready, in the same tab', async ({ page, request }) => {
-  test.setTimeout(240_000);
-  const title = courseTitle('Bestätigung');
-  await registerPharmacy(request, pharmacyName('Bestätigungen'));
-  await publishCourse(request, title);
-  await passCourse(request, title);
-  const certificateId = await waitUntilDocumentReady(request, title);
+test(
+  'a learner opens the PDF of a certificate whose document is ready, in the same tab',
+  { tag: ['@assessment', '@catalog', '@certification', '@compliance', '@editorial', '@learning', '@organisation'] },
+  async ({ page, request }) => {
+    test.setTimeout(240_000);
+    const title = courseTitle('Bestätigung');
+    await registerPharmacy(request, pharmacyName('Bestätigungen'));
+    await publishCourse(request, title);
+    await passCourse(request, title);
+    const certificateId = await waitUntilDocumentReady(request, title);
 
-  await signIn(page);
-  await page.goto('/certification');
-  await expect(page.getByRole('heading', { level: 1, name: 'Meine Teilnahmebestätigungen' })).toBeVisible();
-  const row = page.getByRole('row').filter({ has: page.getByRole('cell', { name: title, exact: true }) });
-  await expect(row.getByRole('cell', { name: 'Gültig', exact: true })).toBeVisible();
+    await signIn(page);
+    await page.goto('/certification');
+    await expect(page.getByRole('heading', { level: 1, name: 'Meine Teilnahmebestätigungen' })).toBeVisible();
+    const row = page.getByRole('row').filter({ has: page.getByRole('cell', { name: title, exact: true }) });
+    await expect(row.getByRole('cell', { name: 'Gültig', exact: true })).toBeVisible();
 
-  // The tab's own navigation to the stored document, certificates/{id}.pdf in Certification's container.
-  const navigation = page.waitForRequest(
-    (each) =>
-      each.isNavigationRequest() &&
-      each.frame() === page.mainFrame() &&
-      new URL(each.url()).pathname.endsWith(`/certificates/${certificateId}.pdf`),
-  );
-  await row.getByRole('button', { name: `PDF öffnen für ${title}` }).click();
-  const signed = (await navigation).url();
+    // The tab's own navigation to the stored document, certificates/{id}.pdf in Certification's container.
+    const navigation = page.waitForRequest(
+      (each) =>
+        each.isNavigationRequest() &&
+        each.frame() === page.mainFrame() &&
+        new URL(each.url()).pathname.endsWith(`/certificates/${certificateId}.pdf`),
+    );
+    await row.getByRole('button', { name: `PDF öffnen für ${title}` }).click();
+    const signed = (await navigation).url();
 
-  // What the tab was sent to serves the PDF inline: read again from the same signed URL, valid for five minutes.
-  const stored = await request.get(signed);
-  expect(stored.status()).toBe(200);
-  expect(stored.headers()['content-type']).toBe('application/pdf');
-  expect(stored.headers()['content-disposition']).toMatch(/^inline/);
-  expect((await stored.body()).subarray(0, 5).toString('ascii')).toBe('%PDF-');
-});
+    // What the tab was sent to serves the PDF inline: read again from the same signed URL, valid for five minutes.
+    const stored = await request.get(signed);
+    expect(stored.status()).toBe(200);
+    expect(stored.headers()['content-type']).toBe('application/pdf');
+    expect(stored.headers()['content-disposition']).toMatch(/^inline/);
+    expect((await stored.body()).subarray(0, 5).toString('ascii')).toBe('%PDF-');
+  },
+);

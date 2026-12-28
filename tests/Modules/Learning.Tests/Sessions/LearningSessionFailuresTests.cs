@@ -8,7 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Tests.Sessions;
 /// <summary>How a progress report's refusals reach the learner: the domain's union mapped to its status, and the lost race the store reports.</summary>
 public class LearningSessionFailuresTests
 {
-    private static readonly LearningSessionId Session = LearningSessionId.New();
+    private static readonly LearningSessionIdentifier Session = LearningSessionIdentifier.New();
 
     [Fact]
     public void A_finished_session_answers_409_with_its_code()
@@ -24,7 +24,7 @@ public class LearningSessionFailuresTests
     [Fact]
     public void A_chapter_outside_the_session_answers_422_with_its_code()
     {
-        var refused = LearningSessionErrors.ChapterNotInCourse(Session, ChapterId.From(Guid.CreateVersion7()));
+        var refused = LearningSessionErrors.ChapterNotInCourse(Session, ChapterIdentifier.From(Guid.CreateVersion7()));
 
         var mapped = LearningSessionFailures.From(refused);
 
@@ -35,7 +35,7 @@ public class LearningSessionFailuresTests
     [Fact]
     public void A_report_faster_than_the_video_is_422_progress_too_fast()
     {
-        var refused = LearningSessionErrors.ProgressTooFast(Session, ChapterId.From(Guid.CreateVersion7()));
+        var refused = LearningSessionErrors.ProgressTooFast(Session, ChapterIdentifier.From(Guid.CreateVersion7()));
 
         var mapped = LearningSessionFailures.From(refused);
 
@@ -46,7 +46,7 @@ public class LearningSessionFailuresTests
     [Fact]
     public void A_lost_race_answers_409_session_changed()
     {
-        var mapped = LearningSessionFailures.Changed(Session.Value);
+        var mapped = LearningSessionFailures.Changed(Session);
 
         mapped.Code.ShouldBe("learning.session-changed");
         mapped.Status.ShouldBe(HttpStatusCode.Conflict);
@@ -59,7 +59,7 @@ public class LearningSessionFailuresTests
     [InlineData("40001")]
     public void A_deadlocked_save_is_a_concurrent_save_to_try_again(string sqlState)
     {
-        var error = LearningSessionFailures.LostRace(LostRaces.Deadlocked(sqlState), Guid.CreateVersion7());
+        var error = LearningSessionFailures.LostRace(LostRaces.Deadlocked(sqlState), Session);
 
         error.Code.ShouldBe("learning.concurrent-save");
         error.Status.ShouldBe(System.Net.HttpStatusCode.Conflict);
@@ -70,6 +70,6 @@ public class LearningSessionFailuresTests
     {
         LearningSessionFailures.LostRace(
             LostRaces.VersionMovedOn(),
-            Guid.CreateVersion7()).Code.ShouldBe("learning.session-changed");
+            Session).Code.ShouldBe("learning.session-changed");
     }
 }

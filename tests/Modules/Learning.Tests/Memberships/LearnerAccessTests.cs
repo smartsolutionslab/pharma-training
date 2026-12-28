@@ -11,7 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Tests.Memberships;
 /// </summary>
 public class LearnerAccessTests
 {
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
 
     private readonly InMemoryMembershipCopies memberships = new();
 
@@ -25,25 +25,25 @@ public class LearnerAccessTests
             Anna,
             TestContext.Current.CancellationToken);
 
-        access.IsSuccess.ShouldBeTrue();
+        (access is Unit).ShouldBeTrue();
         access.Value.ShouldBe(Unit.Value);
     }
 
     [Fact]
     public async Task A_person_without_a_membership_is_refused_with_learning_membership_missing_and_403()
     {
-        memberships.Hold(MembershipCopyRows.Started(PersonId.From(Guid.CreateVersion7())));
+        memberships.Hold(MembershipCopyRows.Started(PersonIdentifier.From(Guid.CreateVersion7())));
 
         var access = await LearnerAccess.RequireActiveMemberAsync(
             memberships,
             Anna,
             TestContext.Current.CancellationToken);
 
-        access.IsSuccess.ShouldBeFalse();
-        access.Error.ShouldBe(LearningSessionFailures.MembershipMissing());
-        access.Error.Code.ShouldBe("learning.membership-missing");
-        access.Error.Message.ShouldBe("You are not an active member of any pharmacy; a membership that just started may not have reached Learning yet.");
-        access.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        (access is ApiError).ShouldBeTrue();
+        access.Value.ShouldBeAssignableTo<ApiError>().ShouldBe(LearningSessionFailures.MembershipMissing());
+        access.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.membership-missing");
+        access.Value.ShouldBeAssignableTo<ApiError>().Message.ShouldBe("You are not an active member of any pharmacy; a membership that just started may not have reached Learning yet.");
+        access.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -58,9 +58,9 @@ public class LearnerAccessTests
             Anna,
             TestContext.Current.CancellationToken);
 
-        access.IsSuccess.ShouldBeFalse();
-        access.Error.Code.ShouldBe("learning.membership-missing");
-        access.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        (access is ApiError).ShouldBeTrue();
+        access.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.membership-missing");
+        access.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -76,6 +76,6 @@ public class LearnerAccessTests
             Anna,
             TestContext.Current.CancellationToken);
 
-        access.IsSuccess.ShouldBeTrue();
+        (access is Unit).ShouldBeTrue();
     }
 }

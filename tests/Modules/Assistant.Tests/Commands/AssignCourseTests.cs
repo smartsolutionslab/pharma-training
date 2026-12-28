@@ -4,6 +4,7 @@ using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Api;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Commands.AssignCourse;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
 using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
@@ -22,9 +23,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Tests.Commands;
 /// </summary>
 public sealed class AssignCourseTests
 {
-    private static readonly Guid Pharmacy = Guid.CreateVersion7();
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
 
-    private static readonly DateOnly DueDate = new(2027, 1, 31);
+    private static readonly DueDate Due = DueDate.From(new DateOnly(2027, 1, 31));
+
+    private static readonly RecurrenceInterval Yearly = RecurrenceInterval.From(12);
 
     private readonly IPharmacyMembers members = Substitute.For<IPharmacyMembers>();
 
@@ -56,11 +59,11 @@ public sealed class AssignCourseTests
 
         var result = await SendAsync(command);
 
-        result.IsFailure.ShouldBeTrue(invalid);
-        result.Error.Code.ShouldBe("assistant.invalid-assignment");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        var error = result.ShouldBeRefused(invalid);
+        error.Code.ShouldBe("assistant.invalid-assignment");
+        error.Status.ShouldBe(HttpStatusCode.BadRequest);
         await members.DidNotReceiveWithAnyArgs().ListMembersAsync(
-            default,
+            default!,
             default!,
             default!,
             TestContext.Current.CancellationToken);
@@ -99,21 +102,21 @@ public sealed class AssignCourseTests
         string member,
         string given)
     {
-        var person = Guid.CreateVersion7();
-        var course = Guid.CreateVersion7();
-        MembersAre(new PharmacyMember(person, member), new PharmacyMember(Guid.CreateVersion7(), "Ben Kurz"));
-        CoursesAre(new AssistantCourseDto(course, "Hygiene"));
+        var person = NewPerson();
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        MembersAre(Member(person, member), Member(NewPerson(), "Ben Kurz"));
+        CoursesAre(new AssistantCourseDto(course.Value, "Hygiene"));
         AssignmentAnswers(new CourseAssignmentOutcome([person], []));
 
         var result = await SendAsync(Command("Hygiene", [given]));
 
-        result.IsSuccess.ShouldBeTrue();
+        result.ShouldSucceed();
         await assignments.Received(1).AssignAsync(
             Pharmacy,
             course,
-            Arg.Is<IReadOnlyList<Guid>>(ids => ids.SequenceEqual(new[] { person })),
-            DueDate,
-            12,
+            Arg.Is<IReadOnlyList<PersonIdentifier>>(ids => ids.SequenceEqual(new[] { person })),
+            Due,
+            Yearly,
             Arg.Any<CancellationToken>());
     }
 
@@ -125,34 +128,56 @@ public sealed class AssignCourseTests
     [InlineData("Nobody Known")]
     public async Task A_name_no_member_has_in_full_fails_as_learner_not_found_and_nothing_is_assigned(string given)
     {
-        MembersAre(new PharmacyMember(Guid.CreateVersion7(), "Anna Schmidt"));
+        MembersAre(Member(NewPerson(), "Anna Schmidt"));
         CoursesAre(new AssistantCourseDto(Guid.CreateVersion7(), "Hygiene"));
 
         var result = await SendAsync(Command("Hygiene", [given]));
 
-        result.IsFailure.ShouldBeTrue("a name matches in full, never in part");
-        result.Error.Code.ShouldBe("assistant.learner-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
-        result.Error.Message.ShouldBe(
+        var error = result.ShouldBeRefused("a name matches in full, never in part");
+        error.Code.ShouldBe("assistant.learner-not-found");
+        error.Status.ShouldBe(HttpStatusCode.NotFound);
+        error.Message.ShouldBe(
             AssistantFailures.LearnerNotFound().Message,
             "one fixed message per code (ADR 0027): it never names the name");
         await NothingWasAssignedAsync();
     }
 
     [Fact]
+    public async Task A_member_whose_name_was_erased_matches_no_name_and_the_others_are_assigned()
+    {
+        var anna = NewPerson();
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        MembersAre(Member(NewPerson(), null), Member(anna, "Anna Schmidt"));
+        CoursesAre(new AssistantCourseDto(course.Value, "Hygiene"));
+        AssignmentAnswers(new CourseAssignmentOutcome([anna], []));
+
+        var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
+
+        var value = result.ShouldSucceed("one erased person must not keep the rest of the team from being assigned");
+        value.Assigned.ShouldBe(["Anna Schmidt"]);
+        await assignments.Received(1).AssignAsync(
+            Pharmacy,
+            course,
+            Arg.Is<IReadOnlyList<PersonIdentifier>>(ids => ids.SequenceEqual(new[] { anna })),
+            Due,
+            Yearly,
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task A_name_two_members_share_fails_as_learner_ambiguous_and_nothing_is_assigned()
     {
         MembersAre(
-            new PharmacyMember(Guid.CreateVersion7(), "Anna Schmidt"),
-            new PharmacyMember(Guid.CreateVersion7(), "anna  schmidt"));
+            Member(NewPerson(), "Anna Schmidt"),
+            Member(NewPerson(), "anna  schmidt"));
         CoursesAre(new AssistantCourseDto(Guid.CreateVersion7(), "Hygiene"));
 
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("assistant.learner-ambiguous");
-        result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
-        result.Error.Message.ShouldBe(
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.learner-ambiguous");
+        error.Status.ShouldBe(HttpStatusCode.Conflict);
+        error.Message.ShouldBe(
             AssistantFailures.LearnerAmbiguous().Message,
             "one fixed message per code (ADR 0027): it never names the name");
         await NothingWasAssignedAsync();
@@ -161,23 +186,23 @@ public sealed class AssignCourseTests
     [Fact]
     public async Task The_course_title_matches_after_trimming_whitespace_and_case()
     {
-        var person = Guid.CreateVersion7();
-        var course = Guid.CreateVersion7();
-        MembersAre(new PharmacyMember(person, "Anna Schmidt"));
+        var person = NewPerson();
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        MembersAre(Member(person, "Anna Schmidt"));
         CoursesAre(
             new AssistantCourseDto(Guid.CreateVersion7(), "Hygiene"),
-            new AssistantCourseDto(course, "Hygiene in der Apotheke"));
+            new AssistantCourseDto(course.Value, "Hygiene in der Apotheke"));
         AssignmentAnswers(new CourseAssignmentOutcome([person], []));
 
         var result = await SendAsync(Command("  hygiene IN der   apotheke ", ["Anna Schmidt"]));
 
-        result.IsSuccess.ShouldBeTrue();
+        result.ShouldSucceed();
         await assignments.Received(1).AssignAsync(
             Pharmacy,
             course,
-            Arg.Any<IReadOnlyList<Guid>>(),
-            DueDate,
-            12,
+            Arg.Any<IReadOnlyList<PersonIdentifier>>(),
+            Due,
+            Yearly,
             Arg.Any<CancellationToken>());
     }
 
@@ -187,30 +212,30 @@ public sealed class AssignCourseTests
     [InlineData("Kühlkette")]
     public async Task A_course_title_the_catalog_does_not_hold_in_full_fails_as_course_not_found(string given)
     {
-        MembersAre(new PharmacyMember(Guid.CreateVersion7(), "Anna Schmidt"));
+        MembersAre(Member(NewPerson(), "Anna Schmidt"));
         CoursesAre(new AssistantCourseDto(Guid.CreateVersion7(), "Hygiene in der Apotheke"));
 
         var result = await SendAsync(Command(given, ["Anna Schmidt"]));
 
-        result.IsFailure.ShouldBeTrue("a title matches in full, never in part");
-        result.Error.Code.ShouldBe("assistant.course-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        var error = result.ShouldBeRefused("a title matches in full, never in part");
+        error.Code.ShouldBe("assistant.course-not-found");
+        error.Status.ShouldBe(HttpStatusCode.NotFound);
         await NothingWasAssignedAsync();
     }
 
     [Fact]
     public async Task A_course_title_two_courses_share_fails_as_course_ambiguous()
     {
-        MembersAre(new PharmacyMember(Guid.CreateVersion7(), "Anna Schmidt"));
+        MembersAre(Member(NewPerson(), "Anna Schmidt"));
         CoursesAre(
             new AssistantCourseDto(Guid.CreateVersion7(), "Hygiene"),
             new AssistantCourseDto(Guid.CreateVersion7(), "HYGIENE "));
 
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("assistant.course-ambiguous");
-        result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.course-ambiguous");
+        error.Status.ShouldBe(HttpStatusCode.Conflict);
         await NothingWasAssignedAsync();
     }
 
@@ -218,12 +243,12 @@ public sealed class AssignCourseTests
     public async Task A_refusal_of_the_member_list_fails_as_module_refused_before_the_catalog_or_compliance_assigns()
     {
         members.ListMembersAsync(Pharmacy, Arg.Any<Page>(), Arg.Any<PageSize>(), Arg.Any<CancellationToken>())
-            .Returns(Result<PagedResult<PharmacyMember>, ApiError>.Failure(AssistantFailures.ModuleRefused()));
+            .Returns(new Result<PagedResult<PharmacyMember>>(AssistantFailures.ModuleRefused()));
 
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
 
-        result.IsFailure.ShouldBeTrue("Compliance refuses a caller who may not assign courses there");
-        result.Error.Code.ShouldBe("assistant.module-refused");
+        var error = result.ShouldBeRefused("Compliance refuses a caller who may not assign courses there");
+        error.Code.ShouldBe("assistant.module-refused");
         await catalog.DidNotReceiveWithAnyArgs().ListCoursesAsync(
             default!,
             default!,
@@ -234,20 +259,18 @@ public sealed class AssignCourseTests
     [Fact]
     public async Task The_member_list_is_read_100_a_page_and_never_beyond_20_pages()
     {
-        List<PharmacyMember> others = [.. Enumerable.Range(1, 100).Select(index => new PharmacyMember(
-            Guid.CreateVersion7(),
-            $"Member {index}"))];
+        List<PharmacyMember> others =
+        [
+            .. Enumerable.Range(1, 100).Select(index => Member(NewPerson(), $"Member {index}")),
+        ];
         members.ListMembersAsync(Pharmacy, Arg.Any<Page>(), Arg.Any<PageSize>(), Arg.Any<CancellationToken>())
-            .Returns(call => Result<PagedResult<PharmacyMember>, ApiError>.Success(new(
-                others,
-                100_000,
-                call.Arg<Page>().Value,
-                call.Arg<PageSize>().Value)));
+            .Returns(call => new Result<PagedResult<PharmacyMember>>(
+                FullPageOf(others, call.Arg<Page>(), call.Arg<PageSize>())));
         CoursesAre(new AssistantCourseDto(Guid.CreateVersion7(), "Hygiene"));
 
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
 
-        result.IsFailure.ShouldBeTrue();
+        result.ShouldBeRefused();
         for (var page = 1; page <= 20; page++)
         {
             var asked = page;
@@ -265,40 +288,37 @@ public sealed class AssignCourseTests
     [Fact]
     public async Task The_member_list_is_read_until_its_last_page()
     {
-        var person = Guid.CreateVersion7();
-        var course = Guid.CreateVersion7();
+        var person = NewPerson();
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
         List<PharmacyMember> all =
         [
-            .. Enumerable.Range(1, 150).Select(index => new PharmacyMember(Guid.CreateVersion7(), $"Member {index}")),
-            new PharmacyMember(person, "Anna Schmidt"),
+            .. Enumerable.Range(1, 150).Select(index => Member(NewPerson(), $"Member {index}")),
+            Member(person, "Anna Schmidt"),
         ];
         MembersAre([.. all]);
-        CoursesAre(new AssistantCourseDto(course, "Hygiene"));
+        CoursesAre(new AssistantCourseDto(course.Value, "Hygiene"));
         AssignmentAnswers(new CourseAssignmentOutcome([person], []));
 
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
 
-        result.IsSuccess.ShouldBeTrue("Anna is on the second page of members");
+        result.ShouldSucceed("Anna is on the second page of members");
         members.ReceivedCalls().Count().ShouldBe(2);
     }
 
     [Fact]
     public async Task The_catalog_is_read_100_a_page_and_never_beyond_10_pages()
     {
-        MembersAre(new PharmacyMember(Guid.CreateVersion7(), "Anna Schmidt"));
+        MembersAre(Member(NewPerson(), "Anna Schmidt"));
         List<AssistantCourseDto> others = [.. Enumerable.Range(1, 100).Select(index => new AssistantCourseDto(
             Guid.CreateVersion7(),
             $"Course {index}"))];
         catalog.ListCoursesAsync(Arg.Any<Page>(), Arg.Any<PageSize>(), Arg.Any<CancellationToken>())
-            .Returns(call => Result<PagedResult<AssistantCourseDto>, ApiError>.Success(new(
-                others,
-                100_000,
-                call.Arg<Page>().Value,
-                call.Arg<PageSize>().Value)));
+            .Returns(call => new Result<PagedResult<AssistantCourseDto>>(
+                FullPageOf(others, call.Arg<Page>(), call.Arg<PageSize>())));
 
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
 
-        result.IsFailure.ShouldBeTrue();
+        result.ShouldBeRefused();
         for (var page = 1; page <= 10; page++)
         {
             var asked = page;
@@ -318,8 +338,8 @@ public sealed class AssignCourseTests
         // Anna is on the first page; a member of the same name may be the 2001st, which is never read.
         List<PharmacyMember> all =
         [
-            new PharmacyMember(Guid.CreateVersion7(), "Anna Schmidt"),
-            .. Enumerable.Range(1, 2000).Select(index => new PharmacyMember(Guid.CreateVersion7(), $"Member {index}")),
+            Member(NewPerson(), "Anna Schmidt"),
+            .. Enumerable.Range(1, 2000).Select(index => Member(NewPerson(), $"Member {index}")),
         ];
         MembersAre([.. all]);
         CoursesAre(new AssistantCourseDto(Guid.CreateVersion7(), "Hygiene"));
@@ -328,9 +348,9 @@ public sealed class AssignCourseTests
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
 
         members.ReceivedCalls().Count().ShouldBe(20, "20 full pages of 2001 members");
-        result.IsFailure.ShouldBeTrue("a match among the members read is unique only when every member was read");
-        result.Error.Code.ShouldBe("assistant.too-many-records");
-        result.Error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        var error = result.ShouldBeRefused("a match among the members read is unique only when every member was read");
+        error.Code.ShouldBe("assistant.too-many-records");
+        error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
         await NothingWasAssignedAsync();
     }
 
@@ -338,8 +358,8 @@ public sealed class AssignCourseTests
     public async Task A_catalog_with_courses_left_beyond_10_pages_fails_as_too_many_records_though_the_title_matched()
     {
         // Hygiene is on the first page; a course of the same title may be the 1001st, which is never read.
-        var person = Guid.CreateVersion7();
-        MembersAre(new PharmacyMember(person, "Anna Schmidt"));
+        var person = NewPerson();
+        MembersAre(Member(person, "Anna Schmidt"));
         List<AssistantCourseDto> all =
         [
             new AssistantCourseDto(Guid.CreateVersion7(), "Hygiene"),
@@ -353,21 +373,21 @@ public sealed class AssignCourseTests
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
 
         catalog.ReceivedCalls().Count().ShouldBe(10, "10 full pages of 1001 courses");
-        result.IsFailure.ShouldBeTrue("a match among the courses read is unique only when every course was read");
-        result.Error.Code.ShouldBe("assistant.too-many-records");
-        result.Error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        var error = result.ShouldBeRefused("a match among the courses read is unique only when every course was read");
+        error.Code.ShouldBe("assistant.too-many-records");
+        error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
         await NothingWasAssignedAsync();
     }
 
     [Fact]
     public async Task A_member_list_and_a_catalog_exactly_at_their_page_caps_are_read_whole_and_assign()
     {
-        var person = Guid.CreateVersion7();
-        var course = Guid.CreateVersion7();
+        var person = NewPerson();
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
         PharmacyMember[] all =
         [
-            .. Enumerable.Range(1, 1999).Select(index => new PharmacyMember(Guid.CreateVersion7(), $"Member {index}")),
-            new PharmacyMember(person, "Anna Schmidt"),
+            .. Enumerable.Range(1, 1999).Select(index => Member(NewPerson(), $"Member {index}")),
+            Member(person, "Anna Schmidt"),
         ];
         MembersAre(all);
         AssistantCourseDto[] assistantCourseDtos =
@@ -375,52 +395,53 @@ public sealed class AssignCourseTests
             .. Enumerable.Range(1, 999).Select(index => new AssistantCourseDto(
                 Guid.CreateVersion7(),
                 $"Course {index}")),
-            new AssistantCourseDto(course, "Hygiene"),
+            new AssistantCourseDto(course.Value, "Hygiene"),
         ];
         CoursesAre(assistantCourseDtos);
         AssignmentAnswers(new CourseAssignmentOutcome([person], []));
 
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
 
-        result.IsSuccess.ShouldBeTrue("2000 members and 1000 courses are read in full, nothing is left unread");
+        result.ShouldSucceed("2000 members and 1000 courses are read in full, nothing is left unread");
         members.ReceivedCalls().Count().ShouldBe(20);
         catalog.ReceivedCalls().Count().ShouldBe(10);
         await assignments.Received(1).AssignAsync(
             Pharmacy,
             course,
-            Arg.Is<IReadOnlyList<Guid>>(ids => ids.SequenceEqual(new[] { person })),
-            DueDate,
-            12,
+            Arg.Is<IReadOnlyList<PersonIdentifier>>(ids => ids.SequenceEqual(new[] { person })),
+            Due,
+            Yearly,
             Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Compliances_outcome_comes_back_with_the_names_the_user_gave_and_compliances_codes()
     {
-        var anna = Guid.CreateVersion7();
-        var ben = Guid.CreateVersion7();
-        var course = Guid.CreateVersion7();
+        var anna = NewPerson();
+        var ben = NewPerson();
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
         MembersAre(
-            new PharmacyMember(anna, "Anna Schmidt"),
-            new PharmacyMember(ben, "Ben Kurz"),
-            new PharmacyMember(Guid.CreateVersion7(), "Clara Weiss"));
-        CoursesAre(new AssistantCourseDto(course, "Hygiene"));
-        IReadOnlyList<RefusedPerson> refused = [new RefusedPerson(ben, "compliance.learner-already-assigned")];
+            Member(anna, "Anna Schmidt"),
+            Member(ben, "Ben Kurz"),
+            Member(NewPerson(), "Clara Weiss"));
+        CoursesAre(new AssistantCourseDto(course.Value, "Hygiene"));
+        IReadOnlyList<RefusedPerson> refused = [new RefusedPerson(
+            ben,
+            RefusalCode.From("compliance.learner-already-assigned"))];
         AssignmentAnswers(new CourseAssignmentOutcome([anna], refused));
 
         var result = await SendAsync(Command("Hygiene", ["anna schmidt", "Ben Kurz"]));
 
-        result.IsSuccess.ShouldBeTrue();
+        var outcome = result.ShouldSucceed();
         await assignments.Received(1).AssignAsync(
             Pharmacy,
             course,
-            Arg.Is<IReadOnlyList<Guid>>(ids => ids.SequenceEqual(new[] { anna, ben })),
-            DueDate,
-            12,
+            Arg.Is<IReadOnlyList<PersonIdentifier>>(ids => ids.SequenceEqual(new[] { anna, ben })),
+            Due,
+            Yearly,
             Arg.Any<CancellationToken>());
-        var outcome = result.Value;
         outcome.CourseTitle.ShouldBe("Hygiene");
-        outcome.DueDate.ShouldBe(DueDate);
+        outcome.DueDate.ShouldBe(Due.Value);
         outcome.Assigned.ShouldBe(["anna schmidt"]);
         IReadOnlyList<AssistantRefusedLearnerDto> expected =
         [
@@ -432,20 +453,20 @@ public sealed class AssignCourseTests
     [Fact]
     public async Task A_course_without_recurrence_is_assigned_without_one()
     {
-        var person = Guid.CreateVersion7();
-        var course = Guid.CreateVersion7();
-        MembersAre(new PharmacyMember(person, "Anna Schmidt"));
-        CoursesAre(new AssistantCourseDto(course, "Hygiene"));
+        var person = NewPerson();
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        MembersAre(Member(person, "Anna Schmidt"));
+        CoursesAre(new AssistantCourseDto(course.Value, "Hygiene"));
         AssignmentAnswers(new CourseAssignmentOutcome([person], []));
 
-        var result = await SendAsync(new AssignCourse(Pharmacy, "Hygiene", ["Anna Schmidt"], DueDate, null));
+        var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]) with { RecurrenceMonths = null });
 
-        result.IsSuccess.ShouldBeTrue();
+        result.ShouldSucceed();
         await assignments.Received(1).AssignAsync(
             Pharmacy,
             course,
-            Arg.Any<IReadOnlyList<Guid>>(),
-            DueDate,
+            Arg.Any<IReadOnlyList<PersonIdentifier>>(),
+            Due,
             null,
             Arg.Any<CancellationToken>());
     }
@@ -453,27 +474,63 @@ public sealed class AssignCourseTests
     [Fact]
     public async Task A_failure_of_compliances_assign_call_is_the_commands_failure()
     {
-        MembersAre(new PharmacyMember(Guid.CreateVersion7(), "Anna Schmidt"));
+        MembersAre(Member(NewPerson(), "Anna Schmidt"));
         CoursesAre(new AssistantCourseDto(Guid.CreateVersion7(), "Hygiene"));
         assignments.AssignAsync(
-                Arg.Any<Guid>(),
-                Arg.Any<Guid>(),
-                Arg.Any<IReadOnlyList<Guid>>(),
-                Arg.Any<DateOnly>(),
-                Arg.Any<int?>(),
+                Arg.Any<PharmacyIdentifier>(),
+                Arg.Any<CourseIdentifier>(),
+                Arg.Any<IReadOnlyList<PersonIdentifier>>(),
+                Arg.Any<DueDate>(),
+                Arg.Any<RecurrenceInterval?>(),
                 Arg.Any<CancellationToken>())
-            .Returns(Result<CourseAssignmentOutcome, ApiError>.Failure(AssistantFailures.ModuleRejected()));
+            .Returns(new Result<CourseAssignmentOutcome>(AssistantFailures.ModuleRejected()));
 
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("assistant.module-rejected");
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.module-rejected");
     }
+
+    [Fact]
+    public async Task A_member_list_that_answers_nothing_throws_and_nothing_is_assigned()
+    {
+        CoursesAre(new AssistantCourseDto(Guid.CreateVersion7(), "Hygiene"));
+
+        await Should.ThrowAsync<InvalidOperationException>(() => SendAsync(Command("Hygiene", ["Anna Schmidt"])));
+
+        await members.ReceivedWithAnyArgs(1).ListMembersAsync(
+            default!,
+            default!,
+            default!,
+            TestContext.Current.CancellationToken);
+        await NothingWasAssignedAsync();
+    }
+
+    [Fact]
+    public async Task An_assignment_that_answers_nothing_throws_and_is_never_reported_as_done()
+    {
+        MembersAre(Member(NewPerson(), "Anna Schmidt"));
+        CoursesAre(new AssistantCourseDto(Guid.CreateVersion7(), "Hygiene"));
+
+        await Should.ThrowAsync<InvalidOperationException>(() => SendAsync(Command("Hygiene", ["Anna Schmidt"])));
+    }
+
+    private static PersonIdentifier NewPerson() => PersonIdentifier.From(Guid.CreateVersion7());
+
+    private static PharmacyMember Member(
+        PersonIdentifier person,
+        string? name) =>
+        new(person, name is null ? null : LearnerName.From(name));
 
     private static AssignCourse Command(
         string courseTitle,
         IReadOnlyList<string> learners) =>
-        new(Pharmacy, courseTitle, learners, DueDate, 12);
+        new(
+            Pharmacy,
+            CourseTitle.From(courseTitle),
+            [.. learners.Select(LearnerName.From)],
+            Due,
+            Yearly);
 
     /// <summary>A page of the given items, as an owning module pages them.</summary>
     private static PagedResult<T> PageOf<T>(
@@ -482,39 +539,46 @@ public sealed class AssignCourseTests
         PageSize pageSize) =>
         new([.. all.Skip(page.Skip(pageSize)).Take(pageSize.Value)], all.Count, page.Value, pageSize.Value);
 
+    /// <summary>The same full page of a list that says it has 100,000 items, whichever page is asked for.</summary>
+    private static PagedResult<T> FullPageOf<T>(
+        IReadOnlyList<T> items,
+        Page page,
+        PageSize pageSize) =>
+        new(items, 100_000, page.Value, pageSize.Value);
+
     /// <summary>The pharmacy's active members, as Compliance's member list pages them.</summary>
     private void MembersAre(params PharmacyMember[] all) =>
         members.ListMembersAsync(Pharmacy, Arg.Any<Page>(), Arg.Any<PageSize>(), Arg.Any<CancellationToken>())
-            .Returns(call => Result<PagedResult<PharmacyMember>, ApiError>.Success(
+            .Returns(call => new Result<PagedResult<PharmacyMember>>(
                 PageOf(all, call.Arg<Page>(), call.Arg<PageSize>())));
 
     /// <summary>The catalog's courses, as Catalog pages them.</summary>
     private void CoursesAre(params AssistantCourseDto[] all) =>
         catalog.ListCoursesAsync(Arg.Any<Page>(), Arg.Any<PageSize>(), Arg.Any<CancellationToken>())
-            .Returns(call => Result<PagedResult<AssistantCourseDto>, ApiError>.Success(
+            .Returns(call => new Result<PagedResult<AssistantCourseDto>>(
                 PageOf(all, call.Arg<Page>(), call.Arg<PageSize>())));
 
     private void AssignmentAnswers(CourseAssignmentOutcome outcome) =>
         assignments.AssignAsync(
-                Arg.Any<Guid>(),
-                Arg.Any<Guid>(),
-                Arg.Any<IReadOnlyList<Guid>>(),
-                Arg.Any<DateOnly>(),
-                Arg.Any<int?>(),
+                Arg.Any<PharmacyIdentifier>(),
+                Arg.Any<CourseIdentifier>(),
+                Arg.Any<IReadOnlyList<PersonIdentifier>>(),
+                Arg.Any<DueDate>(),
+                Arg.Any<RecurrenceInterval?>(),
                 Arg.Any<CancellationToken>())
-            .Returns(Result<CourseAssignmentOutcome, ApiError>.Success(outcome));
+            .Returns(new Result<CourseAssignmentOutcome>(outcome));
 
     private async Task NothingWasAssignedAsync() =>
         await assignments.DidNotReceiveWithAnyArgs().AssignAsync(
-            default,
-            default,
             default!,
-            default,
+            default!,
+            default!,
+            default!,
             default,
             TestContext.Current.CancellationToken);
 
     /// <summary>The command through the module's dispatcher, with the three edge interfaces substituted.</summary>
-    private async Task<Result<AssistantCourseAssignmentDto, ApiError>> SendAsync(AssignCourse command)
+    private async Task<Result<AssistantCourseAssignmentDto>> SendAsync(AssignCourse command)
     {
         var services = new ServiceCollection().AddLogging();
         var configuration = new ConfigurationBuilder()

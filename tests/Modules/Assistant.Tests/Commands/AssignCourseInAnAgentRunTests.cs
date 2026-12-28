@@ -7,6 +7,7 @@ using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Commands.AssignCourse;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.TalkToTheAssistant;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
 using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.AI;
@@ -35,7 +36,7 @@ public sealed class AssignCourseInAnAgentRunTests
 
     private static readonly Guid Other = Guid.CreateVersion7();
 
-    private static readonly DateOnly DueDate = new(2027, 1, 31);
+    private static readonly DueDate Due = DueDate.From(new DateOnly(2027, 1, 31));
 
     private readonly IPharmacyMembers members = Substitute.For<IPharmacyMembers>();
 
@@ -43,40 +44,46 @@ public sealed class AssignCourseInAnAgentRunTests
 
     private readonly ICourseAssignments assignments = Substitute.For<ICourseAssignments>();
 
-    private readonly Guid person = Guid.CreateVersion7();
+    private readonly PersonIdentifier person = PersonIdentifier.From(Guid.CreateVersion7());
 
-    private readonly Guid course = Guid.CreateVersion7();
+    private readonly CourseIdentifier course = CourseIdentifier.From(Guid.CreateVersion7());
 
     public AssignCourseInAnAgentRunTests()
     {
+        var anna = new PharmacyMember(person, LearnerName.From("Anna Schmidt"));
         foreach (var pharmacy in new[] { Selected, Other })
         {
-            IReadOnlyList<PharmacyMember> pharmacyMembers = [new PharmacyMember(person, "Anna Schmidt")];
+            IReadOnlyList<PharmacyMember> pharmacyMembers = [anna];
             var pagedResult = new PagedResult<PharmacyMember>(
                 pharmacyMembers,
                 1,
                 1,
                 PageSize.Maximum);
-            members.ListMembersAsync(pharmacy, Arg.Any<Page>(), Arg.Any<PageSize>(), Arg.Any<CancellationToken>())
-                .Returns(Result<PagedResult<PharmacyMember>, ApiError>.Success(pagedResult));
+            members.ListMembersAsync(
+                PharmacyIdentifier.From(pharmacy),
+                Arg.Any<Page>(),
+                Arg.Any<PageSize>(),
+                Arg.Any<CancellationToken>())
+                .Returns(new Result<PagedResult<PharmacyMember>>(pagedResult));
         }
 
-        IReadOnlyList<AssistantCourseDto> assistantCourseDtos = [new AssistantCourseDto(course, "Hygiene")];
+        IReadOnlyList<AssistantCourseDto> assistantCourseDtos = [new AssistantCourseDto(course.Value, "Hygiene")];
         var otherPagedResult = new PagedResult<AssistantCourseDto>(
             assistantCourseDtos,
             1,
             1,
             PageSize.Maximum);
         catalog.ListCoursesAsync(Arg.Any<Page>(), Arg.Any<PageSize>(), Arg.Any<CancellationToken>())
-            .Returns(Result<PagedResult<AssistantCourseDto>, ApiError>.Success(otherPagedResult));
+            .Returns(new Result<PagedResult<AssistantCourseDto>>(otherPagedResult));
+        Result<CourseAssignmentOutcome> assigned = new CourseAssignmentOutcome([person], []);
         assignments.AssignAsync(
-                Arg.Any<Guid>(),
-                Arg.Any<Guid>(),
-                Arg.Any<IReadOnlyList<Guid>>(),
-                Arg.Any<DateOnly>(),
-                Arg.Any<int?>(),
+                Arg.Any<PharmacyIdentifier>(),
+                Arg.Any<CourseIdentifier>(),
+                Arg.Any<IReadOnlyList<PersonIdentifier>>(),
+                Arg.Any<DueDate>(),
+                Arg.Any<RecurrenceInterval?>(),
                 Arg.Any<CancellationToken>())
-            .Returns(Result<CourseAssignmentOutcome, ApiError>.Success(new CourseAssignmentOutcome([person], [])));
+            .Returns(assigned);
     }
 
     [Fact]
@@ -118,12 +125,35 @@ public sealed class AssignCourseInAnAgentRunTests
 
         result.ShouldStartWith("{", customMessage: result);
         await assignments.Received(1).AssignAsync(
-            Selected,
+            PharmacyIdentifier.From(Selected),
             course,
-            Arg.Is<IReadOnlyList<Guid>>(ids => ids.SequenceEqual(new[] { person })),
-            DueDate,
+            Arg.Is<IReadOnlyList<PersonIdentifier>>(ids => ids.SequenceEqual(new[] { person })),
+            Due,
             null,
             Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("  ", "Anna Schmidt")]
+    [InlineData("Hygiene")]
+    [InlineData("Hygiene", "Anna Schmidt", " ")]
+    [InlineData("Hygiene", "Anna Schmidt", null)]
+    [InlineData("Hygiene", "Anna Schmidt", " anna  SCHMIDT")]
+    public async Task A_confirmed_call_that_names_nothing_to_assign_is_answered_as_an_invalid_assignment(
+        string courseTitle,
+        params string?[] learners)
+    {
+        var arguments = Arguments(Selected);
+        arguments["courseTitle"] = courseTitle;
+        arguments["learners"] = learners;
+
+        var result = await ConfirmedRunAsync(
+            $$"""{ "pharmacyId": "{{Selected}}" }""",
+            arguments,
+            TestContext.Current.CancellationToken);
+
+        result.ShouldStartWith("Failed: assistant.invalid-assignment: ");
+        await NothingWasReadOrAssignedAsync();
     }
 
     [Fact]
@@ -132,17 +162,23 @@ public sealed class AssignCourseInAnAgentRunTests
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var services = Services(new FakeChatClient("unused"));
         await using var scope = services.CreateAsyncScope();
+        var command = new AssignCourse(
+            PharmacyIdentifier.From(Other),
+            CourseTitle.From("Hygiene"),
+            [LearnerName.From("Anna Schmidt")],
+            Due,
+            null);
 
         var result = await scope.ServiceProvider.GetRequiredService<IDispatcher>().SendAsync(
-            new AssignCourse(Other, "Hygiene", ["Anna Schmidt"], DueDate, null),
+            command,
             cancellationToken);
 
-        result.IsSuccess.ShouldBeTrue("the endpoint's caller names the pharmacy in the route");
+        result.ShouldSucceed("the endpoint's caller names the pharmacy in the route");
         await assignments.Received(1).AssignAsync(
-            Other,
+            PharmacyIdentifier.From(Other),
             course,
-            Arg.Any<IReadOnlyList<Guid>>(),
-            DueDate,
+            Arg.Any<IReadOnlyList<PersonIdentifier>>(),
+            Due,
             null,
             Arg.Any<CancellationToken>());
     }
@@ -184,11 +220,11 @@ public sealed class AssignCourseInAnAgentRunTests
     /// The conversation the host rebuilds for the run that carries the user's approval (#616 D18): the user's message,
     /// the model's call to <c>assign_course</c> as its approval request, and the approval.
     /// </summary>
-    private static List<ChatMessage> Approved(Guid pharmacy)
+    private static List<ChatMessage> Approved(Dictionary<string, object?> arguments)
     {
         var request = new ToolApprovalRequestContent(
             "approval-1",
-            new FunctionCallContent(CallId, ToolName, Arguments(pharmacy)));
+            new FunctionCallContent(CallId, ToolName, arguments));
         return
         [
             new ChatMessage(ChatRole.User, "Weise Anna Schmidt den Kurs Hygiene zu."),
@@ -201,24 +237,30 @@ public sealed class AssignCourseInAnAgentRunTests
     /// One run of the panel's agent with the given state, carrying an approved call to <c>assign_course</c> for the
     /// given pharmacy that the host confirmed in the caller's request; the tool's result as the model was given it.
     /// </summary>
-    private async Task<string> ConfirmedRunAsync(
+    private Task<string> ConfirmedRunAsync(
         string? state,
         Guid pharmacy,
+        CancellationToken cancellationToken) =>
+        ConfirmedRunAsync(state, Arguments(pharmacy), cancellationToken);
+
+    /// <summary>The same with the call's arguments as given.</summary>
+    private async Task<string> ConfirmedRunAsync(
+        string? state,
+        Dictionary<string, object?> arguments,
         CancellationToken cancellationToken)
     {
         using var caller = AgentCaller.SignedIn("developer", AgentCaller.Sending<AssignCourse>());
-        var model = new ToolCallingChatClient(ToolName, Arguments(pharmacy));
+        var model = new ToolCallingChatClient(ToolName, arguments);
         await using var services = Services(model);
         await using var scope = services.CreateAsyncScope();
         var request = new HttpContextAccessor().HttpContext.ShouldNotBeNull();
-        ConfirmedToolCalls.Confirm(request, CallId, ToolName, JsonSerializer.SerializeToElement(Arguments(pharmacy)));
+        ConfirmedToolCalls.Confirm(request, CallId, ToolName, JsonSerializer.SerializeToElement(arguments));
 
         var run = await scope.ServiceProvider.GetRequiredService<IDispatcher>().QueryAsync(
-            TalkToTheAssistant.Start(Approved(pharmacy), State(state)),
+            TalkToTheAssistant.Start(Approved(arguments), State(state)),
             cancellationToken);
 
-        run.IsSuccess.ShouldBeTrue();
-        var stream = run.Value.ShouldBeAssignableTo<IAsyncEnumerable<ChatResponseUpdate>>();
+        var stream = run.ShouldSucceed();
         List<ChatResponseUpdate> updates = [];
         await foreach (var update in stream.WithCancellation(cancellationToken))
         {
@@ -238,13 +280,13 @@ public sealed class AssignCourseInAnAgentRunTests
     private async Task NothingWasReadOrAssignedAsync()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await members.DidNotReceiveWithAnyArgs().ListMembersAsync(default, default!, default!, cancellationToken);
+        await members.DidNotReceiveWithAnyArgs().ListMembersAsync(default!, default!, default!, cancellationToken);
         await catalog.DidNotReceiveWithAnyArgs().ListCoursesAsync(default!, default!, cancellationToken);
         await assignments.DidNotReceiveWithAnyArgs().AssignAsync(
-            default,
-            default,
             default!,
-            default,
+            default!,
+            default!,
+            default!,
             default,
             cancellationToken);
     }

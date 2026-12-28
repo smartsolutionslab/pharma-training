@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import MarkdownView from '@/components/MarkdownView.vue';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 
 interface MarkdownEditorProps {
   /** The textarea's id, which its label names. */
@@ -45,7 +46,7 @@ const { t } = useI18n();
         </Button>
       </div>
     </div>
-    <textarea
+    <Textarea
       v-show="!previewing"
       :id="id"
       v-model="text"
@@ -53,7 +54,7 @@ const { t } = useI18n();
       aria-required="true"
       :aria-invalid="invalid ? true : undefined"
       :aria-describedby="invalid ? errorId : undefined"
-      class="border-input dark:bg-input/30 focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive min-h-40 w-full rounded-md border bg-transparent px-3 py-2 font-mono text-sm shadow-xs outline-none focus-visible:ring-3"
+      class="field-sizing-fixed min-h-40 font-mono text-sm"
     />
     <div v-if="previewing" class="max-h-96 min-h-40 overflow-y-auto rounded-md border p-3">
       <MarkdownView v-if="text.trim() !== ''" :source="text" :heading-offset="2" />

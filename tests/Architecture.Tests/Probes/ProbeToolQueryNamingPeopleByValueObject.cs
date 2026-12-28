@@ -10,4 +10,4 @@ public sealed record ProbeToolQueryNamingPeopleByValueObject(
     ProbeLearnerRef Learner,
     IReadOnlyList<Guid> Members,
     IReadOnlyList<Guid> OwnerIds,
-    IReadOnlyList<ProbeLearnerRef> People) : IQuery<Result<string, ApiError>>;
+    IReadOnlyList<ProbeLearnerRef> People) : IQuery<Result<string>>;

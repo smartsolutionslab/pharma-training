@@ -3,6 +3,7 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask, TextLayer } 
 import { onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Button } from '@/components/ui/button';
+import { LoadFailure } from '@/components/ui/load-failure';
 import { documentParameters, loadPdfJs } from './pdfJs';
 import { useChapterMedia } from './useChapterMedia';
 
@@ -225,12 +226,9 @@ onBeforeUnmount(() => {
 <template>
   <div class="flex flex-col gap-3">
     <p v-if="!completed" class="text-caption text-muted-foreground">{{ t('learning.player.pdf.hint') }}</p>
-    <div v-if="failure !== undefined || openFailed" role="alert" class="flex flex-col items-start gap-3">
-      <p class="text-body">
-        {{ failure === 'notReady' ? t('learning.player.media.notReady') : t('learning.player.pdf.failed') }}
-      </p>
-      <Button variant="outline" @click="retry">{{ t('shell.retry') }}</Button>
-    </div>
+    <LoadFailure v-if="failure !== undefined || openFailed" class="gap-3" @retry="retry">
+      {{ failure === 'notReady' ? t('learning.player.media.notReady') : t('learning.player.pdf.failed') }}
+    </LoadFailure>
     <section :aria-label="t('learning.player.pdf.label', { title })" class="flex flex-col gap-3">
       <div class="bg-muted overflow-hidden rounded-md border">
         <div class="relative">

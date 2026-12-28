@@ -7,18 +7,16 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application;
 /// <summary>Everything the learning session's use cases refuse, each with its own code.</summary>
 public static class LearningSessionFailures
 {
-    public static ApiError CourseVersionNotFound(Guid id) => new CourseVersionNotFound(id);
+    public static ApiError CourseVersionNotFound(CourseVersionIdentifier id) => new CourseVersionNotFound(id);
 
-    public static ApiError CourseVersionRetired(Guid id) => new CourseVersionRetired(id);
+    public static ApiError CourseVersionRetired(CourseVersionIdentifier id) => new CourseVersionRetired(id);
 
-    public static ApiError SessionNotFound(Guid id) => new LearningSessionNotFound(id);
-
-    public static ApiError IdentityIncomplete() => new IdentityIncomplete();
+    public static ApiError SessionNotFound(LearningSessionIdentifier id) => new LearningSessionNotFound(id);
 
     public static ApiError MembershipMissing() => new MembershipMissing();
 
     /// <summary>A report that lost the append race on its session's stream.</summary>
-    public static ApiError Changed(Guid id) => new LearningSessionChanged(id);
+    public static ApiError Changed(LearningSessionIdentifier id) => new LearningSessionChanged(id);
 
     /// <summary>Another save came at the same moment and PostgreSQL ended this one; try again.</summary>
     public static ApiError ConcurrentSave() => new LearningConcurrentSave();
@@ -26,7 +24,7 @@ public static class LearningSessionFailures
     /// <summary>How a save of the stream lost a race: a stream that moved on is the changed code, a deadlock a concurrent save.</summary>
     public static ApiError LostRace(
         LostRace race,
-        Guid id) => race switch
+        LearningSessionIdentifier id) => race switch
         {
             VersionMovedOn => Changed(id),
             SaveDeadlocked => ConcurrentSave(),

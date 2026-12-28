@@ -32,10 +32,10 @@ public class PurgeErasedCertificatesHandlerTests
     private readonly ErasureUnitOfWork unitOfWork;
     private readonly FakeTimeProvider time = new(Issued);
     private readonly FakeLogger<PurgeErasedCertificatesHandler> logger = new();
-    private readonly PersonId person = PersonId.From(Guid.CreateVersion7());
-    private readonly PersonId otherPerson = PersonId.From(Guid.CreateVersion7());
-    private readonly PharmacyId pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private readonly PharmacyId otherPharmacy = PharmacyId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier person = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier otherPerson = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly PharmacyIdentifier pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private readonly PharmacyIdentifier otherPharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
 
     public PurgeErasedCertificatesHandlerTests()
     {
@@ -62,7 +62,7 @@ public class PurgeErasedCertificatesHandlerTests
 
         var result = await Handler().HandleAsync(new PurgeErasedCertificates(), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         certificates.Stored.ShouldBeEmpty();
         blobs.Deleted.ShouldBe([CertificateDocuments.NameFor(retained.Id)]);
         journal.IndexOf("commit").ShouldBeGreaterThan(
@@ -212,7 +212,7 @@ public class PurgeErasedCertificatesHandlerTests
 
         var result = await Handler().HandleAsync(new PurgeErasedCertificates(), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         certificates.Stored.ShouldHaveSingleItem().ShouldBeSameAs(
             stuck,
             "the failed person's certificate stays for the next pass");
@@ -252,7 +252,7 @@ public class PurgeErasedCertificatesHandlerTests
         blobs.Failing.Clear();
         var result = await Handler().HandleAsync(new PurgeErasedCertificates(), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         certificates.Stored.ShouldBeEmpty();
         blobs.Deleted.Count(name => name == CertificateDocuments.NameFor(deletedFirst.Id)).ShouldBe(2);
         blobs.Deleted.ShouldContain(CertificateDocuments.NameFor(refused.Id));
@@ -276,7 +276,7 @@ public class PurgeErasedCertificatesHandlerTests
 
         var result = await Handler().HandleAsync(new PurgeErasedCertificates(), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         unitOfWork.CommitMethods.ShouldBe([nameof(ErasureUnitOfWork.CommitOneOfSeveralAsync), nameof(ErasureUnitOfWork.CommitOneOfSeveralAsync)]);
         unitOfWork.CommitMethods.ShouldNotContain(nameof(ErasureUnitOfWork.CommitAsync));
         certificates.Stored.ShouldBeEmpty();
@@ -292,7 +292,7 @@ public class PurgeErasedCertificatesHandlerTests
 
         var result = await Handler().HandleAsync(new PurgeErasedCertificates(), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         unitOfWork.Commits.ShouldBe(0);
         journal.ShouldNotContain("hold");
         blobs.Deleted.ShouldBeEmpty();
@@ -309,13 +309,13 @@ public class PurgeErasedCertificatesHandlerTests
 
         var result = await Handler().HandleAsync(new PurgeErasedCertificates(), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         certificates.Stored.ShouldBeEmpty();
         certificates.Published.ShouldBeEmpty();
     }
 
     private static Certificate Issue(
-        PersonId holder,
+        PersonIdentifier holder,
         DateTimeOffset issuedAt) => TestCertificates.Issued(holder, "Hygiene 2027", issuedAt);
 
     /// <summary>The journal after the read of the erased holders, cut into one list per person, each ending at its commit.</summary>
@@ -350,11 +350,11 @@ public class PurgeErasedCertificatesHandlerTests
 
     /// <summary>A membership of the person in the pharmacy from the instant on, stored as if committed earlier.</summary>
     private void Member(
-        PersonId of,
-        PharmacyId at,
+        PersonIdentifier of,
+        PharmacyIdentifier at,
         DateTimeOffset startedAt) =>
         memberships.Memberships.Add(Membership.Started(
-            MembershipId.From(Guid.CreateVersion7()),
+            MembershipIdentifier.From(Guid.CreateVersion7()),
             of,
             at,
             HolderName.From("Anna Berger"),

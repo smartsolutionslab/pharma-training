@@ -13,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// topics of its own module's events and receive from its own subscriptions, and nothing else: no namespace-wide role, no
 /// key, no password.
 /// </summary>
+[Trait("Module", "All")]
 public partial class AppHostServiceBusTests
 {
     private const string Messaging = "messaging";

@@ -7,4 +7,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 public sealed record AddTextChapter(
     CourseVersionId Version,
     ChapterTitle Title,
-    MarkdownText Text) : ICommand<Result<Guid, ApiError>>;
+    MarkdownText Text) : ICommand<Result<Guid>>;

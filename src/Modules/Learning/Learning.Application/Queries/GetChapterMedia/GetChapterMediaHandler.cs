@@ -19,60 +19,54 @@ public sealed class GetChapterMediaHandler(
     ILearningSessions sessions,
     IStoredBlobs blobs,
     IBlobUrls urls)
-    : IQueryHandler<GetChapterMedia, Result<LearningMediaUrlDto, ApiError>>
+    : IQueryHandler<GetChapterMedia, Result<LearningMediaUrlDto>>
 {
-    public async Task<Result<LearningMediaUrlDto, ApiError>> HandleAsync(
+    public async Task<Result<LearningMediaUrlDto>> HandleAsync(
         GetChapterMedia query,
         CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        // The empty Guid is no chapter Learning holds; it is not found like any other.
-        if (query.ChapterId == Guid.Empty) return Failure(LearningMediaFailures.ChapterNotFound(query.ChapterId));
+        var placements = await versions.ListPlacementsAsync(query.ChapterId, cancellationToken);
+        if (placements.Count == 0) return LearningMediaFailures.ChapterNotFound(query.ChapterId);
 
-        var chapter = ChapterId.From(query.ChapterId);
-        var placements = await versions.ListPlacementsAsync(chapter, cancellationToken);
-        if (placements.Count == 0) return Failure(LearningMediaFailures.ChapterNotFound(query.ChapterId));
+        var read = await NewestWithASessionAsync(placements, query.Learner, cancellationToken);
+        if (read is not { } placement) return LearningMediaFailures.NoSessionOnVersion(query.ChapterId);
 
-        var read = await NewestWithASessionAsync(placements, PersonId.From(query.Learner), cancellationToken);
-        if (!read.HasValue) return Failure(LearningMediaFailures.NoSessionOnVersion(query.ChapterId));
-
-        var placement = read.Value;
         if (placement.Kind is not (ChapterKind.Pdf or ChapterKind.Video))
         {
-            return Failure(LearningMediaFailures.HasNoMedia(query.ChapterId));
+            return LearningMediaFailures.HasNoMedia(query.ChapterId);
         }
 
-        var name = ChapterMedia.NameFor(CourseVersionId.From(placement.CourseVersionId), chapter, placement.Kind);
-        var copied = await blobs.FindAsync(name, cancellationToken);
-        if (!copied.HasValue) return Failure(LearningMediaFailures.NotReady(query.ChapterId));
+        var name = ChapterMedia.NameFor(placement.CourseVersionId, query.ChapterId, placement.Kind);
+        if (await blobs.FindAsync(name, cancellationToken) is null)
+        {
+            return LearningMediaFailures.NotReady(query.ChapterId);
+        }
 
         var url = await urls.CreateReadUrlAsync(
             name,
             BlobUrlLifetime.From(BlobUrlLifetime.Maximum),
             ChapterMedia.ReadHeadersFor(placement.Kind),
             cancellationToken);
-        return Success(url.ToDto(placement.Kind));
+        return url.ToDto(placement.Kind);
     }
 
     /// <summary>Of the versions holding the chapter, the highest numbered the learner has a session on; ties go to the version id, ordinal.</summary>
-    private async Task<Option<ChapterPlacement>> NewestWithASessionAsync(
+    private async Task<ChapterPlacement?> NewestWithASessionAsync(
         IReadOnlyList<ChapterPlacement> placements,
-        PersonId learner,
+        PersonIdentifier learner,
         CancellationToken cancellationToken)
     {
         var ordered = placements
-            .OrderByDescending(placement => placement.VersionNumber)
-            .ThenBy(placement => placement.CourseVersionId.ToString("D"), StringComparer.Ordinal);
+            .OrderByDescending(placement => placement.VersionNumber.Value)
+            .ThenBy(placement => placement.CourseVersionId.Value.ToString("D"), StringComparer.Ordinal);
         foreach (var placement in ordered)
         {
-            var runs = await sessions.ListAsync(
-                learner,
-                CourseVersionId.From(placement.CourseVersionId),
-                cancellationToken);
-            if (runs.Count > 0) return Option<ChapterPlacement>.Some(placement);
+            var runs = await sessions.ListAsync(learner, placement.CourseVersionId, cancellationToken);
+            if (runs.Count > 0) return placement;
         }
 
-        return Option<ChapterPlacement>.None;
+        return null;
     }
 }

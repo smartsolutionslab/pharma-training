@@ -12,8 +12,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Assignments;
 /// </summary>
 public class ComplianceAccessTests
 {
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
-    private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task A_stranger_is_told_the_pharmacy_does_not_exist()
@@ -23,21 +23,25 @@ public class ComplianceAccessTests
 
         var refused = await ComplianceAccess.RequireAsync(
             store,
-            PersonId.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             Pharmacy,
             Capability.AssignCourses,
             TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse();
-        refused.Error.Code.ShouldBe("compliance.pharmacy-not-found");
-        refused.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        var error = refused.ShouldBeRefused();
+        error.Code.ShouldBe("compliance.pharmacy-not-found");
+        error.Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
     public async Task A_manager_of_another_pharmacy_is_told_the_pharmacy_does_not_exist()
     {
         var store = new InMemoryMemberStore();
-        await ComplianceMembers.StartAsync(store, Anna, PharmacyId.From(Guid.CreateVersion7()), MembershipRole.Manager);
+        await ComplianceMembers.StartAsync(
+            store,
+            Anna,
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
+            MembershipRole.Manager);
 
         var refused = await ComplianceAccess.RequireAsync(
             store,
@@ -46,8 +50,8 @@ public class ComplianceAccessTests
             Capability.AssignCourses,
             TestContext.Current.CancellationToken);
 
-        refused.Error.Code.ShouldBe("compliance.pharmacy-not-found");
-        refused.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        refused.ShouldBeRefused().Code.ShouldBe("compliance.pharmacy-not-found");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -64,9 +68,9 @@ public class ComplianceAccessTests
             Capability.AssignCourses,
             TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse();
-        refused.Error.Code.ShouldBe("compliance.pharmacy-not-found");
-        refused.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        var error = refused.ShouldBeRefused();
+        error.Code.ShouldBe("compliance.pharmacy-not-found");
+        error.Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -82,9 +86,9 @@ public class ComplianceAccessTests
             Capability.AssignCourses,
             TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse();
-        refused.Error.Code.ShouldBe("compliance.capability-missing");
-        refused.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        var error = refused.ShouldBeRefused();
+        error.Code.ShouldBe("compliance.capability-missing");
+        error.Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -100,10 +104,9 @@ public class ComplianceAccessTests
             Capability.AssignCourses,
             TestContext.Current.CancellationToken);
 
-        granted.IsSuccess.ShouldBeTrue();
-        granted.Value.Membership.ShouldBe(membership);
-        granted.Value.Person.ShouldBe(Anna);
-        granted.Value.Pharmacy.ShouldBe(Pharmacy);
+        granted.ShouldSucceed().Membership.ShouldBe(membership);
+        granted.ShouldSucceed().Person.ShouldBe(Anna);
+        granted.ShouldSucceed().Pharmacy.ShouldBe(Pharmacy);
     }
 
     [Fact]
@@ -120,9 +123,9 @@ public class ComplianceAccessTests
             Capability.AssignCourses,
             TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse();
-        refused.Error.Code.ShouldBe("compliance.capability-missing");
-        refused.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        var error = refused.ShouldBeRefused();
+        error.Code.ShouldBe("compliance.capability-missing");
+        error.Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -139,9 +142,8 @@ public class ComplianceAccessTests
             Capability.AssignCourses,
             TestContext.Current.CancellationToken);
 
-        granted.IsSuccess.ShouldBeTrue();
-        granted.Value.Role.ShouldBe(MembershipRole.Manager);
-        granted.Value.Version.ShouldBe(MembershipVersion.From(2));
+        granted.ShouldSucceed().Role.ShouldBe(MembershipRole.Manager);
+        granted.ShouldSucceed().Version.ShouldBe(MembershipVersion.From(2));
     }
 
     /// <summary>
@@ -173,9 +175,10 @@ public class ComplianceAccessTests
             Capability.AssignCourses,
             TestContext.Current.CancellationToken);
 
-        granted.IsFailure.ShouldBeTrue("a membership that lacks the capability was outvoted by another one");
-        granted.Error.Code.ShouldBe("compliance.capability-missing");
-        granted.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        (granted is ApiError).ShouldBeTrue("a membership that lacks the capability was outvoted by another one");
+        var error = granted.ShouldBeRefused();
+        error.Code.ShouldBe("compliance.capability-missing");
+        error.Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -192,8 +195,7 @@ public class ComplianceAccessTests
             Capability.AssignCourses,
             TestContext.Current.CancellationToken);
 
-        granted.IsSuccess.ShouldBeTrue();
-        granted.Value.Role.ShouldBe(MembershipRole.Manager);
+        granted.ShouldSucceed().Role.ShouldBe(MembershipRole.Manager);
     }
 
     [Fact]
@@ -211,6 +213,6 @@ public class ComplianceAccessTests
             Capability.AssignCourses,
             TestContext.Current.CancellationToken);
 
-        refused.Error.Code.ShouldBe("compliance.capability-missing");
+        refused.ShouldBeRefused().Code.ShouldBe("compliance.capability-missing");
     }
 }

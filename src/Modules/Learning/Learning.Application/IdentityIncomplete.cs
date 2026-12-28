@@ -2,6 +2,10 @@ using System.Net;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application;
 
+/// <summary>
+/// What the host answers on the module's routes for a token that names no person, before a handler runs
+/// (<c>AddPersonRequirement</c>); declared here so the exported error codes list it (docs/adr/0027).
+/// </summary>
 public sealed record IdentityIncomplete()
     : ApiError(
         "learning.identity-incomplete",

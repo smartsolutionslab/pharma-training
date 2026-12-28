@@ -15,6 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// that fails on every attempt is dead-lettered without personal data and arrives when it is replayed.
 /// </summary>
 [Collection(nameof(MailOutage))]
+[Trait("Module", "Organisation")]
 public partial class OrganisationInvitationMailOutageTests(AspireFixture aspire)
 {
     private const string MailpitResource = "mailpit";
@@ -146,14 +147,10 @@ public partial class OrganisationInvitationMailOutageTests(AspireFixture aspire)
         return match.Groups["token"].Value;
     }
 
-    private async Task StopMailpitAsync(CancellationToken cancellationToken)
-    {
-        var stopped = await aspire.App.ResourceCommands.ExecuteCommandAsync(
-            MailpitResource,
-            KnownResourceCommands.StopCommand,
-            cancellationToken);
-        stopped.Success.ShouldBeTrue($"Mailpit did not stop: {stopped.Message}");
-    }
+    private Task StopMailpitAsync(CancellationToken cancellationToken) => aspire.App.StopResourceAsync(
+        MailpitResource,
+        ResourceStop.Limit,
+        cancellationToken);
 
     /// <summary>Starts Mailpit, unless it runs already, and waits until it is healthy.</summary>
     private async Task StartMailpitAsync(CancellationToken cancellationToken)

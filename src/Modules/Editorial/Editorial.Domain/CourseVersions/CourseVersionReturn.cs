@@ -31,9 +31,9 @@ public sealed class CourseVersionReturn : Entity<CourseVersionReturnId>
     {
     }
 
-    public CourseVersionId Version { get; } = default!;
+    public CourseVersionId Version => field ?? throw NotLoaded();
 
-    public PersonId ReturnedBy { get; } = default!;
+    public PersonId ReturnedBy => field ?? throw NotLoaded();
 
     /// <summary>
     /// The returning editor's display name as the token carried it at return time (#220), a historical record; null on
@@ -41,7 +41,10 @@ public sealed class CourseVersionReturn : Entity<CourseVersionReturnId>
     /// </summary>
     public ReviewerName? ReturnedByName { get; }
 
-    public Timestamp ReturnedAt { get; } = default!;
+    public Timestamp ReturnedAt => field ?? throw NotLoaded();
 
-    public ReturnReason Reason { get; } = default!;
+    public ReturnReason Reason => field ?? throw NotLoaded();
+
+    private static InvalidOperationException NotLoaded() =>
+        new("The return was read before EF Core had set it: a stored return has a value here.");
 }

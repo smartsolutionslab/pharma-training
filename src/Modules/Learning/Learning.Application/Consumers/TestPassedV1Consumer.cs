@@ -27,14 +27,7 @@ public sealed class TestPassedV1Consumer(
         Ensure.That(message.CourseId).IsNotEmpty();
         Ensure.That(message.CourseVersionId).IsNotEmpty();
 
-        var session = await TestOutcomeSessions.LoadAsync(
-            sessions,
-            "TestPassed",
-            message.SessionId,
-            message.PersonId,
-            message.CourseId,
-            message.CourseVersionId,
-            cancellationToken);
+        var session = await TestOutcomeSessions.LoadAsync(sessions, message.ToTestOutcome(), cancellationToken);
 
         session.Finish(message.ToTimestamp());
         if (((IEventSourced)session).PendingEvents.Count > 0)

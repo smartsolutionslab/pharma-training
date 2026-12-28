@@ -17,12 +17,12 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
     public void Add(Erasure erasure) => context.Add(erasure);
 
     public Task<Erasure?> LoadAsync(
-        ErasureId id,
+        ErasureIdentifier id,
         CancellationToken cancellationToken) =>
         context.Set<Erasure>().SingleOrDefaultAsync(erasure => erasure.Id == id, cancellationToken);
 
     public Task<Erasure?> FindAsync(
-        ErasureId id,
+        ErasureIdentifier id,
         CancellationToken cancellationToken) =>
         context.Set<Erasure>().AsNoTracking().SingleOrDefaultAsync(
             erasure => erasure.Id == id,
@@ -30,10 +30,10 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
 
     /// <summary>Only a pending erasure holds its person, and the unique index keeps it to one per person.</summary>
     public Task<Erasure?> FindPendingForAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken) =>
         context.Set<Erasure>().AsNoTracking().SingleOrDefaultAsync(
-            erasure => erasure.Person == person,
+            erasure => EF.Property<PersonIdentifier?>(erasure, ErasureConfiguration.Person) == person,
             cancellationToken);
 
     /// <summary>
@@ -42,13 +42,13 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
     /// first's erasure (#514's review).
     /// </summary>
     public Task<Result<Unit, LostRace>> HoldRequesterAsync(
-        PersonId requestedBy,
+        PersonIdentifier requestedBy,
         CancellationToken cancellationToken) =>
         HoldAsync(ErasureLocks.RequesterKey(requestedBy), cancellationToken);
 
     /// <summary>Takes the person's transaction-scoped advisory lock (#513).</summary>
     public Task<Result<Unit, LostRace>> HoldPersonAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken) =>
         HoldAsync(ErasureLocks.PersonKey(person), cancellationToken);
 
@@ -59,7 +59,7 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
     {
         Ensure.That(addresses).IsNotNull();
 
-        foreach (var address in addresses.Distinct().OrderBy(address => InvitationRecipientId.For(address).Value))
+        foreach (var address in addresses.Distinct().OrderBy(address => InvitationRecipientIdentifier.For(address).Value))
         {
             var held = await HoldAsync(ErasureLocks.AddressKey(address), cancellationToken);
             if (held is LostRace race) return race;
@@ -73,7 +73,7 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
     /// memberships by their person (#513).
     /// </summary>
     public Task<bool> IsPendingForAddressAsync(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         EmailAddress address,
         CancellationToken cancellationToken)
     {
@@ -81,20 +81,25 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
         Ensure.That(address).IsNotNull();
 
         return context.Set<Erasure>().AsNoTracking().AnyAsync(
-            erasure => erasure.Person != null
-                && context.Set<Membership>().Any(membership => membership.Person == erasure.Person && membership.Email == address)
-                && context.Set<Membership>().Any(membership => membership.Person == erasure.Person
-                    && EF.Property<PharmacyId>(membership, MembershipConfiguration.PharmacyId) == pharmacy),
+            erasure => EF.Property<PersonIdentifier?>(erasure, ErasureConfiguration.Person) != null
+                && context.Set<Membership>().Any(membership =>
+                    EF.Property<PersonIdentifier?>(membership, MembershipConfiguration.Person)
+                        == EF.Property<PersonIdentifier?>(erasure, ErasureConfiguration.Person)
+                    && EF.Property<EmailAddress?>(membership, MembershipConfiguration.Email) == address)
+                && context.Set<Membership>().Any(membership =>
+                    EF.Property<PersonIdentifier?>(membership, MembershipConfiguration.Person)
+                        == EF.Property<PersonIdentifier?>(erasure, ErasureConfiguration.Person)
+                    && EF.Property<PharmacyIdentifier>(membership, MembershipConfiguration.PharmacyId) == pharmacy),
             cancellationToken);
     }
 
-    public Task<int> CountRequestedByAsync(
-        PersonId requestedBy,
+    public async Task<RequestedErasureCount> CountRequestedByAsync(
+        PersonIdentifier requestedBy,
         Timestamp since,
         CancellationToken cancellationToken) =>
-        context.Set<Erasure>().AsNoTracking().CountAsync(
+        RequestedErasureCount.From(await context.Set<Erasure>().AsNoTracking().CountAsync(
             erasure => erasure.RequestedBy == requestedBy && erasure.RequestedAt > since,
-            cancellationToken);
+            cancellationToken));
 
     /// <summary>
     /// Begins the unit of work's transaction if none is open and takes the key's transaction-scoped advisory lock, which
@@ -104,7 +109,7 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
     /// answered as a lost race (<see cref="SaveDeadlocked"/>); the transaction is broken then, and the caller rolls it back.
     /// </summary>
     private async Task<Result<Unit, LostRace>> HoldAsync(
-        string key,
+        ErasureLockKey key,
         CancellationToken cancellationToken)
     {
         if (context.Database.CurrentTransaction is null)
@@ -119,7 +124,7 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
                 "SET LOCAL lock_timeout = '" + InvitationMailRows.LockTimeout + "'",
                 cancellationToken);
             await context.Database.ExecuteSqlAsync(
-                $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))",
+                $"SELECT pg_advisory_xact_lock(hashtextextended({key.Value}, 0))",
                 cancellationToken);
             await context.Database.ExecuteSqlAsync(
                 $"SELECT set_config('lock_timeout', {previous}, true)",

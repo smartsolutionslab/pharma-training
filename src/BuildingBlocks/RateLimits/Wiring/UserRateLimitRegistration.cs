@@ -27,7 +27,23 @@ public static class UserRateLimitRegistration
             }
 
             var duplicate = limits.Register(limit);
-            if (duplicate.HasValue) throw new InvalidOperationException(duplicate.Value);
+            if (duplicate is not null) throw new InvalidOperationException(duplicate);
+
+            return services;
+        }
+
+        /// <summary>
+        /// Registers each of a module's limits as <see cref="AddUserRateLimit"/> does, in the order given.
+        /// </summary>
+        public IServiceCollection AddUserRateLimits(IEnumerable<UserRateLimit> limits)
+        {
+            Ensure.That(services).IsNotNull();
+            Ensure.That(limits).IsNotNull();
+
+            foreach (var limit in limits)
+            {
+                services.AddUserRateLimit(limit);
+            }
 
             return services;
         }

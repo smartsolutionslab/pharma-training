@@ -5,5 +5,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Comman
 
 /// <summary>The learner was assigned the course by the assignment.</summary>
 public sealed record LearnerAssigned(
-    PersonId Learner,
-    AssignmentId Assignment);
+    PersonIdentifier Learner,
+    AssignmentIdentifier Assignment);

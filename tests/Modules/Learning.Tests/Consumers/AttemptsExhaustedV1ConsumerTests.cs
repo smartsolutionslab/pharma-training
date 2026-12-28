@@ -50,7 +50,7 @@ public class AttemptsExhaustedV1ConsumerTests
             reopened => reopened.RecordProgress(
                 sessions.Handbook,
                 ProgressPercent.Complete,
-                Option<VideoDuration>.None,
+                null,
                 sessions.Now()));
         var stored = sessions.Stream(session).Count;
         var saves = sessions.Store.Saves;
@@ -75,7 +75,7 @@ public class AttemptsExhaustedV1ConsumerTests
             reopened => reopened.RecordProgress(
                 sessions.Handbook,
                 ProgressPercent.Complete,
-                Option<VideoDuration>.None,
+                null,
                 sessions.Now()));
 
         await HandleAsync(sessions.Exhausted(session, sessions.Handbook));
@@ -103,7 +103,7 @@ public class AttemptsExhaustedV1ConsumerTests
     [Fact]
     public async Task An_exhaustion_of_an_unknown_session_throws_naming_it()
     {
-        var unknown = LearningSessionId.New();
+        var unknown = LearningSessionIdentifier.New();
         var saves = sessions.Store.Saves;
 
         var refused = await Should.ThrowAsync<InvalidOperationException>(() => HandleAsync(sessions.Exhausted(
@@ -148,7 +148,7 @@ public class AttemptsExhaustedV1ConsumerTests
         var session = await sessions.CompletedAsync();
         var stored = sessions.Stream(session).Count;
         var saves = sessions.Store.Saves;
-        var outside = ChapterId.From(Guid.CreateVersion7());
+        var outside = ChapterIdentifier.From(Guid.CreateVersion7());
 
         var refused = await Should.ThrowAsync<InvalidOperationException>(() => HandleAsync(sessions.Exhausted(
             session,

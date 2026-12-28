@@ -9,9 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Querie
 /// whose current job function is the one given; asked by a member whose current role may assign courses there.
 /// </summary>
 public sealed record ListPharmacyMembers(
-    PharmacyId Pharmacy,
-    PersonId By,
+    PharmacyIdentifier Pharmacy,
+    PersonIdentifier By,
     JobFunction? JobFunction,
     Page Page,
     PageSize PageSize)
-    : IQuery<Result<PagedResult<ComplianceMemberDto>, ApiError>>;
+    : IQuery<Result<PagedResult<ComplianceMemberDto>>>;

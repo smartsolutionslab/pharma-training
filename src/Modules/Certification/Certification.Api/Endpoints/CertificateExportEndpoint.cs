@@ -1,8 +1,8 @@
-using System.Security.Claims;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Exports;
-using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Queries.ExportPharmacyCertificates;
+using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Certificates;
+using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Memberships;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -22,7 +22,7 @@ public sealed class CertificateExportEndpoint : IEndpoint
     {
         Ensure.That(endpoints).IsNotNull();
 
-        endpoints.MapGet("/pharmacies/{id:guid}/certificates/export", ExportAsync)
+        endpoints.MapGet("/pharmacies/{id}/certificates/export", ExportAsync)
             .RequireAuthorization()
             .Produces<Stream>(StatusCodes.Status200OK, CertificateExportArchive.ContentType)
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -31,21 +31,22 @@ public sealed class CertificateExportEndpoint : IEndpoint
     }
 
     private static async Task<Results<PushStreamHttpResult, ProblemHttpResult>> ExportAsync(
-        Guid id,
-        DateOnly? from,
-        DateOnly? to,
-        ClaimsPrincipal user,
+        PharmacyIdentifier id,
+        CalendarDate? from,
+        CalendarDate? to,
+        CertificationCaller caller,
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        // A token naming no person is the empty caller, which the handler answers 403 identity-incomplete.
-        var caller = CertificationCaller.PersonOf(user).Match(person => person.Value, () => Guid.Empty);
-        var export = await dispatcher.QueryAsync(
-            new ExportPharmacyCertificates(id, caller, from, to),
-            cancellationToken);
-        return export.ToStreamHttpResult(archive => TypedResults.Stream(
-            body => archive.WriteAsync(body, cancellationToken),
-            CertificateExportArchive.ContentType,
-            archive.FileName));
+        var query = caller.ToExportPharmacyCertificates(id, from, to);
+        var export = await dispatcher.QueryAsync(query, cancellationToken);
+        return export switch
+        {
+            ApiError error => error.ToProblem(),
+            CertificateExportArchive archive => TypedResults.Stream(
+                body => archive.WriteAsync(body, cancellationToken),
+                CertificateExportArchive.ContentType,
+                archive.FileName.Value),
+        };
     }
 }

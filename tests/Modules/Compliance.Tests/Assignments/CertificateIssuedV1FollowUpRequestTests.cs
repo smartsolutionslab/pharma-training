@@ -18,13 +18,13 @@ public class CertificateIssuedV1FollowUpRequestTests
     private static readonly DateTimeOffset AssignedAt = new(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1));
     private static readonly DateTimeOffset IssuedAt = new(2027, 3, 10, 14, 0, 0, TimeSpan.FromHours(1));
     private static readonly DueDate Due = DueDate.From(new DateOnly(2027, 3, 31));
-    private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Manager = PersonIdentifier.From(Guid.CreateVersion7());
 
     private readonly InMemoryAssignmentStore store = new();
     private readonly InMemoryLearnerProgressStore progress = new();
-    private readonly PersonId learner = PersonId.From(Guid.CreateVersion7());
-    private readonly PharmacyId pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private readonly CourseId course = CourseId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier learner = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly PharmacyIdentifier pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private readonly CourseIdentifier course = CourseIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task Completing_a_recurring_assignment_requests_its_follow_up_in_the_same_commit()
@@ -63,25 +63,25 @@ public class CertificateIssuedV1FollowUpRequestTests
     {
         var predecessor = Stored(RecurrenceInterval.Yearly);
         var issued = CertificateEvents.Issued(learner.Value, course.Value, IssuedAt);
-        predecessor.Complete(
-            CertificateId.From(issued.CertificateId),
-            Timestamp.From(IssuedAt)).IsSuccess.ShouldBeTrue();
-        var followUp = predecessor.FollowUp(AssignmentId.New(), Timestamp.From(IssuedAt)).Value;
+        (predecessor.Complete(
+            CertificateIdentifier.From(issued.CertificateId),
+            Timestamp.From(IssuedAt)) is Unit).ShouldBeTrue();
+        var followUp = predecessor.FollowUp(AssignmentIdentifier.New(), Timestamp.From(IssuedAt)).ShouldNotBeNull();
         store.Stored.Add(followUp);
 
         // The first delivery kept its copy of the certificate (docs/adr/0028), so the redelivery finds it.
         progress.Add(IssuedCertificate.Of(
-            CertificateId.From(issued.CertificateId),
+            CertificateIdentifier.From(issued.CertificateId),
             learner,
             course,
-            CourseVersionId.From(issued.CourseVersionId),
+            CourseVersionIdentifier.From(issued.CourseVersionId),
             Timestamp.From(IssuedAt)));
 
         await Consumer(store).HandleAsync(issued, TestContext.Current.CancellationToken);
 
         store.Published.ShouldBeEmpty();
         followUp.Status.ShouldBe(AssignmentStatus.Open);
-        followUp.Certificate.ShouldBeNull();
+        followUp.Completion.ShouldBeOfType<NotCompleted>();
         store.Commits.ShouldBe(0);
     }
 
@@ -90,14 +90,14 @@ public class CertificateIssuedV1FollowUpRequestTests
     private Assignment Stored(RecurrenceInterval? recurrence)
     {
         var assignment = Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             learner,
             pharmacy,
             course,
             Due,
             recurrence,
             Manager,
-            Timestamp.From(AssignedAt)).Value;
+            Timestamp.From(AssignedAt)).ShouldSucceed();
         store.Stored.Add(assignment);
         return assignment;
     }

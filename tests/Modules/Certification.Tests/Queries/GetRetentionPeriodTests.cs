@@ -18,18 +18,19 @@ public class GetRetentionPeriodTests
 
     private readonly InMemoryMembershipStore memberships = new();
     private readonly InMemoryPharmacyRetentionStore retention = new();
-    private readonly PharmacyId pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private readonly PersonId manager = PersonId.From(Guid.CreateVersion7());
+    private readonly PharmacyIdentifier pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier manager = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task A_pharmacy_that_chose_nothing_keeps_the_default_of_five_years()
     {
         Start(MembershipRole.Manager);
 
-        var result = await HandleAsync(pharmacy.Value, manager.Value);
+        var result = await HandleAsync();
 
-        result.IsSuccess.ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
-        result.Value.ShouldBe(new CertificationRetentionPeriodDto(5, true));
+        (result is CertificationRetentionPeriodDto).ShouldBeTrue(result is ApiError failure ? failure.Code : string.Empty);
+        var answered = result.Value.ShouldBeOfType<CertificationRetentionPeriodDto>();
+        answered.ShouldBe(new CertificationRetentionPeriodDto(5, true));
     }
 
     [Theory]
@@ -40,28 +41,11 @@ public class GetRetentionPeriodTests
         Start(MembershipRole.Manager);
         retention.Keep(pharmacy, years);
 
-        var result = await HandleAsync(pharmacy.Value, manager.Value);
+        var result = await HandleAsync();
 
-        result.IsSuccess.ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
-        result.Value.ShouldBe(new CertificationRetentionPeriodDto(years, false));
-    }
-
-    [Fact]
-    public async Task A_caller_who_is_no_person_is_forbidden()
-    {
-        Start(MembershipRole.Manager);
-
-        var result = await HandleAsync(pharmacy.Value, Guid.Empty);
-
-        ShouldBeRefused(result, HttpStatusCode.Forbidden, "certification.identity-incomplete");
-    }
-
-    [Fact]
-    public async Task The_empty_pharmacy_id_is_not_found()
-    {
-        var result = await HandleAsync(Guid.Empty, manager.Value);
-
-        ShouldBeRefused(result, HttpStatusCode.NotFound, "certification.pharmacy-not-found");
+        (result is CertificationRetentionPeriodDto).ShouldBeTrue(result is ApiError failure ? failure.Code : string.Empty);
+        var answered = result.Value.ShouldBeOfType<CertificationRetentionPeriodDto>();
+        answered.ShouldBe(new CertificationRetentionPeriodDto(years, false));
     }
 
     [Fact]
@@ -69,7 +53,7 @@ public class GetRetentionPeriodTests
     {
         Start(MembershipRole.Employee);
 
-        var result = await HandleAsync(pharmacy.Value, manager.Value);
+        var result = await HandleAsync();
 
         ShouldBeRefused(result, HttpStatusCode.Forbidden, "certification.capability-missing");
     }
@@ -77,24 +61,22 @@ public class GetRetentionPeriodTests
     [Fact]
     public async Task Someone_who_is_no_member_is_told_the_pharmacy_is_not_found()
     {
-        Start(MembershipRole.Manager, PharmacyId.From(Guid.CreateVersion7()));
+        Start(MembershipRole.Manager, PharmacyIdentifier.From(Guid.CreateVersion7()));
 
-        var result = await HandleAsync(pharmacy.Value, manager.Value);
+        var result = await HandleAsync();
 
         ShouldBeRefused(result, HttpStatusCode.NotFound, "certification.pharmacy-not-found");
     }
 
-    private Task<Result<CertificationRetentionPeriodDto, ApiError>> HandleAsync(
-        Guid pharmacyId,
-        Guid caller) =>
+    private Task<Result<CertificationRetentionPeriodDto>> HandleAsync() =>
         new GetRetentionPeriodHandler(memberships, retention)
-            .HandleAsync(new GetRetentionPeriod(pharmacyId, caller), TestContext.Current.CancellationToken);
+            .HandleAsync(new GetRetentionPeriod(pharmacy, manager), TestContext.Current.CancellationToken);
 
     private void Start(
         MembershipRole role,
-        PharmacyId? where = null) =>
+        PharmacyIdentifier? where = null) =>
         memberships.Memberships.Add(Membership.Started(
-            MembershipId.From(Guid.CreateVersion7()),
+            MembershipIdentifier.From(Guid.CreateVersion7()),
             manager,
             where ?? pharmacy,
             HolderName.From("Anna Berger"),
@@ -102,12 +84,13 @@ public class GetRetentionPeriodTests
             Timestamp.From(LongAgo)));
 
     private static void ShouldBeRefused(
-        Result<CertificationRetentionPeriodDto, ApiError> result,
+        Result<CertificationRetentionPeriodDto> result,
         HttpStatusCode status,
         string code)
     {
-        result.IsFailure.ShouldBeTrue(result.IsSuccess ? $"answered {result.Value}" : string.Empty);
-        result.Error.Code.ShouldBe(code);
-        result.Error.Status.ShouldBe(status);
+        (result is ApiError).ShouldBeTrue(result is CertificationRetentionPeriodDto answered ? $"answered {answered}" : string.Empty);
+        var error = result.Value.ShouldBeAssignableTo<ApiError>();
+        error.Code.ShouldBe(code);
+        error.Status.ShouldBe(status);
     }
 }

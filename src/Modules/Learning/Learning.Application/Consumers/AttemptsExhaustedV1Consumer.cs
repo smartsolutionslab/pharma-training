@@ -39,25 +39,18 @@ public sealed class AttemptsExhaustedV1Consumer(
             Ensure.That(chapter, nameof(message.FailedChapterIds)).IsNotEmpty();
         }
 
-        var session = await TestOutcomeSessions.LoadAsync(
-            sessions,
-            "AttemptsExhausted",
-            message.SessionId,
-            message.PersonId,
-            message.CourseId,
-            message.CourseVersionId,
-            cancellationToken);
+        var session = await TestOutcomeSessions.LoadAsync(sessions, message.ToTestOutcome(), cancellationToken);
 
         var notice = message.ToExhaustionNotice();
         var reopened = session.ReopenChapters(
             notice,
-            [.. message.FailedChapterIds.Select(chapter => chapter.ToChapterId())],
+            message.ToFailedChapters(),
             time.ToTimestamp());
-        if (reopened.IsFailure)
+        if (reopened is DomainError refusal)
         {
-            var detail = reopened.Error is ChapterNotInCourse notInCourse ? $" Chapter {notInCourse.Chapter} is not in it." : string.Empty;
+            var detail = refusal is ChapterNotInCourse notInCourse ? $" Chapter {notInCourse.Chapter} is not in it." : string.Empty;
             throw new InvalidOperationException(
-                $"AttemptsExhausted {notice} cannot reopen the chapters of session {message.SessionId}: {reopened.Error.Code}.{detail}");
+                $"AttemptsExhausted {notice} cannot reopen the chapters of session {message.SessionId}: {refusal.Code}.{detail}");
         }
 
         if (((IEventSourced)session).PendingEvents.Count > 0)

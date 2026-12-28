@@ -14,11 +14,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Assignments;
 public class OwnAssignmentRuleTests
 {
     private static readonly DateTimeOffset Monday = new(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1));
-    private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private static readonly PharmacyId OtherPharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Bea = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private static readonly PharmacyIdentifier OtherPharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Manager = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Bea = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
 
     private readonly InMemoryMemberStore members = new();
     private readonly FakeTimeProvider time = new(Monday);
@@ -31,7 +31,7 @@ public class OwnAssignmentRuleTests
 
         var may = await MayManageAsync(AssignedTo(Manager), Manager);
 
-        may.Error.ShouldBe(AssignmentFailures.OwnAssignment());
+        may.ShouldBeRefused().ShouldBe(AssignmentFailures.OwnAssignment());
     }
 
     [Fact]
@@ -40,7 +40,7 @@ public class OwnAssignmentRuleTests
         await ComplianceMembers.StartAsync(members, Manager, Pharmacy, MembershipRole.Manager);
         await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
 
-        (await MayManageAsync(AssignedTo(Manager), Manager)).IsSuccess.ShouldBeTrue();
+        ((await MayManageAsync(AssignedTo(Manager), Manager)) is Unit).ShouldBeTrue();
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public class OwnAssignmentRuleTests
         await ComplianceMembers.StartAsync(members, Manager, Pharmacy, MembershipRole.Manager);
         await ComplianceMembers.StartAsync(members, Bea, OtherPharmacy, MembershipRole.Manager);
 
-        (await MayManageAsync(AssignedTo(Manager), Manager)).IsSuccess.ShouldBeTrue();
+        ((await MayManageAsync(AssignedTo(Manager), Manager)) is Unit).ShouldBeTrue();
     }
 
     [Fact]
@@ -59,22 +59,22 @@ public class OwnAssignmentRuleTests
         await ComplianceMembers.StartAsync(members, Bea, Pharmacy, MembershipRole.Manager);
         await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
 
-        (await MayManageAsync(AssignedTo(Anna), Manager)).IsSuccess.ShouldBeTrue();
+        ((await MayManageAsync(AssignedTo(Anna), Manager)) is Unit).ShouldBeTrue();
     }
 
-    private Task<Result<Unit, ApiError>> MayManageAsync(
+    private Task<Result<Unit>> MayManageAsync(
         Assignment assignment,
-        PersonId by) =>
+        PersonIdentifier by) =>
         ComplianceAccess.MayManageAsync(members, assignment, by, Pharmacy, TestContext.Current.CancellationToken);
 
-    private Assignment AssignedTo(PersonId learner) =>
+    private Assignment AssignedTo(PersonIdentifier learner) =>
         Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             learner,
             Pharmacy,
-            CourseId.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
             DueDate.On(CalendarDate.From(DateOnly.FromDateTime(Monday.Date).AddDays(30))),
             null,
             Manager,
-            Timestamp.From(time.GetUtcNow())).Value;
+            Timestamp.From(time.GetUtcNow())).ShouldSucceed();
 }

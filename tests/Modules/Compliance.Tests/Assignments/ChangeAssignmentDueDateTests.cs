@@ -18,11 +18,11 @@ public class ChangeAssignmentDueDateTests
 {
     private static readonly DateTimeOffset Monday = new(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1));
     private static readonly DateTimeOffset Tuesday = Monday.AddDays(1);
-    private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private static readonly CourseId Hygiene = CourseId.From(Guid.CreateVersion7());
-    private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Bea = PersonId.From(Guid.CreateVersion7());
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private static readonly CourseIdentifier Hygiene = CourseIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Manager = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Bea = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly DueDate EndOfMarch = DueDate.From(new DateOnly(2027, 3, 31));
     private static readonly DueDate EndOfApril = DueDate.From(new DateOnly(2027, 4, 30));
 
@@ -38,7 +38,7 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(assignment.Id, EndOfApril, ChangeReason.From("Urlaub"));
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         assignment.DueDate.ShouldBe(EndOfApril);
         var change = assignment.History.ShouldHaveSingleItem();
         change.Kind.ShouldBe(AssignmentChangeKind.DueDateChanged);
@@ -57,7 +57,7 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(assignment.Id, EndOfApril, reason: null);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         assignment.History.ShouldHaveSingleItem().Reason.ShouldBeNull();
     }
 
@@ -68,7 +68,7 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(assignment.Id, EndOfMarch, ChangeReason.From("Urlaub"));
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         assignment.DueDate.ShouldBe(EndOfMarch);
         assignment.History.ShouldBeEmpty();
     }
@@ -81,7 +81,7 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(assignment.Id, EndOfApril, reason: null);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         assignment.DueDate.ShouldBe(EndOfApril);
         assignment.Status.ShouldBe(AssignmentStatus.InProgress);
     }
@@ -93,8 +93,8 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(assignment.Id, EndOfApril, reason: null, by: Anna);
 
-        result.Error.Code.ShouldBe("compliance.capability-missing");
-        result.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.capability-missing");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         assignment.DueDate.ShouldBe(EndOfMarch);
         assignment.History.ShouldBeEmpty();
         assignments.Commits.ShouldBe(0);
@@ -113,8 +113,8 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(own.Id, EndOfApril, reason: null);
 
-        result.Error.Code.ShouldBe("compliance.own-assignment");
-        result.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.own-assignment");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         own.DueDate.ShouldBe(EndOfMarch);
         own.History.ShouldBeEmpty();
         assignments.Commits.ShouldBe(0);
@@ -129,7 +129,7 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(own.Id, EndOfApril, reason: null);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         own.DueDate.ShouldBe(EndOfApril);
         own.History.ShouldHaveSingleItem().ChangedBy.ShouldBe(Manager);
         assignments.Commits.ShouldBe(1);
@@ -144,7 +144,7 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(own.Id, EndOfApril, reason: null, by: Bea);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         own.DueDate.ShouldBe(EndOfApril);
         own.History.ShouldHaveSingleItem().ChangedBy.ShouldBe(Bea);
     }
@@ -158,10 +158,10 @@ public class ChangeAssignmentDueDateTests
             assignment.Id,
             EndOfApril,
             reason: null,
-            by: PersonId.From(Guid.CreateVersion7()));
+            by: PersonIdentifier.From(Guid.CreateVersion7()));
 
-        result.Error.Code.ShouldBe("compliance.pharmacy-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.pharmacy-not-found");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         assignment.DueDate.ShouldBe(EndOfMarch);
         assignments.Commits.ShouldBe(0);
     }
@@ -171,10 +171,10 @@ public class ChangeAssignmentDueDateTests
     {
         await SeedAsync();
 
-        var result = await ChangeAsync(AssignmentId.New(), EndOfApril, reason: null);
+        var result = await ChangeAsync(AssignmentIdentifier.New(), EndOfApril, reason: null);
 
-        result.Error.Code.ShouldBe("compliance.assignment-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.assignment-not-found");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         assignments.Commits.ShouldBe(0);
     }
 
@@ -182,7 +182,7 @@ public class ChangeAssignmentDueDateTests
     public async Task An_assignment_of_another_pharmacy_is_not_found_through_this_one()
     {
         await SeedAsync();
-        var otherPharmacy = PharmacyId.From(Guid.CreateVersion7());
+        var otherPharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
         await ComplianceMembers.StartAsync(members, Manager, otherPharmacy, MembershipRole.Manager);
         await ComplianceMembers.StartAsync(members, Anna, otherPharmacy, MembershipRole.Employee);
         var elsewhere = Assigned(otherPharmacy);
@@ -190,8 +190,8 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(elsewhere.Id, EndOfApril, reason: null);
 
-        result.Error.Code.ShouldBe("compliance.assignment-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.assignment-not-found");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         elsewhere.DueDate.ShouldBe(EndOfMarch);
         elsewhere.History.ShouldBeEmpty();
         assignments.Commits.ShouldBe(0);
@@ -204,8 +204,8 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(assignment.Id, DueDate.From(new DateOnly(2027, 2, 28)), reason: null);
 
-        result.Error.Code.ShouldBe("compliance.due-date-in-the-past");
-        result.Error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.due-date-in-the-past");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
         assignment.DueDate.ShouldBe(EndOfMarch);
         assignment.History.ShouldBeEmpty();
         assignments.Commits.ShouldBe(0);
@@ -218,8 +218,8 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(assignment.Id, DueDate.From(new DateOnly(2037, 3, 2)), reason: null);
 
-        result.Error.Code.ShouldBe("compliance.due-date-too-far");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.due-date-too-far");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.BadRequest);
         assignment.DueDate.ShouldBe(EndOfMarch);
         assignments.Commits.ShouldBe(0);
     }
@@ -231,7 +231,7 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(assignment.Id, DueDate.From(new DateOnly(2037, 3, 1)), reason: null);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         assignment.DueDate.ShouldBe(DueDate.From(new DateOnly(2037, 3, 1)));
     }
 
@@ -245,8 +245,8 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(assignment.Id, EndOfApril, reason: null);
 
-        result.Error.Code.ShouldBe("compliance.assignment-not-active");
-        result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.assignment-not-active");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         assignment.DueDate.ShouldBe(EndOfMarch);
         assignment.History.ShouldNotContain(change => change.Kind == AssignmentChangeKind.DueDateChanged);
         assignments.Commits.ShouldBe(0);
@@ -260,21 +260,21 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(assignment.Id, EndOfApril, reason: null);
 
-        result.Error.Code.ShouldBe("compliance.assignments-changed");
-        result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.assignments-changed");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         assignments.Commits.ShouldBe(0);
     }
 
-    private static Assignment Assigned(PharmacyId pharmacy) =>
+    private static Assignment Assigned(PharmacyIdentifier pharmacy) =>
         Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             Anna,
             pharmacy,
             Hygiene,
             EndOfMarch,
             null,
             Manager,
-            Timestamp.From(Monday)).Value;
+            Timestamp.From(Monday)).ShouldSucceed();
 
     private static void End(
         Assignment assignment,
@@ -282,16 +282,16 @@ public class ChangeAssignmentDueDateTests
     {
         if (status == AssignmentStatus.Completed)
         {
-            assignment.Complete(
-                CertificateId.From(Guid.CreateVersion7()),
-                Timestamp.From(Monday.AddHours(2))).IsSuccess.ShouldBeTrue();
+            (assignment.Complete(
+                CertificateIdentifier.From(Guid.CreateVersion7()),
+                Timestamp.From(Monday.AddHours(2))) is Unit).ShouldBeTrue();
         }
         else
         {
-            assignment.Cancel(
+            (assignment.Cancel(
                 Manager,
                 ChangeReason.From("Versehen"),
-                Timestamp.From(Monday.AddHours(2))).IsSuccess.ShouldBeTrue();
+                Timestamp.From(Monday.AddHours(2))) is Unit).ShouldBeTrue();
         }
     }
 
@@ -300,14 +300,14 @@ public class ChangeAssignmentDueDateTests
     private Assignment Own()
     {
         var own = Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             Manager,
             Pharmacy,
             Hygiene,
             EndOfMarch,
             null,
             Manager,
-            Timestamp.From(Monday)).Value;
+            Timestamp.From(Monday)).ShouldSucceed();
         assignments.Stored.Add(own);
         return own;
     }
@@ -321,11 +321,11 @@ public class ChangeAssignmentDueDateTests
         return assignment;
     }
 
-    private Task<Result<Unit, ApiError>> ChangeAsync(
-        AssignmentId assignment,
+    private Task<Result<Unit>> ChangeAsync(
+        AssignmentIdentifier assignment,
         DueDate dueDate,
         ChangeReason? reason,
-        PersonId? by = null) =>
+        PersonIdentifier? by = null) =>
         new ChangeAssignmentDueDateHandler(members, assignments, assignments, time)
             .HandleAsync(
                 new ChangeAssignmentDueDate(Pharmacy, assignment, dueDate, reason, by ?? Manager),

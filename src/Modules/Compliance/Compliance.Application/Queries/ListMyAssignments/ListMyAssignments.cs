@@ -10,8 +10,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Querie
 /// course version to open; asked by the learner, who must be a member there, whatever their role.
 /// </summary>
 public sealed record ListMyAssignments(
-    [ActingPerson] PersonId Learner,
-    PharmacyId Pharmacy,
+    [ActingPerson] PersonIdentifier Learner,
+    PharmacyIdentifier Pharmacy,
     Page Page,
     PageSize PageSize)
-    : IQuery<Result<PagedResult<ComplianceMyAssignmentDto>, ApiError>>;
+    : IQuery<Result<PagedResult<ComplianceMyAssignmentDto>>>;

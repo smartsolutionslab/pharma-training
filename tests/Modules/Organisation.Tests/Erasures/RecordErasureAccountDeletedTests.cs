@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Commands.RecordErasureAccountDeleted;
@@ -14,13 +15,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Erasures;
 /// </summary>
 public class RecordErasureAccountDeletedTests
 {
-    private static readonly PersonId Support = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Support = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly DateTimeOffset Start = new(2027, 5, 3, 10, 0, 0, TimeSpan.Zero);
 
     private readonly InMemoryPharmacyStore store = new();
     private readonly IAccounts accounts = Substitute.For<IAccounts>();
     private readonly FakeTimeProvider time = new(Start);
-    private readonly PersonId person = PersonId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier person = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task An_account_that_is_gone_records_the_keycloak_step_at_now_and_forgets_the_person()
@@ -35,7 +36,7 @@ public class RecordErasureAccountDeletedTests
 
         (recorded is Unit).ShouldBeTrue();
         erasure.Steps.Single(step => step.Module == ErasureModule.Keycloak).CompletedAt.ShouldBe(Timestamp.From(Start.AddHours(3)));
-        erasure.Person.ShouldBeNull("recording the account's step forgets the person (#539)");
+        erasure.Person().ShouldBeNull("recording the account's step forgets the person (#539)");
         store.Commits.ShouldBe(1);
         await accounts.DidNotReceiveWithAnyArgs().DeleteAsync(default!, TestContext.Current.CancellationToken);
     }
@@ -54,7 +55,7 @@ public class RecordErasureAccountDeletedTests
         refused.ShouldBeRefused().Code.ShouldBe("organisation.erasure-account-exists");
         refused.ShouldBeRefused().Status.ShouldBe(System.Net.HttpStatusCode.Conflict);
         erasure.HasCompleted(ErasureModule.Keycloak).ShouldBeFalse();
-        erasure.Person.ShouldBe(person, "the person stays held while their account can still sign in");
+        erasure.Pending().Person.ShouldBe(person, "the person stays held while their account can still sign in");
         store.Commits.ShouldBe(0);
         await accounts.DidNotReceiveWithAnyArgs().DeleteAsync(default!, TestContext.Current.CancellationToken);
     }
@@ -78,14 +79,14 @@ public class RecordErasureAccountDeletedTests
     [Fact]
     public async Task An_unknown_erasure_answers_not_found()
     {
-        var unknown = ErasureId.New();
+        var unknown = ErasureIdentifier.New();
 
         var refused = await Handler().HandleAsync(
             new RecordErasureAccountDeleted(unknown),
             TestContext.Current.CancellationToken);
 
         (refused is ApiError).ShouldBeTrue();
-        refused.ShouldBeRefused().ShouldBe(ErasureFailures.NotFound(unknown.Value));
+        refused.ShouldBeRefused().ShouldBe(ErasureFailures.NotFound(unknown));
         store.Commits.ShouldBe(0);
     }
 
@@ -98,7 +99,7 @@ public class RecordErasureAccountDeletedTests
     {
         var erasure = LeftOpen();
         // As the database holds such a row: the domain no longer forgets the person before the step, so set it by hand.
-        typeof(Erasure).GetProperty(nameof(Erasure.Person))!.SetValue(erasure, null);
+        typeof(Erasure).GetProperty("Person", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(erasure, null);
 
         var refused = await Handler().HandleAsync(
             new RecordErasureAccountDeleted(erasure.Id),
@@ -120,7 +121,7 @@ public class RecordErasureAccountDeletedTests
     [Fact]
     public async Task An_erasure_whose_confirmation_is_not_handled_yet_is_refused_with_its_own_code()
     {
-        var erasure = Erasure.Request(ErasureId.New(), person, Support, Timestamp.From(Start));
+        var erasure = Erasure.Request(ErasureIdentifier.New(), person, Support, Timestamp.From(Start));
         store.StoredErasures.Add(erasure);
         accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns((Account?)null);
 
@@ -132,7 +133,7 @@ public class RecordErasureAccountDeletedTests
         refused.ShouldBeRefused().Code.ShouldBe("organisation.erasure-confirmation-pending");
         refused.ShouldBeRefused().Status.ShouldBe(System.Net.HttpStatusCode.Conflict);
         erasure.HasCompleted(ErasureModule.Keycloak).ShouldBeFalse();
-        erasure.Person.ShouldBe(person);
+        erasure.Pending().Person.ShouldBe(person);
         store.Commits.ShouldBe(0);
         await accounts.DidNotReceiveWithAnyArgs().FindAsync(default!, TestContext.Current.CancellationToken);
     }
@@ -154,15 +155,14 @@ public class RecordErasureAccountDeletedTests
 
     private static Account StaffAccount() => new(
         EmailAddress.From("staff@example.org"),
-        IsServiceAccount: false,
-        HoldsStaffRole: true);
+        AccountKind.Staff);
 
     private RecordErasureAccountDeletedHandler Handler() => new(store, accounts, store, time);
 
     /// <summary>The erasure of a staff account as the account's consumer leaves it: confirmed, Organisation's step done, the step keycloak open.</summary>
     private Erasure LeftOpen()
     {
-        var erasure = Erasure.Request(ErasureId.New(), person, Support, Timestamp.From(Start));
+        var erasure = Erasure.Request(ErasureIdentifier.New(), person, Support, Timestamp.From(Start));
         erasure.ConfirmationHandled(ErasureConfirmation.Mailed, Timestamp.From(Start));
         erasure.CompleteStep(ErasureModule.Organisation, Timestamp.From(Start));
         store.StoredErasures.Add(erasure);

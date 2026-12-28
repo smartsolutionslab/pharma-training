@@ -26,6 +26,18 @@ public static class ResultHttpExtensions
                 TValue value => TypedResults.Ok(value),
             };
 
+        /// <summary>200 with what <paramref name="answer"/> makes of the value, or the error's problem answer: a value object answers its raw value, which the OpenAPI document describes.</summary>
+        public Results<Ok<TAnswer>, ProblemHttpResult> ToHttpResult<TAnswer>(Func<TValue, TAnswer> answer)
+        {
+            Ensure.That(answer).IsNotNull();
+
+            return result switch
+            {
+                ApiError error => error.ToProblem(),
+                TValue value => TypedResults.Ok(answer(value)),
+            };
+        }
+
         /// <summary>201 with the value and its location, or the error's problem answer: for a create.</summary>
         public Results<Created<TValue>, ProblemHttpResult> ToCreatedHttpResult(Func<TValue, string> location)
         {
@@ -54,6 +66,21 @@ public static class ResultHttpExtensions
                 TValue value => created ? TypedResults.Created(location(value), value) : TypedResults.Ok(value),
             };
         }
+
+        /// <summary>201 with what <paramref name="answer"/> makes of the value and its location, or the error's problem answer: for a create that answers a value object.</summary>
+        public Results<Created<TAnswer>, ProblemHttpResult> ToCreatedHttpResult<TAnswer>(
+            Func<TValue, TAnswer> answer,
+            Func<TAnswer, string> location)
+        {
+            Ensure.That(answer).IsNotNull();
+            Ensure.That(location).IsNotNull();
+
+            return result switch
+            {
+                ApiError error => error.ToProblem(),
+                TValue value => CreatedAt(location, answer(value)),
+            };
+        }
     }
 
     extension(Result<Unit> result)
@@ -65,49 +92,6 @@ public static class ResultHttpExtensions
                 Unit => TypedResults.NoContent(),
                 ApiError error => error.ToProblem(),
             };
-    }
-
-    extension<TError>(Result<Unit, TError> result)
-        where TError : ApiError
-    {
-        /// <summary>204 without a body, or problem details carrying the error's status and code: for a change that answers nothing.</summary>
-        public Results<NoContent, ProblemHttpResult> ToNoContentHttpResult() =>
-            result.Match<Results<NoContent, ProblemHttpResult>>(
-                _ => TypedResults.NoContent(),
-                error => error.ToProblem());
-    }
-
-    extension<TValue, TError>(Result<TValue, TError> result)
-        where TValue : notnull
-        where TError : ApiError
-    {
-        /// <summary>
-        /// 201 with the value and its location when this call created it, 200 with the value when it found one already
-        /// there, or problem details carrying the error's status and code: for a create that is idempotent.
-        /// </summary>
-        public Results<Created<TValue>, Ok<TValue>, ProblemHttpResult> ToCreatedOrOkHttpResult(
-            bool created,
-            Func<TValue, string> location)
-        {
-            Ensure.That(location).IsNotNull();
-
-            return result.Match<Results<Created<TValue>, Ok<TValue>, ProblemHttpResult>>(
-                value => created ? TypedResults.Created(location(value), value) : TypedResults.Ok(value),
-                error => error.ToProblem());
-        }
-
-        /// <summary>
-        /// The value's bytes written straight into the response body by <paramref name="stream"/>, or problem details carrying
-        /// the error's status and code: for a download the service assembles as it sends it.
-        /// </summary>
-        public Results<PushStreamHttpResult, ProblemHttpResult> ToStreamHttpResult(Func<TValue, PushStreamHttpResult> stream)
-        {
-            Ensure.That(stream).IsNotNull();
-
-            return result.Match<Results<PushStreamHttpResult, ProblemHttpResult>>(
-                value => stream(value),
-                error => error.ToProblem());
-        }
     }
 
     extension(ApiError error)
@@ -124,13 +108,17 @@ public static class ResultHttpExtensions
             if (error is RetryLaterFailure later)
             {
                 extensions[RetryAtExtension] = later.RetryAt;
-                if (later.RefusedAt.HasValue)
+                if (later.RefusedAt is { } refusedAt)
                 {
-                    extensions[RefusedAtExtension] = later.RefusedAt.Value;
+                    extensions[RefusedAtExtension] = refusedAt;
                 }
             }
 
             return TypedResults.Problem(title: error.Message, statusCode: (int)error.Status, extensions: extensions);
         }
     }
+
+    private static Created<TAnswer> CreatedAt<TAnswer>(
+        Func<TAnswer, string> location,
+        TAnswer answer) => TypedResults.Created(location(answer), answer);
 }

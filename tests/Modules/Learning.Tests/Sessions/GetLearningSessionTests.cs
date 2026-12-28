@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Commands.StartLearningSession;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Queries.GetLearningSession;
@@ -24,7 +25,7 @@ public class GetLearningSessionTests
     private readonly InMemoryMembershipCopies memberships = new();
     private readonly InMemoryLearningSessions sessions = new();
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
-    private readonly PersonId learner = PersonId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier learner = PersonIdentifier.From(Guid.CreateVersion7());
     private readonly MemberCopy membership;
 
     public GetLearningSessionTests()
@@ -46,20 +47,20 @@ public class GetLearningSessionTests
         var started = await StartAsync(version.Id);
 
         var session = await Handler().HandleAsync(
-            new GetLearningSession(started, learner.Value),
+            new GetLearningSession(started, learner),
             TestContext.Current.CancellationToken);
 
-        session.Value.Id.ShouldBe(started);
-        session.Value.CourseId.ShouldBe(version.CourseId);
-        session.Value.CourseVersionId.ShouldBe(version.Id);
-        session.Value.Status.ShouldBe(LearningSessionStatus.InProgress);
+        session.Value.ShouldBeOfType<LearningSessionDto>().Id.ShouldBe(started.Value);
+        session.Value.ShouldBeOfType<LearningSessionDto>().CourseId.ShouldBe(version.CourseId.Value);
+        session.Value.ShouldBeOfType<LearningSessionDto>().CourseVersionId.ShouldBe(version.Id.Value);
+        session.Value.ShouldBeOfType<LearningSessionDto>().Status.ShouldBe(LearningSessionStatus.InProgress);
         IReadOnlyList<LearningSessionChapterDto> expected =
         [
             new LearningSessionChapterDto(Film, 1, LearningChapterKind.Video, 0, false),
             new LearningSessionChapterDto(Intro, 2, LearningChapterKind.Text, 0, false),
             new LearningSessionChapterDto(Handbook, 3, LearningChapterKind.Pdf, 0, false),
         ];
-        session.Value.Chapters.ShouldBe(expected);
+        session.Value.ShouldBeOfType<LearningSessionDto>().Chapters.ShouldBe(expected);
     }
 
     [Fact]
@@ -68,30 +69,26 @@ public class GetLearningSessionTests
         var version = CourseVersionCopies.Of(Guid.CreateVersion7(), (Intro, 1, ChapterKind.Text));
         copies.Hold(version);
         var started = await StartAsync(version.Id);
-        var reader = PersonId.From(Guid.CreateVersion7());
+        var reader = PersonIdentifier.From(Guid.CreateVersion7());
         memberships.Hold(MembershipCopyRows.Started(reader));
 
         var session = await Handler().HandleAsync(
-            new GetLearningSession(started, reader.Value),
+            new GetLearningSession(started, reader),
             TestContext.Current.CancellationToken);
 
-        session.Error.Code.ShouldBe("learning.session-not-found");
-        session.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        session.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.session-not-found");
+        session.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task An_unknown_or_empty_id_is_not_found(bool empty)
+    [Fact]
+    public async Task An_unknown_id_is_not_found()
     {
-        var id = empty ? Guid.Empty : Guid.CreateVersion7();
-
         var session = await Handler().HandleAsync(
-            new GetLearningSession(id, learner.Value),
+            new GetLearningSession(LearningSessionIdentifier.New(), learner),
             TestContext.Current.CancellationToken);
 
-        session.Error.Code.ShouldBe("learning.session-not-found");
-        session.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        session.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.session-not-found");
+        session.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -103,11 +100,11 @@ public class GetLearningSessionTests
         memberships.Hold(MembershipCopyRows.EndingOf(membership));
 
         var session = await Handler().HandleAsync(
-            new GetLearningSession(started, learner.Value),
+            new GetLearningSession(started, learner),
             TestContext.Current.CancellationToken);
 
-        session.IsSuccess.ShouldBeTrue();
-        session.Value.Id.ShouldBe(started);
+        (session is LearningSessionDto).ShouldBeTrue();
+        session.Value.ShouldBeOfType<LearningSessionDto>().Id.ShouldBe(started.Value);
     }
 
     [Fact]
@@ -118,31 +115,27 @@ public class GetLearningSessionTests
         var started = await StartAsync(version.Id);
 
         var session = await Handler().HandleAsync(
-            new GetLearningSession(started, Guid.CreateVersion7()),
+            new GetLearningSession(started, PersonIdentifier.From(Guid.CreateVersion7())),
             TestContext.Current.CancellationToken);
 
-        session.Error.Code.ShouldBe("learning.membership-missing");
-        session.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        session.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.membership-missing");
+        session.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_non_member_asking_for_an_unknown_or_empty_id_is_refused_as_a_non_member(bool empty)
+    [Fact]
+    public async Task A_non_member_asking_for_an_unknown_id_is_refused_as_a_non_member()
     {
-        var id = empty ? Guid.Empty : Guid.CreateVersion7();
-
         var session = await Handler().HandleAsync(
-            new GetLearningSession(id, Guid.CreateVersion7()),
+            new GetLearningSession(LearningSessionIdentifier.New(), PersonIdentifier.From(Guid.CreateVersion7())),
             TestContext.Current.CancellationToken);
 
-        session.Error.Code.ShouldBe("learning.membership-missing");
-        session.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        session.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.membership-missing");
+        session.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     private GetLearningSessionHandler Handler() => new(sessions, copies, memberships);
 
-    private async Task<Guid> StartAsync(Guid courseVersionId)
+    private async Task<LearningSessionIdentifier> StartAsync(CourseVersionIdentifier courseVersion)
     {
         var handler = new StartLearningSessionHandler(
             copies,
@@ -153,8 +146,8 @@ public class GetLearningSessionTests
             new InMemoryAnnouncedEvents(sessions.Steps),
             time);
         var started = await handler.HandleAsync(
-            new StartLearningSession(learner, CourseVersionId.From(courseVersionId)),
+            new StartLearningSession(learner, courseVersion),
             TestContext.Current.CancellationToken);
-        return started.Value.Id;
+        return started.Value.ShouldBeOfType<LearningSessionStart>().Id;
     }
 }

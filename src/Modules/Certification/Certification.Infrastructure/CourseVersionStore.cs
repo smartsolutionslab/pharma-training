@@ -13,18 +13,16 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure;
 public sealed class CourseVersionStore(CertificationDbContext context) : ICourseVersionStore
 {
     public Task<bool> ExistsAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken) =>
         context.Set<CourseVersion>().AnyAsync(stored => stored.Id == version, cancellationToken);
 
     public void Add(CourseVersion version) => context.Add(version);
 
-    public async Task<Option<CourseVersion>> FindAsync(
-        CourseVersionId version,
+    public async Task<CourseVersion?> FindAsync(
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken) =>
         await context.Set<CourseVersion>().AsNoTracking().SingleOrDefaultAsync(
             stored => stored.Id == version,
-            cancellationToken) is { } found
-            ? Option<CourseVersion>.Some(found)
-            : Option<CourseVersion>.None;
+            cancellationToken);
 }

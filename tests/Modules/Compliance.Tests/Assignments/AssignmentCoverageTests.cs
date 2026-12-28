@@ -10,15 +10,15 @@ public class AssignmentCoverageTests
 {
     private static readonly Timestamp Monday =
         Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1)));
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
-    private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private static readonly CourseId Hygiene = CourseId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Manager = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private static readonly CourseIdentifier Hygiene = CourseIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public void Assigning_keeps_who_assigned_when_and_what()
     {
-        var id = AssignmentId.New();
+        var id = AssignmentIdentifier.New();
 
         var assignment = Assignment.Assign(
             id,
@@ -28,7 +28,7 @@ public class AssignmentCoverageTests
             DueInDays(30),
             RecurrenceInterval.Yearly,
             Manager,
-            Monday).Value;
+            Monday).ShouldSucceed();
 
         assignment.Id.ShouldBe(id);
         assignment.Learner.ShouldBe(Anna);
@@ -40,8 +40,7 @@ public class AssignmentCoverageTests
         assignment.AssignedAt.ShouldBe(Monday);
         assignment.TestAccess.ShouldBe(TestAccess.Available);
         assignment.StartedAt.ShouldBeNull();
-        assignment.CompletedAt.ShouldBeNull();
-        assignment.Certificate.ShouldBeNull();
+        assignment.Completion.ShouldBeOfType<NotCompleted>();
         assignment.History.ShouldBeEmpty();
         var expected = new CourseAssigned(
             id,
@@ -62,7 +61,7 @@ public class AssignmentCoverageTests
             DueInDays(60),
             Manager,
             null,
-            Later(2)).Error.Value.ShouldBeOfType<AssignmentNotActive>();
+            Later(2)).ShouldBeRefused().Value.ShouldBeOfType<AssignmentNotActive>();
 
         refusal.Assignment.ShouldBe(assignment.Id);
         refusal.Status.ShouldBe(AssignmentStatus.Cancelled);
@@ -78,7 +77,7 @@ public class AssignmentCoverageTests
             DueInDays(1),
             Manager,
             null,
-            Later(2)).Error.Value.ShouldBeOfType<DueDateInThePast>();
+            Later(2)).ShouldBeRefused().Value.ShouldBeOfType<DueDateInThePast>();
 
         refusal.DueDate.ShouldBe(DueInDays(1));
         assignment.DueDate.ShouldBe(DueInDays(30));
@@ -91,11 +90,11 @@ public class AssignmentCoverageTests
         var assignment = Assign(DueInDays(30));
         assignment.ClearDomainEvents();
 
-        assignment.ChangeDueDate(
+        (assignment.ChangeDueDate(
             DueInDays(30),
             Manager,
             ChangeReason.From("Urlaub"),
-            Later(1)).IsSuccess.ShouldBeTrue();
+            Later(1)) is Unit).ShouldBeTrue();
 
         assignment.History.ShouldBeEmpty();
         assignment.DomainEvents.ShouldBeEmpty();
@@ -107,7 +106,7 @@ public class AssignmentCoverageTests
         var assignment = Assign(DueInDays(30));
         assignment.ClearDomainEvents();
 
-        assignment.ChangeDueDate(DueInDays(60), Manager, null, Later(1)).IsSuccess.ShouldBeTrue();
+        (assignment.ChangeDueDate(DueInDays(60), Manager, null, Later(1)) is Unit).ShouldBeTrue();
 
         assignment.DueDate.ShouldBe(DueInDays(60));
         assignment.DomainEvents.ShouldHaveSingleItem().ShouldBe(new AssignmentDueDateChanged(
@@ -124,7 +123,7 @@ public class AssignmentCoverageTests
         var assignment = Assign(DueInDays(30));
         assignment.ClearDomainEvents();
 
-        assignment.Cancel(Manager, ChangeReason.From("Versehen"), Later(1)).IsSuccess.ShouldBeTrue();
+        (assignment.Cancel(Manager, ChangeReason.From("Versehen"), Later(1)) is Unit).ShouldBeTrue();
 
         assignment.Status.ShouldBe(AssignmentStatus.Cancelled);
         var change = assignment.History.ShouldHaveSingleItem();
@@ -144,7 +143,7 @@ public class AssignmentCoverageTests
         assignment.ClearDomainEvents();
         assignment.Cancel(Manager, ChangeReason.MembershipEnded, Later(1));
 
-        assignment.Cancel(Manager, ChangeReason.MembershipEnded, Later(2)).IsSuccess.ShouldBeTrue();
+        (assignment.Cancel(Manager, ChangeReason.MembershipEnded, Later(2)) is Unit).ShouldBeTrue();
 
         assignment.History.ShouldHaveSingleItem().Reason.ShouldBe(ChangeReason.MembershipEnded);
         assignment.DomainEvents.ShouldHaveSingleItem();
@@ -159,12 +158,11 @@ public class AssignmentCoverageTests
         assignment.ClearDomainEvents();
         var certificate = Certificate();
 
-        assignment.Complete(certificate, Later(5)).IsSuccess.ShouldBeTrue();
+        (assignment.Complete(certificate, Later(5)) is Unit).ShouldBeTrue();
 
         assignment.Status.ShouldBe(AssignmentStatus.Completed);
         assignment.TestAccess.ShouldBe(TestAccess.Available);
-        assignment.CompletedAt.ShouldBe(Later(5));
-        assignment.Certificate.ShouldBe(certificate);
+        assignment.Completion.ShouldBe(new CompletedWith(certificate, Later(5)));
         var expected = new AssignmentCompleted(
             assignment.Id,
             Anna,
@@ -184,11 +182,11 @@ public class AssignmentCoverageTests
         var first = Certificate();
         assignment.Complete(first, Later(1));
 
-        var refusal = assignment.Complete(Certificate(), Later(2)).Error.Value.ShouldBeOfType<AssignmentNotActive>();
+        var refused = assignment.Complete(Certificate(), Later(2));
+        var refusal = refused.ShouldBeRefused().Value.ShouldBeOfType<AssignmentNotActive>();
 
         refusal.Status.ShouldBe(AssignmentStatus.Completed);
-        assignment.Certificate.ShouldBe(first);
-        assignment.CompletedAt.ShouldBe(Later(1));
+        assignment.Completion.ShouldBe(new CompletedWith(first, Later(1)));
     }
 
     [Fact]
@@ -199,7 +197,7 @@ public class AssignmentCoverageTests
 
         assignment.Complete(
             Certificate(),
-            Later(2)).Error.Value.ShouldBeOfType<AssignmentNotActive>().Status.ShouldBe(AssignmentStatus.Cancelled);
+            Later(2)).ShouldBeRefused().Value.ShouldBeOfType<AssignmentNotActive>().Status.ShouldBe(AssignmentStatus.Cancelled);
     }
 
     [Fact]
@@ -207,7 +205,7 @@ public class AssignmentCoverageTests
     {
         var assignment = Assign(DueInDays(30), RecurrenceInterval.Yearly);
 
-        assignment.FollowUp(AssignmentId.New(), Later(10)).HasValue.ShouldBeFalse();
+        assignment.FollowUp(AssignmentIdentifier.New(), Later(10)).ShouldBeNull();
     }
 
     [Fact]
@@ -215,9 +213,9 @@ public class AssignmentCoverageTests
     {
         var assignment = Assign(DueInDays(30), RecurrenceInterval.Yearly);
         assignment.Complete(Certificate(), Later(10));
-        var id = AssignmentId.New();
+        var id = AssignmentIdentifier.New();
 
-        var next = assignment.FollowUp(id, Later(10)).Value;
+        var next = assignment.FollowUp(id, Later(10)).ShouldNotBeNull();
 
         next.Id.ShouldBe(id);
         next.Learner.ShouldBe(Anna);
@@ -276,10 +274,10 @@ public class AssignmentCoverageTests
         {
             "DueDateInThePast" => AssignmentErrors.DueDateInThePast(DueInDays(-1)).Value.ShouldBeAssignableTo<DomainError>().ShouldNotBeNull(),
             "AssignmentNotActive" => AssignmentErrors.NotActive(
-                AssignmentId.New(),
+                AssignmentIdentifier.New(),
                 AssignmentStatus.Completed).Value.ShouldBeAssignableTo<DomainError>().ShouldNotBeNull(),
             "CertificatePredatesAssignment" => AssignmentErrors.CertificatePredatesAssignment(
-                AssignmentId.New(),
+                AssignmentIdentifier.New(),
                 Certificate()).Value.ShouldBeAssignableTo<DomainError>().ShouldNotBeNull(),
             "AssignmentAlreadyActive" => AssignmentErrors.AlreadyActive(Anna, Hygiene),
             _ => throw new InvalidOperationException($"No assignment error is named {name}."),
@@ -305,7 +303,15 @@ public class AssignmentCoverageTests
     private static Assignment Assign(
         DueDate dueDate,
         RecurrenceInterval? recurrence = null) =>
-        Assignment.Assign(AssignmentId.New(), Anna, Pharmacy, Hygiene, dueDate, recurrence, Manager, Monday).Value;
+        Assignment.Assign(
+            AssignmentIdentifier.New(),
+            Anna,
+            Pharmacy,
+            Hygiene,
+            dueDate,
+            recurrence,
+            Manager,
+            Monday).ShouldSucceed();
 
     private static DueDate DueInDays(int days) => DueDate.On(Day(days));
 
@@ -316,5 +322,5 @@ public class AssignmentCoverageTests
 
     private static Timestamp Later(int days) => Timestamp.From(Monday.Value.AddDays(days));
 
-    private static CertificateId Certificate() => CertificateId.From(Guid.CreateVersion7());
+    private static CertificateIdentifier Certificate() => CertificateIdentifier.From(Guid.CreateVersion7());
 }

@@ -6,9 +6,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 public sealed class ReorderChaptersHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork)
-    : ICommandHandler<ReorderChapters, Result<Unit, ApiError>>
+    : ICommandHandler<ReorderChapters, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         ReorderChapters command,
         CancellationToken cancellationToken)
     {
@@ -17,7 +17,7 @@ public sealed class ReorderChaptersHandler(
         return await versions.ChangeAsync(
             unitOfWork,
             command.Version,
-            version => version.ReorderChapters(command.Order).MapError(error => CourseVersionFailures.From(error)),
+            version => version.ReorderChapters(command.Order).WithApiErrors(),
             cancellationToken);
     }
 }

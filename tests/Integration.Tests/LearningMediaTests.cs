@@ -13,6 +13,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// chapter. Editorial releases the file when it publishes the version, and Learning copies it into its own container.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
+[Trait("Module", "Editorial")]
+[Trait("Module", "Learning")]
 public class LearningMediaTests(AspireFixture aspire)
 {
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(60);
@@ -49,15 +51,18 @@ public class LearningMediaTests(AspireFixture aspire)
     }
 
     [Fact]
-    public async Task An_unknown_chapter_answers_404()
+    public async Task An_unknown_chapter_answers_404_and_the_empty_id_400()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("employee-a");
 
         using var response = await client.GetAsync(Media(Guid.CreateVersion7()), cancellationToken);
+        using var empty = await client.GetAsync(Media(Guid.Empty), cancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await CodeOfAsync(response, cancellationToken)).ShouldBe("learning.chapter-not-found");
+        empty.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await CodeOfAsync(empty, cancellationToken)).ShouldBe("invalid-argument");
     }
 
     /// <summary>

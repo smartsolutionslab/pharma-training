@@ -15,10 +15,10 @@ public class AssignmentTestAccessTests
 {
     private static readonly Timestamp Monday =
         Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1)));
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
-    private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private static readonly CourseId Hygiene = CourseId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Manager = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private static readonly CourseIdentifier Hygiene = CourseIdentifier.From(Guid.CreateVersion7());
 
     public static TheoryData<string> EveryOrderOfALockBetweenTwoCompletions => Orders("CC2", "AE3", "CC4");
 
@@ -244,11 +244,11 @@ public class AssignmentTestAccessTests
         var assignment = Started();
         if (status == AssignmentStatus.Completed)
         {
-            assignment.Complete(CertificateId.From(Guid.CreateVersion7()), Later(2)).IsSuccess.ShouldBeTrue();
+            (assignment.Complete(CertificateIdentifier.From(Guid.CreateVersion7()), Later(2)) is Unit).ShouldBeTrue();
         }
         else
         {
-            assignment.Cancel(Manager, ChangeReason.From("Versehen"), Later(2)).IsSuccess.ShouldBeTrue();
+            (assignment.Cancel(Manager, ChangeReason.From("Versehen"), Later(2)) is Unit).ShouldBeTrue();
         }
 
         assignment.MarkStarted(Monday);
@@ -268,14 +268,14 @@ public class AssignmentTestAccessTests
 
     private static Assignment Assign() =>
         Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             Anna,
             Pharmacy,
             Hygiene,
             DueDate.On(Day(30)),
             null,
             Manager,
-            Monday).Value;
+            Monday).ShouldSucceed();
 
     /// <summary>An assignment the learner started on day 1.</summary>
     private static Assignment Started()

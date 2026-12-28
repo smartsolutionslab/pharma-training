@@ -68,20 +68,20 @@ public class TestOutcomeOrderTests
                 new ReportProgress(session, sessions.Learner, sessions.Film, ProgressPercent.Complete),
                 TestContext.Current.CancellationToken);
 
-        reported.IsFailure.ShouldBeTrue("a progress report on a passed session was accepted");
-        reported.Error.Code.ShouldBe("learning.session-finished");
-        reported.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (reported is ApiError).ShouldBeTrue("a progress report on a passed session was accepted");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.session-finished");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Conflict);
         sessions.Stream(session).Count.ShouldBe(stored);
     }
 
-    private Task PassAsync(LearningSessionId session) =>
+    private Task PassAsync(LearningSessionIdentifier session) =>
         new TestPassedV1Consumer(sessions.Store, sessions.Store).HandleAsync(
             sessions.Passed(session),
             TestContext.Current.CancellationToken);
 
     private Task ExhaustAsync(
-        LearningSessionId session,
-        params ChapterId[] failed) =>
+        LearningSessionIdentifier session,
+        params ChapterIdentifier[] failed) =>
         new AttemptsExhaustedV1Consumer(sessions.Store, sessions.Store, sessions.Time).HandleAsync(
             sessions.Exhausted(session, failed),
             TestContext.Current.CancellationToken);

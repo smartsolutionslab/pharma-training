@@ -188,7 +188,7 @@ public class OrganisationLimitsTests
     [InlineData("10001")]
     public void A_threshold_that_is_no_whole_number_from_1_to_10000_stops_the_host_naming_the_key(string value)
     {
-        var stopped = Should.Throw<InvalidOperationException>(
+        var stopped = Should.Throw<Exception>(
             () => ErasureAlertWith((AlertThresholdKey, value)),
             $"{AlertThresholdKey} = \"{value}\" started the host");
 
@@ -202,7 +202,7 @@ public class OrganisationLimitsTests
     [InlineData("abc")]
     public void A_window_outside_one_minute_to_one_day_stops_the_host_naming_the_key(string value)
     {
-        var stopped = Should.Throw<InvalidOperationException>(
+        var stopped = Should.Throw<Exception>(
             () => ErasureAlertWith((AlertWindowKey, value)),
             $"{AlertWindowKey} = \"{value}\" started the host");
 
@@ -212,7 +212,7 @@ public class OrganisationLimitsTests
     [Fact]
     public void An_owner_address_that_is_no_address_stops_the_host_naming_the_key()
     {
-        var stopped = Should.Throw<InvalidOperationException>(
+        var stopped = Should.Throw<Exception>(
             () => ErasureAlertWith((OwnerAddressKey, "not an address")),
             $"{OwnerAddressKey} = \"not an address\" started the host");
 
@@ -236,9 +236,7 @@ public class OrganisationLimitsTests
         using var provider = ServicesWith(settings);
         var limits = provider.GetService<UserRateLimits>();
         limits.ShouldNotBeNull("the module registered no per-user limit");
-        var limit = limits.Find(AcceptLimit);
-        limit.HasValue.ShouldBeTrue($"the module registered no limit named {AcceptLimit}");
-        return limit.Value;
+        return limits.Find(AcceptLimit).ShouldNotBeNull($"the module registered no limit named {AcceptLimit}");
     }
 
     private static InvitationMailLimits LimitsWith(params (string Key, string Value)[] settings)

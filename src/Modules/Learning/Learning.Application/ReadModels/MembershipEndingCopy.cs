@@ -1,3 +1,6 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.Memberships;
+
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadModels;
 
 /// <summary>
@@ -8,9 +11,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadMode
 public sealed class MembershipEndingCopy
 {
     /// <summary>The ended membership's id.</summary>
-    public Guid Id { get; set; }
+    public required MembershipIdentifier Id { get; set; }
 
-    public Guid PersonId { get; set; }
+    public required PersonIdentifier PersonId { get; set; }
 
-    public Guid PharmacyId { get; set; }
+    public required PharmacyIdentifier PharmacyId { get; set; }
 }

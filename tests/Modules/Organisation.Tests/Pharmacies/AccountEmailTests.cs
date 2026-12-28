@@ -14,28 +14,30 @@ public class AccountEmailTests
     [Fact]
     public void A_verified_address_holds_the_address_and_is_verified()
     {
-        var email = AccountEmail.From(Anna, verified: true);
+        var email = AccountEmail.From(Anna, EmailVerification.Verified);
 
         email.Value.ShouldBe(Anna);
-        email.IsVerified.ShouldBeTrue();
+        email.Verification.ShouldBe(EmailVerification.Verified);
     }
 
     [Fact]
     public void An_unverified_address_holds_the_address_and_is_not_verified()
     {
-        var email = AccountEmail.From(Anna, verified: false);
+        var email = AccountEmail.From(Anna, EmailVerification.Unverified);
 
         email.Value.ShouldBe(Anna);
-        email.IsVerified.ShouldBeFalse();
+        email.Verification.ShouldBe(EmailVerification.Unverified);
     }
 
     [Fact]
     public void A_verified_and_an_unverified_account_of_one_address_are_not_the_same()
     {
-        AccountEmail.From(Anna, verified: true).ShouldBe(AccountEmail.From(
+        AccountEmail.From(Anna, EmailVerification.Verified).ShouldBe(AccountEmail.From(
             EmailAddress.From("Anna@Example.org"),
-            verified: true));
-        AccountEmail.From(Anna, verified: true).ShouldNotBe(AccountEmail.From(Anna, verified: false));
+            EmailVerification.Verified));
+        AccountEmail.From(Anna, EmailVerification.Verified).ShouldNotBe(AccountEmail.From(
+            Anna,
+            EmailVerification.Unverified));
     }
 
     /// <summary>
@@ -52,7 +54,7 @@ public class AccountEmailTests
     [Fact]
     public void It_is_a_value_object_of_the_address()
     {
-        var email = AccountEmail.From(Anna, verified: true);
+        var email = AccountEmail.From(Anna, EmailVerification.Verified);
 
         email.ShouldBeAssignableTo<IValueObject<EmailAddress>>().ShouldNotBeNull().Value.ShouldBe(Anna);
     }

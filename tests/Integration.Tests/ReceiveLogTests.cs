@@ -4,6 +4,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// #590: every service host logs each message it takes from Service Bus, before its inbox stores it, and the fixture keeps
 /// those lines, so an inbox wait that times out can say whether the service ever received the envelope.
 /// </summary>
+[Trait("Module", "Learning")]
 public class ReceiveLogTests(AspireFixture aspire)
 {
     private const string LearningsRetirementListener = "asb://topic/smartsolutionslab.pharmatraining.contracts.editorial.courseversionretiredv1/learning";

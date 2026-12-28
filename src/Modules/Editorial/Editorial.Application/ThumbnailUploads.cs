@@ -48,7 +48,7 @@ public static class ThumbnailUploads
     }
 
     /// <summary>The type of the thumbnail, when the file is a name <see cref="NameFor"/> issues for the version, exactly; none otherwise.</summary>
-    public static Option<ThumbnailType> IsIssuedFor(
+    public static ThumbnailType? IsIssuedFor(
         BlobReference file,
         CourseVersionId version)
     {
@@ -58,10 +58,10 @@ public static class ThumbnailUploads
         var prefix = PrefixOf(version);
         foreach (var type in Types)
         {
-            if (IssuedUploads.IsIssued(file, prefix, ExtensionOf(type))) return Option<ThumbnailType>.Some(type);
+            if (IssuedUploads.IsIssued(file, prefix, ExtensionOf(type))) return type;
         }
 
-        return Option<ThumbnailType>.None;
+        return null;
     }
 
     /// <summary>
@@ -69,19 +69,16 @@ public static class ThumbnailUploads
     /// possibly for the version it was drafted from, so only the extension is read, not the version in the name. None for a
     /// name with no thumbnail's extension, which only a row changed past the module's rules holds.
     /// </summary>
-    public static Option<ThumbnailType> TypeOf(BlobReference thumbnail)
+    public static ThumbnailType? TypeOf(BlobReference thumbnail)
     {
         Ensure.That(thumbnail).IsNotNull();
 
         foreach (var type in Types)
         {
-            if (thumbnail.Value.EndsWith(ExtensionOf(type), StringComparison.Ordinal))
-            {
-                return Option<ThumbnailType>.Some(type);
-            }
+            if (thumbnail.Value.EndsWith(ExtensionOf(type), StringComparison.Ordinal)) return type;
         }
 
-        return Option<ThumbnailType>.None;
+        return null;
     }
 
     /// <summary>The content type the browser uploads a thumbnail of the type with.</summary>
@@ -106,7 +103,7 @@ public static class ThumbnailUploads
     /// directly, not created by a server-side copy, with no content disposition or encoding of the uploader's, and whose
     /// own first 12 bytes are the type's. Answers the thumbnail's type.
     /// </summary>
-    public static async Task<Result<ThumbnailType, ApiError>> AcceptAsync(
+    public static async Task<Result<ThumbnailType>> AcceptAsync(
         IStoredBlobs blobs,
         BlobReference file,
         CourseVersionId version,
@@ -114,10 +111,8 @@ public static class ThumbnailUploads
     {
         Ensure.That(blobs).IsNotNull();
 
-        var issued = IsIssuedFor(file, version);
-        if (!issued.HasValue) return Failure(CourseVersionFailures.InvalidThumbnailFile());
+        if (IsIssuedFor(file, version) is not { } type) return CourseVersionFailures.InvalidThumbnailFile();
 
-        var type = issued.Value;
         var expected = new ExpectedUpload(
             ContentTypeOf(type),
             MaxBytes,
@@ -129,9 +124,11 @@ public static class ThumbnailUploads
             expected,
             CourseVersionFailures.ThumbnailNotAccepted(),
             cancellationToken);
-        if (accepted.IsFailure) return Failure(accepted.Error);
-
-        return Success(type);
+        return accepted switch
+        {
+            ApiError error => error,
+            StoredBlob => type,
+        };
     }
 
     private static bool StartsAsTheTypeDoes(

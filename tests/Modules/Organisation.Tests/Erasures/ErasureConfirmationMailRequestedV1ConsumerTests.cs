@@ -27,8 +27,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Erasures;
 /// </summary>
 public class ErasureConfirmationMailRequestedV1ConsumerTests
 {
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Support = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Support = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly DateTimeOffset Start = new(2027, 5, 3, 10, 0, 0, TimeSpan.Zero);
 
     private readonly InMemoryPharmacyStore store = new();
@@ -38,16 +38,16 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
     private readonly FakeLogger<ErasureConfirmationMailRequestedV1Consumer> logger = new();
     private readonly List<OutgoingMail> sent = [];
     private readonly List<IReadOnlyList<EmailAddress?>> addressesAtSend = [];
-    private readonly PersonId person = PersonId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier person = PersonIdentifier.From(Guid.CreateVersion7());
 
     public ErasureConfirmationMailRequestedV1ConsumerTests()
     {
         mails.SendAsync(Arg.Do<OutgoingMail>(mail =>
         {
             sent.Add(mail);
-            addressesAtSend.Add([.. store.Stored.SelectMany(pharmacy => pharmacy.Memberships).Where(m => m.Person == person).Select(m => (EmailAddress?)m.Email)]);
+            addressesAtSend.Add([.. store.Stored.SelectMany(pharmacy => pharmacy.Memberships).Where(m => m.Person() == person).Select(m => m.Email())]);
         }), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
-        accounts.FindAsync(Arg.Any<PersonId>(), Arg.Any<CancellationToken>()).Returns((Account?)null);
+        accounts.FindAsync(Arg.Any<PersonIdentifier>(), Arg.Any<CancellationToken>()).Returns((Account?)null);
     }
 
     [Fact]
@@ -64,16 +64,16 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         addressesAtSend.ShouldAllBe(
             addresses => addresses.All(address => address != null),
             "an address was forgotten before its mail was sent");
-        foreach (var membership in store.Stored.SelectMany(pharmacy => pharmacy.Memberships).Where(m => m.Person == person))
+        foreach (var membership in store.Stored.SelectMany(pharmacy => pharmacy.Memberships).Where(m => m.Person() == person))
         {
-            membership.Name.ShouldBeNull();
-            membership.Email.ShouldBeNull();
+            membership.Ended().Name.ShouldBeNull();
+            membership.Ended().Email.ShouldBeNull();
         }
 
         var revoked = setup.Elsewhere.Membership(setup.RevokedInvitation);
         revoked.Status.ShouldBe(MembershipStatus.Revoked);
-        revoked.Email.ShouldBeNull();
-        setup.Home.Membership(TestPharmacies.FounderOf(setup.Home)).Name.ShouldBe(DisplayName.From("Olaf Owner"));
+        revoked.Revoked().Email.ShouldBeNull();
+        setup.Home.Membership(TestPharmacies.FounderOf(setup.Home)).Active().Name.ShouldBe(DisplayName.From("Olaf Owner"));
         store.Commits.ShouldBe(1);
     }
 
@@ -88,8 +88,8 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         store.Published.ShouldBe(Announced(setup.Erasure), ignoreOrder: true);
-        setup.Erasure.Confirmation.ShouldBe(ErasureConfirmation.Mailed);
-        setup.Erasure.ConfirmationHandledAt.ShouldBe(Timestamp.From(Start.AddMinutes(2)));
+        setup.Erasure.Handled().Outcome.ShouldBe(ErasureConfirmation.Mailed);
+        setup.Erasure.Handled().HandledAt.ShouldBe(Timestamp.From(Start.AddMinutes(2)));
         var step = setup.Erasure.Steps.ShouldHaveSingleItem();
         step.Module.ShouldBe(ErasureModule.Organisation);
         step.CompletedAt.ShouldBe(Timestamp.From(Start.AddMinutes(2)));
@@ -109,7 +109,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         store.Published.OfType<PersonErasureRequestedV1>().ShouldHaveSingleItem();
         store.Published.OfType<AccountDeletionRequestedV1>().ShouldHaveSingleItem();
         store.Commits.ShouldBe(1);
-        setup.Erasure.ConfirmationHandledAt.ShouldBe(Timestamp.From(Start));
+        setup.Erasure.Handled().HandledAt.ShouldBe(Timestamp.From(Start));
         setup.Erasure.Steps.ShouldHaveSingleItem().CompletedAt.ShouldBe(Timestamp.From(Start));
     }
 
@@ -124,8 +124,8 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
 
         sent.ShouldBeEmpty();
         await mails.DidNotReceiveWithAnyArgs().SendAsync(default!, TestContext.Current.CancellationToken);
-        erasure.Confirmation.ShouldBe(ErasureConfirmation.NoAddress);
-        erasure.ConfirmationHandledAt.ShouldBe(Timestamp.From(Start));
+        erasure.Handled().Outcome.ShouldBe(ErasureConfirmation.NoAddress);
+        erasure.Handled().HandledAt.ShouldBe(Timestamp.From(Start));
         erasure.Steps.ShouldHaveSingleItem().Module.ShouldBe(ErasureModule.Organisation);
         store.Published.ShouldBe(Announced(erasure), ignoreOrder: true);
         store.Commits.ShouldBe(1);
@@ -144,12 +144,12 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
                 new ErasureConfirmationMailRequestedV1(setup.Erasure.Id.Value, person.Value),
                 TestContext.Current.CancellationToken));
 
-        setup.Home.Membership(setup.HomeMembership).Name.ShouldBe(DisplayName.From("Erika Erased"));
-        setup.Home.Membership(setup.HomeMembership).Email.ShouldBe(setup.First);
-        setup.Elsewhere.Membership(setup.RevokedInvitation).Email.ShouldBe(setup.First);
-        store.StoredRecipients.Select(recipient => recipient.Id).ShouldContain(InvitationRecipientId.For(setup.First));
+        setup.Home.Membership(setup.HomeMembership).Ended().Name.ShouldBe(DisplayName.From("Erika Erased"));
+        setup.Home.Membership(setup.HomeMembership).Ended().Email.ShouldBe(setup.First);
+        setup.Elsewhere.Membership(setup.RevokedInvitation).Revoked().Email.ShouldBe(setup.First);
+        store.StoredRecipients.Select(recipient => recipient.Id).ShouldContain(InvitationRecipientIdentifier.For(setup.First));
         store.StoredSenders.Select(sender => sender.Id).ShouldContain(person);
-        setup.Erasure.Confirmation.ShouldBe(ErasureConfirmation.Pending);
+        setup.Erasure.Confirmation().ShouldBe(ErasureConfirmation.Pending);
         setup.Erasure.Steps.ShouldBeEmpty();
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
@@ -169,16 +169,16 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         await mails.Received(1).SendAsync(
             Arg.Is<OutgoingMail>(mail => mail.To == setup.First.Value),
             Arg.Any<CancellationToken>());
-        foreach (var membership in store.Stored.SelectMany(pharmacy => pharmacy.Memberships).Where(m => m.Person == person))
+        foreach (var membership in store.Stored.SelectMany(pharmacy => pharmacy.Memberships).Where(m => m.Person() == person))
         {
-            membership.Name.ShouldBeNull();
-            membership.Email.ShouldBeNull();
+            membership.Ended().Name.ShouldBeNull();
+            membership.Ended().Email.ShouldBeNull();
         }
 
-        setup.Elsewhere.Membership(setup.RevokedInvitation).Email.ShouldBeNull();
+        setup.Elsewhere.Membership(setup.RevokedInvitation).Revoked().Email.ShouldBeNull();
         store.StoredRecipients.ShouldBeEmpty();
         store.StoredSenders.ShouldBeEmpty();
-        setup.Erasure.Confirmation.ShouldBe(ErasureConfirmation.Mailed, "one address was mailed");
+        setup.Erasure.Handled().Outcome.ShouldBe(ErasureConfirmation.Mailed, "one address was mailed");
         setup.Erasure.Steps.ShouldHaveSingleItem().Module.ShouldBe(ErasureModule.Organisation);
         store.Published.ShouldBe(Announced(setup.Erasure), ignoreOrder: true);
         store.Commits.ShouldBe(1);
@@ -194,9 +194,9 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
             new ErasureConfirmationMailRequestedV1(setup.Erasure.Id.Value, person.Value),
             TestContext.Current.CancellationToken);
 
-        setup.Home.Membership(setup.HomeMembership).Name.ShouldBeNull();
-        setup.Home.Membership(setup.HomeMembership).Email.ShouldBeNull();
-        setup.Erasure.Confirmation.ShouldBe(
+        setup.Home.Membership(setup.HomeMembership).Ended().Name.ShouldBeNull();
+        setup.Home.Membership(setup.HomeMembership).Ended().Email.ShouldBeNull();
+        setup.Erasure.Handled().Outcome.ShouldBe(
             ErasureConfirmation.Refused,
             "Organisation held addresses, and the server refused every one for good");
         setup.Erasure.Steps.ShouldHaveSingleItem().Module.ShouldBe(ErasureModule.Organisation);
@@ -221,8 +221,8 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
                 TestContext.Current.CancellationToken));
 
         thrown.ShouldBeSameAs(refused);
-        setup.Home.Membership(setup.HomeMembership).Name.ShouldBe(DisplayName.From("Erika Erased"));
-        setup.Erasure.Confirmation.ShouldBe(ErasureConfirmation.Pending);
+        setup.Home.Membership(setup.HomeMembership).Ended().Name.ShouldBe(DisplayName.From("Erika Erased"));
+        setup.Erasure.Confirmation().ShouldBe(ErasureConfirmation.Pending);
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
     }
@@ -268,8 +268,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         var address = EmailAddress.From($"account-{person.Value:N}@example.org");
         var account = new Account(
             address,
-            IsServiceAccount: false,
-            HoldsStaffRole: false);
+            AccountKind.Personal);
         accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(account);
 
         await Consumer().HandleAsync(
@@ -279,7 +278,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         var mail = sent.ShouldHaveSingleItem();
         mail.To.ShouldBe(address.Value);
         mail.Subject.ShouldBe(ErasureConfirmationMails.Subject);
-        erasure.Confirmation.ShouldBe(
+        erasure.Handled().Outcome.ShouldBe(
             ErasureConfirmation.Mailed,
             "the account's verified address took the confirmation");
         erasure.Steps.ShouldHaveSingleItem().Module.ShouldBe(ErasureModule.Organisation);
@@ -298,8 +297,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         {
             var account = new Account(
                 null,
-                IsServiceAccount: false,
-                HoldsStaffRole: false);
+                AccountKind.Personal);
             accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(account);
         }
 
@@ -309,7 +307,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
 
         await accounts.Received(1).FindAsync(person, Arg.Any<CancellationToken>());
         sent.ShouldBeEmpty();
-        erasure.Confirmation.ShouldBe(ErasureConfirmation.NoAddress);
+        erasure.Handled().Outcome.ShouldBe(ErasureConfirmation.NoAddress);
         erasure.Steps.ShouldHaveSingleItem().Module.ShouldBe(ErasureModule.Organisation);
         store.Published.ShouldBe(Announced(erasure), ignoreOrder: true);
         store.Commits.ShouldBe(1);
@@ -356,7 +354,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
 
         sent.ShouldBeEmpty();
         store.StoredSenders.ShouldBeEmpty();
-        erasure.Confirmation.ShouldBe(ErasureConfirmation.NoAddress);
+        erasure.Handled().Outcome.ShouldBe(ErasureConfirmation.NoAddress);
         erasure.Steps.ShouldHaveSingleItem().Module.ShouldBe(ErasureModule.Organisation);
         store.Published.ShouldBe(Announced(erasure), ignoreOrder: true);
         store.Commits.ShouldBe(1);
@@ -374,8 +372,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         var address = EmailAddress.From($"account-{person.Value:N}@example.org");
         var account = new Account(
             address,
-            IsServiceAccount: false,
-            HoldsStaffRole: false);
+            AccountKind.Personal);
         accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(account);
         mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).ThrowsAsync(RecipientRefused());
 
@@ -386,7 +383,9 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         await mails.Received(1).SendAsync(
             Arg.Is<OutgoingMail>(mail => mail.To == address.Value),
             Arg.Any<CancellationToken>());
-        erasure.Confirmation.ShouldBe(ErasureConfirmation.Refused, "the account's address refused the mail for good");
+        erasure.Handled().Outcome.ShouldBe(
+            ErasureConfirmation.Refused,
+            "the account's address refused the mail for good");
         erasure.Steps.ShouldHaveSingleItem().Module.ShouldBe(ErasureModule.Organisation);
         store.Published.ShouldBe(Announced(erasure), ignoreOrder: true);
         store.Commits.ShouldBe(1);
@@ -404,8 +403,8 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         await mails.Received(2).SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>());
-        setup.Erasure.Confirmation.ShouldBe(ErasureConfirmation.Refused);
-        setup.Erasure.ConfirmationHandledAt.ShouldBe(Timestamp.From(Start));
+        setup.Erasure.Handled().Outcome.ShouldBe(ErasureConfirmation.Refused);
+        setup.Erasure.Handled().HandledAt.ShouldBe(Timestamp.From(Start));
         store.Commits.ShouldBe(1);
     }
 
@@ -417,8 +416,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         var address = EmailAddress.From($"account-{person.Value:N}@example.org");
         var account = new Account(
             address,
-            IsServiceAccount: false,
-            HoldsStaffRole: false);
+            AccountKind.Personal);
         accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(account);
         mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).ThrowsAsync(RecipientRefused());
 
@@ -429,7 +427,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         await mails.Received(1).SendAsync(
             Arg.Is<OutgoingMail>(mail => mail.To == address.Value),
             Arg.Any<CancellationToken>());
-        erasure.Confirmation.ShouldBe(ErasureConfirmation.Refused);
+        erasure.Handled().Outcome.ShouldBe(ErasureConfirmation.Refused);
         store.Commits.ShouldBe(1);
     }
 
@@ -443,7 +441,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         sent.ShouldBeEmpty();
-        setup.Home.Membership(setup.HomeMembership).Name.ShouldBe(DisplayName.From("Erika Erased"));
+        setup.Home.Membership(setup.HomeMembership).Ended().Name.ShouldBe(DisplayName.From("Erika Erased"));
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
         logger.Collector.Count.ShouldBeGreaterThan(0, "a dropped message is logged");
@@ -471,14 +469,18 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
             mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).ThrowsAsync(RecipientRefused());
         }
 
-        erasure.Person.ShouldBe(person, "the pending erasure holds its person until the confirmation is handled");
+        erasure.Pending().Person.ShouldBe(
+            person,
+            "the pending erasure holds its person until the confirmation is handled");
 
         await Consumer().HandleAsync(
             new ErasureConfirmationMailRequestedV1(erasure.Id.Value, person.Value),
             TestContext.Current.CancellationToken);
 
-        erasure.Confirmation.ShouldBe(outcome);
-        erasure.Person.ShouldBe(person, "the erasure holds its person until the account's step completes (#539)");
+        erasure.Handled().Outcome.ShouldBe(outcome);
+        erasure.Pending().Person.ShouldBe(
+            person,
+            "the erasure holds its person until the account's step completes (#539)");
         store.Commits.ShouldBe(1);
     }
 
@@ -496,7 +498,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
                 new ErasureConfirmationMailRequestedV1(setup.Erasure.Id.Value, person.Value),
                 TestContext.Current.CancellationToken));
 
-        setup.Erasure.Person.ShouldBe(person);
+        setup.Erasure.Pending().Person.ShouldBe(person);
     }
 
     /// <summary>
@@ -517,11 +519,11 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
             new ErasureConfirmationMailRequestedV1(setup.Erasure.Id.Value, person.Value),
             TestContext.Current.CancellationToken);
 
-        stranger.Membership(revoked).Email.ShouldBe(
+        stranger.Membership(revoked).Revoked().Email.ShouldBe(
             setup.First,
             "the person never belonged to this pharmacy, so its revoked invitation is not theirs to forget");
         stranger.Membership(open).Status.ShouldBe(MembershipStatus.Invited);
-        stranger.Membership(open).Email.ShouldBe(setup.Second);
+        stranger.Membership(open).Invited().Email.ShouldBe(setup.Second);
         logger.Collector.GetSnapshot().ShouldNotContain(
             record => record.Message.Contains("invited or active again", StringComparison.Ordinal),
             "an invitation in a pharmacy the person never belonged to is not theirs, so it is not skipped either");
@@ -533,7 +535,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
     public async Task Another_persons_membership_holding_the_address_keeps_it()
     {
         var setup = ReleasedPersonWithTwoAddresses();
-        var other = PersonId.From(Guid.CreateVersion7());
+        var other = PersonIdentifier.From(Guid.CreateVersion7());
         var othersMembership = AcceptAs(setup.Home, other, setup.First, "Quentin Other");
         (setup.Home.EndMembership(othersMembership, TestPharmacies.RegisteredAt.PlusDays(2)) is Unit).ShouldBeTrue();
         setup.Home.ClearDomainEvents();
@@ -543,12 +545,12 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         var others = setup.Home.Membership(othersMembership);
-        others.Person.ShouldBe(other);
-        others.Name.ShouldBe(DisplayName.From("Quentin Other"));
-        others.Email.ShouldBe(
+        others.Ended().Person.ShouldBe(other);
+        others.Ended().Name.ShouldBe(DisplayName.From("Quentin Other"));
+        others.Ended().Email.ShouldBe(
             setup.First,
             "another person's membership is never touched, even one holding the same address");
-        setup.Home.Membership(setup.HomeMembership).Email.ShouldBeNull();
+        setup.Home.Membership(setup.HomeMembership).Ended().Email.ShouldBeNull();
         store.Commits.ShouldBe(1);
     }
 
@@ -578,7 +580,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
 
     private Erasure StoredErasure()
     {
-        var erasure = Erasure.Request(ErasureId.New(), person, Support, Timestamp.From(Start));
+        var erasure = Erasure.Request(ErasureIdentifier.New(), person, Support, Timestamp.From(Start));
         store.StoredErasures.Add(erasure);
         return erasure;
     }
@@ -591,7 +593,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
     {
         var home = TestPharmacies.Register(Owner, "Stadt-Apotheke");
         var homeMembership = TestPharmacies.AddMember(home, person, MembershipRole.Employee, name: "Erika Erased");
-        var first = home.Membership(homeMembership).Email!;
+        var first = home.Membership(homeMembership).Active().Email;
         (home.EndMembership(homeMembership, TestPharmacies.RegisteredAt.PlusDays(1)) is Unit).ShouldBeTrue();
         home.Stored(store);
 
@@ -610,21 +612,21 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         return new Released(StoredErasure(), home, homeMembership, elsewhere, revokedInvitation, first, second);
     }
 
-    private static MembershipId AcceptAs(
+    private static MembershipIdentifier AcceptAs(
         Pharmacy pharmacy,
-        PersonId person,
+        PersonIdentifier person,
         EmailAddress address,
         string name)
     {
         var token = InvitationToken.From(RandomNumberGenerator.GetHexString(64));
-        var membership = MembershipId.New();
+        var membership = MembershipIdentifier.New();
         (pharmacy.Invite(
             membership,
             address,
             JobFunction.Pta,
             MembershipRole.Employee,
             TestPharmacies.RegisteredAt,
-            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipIdentifier).ShouldBeTrue();
         (pharmacy.IssueInvitationLink(membership, token, TestPharmacies.RegisteredAt) is Timestamp).ShouldBeTrue();
         (pharmacy.AcceptInvitation(
             token,
@@ -638,9 +640,9 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
     private sealed record Released(
         Erasure Erasure,
         Pharmacy Home,
-        MembershipId HomeMembership,
+        MembershipIdentifier HomeMembership,
         Pharmacy Elsewhere,
-        MembershipId RevokedInvitation,
+        MembershipIdentifier RevokedInvitation,
         EmailAddress First,
         EmailAddress Second);
 }

@@ -32,8 +32,8 @@ public sealed class ContentCompletedV1Consumer(
             unitOfWork,
             time,
             message,
-            message.ToPersonId(),
-            message.ToCourseId(),
+            message.ToPersonIdentifier(),
+            message.ToCourseIdentifier(),
             (assignment, at) => assignment.Unlock(at),
             cancellationToken);
     }

@@ -44,10 +44,10 @@ public class ReannounceContentCompletionsTests
 
         var passed = await PassAsync(Settings());
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         // The in-memory unit of work leaves the metadata to the real one, so the payloads compare as the mapping builds them.
         unitOfWork.Published.ShouldBe([older.Completed.ToIntegrationEvent(), newer.Completed.ToIntegrationEvent()]);
-        announced.Added.Select(marker => (marker.StreamId, marker.StreamVersion, marker.AnnouncedAt))
+        announced.Added.Select(marker => (marker.StreamId.Value, marker.StreamVersion.Value, marker.AnnouncedAt.Value))
             .ShouldBe([(older.Completed.Session.Value, 9L, Now), (newer.Completed.Session.Value, 4L, Now)]);
         unitOfWork.Commits.ShouldBe(2);
         unitOfWork.Steps.ShouldBe([Queued, InMemoryAnnouncedEvents.Marked, Committed, Queued, InMemoryAnnouncedEvents.Marked, Committed]);
@@ -72,7 +72,7 @@ public class ReannounceContentCompletionsTests
     {
         var passed = await PassAsync(Settings());
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         unannounced.Asked.ShouldHaveSingleItem();
         unitOfWork.Published.ShouldBeEmpty();
         announced.Added.ShouldBeEmpty();
@@ -106,8 +106,8 @@ public class ReannounceContentCompletionsTests
         await PassAsync(Settings());
 
         var marker = announced.Added.ShouldHaveSingleItem();
-        marker.StreamId.ShouldBe(stream);
-        marker.StreamVersion.ShouldBe(3);
+        marker.StreamId.Value.ShouldBe(stream);
+        marker.StreamVersion.Value.ShouldBe(3);
         logger.Collector.GetSnapshot().ShouldContain(record => record.Level == LogLevel.Warning && record.Message.Contains(
             stream.ToString(),
             StringComparison.OrdinalIgnoreCase));
@@ -124,9 +124,9 @@ public class ReannounceContentCompletionsTests
 
         var passed = await PassAsync(Settings());
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         unitOfWork.Published.ShouldBe([older.Completed.ToIntegrationEvent(), newer.Completed.ToIntegrationEvent()]);
-        announced.Added.Select(marker => (marker.StreamId, marker.StreamVersion))
+        announced.Added.Select(marker => (marker.StreamId.Value, marker.StreamVersion.Value))
             .ShouldBe([(older.Completed.Session.Value, 9L), (newer.Completed.Session.Value, 4L)]);
         unitOfWork.Commits.ShouldBe(2);
         var skipped = logger.Collector.GetSnapshot()
@@ -154,8 +154,8 @@ public class ReannounceContentCompletionsTests
 
         var passed = await PassAsync(Settings());
 
-        passed.IsSuccess.ShouldBeTrue();
-        announced.Added.ShouldHaveSingleItem().StreamVersion.ShouldBe(3);
+        (passed is Unit).ShouldBeTrue();
+        announced.Added.ShouldHaveSingleItem().StreamVersion.Value.ShouldBe(3);
         var warnings = logger.Collector.GetSnapshot().Where(record => record.Level >= LogLevel.Warning).ToList();
         warnings.Count.ShouldBe(2);
         warnings.ShouldNotContain(record => record.Message.Contains(
@@ -186,9 +186,9 @@ public class ReannounceContentCompletionsTests
 
         var passed = await PassAsync(Settings(batchSize: "3"));
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         unitOfWork.Published.ShouldBe([readable.Completed.ToIntegrationEvent()]);
-        announced.Added.ShouldHaveSingleItem().StreamVersion.ShouldBe(7);
+        announced.Added.ShouldHaveSingleItem().StreamVersion.Value.ShouldBe(7);
         unitOfWork.Commits.ShouldBe(1);
         unannounced.Asked.Select(question => question.After).ShouldBe([UnannouncedEvent.BeforeFirst, 3L]);
     }
@@ -223,7 +223,7 @@ public class ReannounceContentCompletionsTests
 
         var passed = await PassAsync(Settings(batchSize: "1"));
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         unannounced.Asked.Count.ShouldBe(AnnouncementSweepSettings.MostPagesPerPass);
         unitOfWork.Published.ShouldBeEmpty();
         unitOfWork.Commits.ShouldBe(0);
@@ -243,7 +243,7 @@ public class ReannounceContentCompletionsTests
 
         var passed = await PassAsync(Settings(batchSize: AnnouncementSweepSettings.MostBatchSize.ToString(CultureInfo.InvariantCulture)));
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         unannounced.Asked.Sum(question => question.Limit).ShouldBe(AnnouncementSweepSettings.MostEventsPerPass);
         var skipped = logger.Collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning).ShouldHaveSingleItem();
         skipped.GetStructuredStateValue("Count").ShouldBe(AnnouncementSweepSettings.MostEventsPerPass.ToString(CultureInfo.InvariantCulture));
@@ -290,12 +290,12 @@ public class ReannounceContentCompletionsTests
         long streamVersion,
         DateTimeOffset storedAt)
     {
-        var learner = PersonId.From(Guid.CreateVersion7());
-        var version = CourseVersionId.From(Guid.CreateVersion7());
+        var learner = PersonIdentifier.From(Guid.CreateVersion7());
+        var version = CourseVersionIdentifier.From(Guid.CreateVersion7());
         var completed = new ContentCompleted(
-            LearningSessionId.For(learner, version, SessionRun.First),
+            LearningSessionIdentifier.For(learner, version, SessionRun.First),
             learner,
-            CourseId.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
             version,
             Timestamp.From(storedAt));
         return new StoredContentCompletion(completed, streamVersion, storedAt);
@@ -320,7 +320,7 @@ public class ReannounceContentCompletionsTests
             "Learning");
     }
 
-    private Task<Result<Unit, ApiError>> PassAsync(AnnouncementSweepSettings settings) =>
+    private Task<Result<Unit>> PassAsync(AnnouncementSweepSettings settings) =>
         new ReannounceContentCompletionsHandler(unannounced, announced, unitOfWork, settings, time, logger)
             .HandleAsync(new ReannounceContentCompletions(), TestContext.Current.CancellationToken);
 }

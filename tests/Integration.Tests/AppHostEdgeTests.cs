@@ -13,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// which OIDC redirect URIs name; the web app reads its identity provider from the edge at runtime (<c>/config.json</c>), so
 /// nothing hands it one at build time.
 /// </summary>
+[Trait("Module", "All")]
 public partial class AppHostEdgeTests
 {
     private const string Web = "web";

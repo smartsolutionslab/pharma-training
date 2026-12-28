@@ -7,11 +7,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Courses;
 /// it; Compliance stores it once, as it first arrived, and never changes it. Whether it is retired is a
 /// <see cref="CourseVersionRetirement"/> of its own.
 /// </summary>
-public sealed class CourseVersion : Entity<CourseVersionId>
+public sealed class CourseVersion : Entity<CourseVersionIdentifier>
 {
     private CourseVersion(
-        CourseVersionId id,
-        CourseId course,
+        CourseVersionIdentifier id,
+        CourseIdentifier course,
         VersionNumber number,
         CourseTitle title,
         ValidityMonths validity,
@@ -25,7 +25,7 @@ public sealed class CourseVersion : Entity<CourseVersionId>
         Description = description;
     }
 
-    public CourseId Course { get; }
+    public CourseIdentifier Course { get; }
 
     public VersionNumber Number { get; }
 
@@ -37,8 +37,8 @@ public sealed class CourseVersion : Entity<CourseVersionId>
     public CourseDescription? Description { get; }
 
     public static CourseVersion Published(
-        CourseVersionId id,
-        CourseId course,
+        CourseVersionIdentifier id,
+        CourseIdentifier course,
         VersionNumber number,
         CourseTitle title,
         ValidityMonths validity,

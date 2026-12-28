@@ -11,6 +11,6 @@ internal static class PdfTextExtractorBytes
         public Task<Result<PdfChapterText, PdfReadersBusy>> ExtractAsync(
             ReadOnlyMemory<byte> pdf,
             CancellationToken cancellationToken) =>
-            extractor.ExtractAsync(_ => Task.FromResult(Option<ReadOnlyMemory<byte>>.Some(pdf)), cancellationToken);
+            extractor.ExtractAsync(_ => Task.FromResult<ReadOnlyMemory<byte>?>(pdf), cancellationToken);
     }
 }

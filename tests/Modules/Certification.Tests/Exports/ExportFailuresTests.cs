@@ -1,5 +1,6 @@
 using System.Net;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application;
+using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Memberships;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Tests.Exports;
 
@@ -9,7 +10,7 @@ public class ExportFailuresTests
     [Fact]
     public void Someone_without_an_active_membership_is_told_the_pharmacy_is_not_found()
     {
-        var error = ExportFailures.PharmacyNotFound(Guid.CreateVersion7());
+        var error = ExportFailures.PharmacyNotFound(PharmacyIdentifier.From(Guid.CreateVersion7()));
 
         error.Code.ShouldBe("certification.pharmacy-not-found");
         error.Status.ShouldBe(HttpStatusCode.NotFound);

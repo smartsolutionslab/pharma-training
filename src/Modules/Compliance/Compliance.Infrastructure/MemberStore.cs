@@ -27,21 +27,21 @@ public sealed partial class MemberStore(
     private static readonly TimeSpan HoldTimeout = TimeSpan.FromSeconds(5);
 
     public Task<bool> ExistsAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         CancellationToken cancellationToken) =>
         context.Set<Member>().AnyAsync(member => member.Id == membership, cancellationToken);
 
     public void Add(Member member) => context.Add(member);
 
     public Task<bool> IsEndedAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         CancellationToken cancellationToken) =>
         context.Set<MembershipEnding>().AnyAsync(ending => ending.Id == membership, cancellationToken);
 
     public void Add(MembershipEnding ending) => context.Add(ending);
 
     public Task<bool> HasChangeAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         MembershipVersion version,
         CancellationToken cancellationToken) =>
         context.Set<MembershipChange>().AnyAsync(
@@ -51,40 +51,40 @@ public sealed partial class MemberStore(
     public void Add(MembershipChange change) => context.Add(change);
 
     public async Task<IReadOnlyList<Member>> MembersOfPersonAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken) =>
         await context.Set<Member>()
             .Where(member => member.Person == person)
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<MembershipChange>> ChangesOfPersonAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken) =>
         await context.Set<MembershipChange>()
             .Where(change => change.Person == person)
             .ToListAsync(cancellationToken);
 
     public Task<IReadOnlyList<CurrentMembership>> ActiveMembershipsAsync(
-        PersonId person,
-        PharmacyId pharmacy,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy,
         CancellationToken cancellationToken) =>
         CurrentAsync(
             Active().Where(member => member.Person == person && member.Pharmacy == pharmacy),
             cancellationToken);
 
     public Task<IReadOnlyList<CurrentMembership>> ActiveMembershipsInPharmacyAsync(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         CancellationToken cancellationToken) =>
         CurrentAsync(Active().Where(member => member.Pharmacy == pharmacy), cancellationToken);
 
-    public async Task<IReadOnlySet<PersonId>> ActiveMembersAsync(
-        PharmacyId pharmacy,
-        IReadOnlyCollection<PersonId> persons,
+    public async Task<IReadOnlySet<PersonIdentifier>> ActiveMembersAsync(
+        PharmacyIdentifier pharmacy,
+        IReadOnlyCollection<PersonIdentifier> persons,
         CancellationToken cancellationToken)
     {
         Ensure.That(persons).IsNotNull();
 
-        List<PersonId> asked = [.. persons];
+        List<PersonIdentifier> asked = [.. persons];
         var found = await Active()
             .Where(member => member.Pharmacy == pharmacy && asked.Contains(member.Person))
             .Select(member => member.Person)
@@ -101,8 +101,8 @@ public sealed partial class MemberStore(
     /// the person, and the exception is not attached to it, since the lock's key holds the person's id.
     /// </summary>
     public async Task<Result<Unit, LostRace>> HoldMembershipsAsync(
-        PharmacyId pharmacy,
-        IReadOnlyCollection<PersonId> persons,
+        PharmacyIdentifier pharmacy,
+        IReadOnlyCollection<PersonIdentifier> persons,
         CancellationToken cancellationToken)
     {
         Ensure.That(pharmacy).IsNotNull();
@@ -126,10 +126,10 @@ public sealed partial class MemberStore(
         catch (Exception exception) when (Ended(exception) is { } ended)
         {
             LogHoldEnded(logger, ended.SqlState, pharmacy.Value);
-            return Failure(LostRaces.Deadlocked(ended.SqlState));
+            return LostRaces.Deadlocked(ended.SqlState);
         }
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>

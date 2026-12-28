@@ -5,6 +5,7 @@ using Net.Codecrete.QrCodeGenerator;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.IO;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Documents;
+using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Certificates;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure.Documents;
 
 using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
@@ -27,7 +28,7 @@ public partial class CertificatePdfRendererTests
     {
         var bytes = new CertificatePdfRenderer().Render(Content());
 
-        Encoding.ASCII.GetString(bytes, 0, 5).ShouldBe("%PDF-");
+        Encoding.ASCII.GetString(bytes.ToArray(), 0, 5).ShouldBe("%PDF-");
     }
 
     [Fact]
@@ -91,7 +92,7 @@ public partial class CertificatePdfRendererTests
     {
         var expected = QrCode.EncodeText(Link.AbsoluteUri, QrCode.Ecc.Medium);
 
-        var drawn = CertificateQrCode.For(Link);
+        var drawn = CertificateQrCode.For(VerificationLink.From(Link));
 
         drawn.Size.ShouldBe(expected.Size);
         drawn.ErrorCorrectionLevel.ShouldBe(QrCode.Ecc.Medium);
@@ -112,7 +113,7 @@ public partial class CertificatePdfRendererTests
     [InlineData("https://host.wonderfulmeadow-0123abcd.germanywestcentral.azurecontainerapps.io/verify/WNGQ121my4xxaYs2NwtEPESAQwvjwK05")]
     public void The_printed_verification_link_is_the_whole_link_unbroken(string link)
     {
-        var content = Content() with { VerificationLink = new Uri(link) };
+        var content = Content() with { VerificationLink = VerificationLink.From(new Uri(link)) };
 
         var text = Text(new CertificatePdfRenderer().Render(content));
 
@@ -124,10 +125,12 @@ public partial class CertificatePdfRendererTests
     [Fact]
     public void A_title_and_a_name_as_long_as_they_may_be_still_fit_on_one_page()
     {
+        const string Word = "Hygiene ";
+        var title = string.Concat(Enumerable.Repeat(Word, CourseTitle.MaxLength / Word.Length));
         var content = Content() with
         {
-            HolderName = new string('W', 100),
-            CourseTitle = string.Concat(Enumerable.Repeat("Hygiene ", 25)).TrimEnd()
+            HolderName = HolderName.From(new string('W', HolderName.MaxLength)),
+            CourseTitle = CourseTitle.From(title),
         };
 
         var document = Read(new CertificatePdfRenderer().Render(content));
@@ -138,17 +141,26 @@ public partial class CertificatePdfRendererTests
     [Fact]
     public void German_letters_and_quotes_render()
     {
-        var content = Content() with { HolderName = "Jürgen Weiß-Öztürk", CourseTitle = "Kühlkette „Ä bis Ü“ – Grundlagen" };
+        var content = Content() with
+        {
+            HolderName = HolderName.From("Jürgen Weiß-Öztürk"),
+            CourseTitle = CourseTitle.From("Kühlkette „Ä bis Ü“ – Grundlagen"),
+        };
 
         var bytes = new CertificatePdfRenderer().Render(content);
 
-        Encoding.ASCII.GetString(bytes, 0, 5).ShouldBe("%PDF-");
+        Encoding.ASCII.GetString(bytes.ToArray(), 0, 5).ShouldBe("%PDF-");
     }
 
     [Fact]
-    public void The_statement_names_the_course_and_its_version()
+    public void The_page_prints_the_statement_with_the_course_and_its_version_the_german_dates_and_the_score()
     {
-        Content().Statement.ShouldBe("hat die Schulung „Hygiene in der Apotheke“ (Version 3) erfolgreich abgeschlossen.");
+        var text = Whitespace().Replace(Text(new CertificatePdfRenderer().Render(Content())), " ");
+
+        text.ShouldContain("hat die Schulung „Hygiene in der Apotheke“ (Version 3) erfolgreich abgeschlossen.");
+        text.ShouldContain("02.03.2027");
+        text.ShouldContain("85 %");
+        text.ShouldContain("02.03.2028");
     }
 
     [Fact]
@@ -158,17 +170,25 @@ public partial class CertificatePdfRendererTests
     }
 
     private static CertificateContent Content() =>
-        new("Anna Berger", "Hygiene in der Apotheke", 3, "02.03.2027", "85 %", "02.03.2028", Link, IssuedAt);
+        new(
+            HolderName.From("Anna Berger"),
+            CourseTitle.From("Hygiene in der Apotheke"),
+            CourseVersionNumber.From(3),
+            CalendarDate.From(new DateOnly(2027, 3, 2)),
+            ScorePercent.From(85),
+            CalendarDate.From(new DateOnly(2028, 3, 2)),
+            VerificationLink.From(Link),
+            Timestamp.From(IssuedAt));
 
     /// <summary>The page's text in reading order, a line break between lines, as the e2e test reads it with pdf.js.</summary>
-    private static string Text(byte[] bytes)
+    private static string Text(BinaryData bytes)
     {
-        using var document = UglyToad.PdfPig.PdfDocument.Open(bytes);
+        using var document = UglyToad.PdfPig.PdfDocument.Open(bytes.ToArray());
         return ContentOrderTextExtractor.GetText(document.GetPage(1));
     }
 
-    private static PdfDocument Read(byte[] bytes) => PdfReader.Open(
-        new MemoryStream(bytes),
+    private static PdfDocument Read(BinaryData bytes) => PdfReader.Open(
+        new MemoryStream(bytes.ToArray()),
         PdfDocumentOpenMode.Import);
 
     /// <summary>A PDF date, <c>D:YYYYMMDDHHmmSS</c> followed by <c>Z</c> or the offset as <c>+HH'mm'</c>, as an instant.</summary>
@@ -191,6 +211,9 @@ public partial class CertificatePdfRendererTests
         };
         return new DateTimeOffset(local, offset);
     }
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Whitespace();
 
     [GeneratedRegex(@"Echtheit prüfen:\s*(?<link>\S+)")]
     private static partial Regex PrintedLink();

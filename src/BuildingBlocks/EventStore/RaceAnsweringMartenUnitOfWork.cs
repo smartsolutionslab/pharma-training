@@ -40,16 +40,16 @@ public abstract partial class RaceAnsweringMartenUnitOfWork<TContext>(
         try
         {
             await CommitAsync(cancellationToken);
-            return Success(Unit.Value);
+            return Unit.Value;
         }
         catch (Exception exception) when (exception is not DbUpdateException && Deadlocked(exception) is { } ended)
         {
             LogDeadlocked(logger, ended, ended.SqlState, GetType().Name);
-            return Failure(LostRaces.Deadlocked(ended.SqlState));
+            return LostRaces.Deadlocked(ended.SqlState);
         }
         catch (Exception exception) when (MovedOn(exception))
         {
-            return Failure(LostRaces.VersionMovedOn());
+            return LostRaces.VersionMovedOn();
         }
     }
 

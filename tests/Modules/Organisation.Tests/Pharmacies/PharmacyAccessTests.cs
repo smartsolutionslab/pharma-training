@@ -7,15 +7,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 /// <summary>Who may manage a pharmacy's members: its managers; anyone else learns only what their membership already tells them.</summary>
 public class PharmacyAccessTests
 {
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public void A_stranger_is_told_the_pharmacy_does_not_exist()
     {
         var pharmacy = TestPharmacies.Register(Owner);
 
-        var refused = pharmacy.Require(PersonId.From(Guid.CreateVersion7()), Capability.ManageMembers);
+        var refused = pharmacy.Require(PersonIdentifier.From(Guid.CreateVersion7()), Capability.ManageMembers);
 
         (refused is ApiError).ShouldBeTrue();
         refused.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
@@ -61,7 +61,7 @@ public class PharmacyAccessTests
         (owner is Membership).ShouldBeTrue();
         owner.ShouldSucceed().ShouldBeSameAs(pharmacy.Membership(TestPharmacies.FounderOf(pharmacy)));
         (anna is Membership).ShouldBeTrue();
-        anna.ShouldSucceed().Person.ShouldBe(Anna);
+        anna.ShouldSucceed().Active().Person.ShouldBe(Anna);
     }
 
     [Fact]

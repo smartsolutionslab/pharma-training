@@ -25,9 +25,9 @@ public sealed class InviteMemberHandler(
     InvitationMailLimits limits,
     RecipientAndSenderMailLimits recipientAndSenderLimits,
     ILogger<InviteMemberHandler> logger)
-    : ICommandHandler<InviteMember, Result<Guid>>
+    : ICommandHandler<InviteMember, Result<MembershipIdentifier>>
 {
-    public async Task<Result<Guid>> HandleAsync(
+    public async Task<Result<MembershipIdentifier>> HandleAsync(
         InviteMember command,
         CancellationToken cancellationToken)
     {
@@ -35,7 +35,7 @@ public sealed class InviteMemberHandler(
 
         if (await pharmacies.LoadAsync(command.Pharmacy, cancellationToken) is not { } pharmacy)
         {
-            return PharmacyFailures.NotFound(command.Pharmacy.Value);
+            return PharmacyFailures.NotFound(command.Pharmacy);
         }
 
         var access = pharmacy.Require(command.By, Capability.ManageMembers);
@@ -46,7 +46,7 @@ public sealed class InviteMemberHandler(
         if (held is LostRace lostHold)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return PharmacyFailures.LostRace(lostHold, command.Pharmacy.Value);
+            return PharmacyFailures.LostRace(lostHold, command.Pharmacy);
         }
 
         if (await erasures.IsPendingForAddressAsync(command.Pharmacy, command.Email, cancellationToken))
@@ -59,7 +59,7 @@ public sealed class InviteMemberHandler(
         // instance shares, so a clock days apart cannot lift or lock the limits (docs/adr/0004).
         var now = await clock.NowAsync(cancellationToken);
         InvitationMailClock.WarnWhenAhead(logger, pharmacy, now);
-        var membership = MembershipId.New();
+        var membership = MembershipIdentifier.New();
         var invited = pharmacy.Invite(
             membership,
             command.Email,
@@ -104,9 +104,9 @@ public sealed class InviteMemberHandler(
         {
             // TryCommitAsync only answers the lost race; ending the transaction, with its holds, is the handler's (#538's review).
             await unitOfWork.RollbackAsync(cancellationToken);
-            return PharmacyFailures.LostRace(lostSave, command.Pharmacy.Value);
+            return PharmacyFailures.LostRace(lostSave, command.Pharmacy);
         }
 
-        return membership.Value;
+        return membership;
     }
 }

@@ -8,8 +8,8 @@ internal static class InvitationMailRequestedV1Mappings
 {
     extension(InvitationMailRequestedV1 message)
     {
-        public PharmacyId ToPharmacyId() => PharmacyId.From(message.PharmacyId);
+        public PharmacyIdentifier ToPharmacyIdentifier() => PharmacyIdentifier.From(message.PharmacyId);
 
-        public MembershipId ToMembershipId() => MembershipId.From(message.MembershipId);
+        public MembershipIdentifier ToMembershipIdentifier() => MembershipIdentifier.From(message.MembershipId);
     }
 }

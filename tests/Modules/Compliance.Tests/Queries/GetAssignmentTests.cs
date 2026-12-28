@@ -16,10 +16,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Queries;
 public class GetAssignmentTests
 {
     private static readonly DateTimeOffset Monday = new(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1));
-    private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private static readonly CourseId Hygiene = CourseId.From(Guid.CreateVersion7());
-    private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private static readonly CourseIdentifier Hygiene = CourseIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Manager = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly DueDate EndOfMarch = DueDate.From(new DateOnly(2027, 3, 31));
     private static readonly DueDate EndOfApril = DueDate.From(new DateOnly(2027, 4, 30));
 
@@ -34,16 +34,16 @@ public class GetAssignmentTests
         var changed = Monday.AddDays(1);
         var cancelled = Monday.AddDays(2);
         assignment.MarkStarted(Timestamp.From(started));
-        assignment.ChangeDueDate(
+        (assignment.ChangeDueDate(
             EndOfApril,
             Manager,
             ChangeReason.From("Urlaub"),
-            Timestamp.From(changed)).IsSuccess.ShouldBeTrue();
-        assignment.Cancel(Manager, ChangeReason.Withdrawn, Timestamp.From(cancelled)).IsSuccess.ShouldBeTrue();
+            Timestamp.From(changed)) is Unit).ShouldBeTrue();
+        (assignment.Cancel(Manager, ChangeReason.Withdrawn, Timestamp.From(cancelled)) is Unit).ShouldBeTrue();
 
         var result = await GetAsync(assignment.Id);
 
-        var dto = result.Value;
+        var dto = result.ShouldSucceed();
         dto.Id.ShouldBe(assignment.Id.Value);
         dto.PharmacyId.ShouldBe(Pharmacy.Value);
         dto.LearnerId.ShouldBe(Anna.Value);
@@ -84,8 +84,8 @@ public class GetAssignmentTests
 
         var result = await GetAsync(assignment.Id);
 
-        result.Value.Status.ShouldBe(ComplianceAssignmentStatus.Open);
-        result.Value.History.ShouldBeEmpty();
+        result.ShouldSucceed().Status.ShouldBe(ComplianceAssignmentStatus.Open);
+        result.ShouldSucceed().History.ShouldBeEmpty();
     }
 
     [Fact]
@@ -95,8 +95,8 @@ public class GetAssignmentTests
 
         var result = await GetAsync(assignment.Id, by: Anna);
 
-        result.Error.Code.ShouldBe("compliance.capability-missing");
-        result.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.capability-missing");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -104,10 +104,10 @@ public class GetAssignmentTests
     {
         var assignment = await SeedAsync();
 
-        var result = await GetAsync(assignment.Id, by: PersonId.From(Guid.CreateVersion7()));
+        var result = await GetAsync(assignment.Id, by: PersonIdentifier.From(Guid.CreateVersion7()));
 
-        result.Error.Code.ShouldBe("compliance.pharmacy-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.pharmacy-not-found");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -115,37 +115,37 @@ public class GetAssignmentTests
     {
         await SeedAsync();
 
-        var result = await GetAsync(AssignmentId.New());
+        var result = await GetAsync(AssignmentIdentifier.New());
 
-        result.Error.Code.ShouldBe("compliance.assignment-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.assignment-not-found");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
     public async Task An_assignment_of_another_pharmacy_is_not_found_through_this_one()
     {
         await SeedAsync();
-        var otherPharmacy = PharmacyId.From(Guid.CreateVersion7());
+        var otherPharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
         await ComplianceMembers.StartAsync(members, Manager, otherPharmacy, MembershipRole.Manager);
         var elsewhere = Assigned(otherPharmacy);
         assignments.Stored.Add(elsewhere);
 
         var result = await GetAsync(elsewhere.Id);
 
-        result.Error.Code.ShouldBe("compliance.assignment-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.assignment-not-found");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
-    private static Assignment Assigned(PharmacyId pharmacy) =>
+    private static Assignment Assigned(PharmacyIdentifier pharmacy) =>
         Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             Anna,
             pharmacy,
             Hygiene,
             EndOfMarch,
             RecurrenceInterval.Yearly,
             Manager,
-            Timestamp.From(Monday)).Value;
+            Timestamp.From(Monday)).ShouldSucceed();
 
     /// <summary>The manager and Anna as members of the pharmacy, and a yearly assignment of Anna's there, due at the end of March.</summary>
     private async Task<Assignment> SeedAsync()
@@ -157,9 +157,9 @@ public class GetAssignmentTests
         return assignment;
     }
 
-    private Task<Result<ComplianceAssignmentDto, ApiError>> GetAsync(
-        AssignmentId assignment,
-        PersonId? by = null) =>
+    private Task<Result<ComplianceAssignmentDto>> GetAsync(
+        AssignmentIdentifier assignment,
+        PersonIdentifier? by = null) =>
         new GetAssignmentHandler(members, assignments)
             .HandleAsync(new GetAssignment(Pharmacy, assignment, by ?? Manager), TestContext.Current.CancellationToken);
 }

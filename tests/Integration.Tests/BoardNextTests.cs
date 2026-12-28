@@ -9,6 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// found by either read counts. Each test copies the board scripts into a fresh repository with a bare <c>origin</c> and
 /// answers <c>gh</c> with a stub whose reads of the issue are given one by one, the last one repeating.
 /// </summary>
+[Trait("Scope", "Platform")]
 public sealed class BoardNextTests : IDisposable
 {
     private const string WaitsOn = "Do it.\n\n## Waits on\n\nA release upstream.\n";

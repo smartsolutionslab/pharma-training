@@ -22,18 +22,18 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Tests.Sessions;
 /// </summary>
 public class ReportProgressTests
 {
-    private static readonly ChapterId Intro = ChapterId.From(Guid.CreateVersion7());
-    private static readonly ChapterId Handbook = ChapterId.From(Guid.CreateVersion7());
-    private static readonly ChapterId Film = ChapterId.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Intro = ChapterIdentifier.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Handbook = ChapterIdentifier.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Film = ChapterIdentifier.From(Guid.CreateVersion7());
     private static readonly TimeSpan FilmDuration = TimeSpan.FromSeconds(CourseVersionCopies.VideoSeconds);
 
     private readonly InMemoryLearningSessions sessions = new();
     private readonly InMemoryMembershipCopies memberships = new();
     private readonly InMemoryCourseVersionCopies copies = new();
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
-    private readonly PersonId learner = PersonId.From(Guid.CreateVersion7());
-    private readonly CourseId course = CourseId.From(Guid.CreateVersion7());
-    private readonly CourseVersionId version = CourseVersionId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier learner = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly CourseIdentifier course = CourseIdentifier.From(Guid.CreateVersion7());
+    private readonly CourseVersionIdentifier version = CourseVersionIdentifier.From(Guid.CreateVersion7());
     private readonly MemberCopy membership;
     private readonly InMemoryAnnouncedEvents announced;
 
@@ -54,7 +54,7 @@ public class ReportProgressTests
 
         var reported = await ReportAsync(session, Film, 60);
 
-        reported.IsSuccess.ShouldBeTrue();
+        (reported is Unit).ShouldBeTrue();
         sessions.Saves.ShouldBe(saves + 1);
         var recorded = sessions.Streams[session.Value].OfType<ChapterProgressRecorded>().ShouldHaveSingleItem();
         recorded.Chapter.ShouldBe(Film);
@@ -67,15 +67,15 @@ public class ReportProgressTests
     {
         var session = await StartedAsync();
         time.Advance(FilmDuration);
-        (await ReportAsync(session, Film, 60)).IsSuccess.ShouldBeTrue();
+        ((await ReportAsync(session, Film, 60)) is Unit).ShouldBeTrue();
         var stored = sessions.Streams[session.Value].Count;
         var saves = sessions.Saves;
 
         var older = await ReportAsync(session, Film, 40);
         var repeated = await ReportAsync(session, Film, 60);
 
-        older.IsSuccess.ShouldBeTrue();
-        repeated.IsSuccess.ShouldBeTrue();
+        (older is Unit).ShouldBeTrue();
+        (repeated is Unit).ShouldBeTrue();
         sessions.Streams[session.Value].Count.ShouldBe(stored);
         sessions.Saves.ShouldBe(saves);
     }
@@ -112,9 +112,9 @@ public class ReportProgressTests
 
         var reported = await ReportAsync(session, ActiveMember(), Film, 60);
 
-        reported.IsFailure.ShouldBeTrue();
-        reported.Error.Code.ShouldBe("learning.session-not-found");
-        reported.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        (reported is ApiError).ShouldBeTrue();
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.session-not-found");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.NotFound);
         sessions.Streams[session.Value].Count.ShouldBe(stored);
         sessions.Saves.ShouldBe(saves);
     }
@@ -122,13 +122,13 @@ public class ReportProgressTests
     [Fact]
     public async Task An_unknown_session_is_not_found()
     {
-        var unknown = LearningSessionId.New();
+        var unknown = LearningSessionIdentifier.New();
 
         var reported = await ReportAsync(unknown, Film, 60);
 
-        reported.IsFailure.ShouldBeTrue();
-        reported.Error.Code.ShouldBe("learning.session-not-found");
-        reported.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        (reported is ApiError).ShouldBeTrue();
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.session-not-found");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.NotFound);
         sessions.Streams.ShouldBeEmpty();
         sessions.Saves.ShouldBe(0);
     }
@@ -139,11 +139,11 @@ public class ReportProgressTests
         var session = await StartedAsync();
         var saves = sessions.Saves;
 
-        var reported = await ReportAsync(session, ChapterId.From(Guid.CreateVersion7()), 100);
+        var reported = await ReportAsync(session, ChapterIdentifier.From(Guid.CreateVersion7()), 100);
 
-        reported.IsFailure.ShouldBeTrue();
-        reported.Error.Code.ShouldBe("learning.chapter-not-in-course");
-        reported.Error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (reported is ApiError).ShouldBeTrue();
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.chapter-not-in-course");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
         sessions.Saves.ShouldBe(saves);
     }
 
@@ -157,9 +157,9 @@ public class ReportProgressTests
 
         var reported = await ReportAsync(session, Film, 60);
 
-        reported.IsFailure.ShouldBeTrue();
-        reported.Error.Code.ShouldBe("learning.session-finished");
-        reported.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (reported is ApiError).ShouldBeTrue();
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.session-finished");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Conflict);
         sessions.Streams[session.Value].Count.ShouldBe(stored);
         sessions.Saves.ShouldBe(saves);
     }
@@ -175,7 +175,7 @@ public class ReportProgressTests
 
         var reported = await ReportAsync(session, Film, 95);
 
-        reported.IsSuccess.ShouldBeTrue();
+        (reported is Unit).ShouldBeTrue();
         var completed = sessions.Published.ShouldHaveSingleItem().ShouldBeOfType<ContentCompletedV1>();
         completed.SessionId.ShouldBe(session.Value);
         completed.PersonId.ShouldBe(learner.Value);
@@ -204,11 +204,11 @@ public class ReportProgressTests
 
         var reported = await ReportAsync(session, Film, 95);
 
-        reported.IsSuccess.ShouldBeTrue();
+        (reported is Unit).ShouldBeTrue();
         var marker = announced.Added.ShouldHaveSingleItem();
-        marker.StreamId.ShouldBe(session.Value);
-        marker.StreamVersion.ShouldBe(StoredVersionOfContentCompleted(session));
-        marker.AnnouncedAt.ShouldBe(time.GetUtcNow());
+        marker.StreamId.ShouldBe(session);
+        marker.StreamVersion.Value.ShouldBe(StoredVersionOfContentCompleted(session));
+        marker.AnnouncedAt.Value.ShouldBe(time.GetUtcNow());
         sessions.Published.ShouldHaveSingleItem().ShouldBeOfType<ContentCompletedV1>();
         sessions.Commits.ShouldBe(1);
         sessions.Steps.ShouldBe([Saved, Queued, InMemoryAnnouncedEvents.Marked, Committed]);
@@ -223,7 +223,7 @@ public class ReportProgressTests
 
         var reported = await ReportAsync(session, Film, 95);
 
-        reported.IsSuccess.ShouldBeTrue();
+        (reported is Unit).ShouldBeTrue();
         CompletedChapters(session).ShouldBe([Intro, Film]);
         announced.Added.ShouldBeEmpty();
         sessions.Steps.ShouldNotContain(InMemoryAnnouncedEvents.Marked);
@@ -241,8 +241,8 @@ public class ReportProgressTests
 
         var reported = await ReportAsync(session, Film, 95);
 
-        reported.IsFailure.ShouldBeTrue("the lost append was answered as a success");
-        reported.Error.Code.ShouldBe("learning.session-changed");
+        (reported is ApiError).ShouldBeTrue("the lost append was answered as a success");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.session-changed");
         announced.Committed.ShouldBeEmpty();
         sessions.Steps.ShouldBeEmpty();
     }
@@ -256,7 +256,7 @@ public class ReportProgressTests
 
         var reported = await ReportAsync(session, Film, 100);
 
-        reported.IsSuccess.ShouldBeTrue();
+        (reported is Unit).ShouldBeTrue();
         sessions.Saves.ShouldBe(saves + 1);
         sessions.Published.Count.ShouldBe(1);
         sessions.Commits.ShouldBe(1);
@@ -270,7 +270,7 @@ public class ReportProgressTests
 
         var reported = await ReportAsync(session, Film, 60);
 
-        reported.IsSuccess.ShouldBeTrue();
+        (reported is Unit).ShouldBeTrue();
         sessions.Published.ShouldBeEmpty();
         sessions.Commits.ShouldBe(0);
         sessions.Steps.ShouldBe([Saved]);
@@ -288,7 +288,7 @@ public class ReportProgressTests
         sessions.Published.Count.ShouldBe(1);
         var reported = await ReportAsync(session, Intro, 100);
 
-        reported.IsSuccess.ShouldBeTrue();
+        (reported is Unit).ShouldBeTrue();
         sessions.Published.Count.ShouldBe(2);
         sessions.Published.OfType<ContentCompletedV1>().Select(completed => completed.SessionId).ShouldBe([session.Value, session.Value]);
         sessions.Commits.ShouldBe(2);
@@ -303,13 +303,13 @@ public class ReportProgressTests
         await ReportAsync(session, Handbook, 100);
         sessions.Steps.Clear();
 
-        var outside = await ReportAsync(session, ChapterId.From(Guid.CreateVersion7()), 100);
+        var outside = await ReportAsync(session, ChapterIdentifier.From(Guid.CreateVersion7()), 100);
         var someoneElse = await ReportAsync(session, ActiveMember(), Film, 100);
-        var unknown = await ReportAsync(LearningSessionId.New(), Film, 100);
+        var unknown = await ReportAsync(LearningSessionIdentifier.New(), Film, 100);
 
-        outside.IsFailure.ShouldBeTrue();
-        someoneElse.IsFailure.ShouldBeTrue();
-        unknown.IsFailure.ShouldBeTrue();
+        (outside is ApiError).ShouldBeTrue();
+        (someoneElse is ApiError).ShouldBeTrue();
+        (unknown is ApiError).ShouldBeTrue();
         sessions.Published.ShouldBeEmpty();
         sessions.Commits.ShouldBe(0);
         sessions.Steps.ShouldBeEmpty();
@@ -325,8 +325,8 @@ public class ReportProgressTests
 
         var reported = await ReportAsync(session, Film, 60);
 
-        reported.IsFailure.ShouldBeTrue("the deadlocked append was answered as a success");
-        reported.Error.Code.ShouldBe("learning.concurrent-save");
+        (reported is ApiError).ShouldBeTrue("the deadlocked append was answered as a success");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.concurrent-save");
         sessions.Streams[session.Value].Count.ShouldBe(stored);
         announced.Added.ShouldBeEmpty();
     }
@@ -341,10 +341,10 @@ public class ReportProgressTests
 
         var reported = await ReportAsync(session, Film, 60);
 
-        reported.IsFailure.ShouldBeTrue("the lost append was answered as a success");
-        reported.Error.ShouldBe(LearningSessionFailures.Changed(session.Value));
-        reported.Error.Code.ShouldBe("learning.session-changed");
-        reported.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (reported is ApiError).ShouldBeTrue("the lost append was answered as a success");
+        reported.Value.ShouldBeAssignableTo<ApiError>().ShouldBe(LearningSessionFailures.Changed(session));
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.session-changed");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Conflict);
         sessions.Streams[session.Value].Count.ShouldBe(stored);
     }
 
@@ -360,8 +360,8 @@ public class ReportProgressTests
 
         var reported = await ReportAsync(session, Film, 95);
 
-        reported.IsFailure.ShouldBeTrue("the lost append was answered as a success");
-        reported.Error.Code.ShouldBe("learning.session-changed");
+        (reported is ApiError).ShouldBeTrue("the lost append was answered as a success");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.session-changed");
         sessions.Published.ShouldBeEmpty();
         sessions.Commits.ShouldBe(0);
         sessions.Steps.ShouldBeEmpty();
@@ -419,14 +419,14 @@ public class ReportProgressTests
     public async Task A_person_without_a_membership_is_refused_alike_for_an_unknown_and_another_persons_session()
     {
         var session = await StartedAsync();
-        var stranger = PersonId.From(Guid.CreateVersion7());
+        var stranger = PersonIdentifier.From(Guid.CreateVersion7());
 
         var another = await ReportAsync(session, stranger, Film, 60);
-        var unknown = await ReportAsync(LearningSessionId.New(), stranger, Film, 60);
+        var unknown = await ReportAsync(LearningSessionIdentifier.New(), stranger, Film, 60);
 
         ShouldBeRefusedAsNonMember(another);
         ShouldBeRefusedAsNonMember(unknown);
-        another.Error.ShouldBe(unknown.Error);
+        another.Value.ShouldBeAssignableTo<ApiError>().ShouldBe(unknown.Value.ShouldBeAssignableTo<ApiError>());
         sessions.Steps.ShouldBeEmpty();
     }
 
@@ -440,7 +440,7 @@ public class ReportProgressTests
 
         var reported = await ReportAsync(session, Film, 60);
 
-        reported.IsSuccess.ShouldBeTrue();
+        (reported is Unit).ShouldBeTrue();
         sessions.Streams[session.Value].OfType<ChapterProgressRecorded>().ShouldHaveSingleItem();
     }
 
@@ -465,7 +465,7 @@ public class ReportProgressTests
         sessions.Streams[session.Value].OfType<ContentCompleted>().ShouldBeEmpty();
         sessions.Published.ShouldBeEmpty();
 
-        (await ReportAsync(session, Film, 95)).IsSuccess.ShouldBeTrue();
+        ((await ReportAsync(session, Film, 95)) is Unit).ShouldBeTrue();
 
         sessions.Published.ShouldHaveSingleItem().ShouldBeOfType<ContentCompletedV1>().SessionId.ShouldBe(session.Value);
         sessions.Commits.ShouldBe(1);
@@ -481,9 +481,9 @@ public class ReportProgressTests
 
         var reported = await ReportAsync(session, Film, 95);
 
-        reported.IsFailure.ShouldBeTrue("a jump to 95 % five seconds after the start was accepted");
-        reported.Error.Code.ShouldBe("learning.progress-too-fast");
-        reported.Error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (reported is ApiError).ShouldBeTrue("a jump to 95 % five seconds after the start was accepted");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.progress-too-fast");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
         sessions.Streams[session.Value].Count.ShouldBe(stored);
         sessions.Saves.ShouldBe(saves);
         sessions.Published.ShouldBeEmpty();
@@ -499,7 +499,7 @@ public class ReportProgressTests
 
         var reported = await ReportAsync(session, Film, 95);
 
-        reported.IsSuccess.ShouldBeTrue();
+        (reported is Unit).ShouldBeTrue();
         CompletedChapters(session).ShouldBe([Film]);
     }
 
@@ -507,7 +507,7 @@ public class ReportProgressTests
     public async Task The_duration_comes_from_the_copy_of_the_sessions_course_version()
     {
         // The other version, held from the constructor, has the same film at 420 s; the session's lasts 60 s.
-        var shortVersion = CourseVersionId.From(Guid.CreateVersion7());
+        var shortVersion = CourseVersionIdentifier.From(Guid.CreateVersion7());
         copies.Hold(CopyOf(shortVersion, 60));
         var session = await StartedAsync(shortVersion);
 
@@ -517,9 +517,9 @@ public class ReportProgressTests
         time.Advance(TimeSpan.FromSeconds(1));
         var reported = await ReportAsync(session, Film, 95);
 
-        early.IsFailure.ShouldBeTrue("95 % of a 60 s film after 45 s was accepted");
-        early.Error.Code.ShouldBe("learning.progress-too-fast");
-        reported.IsSuccess.ShouldBeTrue("95 % of a 60 s film after 46 s was refused");
+        (early is ApiError).ShouldBeTrue("95 % of a 60 s film after 45 s was accepted");
+        early.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.progress-too-fast");
+        (reported is Unit).ShouldBeTrue("95 % of a 60 s film after 46 s was refused");
         CompletedChapters(session).ShouldBe([Film]);
     }
 
@@ -533,9 +533,9 @@ public class ReportProgressTests
 
         var reported = await ReportAsync(session, Film, 95);
 
-        refused.IsFailure.ShouldBeTrue("a jump to 95 % five seconds after the start was accepted");
-        refused.Error.Code.ShouldBe("learning.progress-too-fast");
-        reported.IsSuccess.ShouldBeTrue();
+        (refused is ApiError).ShouldBeTrue("a jump to 95 % five seconds after the start was accepted");
+        refused.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.progress-too-fast");
+        (reported is Unit).ShouldBeTrue();
         CompletedChapters(session).ShouldBe([Film]);
     }
 
@@ -546,14 +546,14 @@ public class ReportProgressTests
 
         var reported = await ReportAsync(session, Intro, 100);
 
-        reported.IsSuccess.ShouldBeTrue();
+        (reported is Unit).ShouldBeTrue();
         CompletedChapters(session).ShouldBe([Intro]);
     }
 
     [Fact]
     public async Task A_video_chapter_the_copy_holds_no_duration_for_is_a_bug()
     {
-        var broken = CourseVersionId.From(Guid.CreateVersion7());
+        var broken = CourseVersionIdentifier.From(Guid.CreateVersion7());
         copies.Hold(CopyOf(broken, null));
         var session = await StartedAsync(broken);
         time.Advance(FilmDuration);
@@ -561,23 +561,23 @@ public class ReportProgressTests
         await Should.ThrowAsync<InvalidOperationException>(() => ReportAsync(session, Film, 95));
     }
 
-    private static void ShouldBeRefusedAsNonMember(Result<Unit, ApiError> reported)
+    private static void ShouldBeRefusedAsNonMember(Result<Unit> reported)
     {
-        reported.IsSuccess.ShouldBeFalse("the handler let a person who is no active member report progress");
-        reported.Error.Code.ShouldBe("learning.membership-missing");
-        reported.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        (reported is ApiError).ShouldBeTrue("the handler let a person who is no active member report progress");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.membership-missing");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     /// <summary>Another person, an active member of a pharmacy of their own.</summary>
-    private PersonId ActiveMember()
+    private PersonIdentifier ActiveMember()
     {
-        var person = PersonId.From(Guid.CreateVersion7());
+        var person = PersonIdentifier.From(Guid.CreateVersion7());
         memberships.Hold(MembershipCopyRows.Started(person));
         return person;
     }
 
     private static CourseVersionCopy CopyOf(
-        CourseVersionId courseVersion,
+        CourseVersionIdentifier courseVersion,
         int? videoSeconds) =>
         CourseVersionCopies.Of(
             courseVersion.Value,
@@ -589,7 +589,7 @@ public class ReportProgressTests
     private ReportProgressHandler Handler() => new(memberships, sessions, sessions, announced, copies, time);
 
     /// <summary>A session whose every chapter the learner completed through the use case, so its first ContentCompletedV1 is published.</summary>
-    private async Task<LearningSessionId> CompletedAsync()
+    private async Task<LearningSessionIdentifier> CompletedAsync()
     {
         var session = await StartedAsync();
         await ReportAsync(session, Intro, 100);
@@ -600,27 +600,27 @@ public class ReportProgressTests
         return session;
     }
 
-    private Task<Result<Unit, ApiError>> ReportAsync(
-        LearningSessionId session,
-        ChapterId chapter,
+    private Task<Result<Unit>> ReportAsync(
+        LearningSessionIdentifier session,
+        ChapterIdentifier chapter,
         int percent) =>
         ReportAsync(session, learner, chapter, percent);
 
-    private Task<Result<Unit, ApiError>> ReportAsync(
-        LearningSessionId session,
-        PersonId by,
-        ChapterId chapter,
+    private Task<Result<Unit>> ReportAsync(
+        LearningSessionIdentifier session,
+        PersonIdentifier by,
+        ChapterIdentifier chapter,
         int percent) =>
         Handler().HandleAsync(
             new ReportProgress(session, by, chapter, ProgressPercent.From(percent)),
             TestContext.Current.CancellationToken);
 
     /// <summary>The learner's first run of the version, with one chapter of each kind, stored as starting it stores it; the steps start counting after it.</summary>
-    private Task<LearningSessionId> StartedAsync() => StartedAsync(version);
+    private Task<LearningSessionIdentifier> StartedAsync() => StartedAsync(version);
 
-    private async Task<LearningSessionId> StartedAsync(CourseVersionId courseVersion)
+    private async Task<LearningSessionIdentifier> StartedAsync(CourseVersionIdentifier courseVersion)
     {
-        var id = LearningSessionId.For(learner, courseVersion, SessionRun.First);
+        var id = LearningSessionIdentifier.For(learner, courseVersion, SessionRun.First);
         var session = LearningSession.Start(id, learner, course, courseVersion, [Intro], [Handbook], [Film], Now());
         await sessions.StoreAsync(session);
         sessions.Steps.Clear();
@@ -629,20 +629,22 @@ public class ReportProgressTests
 
     /// <summary>Stores what another use case would have done to the session (finishing it, reopening chapters), without announcing anything.</summary>
     private async Task ChangeAsync(
-        LearningSessionId id,
+        LearningSessionIdentifier id,
         Action<LearningSession> change)
     {
-        var session = (await sessions.LoadAsync<LearningSession>(id, TestContext.Current.CancellationToken)).Value;
+        var session = (await sessions.LoadAsync<LearningSession>(
+            id,
+            TestContext.Current.CancellationToken)).ShouldNotBeNull();
         change(session);
         await sessions.StoreAsync(session);
         sessions.Steps.Clear();
     }
 
     /// <summary>The version Marten gives the stream's only ContentCompleted: its place in the stream, counted from 1.</summary>
-    private long StoredVersionOfContentCompleted(LearningSessionId session) =>
+    private long StoredVersionOfContentCompleted(LearningSessionIdentifier session) =>
         sessions.Streams[session.Value].FindIndex(stored => stored is ContentCompleted) + 1;
 
-    private List<ChapterId> CompletedChapters(LearningSessionId session) =>
+    private List<ChapterIdentifier> CompletedChapters(LearningSessionIdentifier session) =>
         [.. sessions.Streams[session.Value].OfType<ChapterCompleted>().Select(completed => completed.Chapter)];
 
     private Timestamp Now() => Timestamp.From(time.GetUtcNow());

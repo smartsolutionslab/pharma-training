@@ -5,7 +5,7 @@ public interface IAggregateStore
 {
     /// <summary>The aggregate rebuilt from its stream, or null when no event was ever stored for <paramref name="id"/>.</summary>
     Task<TAggregate?> LoadAsync<TAggregate>(
-        IAggregateId id,
+        IAggregateIdentifier id,
         CancellationToken cancellationToken)
         where TAggregate : class, IEventSourced;
 

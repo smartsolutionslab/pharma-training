@@ -16,6 +16,9 @@ public sealed class EveryEndpointDeclaresItsAuthorization : IArchitectureRule
 {
     public string Description => "Every endpoint of the host requires authorization or is mapped with AllowAnonymous().";
 
+    public RuleScope Scope(ArchitectureModel model) =>
+        ServiceHostEntryPoints.Scope.And(MappedHosts.EndpointsOf(model, ServiceHostEntryPoints.All));
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

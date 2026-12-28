@@ -8,7 +8,7 @@ public class ProgressValueObjectTests
     [Fact]
     public void A_session_id_is_never_the_empty_guid()
     {
-        Should.Throw<GuardException>(() => LearningSessionId.From(Guid.Empty));
+        Should.Throw<GuardException>(() => LearningSessionIdentifier.From(Guid.Empty));
     }
 
     [Fact]
@@ -16,10 +16,10 @@ public class ProgressValueObjectTests
     {
         var value = Guid.CreateVersion7();
 
-        var id = LearningSessionId.From(value);
+        var id = LearningSessionIdentifier.From(value);
 
         id.Value.ShouldBe(value);
         id.ToString().ShouldBe(value.ToString());
-        id.ShouldBe(LearningSessionId.From(value));
+        id.ShouldBe(LearningSessionIdentifier.From(value));
     }
 }

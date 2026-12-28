@@ -6,9 +6,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 public sealed class EditQuestionHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork)
-    : ICommandHandler<EditQuestion, Result<Unit, ApiError>>
+    : ICommandHandler<EditQuestion, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         EditQuestion command,
         CancellationToken cancellationToken)
     {
@@ -20,7 +20,7 @@ public sealed class EditQuestionHandler(
             command.Version,
             version => version
                 .EditQuestion(command.Question, command.Draft, command.Editor, AnswerOptionId.New)
-                .MapError(error => CourseVersionFailures.From(error)),
+                .WithApiErrors(),
             cancellationToken);
     }
 }

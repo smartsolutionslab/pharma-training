@@ -7,7 +7,7 @@ const userMenu = (page: Page, name: string) => page.getByRole('banner').getByRol
 
 // The app starts in the browser's language if it is German or English, and in German otherwise; the user menu switches
 // it, and the choice holds across a reload. playwright.config.ts gives the browser German.
-test('the user switches to English, keeps it across a reload, and switches back', async ({ page }) => {
+test('the user switches to English, keeps it across a reload, and switches back', { tag: '@app' }, async ({ page }) => {
   await signIn(page);
   await expect(userMenu(page, 'Angemeldet als developer')).toBeVisible();
   const html = page.locator('html');
@@ -42,7 +42,7 @@ test('the user switches to English, keeps it across a reload, and switches back'
 test.describe('in a browser that prefers American English', () => {
   test.use({ locale: 'en-US' });
 
-  test('the app starts in English', async ({ page }) => {
+  test('the app starts in English', { tag: '@app' }, async ({ page }) => {
     await signIn(page);
 
     await expect(userMenu(page, 'Signed in as developer')).toBeVisible();
@@ -53,7 +53,7 @@ test.describe('in a browser that prefers American English', () => {
 test.describe('in a browser that prefers French', () => {
   test.use({ locale: 'fr-FR' });
 
-  test('the app starts in German', async ({ page }) => {
+  test('the app starts in German', { tag: '@app' }, async ({ page }) => {
     await signIn(page);
 
     await expect(userMenu(page, 'Angemeldet als developer')).toBeVisible();

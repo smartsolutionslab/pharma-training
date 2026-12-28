@@ -1,5 +1,6 @@
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
 
 namespace SmartSolutionsLab.PharmaTraining.Evals.Tests;
 
@@ -61,13 +62,13 @@ public sealed class AssistantEvalModulesTests
 
         var result = await catalog.ListCoursesAsync(PageOf(1), SizeOf(100), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        var titles = result.Value.Items.Select(course => course.Title).ToList();
+        var value = result.Value.ShouldBeOfType<PagedResult<AssistantCourseDto>>();
+        var titles = value.Items.Select(course => course.Title).ToList();
         titles.ShouldContain("Hygiene");
         titles.ShouldContain("Datenschutz am HV-Tisch");
         titles.ShouldContain("Kühlkette in der Apotheke");
         titles.ShouldBeUnique();
-        result.Value.TotalCount.ShouldBe(titles.Count);
+        value.TotalCount.ShouldBe(titles.Count);
     }
 
     [Fact]
@@ -76,13 +77,13 @@ public sealed class AssistantEvalModulesTests
         var members = modules.ShouldBeAssignableTo<IPharmacyMembers>();
 
         var result = await members.ListMembersAsync(
-            AssistantExamples.Pharmacy,
+            PharmacyIdentifier.From(AssistantExamples.Pharmacy),
             PageOf(1),
             SizeOf(100),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        var names = result.Value.Items.Select(member => member.Name).ToList();
+        var value = result.Value.ShouldBeOfType<PagedResult<PharmacyMember>>();
+        var names = value.Items.Select(member => member.Name?.Value).ToList();
         names.ShouldContain("Lena Lernt");
         names.ShouldContain("Anna Berger");
         names.ShouldContain("Jonas Weber");
@@ -95,32 +96,36 @@ public sealed class AssistantEvalModulesTests
         var members = modules.ShouldBeAssignableTo<IPharmacyMembers>();
 
         var result = await members.ListMembersAsync(
-            Guid.CreateVersion7(),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             PageOf(1),
             SizeOf(100),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeFalse();
-        result.Error.Code.ShouldBe("assistant.module-not-found");
+        var error = result.Value.ShouldBeAssignableTo<ApiError>().ShouldNotBeNull();
+        error.Code.ShouldBe("assistant.module-not-found");
     }
 
     [Fact]
     public async Task Assigning_in_the_pharmacy_assigns_everyone_it_is_given()
     {
         var assignments = modules.ShouldBeAssignableTo<ICourseAssignments>();
-        List<Guid> people = [Guid.CreateVersion7(), Guid.CreateVersion7()];
+        List<PersonIdentifier> people =
+        [
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+        ];
 
         var result = await assignments.AssignAsync(
-            AssistantExamples.Pharmacy,
-            Guid.CreateVersion7(),
+            PharmacyIdentifier.From(AssistantExamples.Pharmacy),
+            CourseIdentifier.From(Guid.CreateVersion7()),
             people,
-            new DateOnly(2027, 1, 31),
+            DueDate.From(new DateOnly(2027, 1, 31)),
             null,
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.Assigned.ShouldBe(people);
-        result.Value.Refused.ShouldBeEmpty();
+        var value = result.Value.ShouldBeOfType<CourseAssignmentOutcome>();
+        value.Assigned.ShouldBe(people);
+        value.Refused.ShouldBeEmpty();
     }
 
     private static Page PageOf(int value)
@@ -145,8 +150,7 @@ public sealed class AssistantEvalModulesTests
             SizeOf(pageSize),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        return result.Value;
+        return result.Value.ShouldBeOfType<PagedResult<AssistantOpenCourseDto>>();
     }
 
     private async Task<PagedResult<AssistantOverdueMemberDto>> OverdueMembersAsync(
@@ -159,7 +163,7 @@ public sealed class AssistantEvalModulesTests
             SizeOf(pageSize),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        return result.Value.Members;
+        var value = result.Value.ShouldBeOfType<AssistantTeamOverdueDto>();
+        return value.Members;
     }
 }

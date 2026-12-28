@@ -1,3 +1,6 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.Memberships;
+
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadModels;
 
 /// <summary>
@@ -7,12 +10,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadMode
 /// </summary>
 public sealed class MembershipChangeCopy
 {
-    public Guid MembershipId { get; set; }
+    public required MembershipIdentifier MembershipId { get; set; }
 
     /// <summary>The membership's version, 2 or more; with the membership id it is the row's key.</summary>
-    public int Version { get; set; }
+    public required MembershipVersion Version { get; set; }
 
-    public Guid PersonId { get; set; }
+    public required PersonIdentifier PersonId { get; set; }
 
-    public Guid PharmacyId { get; set; }
+    public required PharmacyIdentifier PharmacyId { get; set; }
 }

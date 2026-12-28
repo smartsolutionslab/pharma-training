@@ -7,7 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Queries.
 
 /// <summary>
 /// Reads the session's view and the reading order of its version's copy. A learner reads their own session whatever
-/// their membership, so a former member still reads it (docs/adr/0017). Any other id, unknown, empty or another
+/// their membership, so a former member still reads it (docs/adr/0017). Any other id, unknown or another
 /// person's, is not found alike for an active member, and refused as no active member for anyone else, so the answer
 /// reveals nothing of other people's sessions.
 /// </summary>
@@ -15,44 +15,40 @@ public sealed class GetLearningSessionHandler(
     ILearningSessions sessions,
     ICourseVersionCopies versions,
     IMembershipCopies memberships)
-    : IQueryHandler<GetLearningSession, Result<LearningSessionDto, ApiError>>
+    : IQueryHandler<GetLearningSession, Result<LearningSessionDto>>
 {
-    public async Task<Result<LearningSessionDto, ApiError>> HandleAsync(
+    public async Task<Result<LearningSessionDto>> HandleAsync(
         GetLearningSession query,
         CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        var found = query.Id == Guid.Empty
-            ? Option<LearningSessionView>.None
-            : await sessions.FindAsync(LearningSessionId.From(query.Id), cancellationToken);
-        if (!found.HasValue || found.Value.LearnerId != query.Learner)
+        var found = await sessions.FindAsync(query.Id, cancellationToken);
+        if (found is not { } session || session.Learner != query.Learner)
         {
             return await NotTheCallersAsync(query, cancellationToken);
         }
 
-        var session = found.Value;
-        var version = await versions.FindAsync(CourseVersionId.From(session.CourseVersionId), cancellationToken);
-        if (!version.HasValue)
+        var version = await versions.FindAsync(
+            session.CourseVersion,
+            cancellationToken);
+        if (version is not { } versionValue)
         {
             // A session starts only on a version Learning holds, and a copy is never removed: this is a broken store.
-            throw new InvalidOperationException($"Session {session.Id} is on course version {session.CourseVersionId}, which Learning does not hold.");
+            throw new InvalidOperationException($"Session {session.Id} is on course version {session.CourseVersion}, which Learning does not hold.");
         }
 
-        return Success(session.ToDto(version.Value));
+        return session.ToDto(versionValue);
     }
 
     /// <summary>Not found for an active member, as before; anyone else is told that they are no active member.</summary>
-    private async Task<Result<LearningSessionDto, ApiError>> NotTheCallersAsync(
+    private async Task<Result<LearningSessionDto>> NotTheCallersAsync(
         GetLearningSession query,
         CancellationToken cancellationToken)
     {
-        var access = await LearnerAccess.RequireActiveMemberAsync(
-            memberships,
-            PersonId.From(query.Learner),
-            cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
+        var access = await LearnerAccess.RequireActiveMemberAsync(memberships, query.Learner, cancellationToken);
+        if (access is ApiError error) return error;
 
-        return Failure(LearningSessionFailures.SessionNotFound(query.Id));
+        return LearningSessionFailures.SessionNotFound(query.Id);
     }
 }

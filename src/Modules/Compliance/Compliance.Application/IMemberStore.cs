@@ -12,20 +12,20 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application;
 public interface IMemberStore
 {
     Task<bool> ExistsAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         CancellationToken cancellationToken);
 
     void Add(Member member);
 
     Task<bool> IsEndedAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         CancellationToken cancellationToken);
 
     void Add(MembershipEnding ending);
 
     /// <summary>Whether the change of this membership at this version is stored.</summary>
     Task<bool> HasChangeAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         MembershipVersion version,
         CancellationToken cancellationToken);
 
@@ -40,34 +40,34 @@ public interface IMemberStore
     /// the caller saves nothing.
     /// </summary>
     Task<Result<Unit, LostRace>> HoldMembershipsAsync(
-        PharmacyId pharmacy,
-        IReadOnlyCollection<PersonId> persons,
+        PharmacyIdentifier pharmacy,
+        IReadOnlyCollection<PersonIdentifier> persons,
         CancellationToken cancellationToken);
 
     /// <summary>The person's memberships in the pharmacy that have not ended, each as it stands now with its changes.</summary>
     Task<IReadOnlyList<CurrentMembership>> ActiveMembershipsAsync(
-        PersonId person,
-        PharmacyId pharmacy,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy,
         CancellationToken cancellationToken);
 
     /// <summary>Every membership in the pharmacy that has not ended, each as it stands now with its changes.</summary>
     Task<IReadOnlyList<CurrentMembership>> ActiveMembershipsInPharmacyAsync(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         CancellationToken cancellationToken);
 
     /// <summary>Which of the persons have a membership in the pharmacy that has not ended.</summary>
-    Task<IReadOnlySet<PersonId>> ActiveMembersAsync(
-        PharmacyId pharmacy,
-        IReadOnlyCollection<PersonId> persons,
+    Task<IReadOnlySet<PersonIdentifier>> ActiveMembersAsync(
+        PharmacyIdentifier pharmacy,
+        IReadOnlyCollection<PersonIdentifier> persons,
         CancellationToken cancellationToken);
 
     /// <summary>Every member of the person, in every pharmacy and whether ended or not, tracked so a commit saves what is changed.</summary>
     Task<IReadOnlyList<Member>> MembersOfPersonAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken);
 
     /// <summary>Every change of the person's memberships, tracked so a commit saves what is changed.</summary>
     Task<IReadOnlyList<MembershipChange>> ChangesOfPersonAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken);
 }

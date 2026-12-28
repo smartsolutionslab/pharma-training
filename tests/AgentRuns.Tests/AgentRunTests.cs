@@ -1,0 +1,365 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
+using SmartSolutionsLab.PharmaTraining.Host.Agents;
+
+namespace SmartSolutionsLab.PharmaTraining.AgentRuns.Tests;
+
+/// <summary>
+/// The agent endpoint reads a run's body only up to a limit, and refuses a conversation that is too long or holds
+/// anything but text, tool calls and their results before any agent sees it. The numbers are
+/// <see cref="AgentRunLimits"/>' and the texts the errors' own, so a project may change both.
+/// </summary>
+public class AgentRunTests
+{
+    private const string TooLargeCode = "\"code\":\"agents.run-too-large\"";
+    private const string UnsupportedCode = "\"code\":\"agents.unsupported-content\"";
+
+    private const string EmptyPart = """{"type":"text","text":""}""";
+
+    private const string NamelessCall = """{"id":"","type":"function","function":{"name":"","arguments":""}}""";
+
+    [Fact]
+    public async Task A_body_that_declares_a_length_over_the_limit_is_refused_before_any_of_it_arrives()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var host = await AgentHost.StartAsync(cancellationToken);
+
+        var answer = await host.AnswerToAsync(
+            "sample",
+            Headers("Content-Length: " + (AgentRunLimits.MaxBodyBytes + 1).ToString(CultureInfo.InvariantCulture)),
+            "",
+            cancellationToken);
+
+        answer.ShouldStartWith("HTTP/1.1 413 ");
+        TitleOf(answer).ShouldBe(new AgentRunTooLarge().Message);
+        answer.ShouldContain(TooLargeCode);
+        host.Runs.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_chunked_body_over_the_limit_is_refused_although_it_never_ends()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var host = await AgentHost.StartAsync(cancellationToken);
+        var sent = Padded(AgentRunLimits.MaxBodyBytes + 1);
+
+        var answer = await host.AnswerToAsync(
+            "sample",
+            Headers("Transfer-Encoding: chunked"),
+            sent.Length.ToString("x", CultureInfo.InvariantCulture) + "\r\n" + sent + "\r\n",
+            cancellationToken);
+
+        answer.ShouldStartWith("HTTP/1.1 413 ");
+        answer.ShouldContain(TooLargeCode);
+        host.Runs.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_body_of_exactly_the_limit_is_run()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var host = await AgentHost.StartAsync(cancellationToken);
+
+        var answer = await PostAsync(host, Padded(AgentRunLimits.MaxBodyBytes), cancellationToken);
+
+        answer.ShouldStartWith("HTTP/1.1 200 ");
+        host.Runs.Count.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(AgentRunLimits.MaxMessages, 200)]
+    [InlineData(AgentRunLimits.MaxMessages + 1, 413)]
+    public async Task A_conversation_has_at_most_the_limits_messages(
+        int messages,
+        int status)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var host = await AgentHost.StartAsync(cancellationToken);
+
+        var answer = await PostAsync(
+            host,
+            Run([.. Enumerable.Repeat(User("x"), messages)]),
+            cancellationToken);
+
+        answer.ShouldStartWith($"HTTP/1.1 {status} ");
+        answer.Contains(TooLargeCode, StringComparison.Ordinal).ShouldBe(status == 413);
+        host.Runs.Count.ShouldBe(status == 413 ? 0 : 1);
+    }
+
+    [Theory]
+    [InlineData(AgentRunLimits.MaxCharacters, 200)]
+    [InlineData(AgentRunLimits.MaxCharacters + 1, 413)]
+    public async Task A_conversation_has_at_most_the_limits_characters(
+        int characters,
+        int status)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var host = await AgentHost.StartAsync(cancellationToken);
+
+        var text = new string('x', characters);
+
+        var answer = await PostAsync(host, Run([User(text)]), cancellationToken);
+
+        answer.ShouldStartWith($"HTTP/1.1 {status} ");
+        answer.Contains(TooLargeCode, StringComparison.Ordinal).ShouldBe(status == 413);
+        host.Runs.Count.ShouldBe(status == 413 ? 0 : 1);
+    }
+
+    [Theory]
+    [InlineData("image")]
+    [InlineData("link")]
+    [InlineData("file")]
+    public async Task An_image_a_link_or_a_hosted_file_is_refused_however_small(string kind)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var host = await AgentHost.StartAsync(cancellationToken);
+
+        var answer = await PostAsync(
+            host,
+            Run([Parts(Part(kind))]),
+            cancellationToken);
+
+        answer.ShouldStartWith("HTTP/1.1 400 ");
+        answer.ShouldContain(UnsupportedCode);
+        host.Runs.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("too many calls, each in a message of its own")]
+    [InlineData("too many system messages")]
+    [InlineData("too many messages of reasoning")]
+    [InlineData("too many calls without a name in one message")]
+    [InlineData("too many empty parts in one message")]
+    public async Task Messages_the_host_merges_or_drops_and_contents_without_text_count_too(string conversation)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var host = await AgentHost.StartAsync(cancellationToken);
+
+        var answer = await PostAsync(host, Run(Crowded(conversation)), cancellationToken);
+
+        answer.ShouldStartWith("HTTP/1.1 413 ");
+        answer.ShouldContain(TooLargeCode);
+        host.Runs.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("no messages")]
+    [InlineData("null for a message")]
+    [InlineData("a role nobody knows")]
+    [InlineData("a number for a role")]
+    [InlineData("null for a call's function")]
+    [InlineData("arguments cut off")]
+    [InlineData("an image that is not base64")]
+    [InlineData("an image without a type")]
+    [InlineData("an image of an invalid type")]
+    [InlineData("an image without a source")]
+    public async Task A_conversation_that_cannot_be_read_is_refused_as_invalid(string conversation)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var host = await AgentHost.StartAsync(cancellationToken);
+
+        var answer = await PostAsync(host, RunWith(Malformed(conversation)), cancellationToken);
+
+        answer.ShouldStartWith("HTTP/1.1 400 ");
+        answer.ShouldContain("\"code\":\"agents.invalid-input\"");
+        host.Runs.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task The_question_after_an_answer_that_streamed_reasoning_is_answered_without_the_reasoning()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var host = await AgentHost.StartAsync(cancellationToken);
+
+        var first = await PostAsync(host, Run([User("How many?")]), cancellationToken);
+        string[] conversation =
+        [
+            User("How many?"),
+            Message("reasoning", AnsweringDispatcher.Reasoning),
+            Message("assistant", "Counted."),
+            User("And now?"),
+        ];
+        var second = await PostAsync(host, Run(conversation), cancellationToken);
+
+        first.ShouldContain("REASONING_MESSAGE_CONTENT");
+        first.ShouldContain(AnsweringDispatcher.Reasoning);
+        second.ShouldStartWith("HTTP/1.1 200 ");
+        second.ShouldContain("Counted.");
+        TextsOf(host.Runs[^1]).ShouldBe("How many?|Counted.|And now?");
+        host.Log.ShouldNotBeEmpty();
+        host.Log.ShouldNotContain(AnsweringDispatcher.Reasoning);
+    }
+
+    [Fact]
+    public async Task A_message_about_an_activity_is_left_out_of_the_run()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var host = await AgentHost.StartAsync(cancellationToken);
+        var activity = """
+            { "id": "activity-1", "role": "activity", "activityType": "search", "content": { "query": "x" } }
+            """;
+
+        var answer = await PostAsync(host, Run([activity, User("How many?")]), cancellationToken);
+
+        answer.ShouldStartWith("HTTP/1.1 200 ");
+        TextsOf(host.Runs[^1]).ShouldBe("How many?");
+    }
+
+    [Fact]
+    public async Task A_cancelled_approval_is_told_what_an_agent_takes()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var host = await AgentHost.StartAsync(cancellationToken);
+        var cancelled = """{ "interruptId": "call-1", "status": "cancelled" }""";
+        var run = RunWith("[" + User("x") + "], \"resume\": [" + cancelled + "]");
+
+        var answer = await PostAsync(host, run, cancellationToken);
+
+        answer.ShouldStartWith("HTTP/1.1 400 ");
+        answer.ShouldContain(UnsupportedCode);
+        TitleOf(answer).ShouldBe(new AgentRunContentUnsupported().Message);
+        host.Runs.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task An_agent_nobody_registered_is_not_found_without_waiting_for_the_body()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var host = await AgentHost.StartAsync(cancellationToken);
+
+        var answer = await host.AnswerToAsync(
+            "nobody",
+            Headers("Content-Length: 1000"),
+            "",
+            cancellationToken);
+
+        answer.ShouldStartWith("HTTP/1.1 404 ");
+        answer.ShouldContain("\"code\":\"agents.not-found\"");
+    }
+
+    [Fact]
+    public async Task An_anonymous_caller_is_refused_without_waiting_for_the_body()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var host = await AgentHost.StartAsync(cancellationToken);
+
+        var answer = await host.AnswerToAsync(
+            "sample",
+            "Content-Length: 1000",
+            "",
+            cancellationToken);
+
+        answer.ShouldStartWith("HTTP/1.1 401 ");
+    }
+
+    private static Task<string> PostAsync(
+        AgentHost host,
+        string run,
+        CancellationToken cancellationToken)
+    {
+        var length = Encoding.UTF8.GetByteCount(run).ToString(CultureInfo.InvariantCulture);
+        return host.AnswerToAsync(
+            "sample",
+            Headers("Content-Length: " + length),
+            run,
+            cancellationToken);
+    }
+
+    /// <summary>What the agent would send to the model: the run's messages, one text after the other.</summary>
+    private static string TextsOf(object run) =>
+        string.Join('|', ((SampleConversation)run).Messages.Select(message => message.Text));
+
+    /// <summary>The title of the problem details in the answer, whose headers and chunk sizes hold no brace.</summary>
+    private static string TitleOf(string answer)
+    {
+        var start = answer.IndexOf('{', StringComparison.Ordinal);
+        using var problem = JsonDocument.Parse(answer[start..(answer.LastIndexOf('}') + 1)]);
+        return problem.RootElement.GetProperty("title").GetString() ?? "";
+    }
+
+    private static string Headers(string framing) => "Authorization: anyone\r\n" + framing;
+
+    private static string User(string text) => Message("user", text);
+
+    private static string Message(
+        string role,
+        string text) =>
+        "{ \"id\": \"message-1\", \"role\": \"" + role + "\", \"content\": " + JsonSerializer.Serialize(text) + " }";
+
+    private static string Part(string kind) => kind switch
+    {
+        "image" => """
+            { "type": "image", "source": { "type": "data", "value": "eA==", "mimeType": "image/png" } }
+            """,
+        "link" => """
+            { "type": "image", "source": { "type": "url", "value": "https://example.org/x.png" } }
+            """,
+        _ => """
+            {
+              "type": "document",
+              "source": { "type": "file", "value": "file-1", "provider": "openai", "mimeType": "application/pdf" }
+            }
+            """,
+    };
+
+    private static string[] Crowded(string conversation) => conversation switch
+    {
+        "too many calls, each in a message of its own" => TooManyMessages(Calls(Call("{}"))),
+        "too many system messages" => TooManyMessages(Message("system", "x")),
+        "too many messages of reasoning" => TooManyMessages(Message("reasoning", "x")),
+        "too many calls without a name in one message" => [Calls(TooManyContents(NamelessCall))],
+        _ => [Parts(TooManyContents(EmptyPart))],
+    };
+
+    private static string[] TooManyMessages(string message) =>
+        [.. Enumerable.Repeat(message, AgentRunLimits.MaxMessages + 1)];
+
+    private static string[] TooManyContents(string content) =>
+        [.. Enumerable.Repeat(content, AgentRunLimits.MaxContents + 1)];
+
+    /// <summary>The run's messages, as JSON.</summary>
+    private static string Malformed(string conversation) => conversation switch
+    {
+        "no messages" => "null",
+        "null for a message" => "[null]",
+        "a role nobody knows" => "[" + Message("narrator", "x") + "]",
+        "a number for a role" => """[{ "id": "message-1", "role": 5, "content": "x" }]""",
+        "null for a call's function" => "[" + Calls("""{ "id": "call-1", "function": null }""") + "]",
+        "arguments cut off" => "[" + Calls(Call("{ \"text\": \"on")) + "]",
+        "an image that is not base64" => "[" + Parts(Image(""", "value": "%%%", "mimeType": "image/png" """)) + "]",
+        "an image without a type" => "[" + Parts(Image(""", "value": "eA==" """)) + "]",
+        "an image of an invalid type" => "[" + Parts(Image(""", "value": "eA==", "mimeType": "png" """)) + "]",
+        _ => "[" + Parts("""{ "type": "image" }""") + "]",
+    };
+
+    private static string Parts(params string[] parts) =>
+        "{ \"id\": \"message-1\", \"role\": \"user\", \"content\": [" + string.Join(',', parts) + "] }";
+
+    private static string Calls(params string[] calls) =>
+        "{ \"id\": \"message-1\", \"role\": \"assistant\", \"toolCalls\": [" + string.Join(',', calls) + "] }";
+
+    private static string Call(string arguments) =>
+        "{ \"id\": \"call-1\", \"type\": \"function\", \"function\": { \"name\": \"count_words\", \"arguments\": "
+        + JsonSerializer.Serialize(arguments) + " } }";
+
+    private static string Image(string source) =>
+        "{ \"type\": \"image\", \"source\": { \"type\": \"data\"" + source + "} }";
+
+    private static string Run(IReadOnlyList<string> messages) => Run(messages, "");
+
+    /// <summary>A run of that many bytes, filled with what the bounds do not count: its forwarded properties.</summary>
+    private static string Padded(int bytes) =>
+        Run([User("x")], new string('x', bytes - Run([User("x")]).Length));
+
+    private static string Run(
+        IReadOnlyList<string> messages,
+        string padding) =>
+        RunWith("[" + string.Join(", ", messages) + "], \"forwardedProps\": { \"padding\": \"" + padding + "\" }");
+
+    /// <summary>A run with these messages, as JSON, and whatever members follow them.</summary>
+    private static string RunWith(string messages) =>
+        "{ \"threadId\": \"thread-1\", \"runId\": \"run-1\", \"state\": {}, \"tools\": [], \"context\": [], "
+        + "\"messages\": " + messages + " }";
+}

@@ -9,9 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Querie
 /// and description, and the version to open, if any.
 /// </summary>
 public sealed record MyAssignment(
-    Assignment Assignment,
+    AssignmentRecord Assignment,
     AssignmentState State,
     CourseTitle Title,
-    Option<CourseStart> Start,
-    CourseVersionId LatestVersion,
+    CourseStart? Start,
+    CourseVersionIdentifier LatestVersion,
     CourseDescription? Description);

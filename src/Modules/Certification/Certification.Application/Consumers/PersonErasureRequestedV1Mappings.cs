@@ -8,6 +8,6 @@ internal static class PersonErasureRequestedV1Mappings
 {
     extension(PersonErasureRequestedV1 message)
     {
-        public PersonId ToPersonId() => PersonId.From(message.PersonId);
+        public PersonIdentifier ToPersonIdentifier() => PersonIdentifier.From(message.PersonId);
     }
 }

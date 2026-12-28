@@ -47,7 +47,7 @@ public sealed class PersonErasureRequestedV1Consumer(
         Ensure.That(message.ErasureId).IsNotEmpty();
         Ensure.That(message.PersonId).IsNotEmpty();
 
-        var person = message.ToPersonId();
+        var person = message.ToPersonIdentifier();
         var now = time.ToTimestamp();
 
         // Held before anything of the person is read, so a membership event running at the same time either commits its
@@ -71,9 +71,9 @@ public sealed class PersonErasureRequestedV1Consumer(
         foreach (var assignment in await assignments.ActiveOfLearnerInEveryPharmacyAsync(person, cancellationToken))
         {
             var cancelled = assignment.Cancel(person, ChangeReason.MembershipEnded, now);
-            if (cancelled.IsFailure)
+            if (cancelled is AssignmentError refusal)
             {
-                throw new UnreachableException($"An active assignment {assignment.Id} was refused cancelling: {cancelled.Error}.");
+                throw new UnreachableException($"An active assignment {assignment.Id} was refused cancelling: {refusal}.");
             }
         }
 

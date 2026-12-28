@@ -18,13 +18,13 @@ internal sealed class InMemoryRepublishLock : IRepublishLock
         return new Release(this);
     }
 
-    public Task<Option<IAsyncDisposable>> TryTakeAsync(CancellationToken cancellationToken)
+    public Task<IAsyncDisposable?> TryTakeAsync(CancellationToken cancellationToken)
     {
-        if (Held) return Task.FromResult(Option<IAsyncDisposable>.None);
+        if (Held) return Task.FromResult((IAsyncDisposable?)null);
 
         Held = true;
         Taken++;
-        return Task.FromResult(Option<IAsyncDisposable>.Some(new Release(this)));
+        return Task.FromResult((IAsyncDisposable?)new Release(this));
     }
 
     private sealed class Release(InMemoryRepublishLock owner) : IAsyncDisposable

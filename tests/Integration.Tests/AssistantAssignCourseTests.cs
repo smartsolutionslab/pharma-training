@@ -19,6 +19,9 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// manage, employee-a is the member who may not assign, employee-b sends the one run with a stray resume. #662: a call
 /// for another pharmacy than the one the panel's state selected fails in the assistant, though the caller manages it.
 /// </summary>
+[Trait("Module", "Assistant")]
+[Trait("Module", "Catalog")]
+[Trait("Module", "Compliance")]
 public class AssistantAssignCourseTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";

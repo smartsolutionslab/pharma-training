@@ -20,6 +20,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// lost race.
 /// </summary>
 [Collection(InvitationSenders.Name)]
+[Trait("Module", "Organisation")]
 public partial class OrganisationInvitationMailRaceTests(AspireFixture aspire)
 {
     private const string OrganisationService = "organisation";

@@ -57,7 +57,7 @@ internal sealed class InMemoryLearningSessions : ILearningAggregateStore, ILearn
     public List<string> Steps { get; } = [];
 
     public Task<TAggregate?> LoadAsync<TAggregate>(
-        IAggregateId id,
+        IAggregateIdentifier id,
         CancellationToken cancellationToken)
         where TAggregate : class, IEventSourced
     {
@@ -110,23 +110,23 @@ internal sealed class InMemoryLearningSessions : ILearningAggregateStore, ILearn
     /// <summary>Commits the markers with every commit of this unit of work, and drops them with a failed one.</summary>
     public void Enlist(InMemoryAnnouncedEvents markers) => enlisted.Add(markers);
 
-    public Task<IReadOnlyList<LearningSessionView>> ListAsync(
-        PersonId learner,
-        CourseVersionId version,
+    public Task<IReadOnlyList<ViewedSession>> ListAsync(
+        PersonIdentifier learner,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken)
     {
-        IReadOnlyList<LearningSessionView> views = [.. streams.Values
-            .Select(LearningSessionViews.Project)
-            .Where(view => view.LearnerId == learner.Value && view.CourseVersionId == version.Value)];
+        IReadOnlyList<ViewedSession> views = [.. streams.Values
+            .Select(LearningSessionViews.Viewed)
+            .Where(view => view.Learner == learner && view.CourseVersion == version)];
         return Task.FromResult(views);
     }
 
-    public Task<Option<LearningSessionView>> FindAsync(
-        LearningSessionId id,
+    public Task<ViewedSession?> FindAsync(
+        LearningSessionIdentifier id,
         CancellationToken cancellationToken) =>
         Task.FromResult(streams.TryGetValue(id.Value, out var stream)
-            ? Option<LearningSessionView>.Some(LearningSessionViews.Project(stream))
-            : Option<LearningSessionView>.None);
+            ? (ViewedSession?)LearningSessionViews.Viewed(stream)
+            : (ViewedSession?)null);
 
     public Task PublishAsync(IntegrationEvent integrationEvent)
     {
@@ -143,11 +143,11 @@ internal sealed class InMemoryLearningSessions : ILearningAggregateStore, ILearn
         {
             loseNextCommit = false;
             RollBack();
-            return Failure(how);
+            return how;
         }
 
         await CommitAsync(cancellationToken);
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>Like the module's own commit, a cancelled token commits nothing.</summary>

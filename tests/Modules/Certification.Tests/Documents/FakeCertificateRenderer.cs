@@ -11,11 +11,11 @@ internal sealed class FakeCertificateRenderer : ICertificateRenderer
 
     public Exception? Failure { get; set; }
 
-    public byte[] Render(CertificateContent content)
+    public BinaryData Render(CertificateContent content)
     {
         Rendering.Add(content);
         if (Failure is not null) throw Failure;
 
-        return Rendered;
+        return BinaryData.FromBytes(Rendered);
     }
 }

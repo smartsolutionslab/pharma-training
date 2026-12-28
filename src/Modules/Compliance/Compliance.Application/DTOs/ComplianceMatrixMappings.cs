@@ -22,11 +22,11 @@ public static class ComplianceMatrixMappings
             return new ComplianceMatrixDto(
                 [.. matrix.Courses.Select(course => course.ToDto())],
                 new PagedResult<ComplianceMatrixRowDto>([.. rows], matrix.Rows.Count, page.Value, pageSize.Value),
-                matrix.Tally.Assignments,
-                matrix.Tally.Compliant,
-                matrix.Tally.Overdue,
-                matrix.Tally.Open,
-                matrix.Tally.ComplianceRate);
+                matrix.Tally.Assignments.Value,
+                matrix.Tally.Compliant.Value,
+                matrix.Tally.Overdue.Value,
+                matrix.Tally.Open.Value,
+                matrix.Tally.ComplianceRate?.Value);
         }
     }
 
@@ -39,10 +39,10 @@ public static class ComplianceMatrixMappings
             return new ComplianceMatrixCourseDto(
                 course.Course.Value,
                 course.Title.Value,
-                course.Tally.Assignments,
-                course.Tally.Compliant,
-                course.Tally.Overdue,
-                course.Tally.ComplianceRate);
+                course.Tally.Assignments.Value,
+                course.Tally.Compliant.Value,
+                course.Tally.Overdue.Value,
+                course.Tally.ComplianceRate?.Value);
         }
     }
 
@@ -54,7 +54,7 @@ public static class ComplianceMatrixMappings
 
             return new ComplianceMatrixRowDto(
                 row.Member.Person.Value,
-                row.Member.Name?.Value ?? string.Empty,
+                row.Member.Name?.Value,
                 row.Member.JobFunction.ToDto(),
                 [.. row.Cells.Select(cell => cell.ToDto())]);
         }

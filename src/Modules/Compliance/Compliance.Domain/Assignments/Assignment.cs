@@ -9,21 +9,22 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments
 /// A course a learner must complete in a pharmacy by a due date, perhaps again and again. Which state it shows on a day
 /// follows from its stored status and the due date (<see cref="StateOn"/>).
 /// </summary>
-public sealed class Assignment : AggregateRoot<AssignmentId>
+public sealed class Assignment : AggregateRoot<AssignmentIdentifier>
 {
     private readonly List<AssignmentChange> history = [];
 
+    /// <summary>EF Core loads through it too, and then sets what it does not take.</summary>
     private Assignment(
-        AssignmentId id,
-        PersonId learner,
-        PharmacyId pharmacy,
-        CourseId course,
+        AssignmentIdentifier id,
+        PersonIdentifier learner,
+        PharmacyIdentifier pharmacy,
+        CourseIdentifier course,
         DueDate dueDate,
         RecurrenceInterval? recurrence,
-        PersonId assignedBy,
+        PersonIdentifier assignedBy,
         Timestamp assignedAt,
-        AssignmentId? follows)
-        : this(id)
+        AssignmentIdentifier? follows)
+        : base(id)
     {
         Learner = learner;
         Pharmacy = pharmacy;
@@ -37,25 +38,19 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
         TestAccess = TestAccess.Available;
     }
 
-    /// <summary>For EF Core, which sets the rest through the backing fields.</summary>
-    private Assignment(AssignmentId id)
-        : base(id)
-    {
-    }
+    public PersonIdentifier Learner { get; }
 
-    public PersonId Learner { get; } = default!;
+    public PharmacyIdentifier Pharmacy { get; }
 
-    public PharmacyId Pharmacy { get; } = default!;
+    public CourseIdentifier Course { get; }
 
-    public CourseId Course { get; } = default!;
-
-    public DueDate DueDate { get; private set; } = default!;
+    public DueDate DueDate { get; private set; }
 
     public RecurrenceInterval? Recurrence { get; }
 
-    public PersonId AssignedBy { get; } = default!;
+    public PersonIdentifier AssignedBy { get; }
 
-    public Timestamp AssignedAt { get; } = default!;
+    public Timestamp AssignedAt { get; }
 
     public AssignmentStatus Status { get; private set; }
 
@@ -66,15 +61,20 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
     /// <summary>When the lock or unlock last applied to the test happened; null until the first (docs/adr/0023).</summary>
     public Timestamp? TestAccessChangedAt { get; private set; }
 
-    public Timestamp? CompletedAt { get; private set; }
-
-    public CertificateId? Certificate { get; private set; }
+    /// <summary>The completion as the certificate that brought it leaves it, or that there is none yet.</summary>
+    public AssignmentCompletion Completion => AssignmentCompletion.Of(Certificate, CompletedAt);
 
     /// <summary>The assignment this one follows up, when it was created by <see cref="FollowUp"/>; null for one assigned by hand.</summary>
-    public AssignmentId? Follows { get; }
+    public AssignmentIdentifier? Follows { get; }
 
     /// <summary>A read-only view: a cast does not lead back to the list behind it.</summary>
     public IReadOnlyList<AssignmentChange> History => history.AsReadOnly();
+
+    /// <summary>A column of the completion, set with <see cref="Certificate"/>; read <see cref="Completion"/>.</summary>
+    private Timestamp? CompletedAt { get; set; }
+
+    /// <summary>A column of the completion, set with <see cref="CompletedAt"/>; read <see cref="Completion"/>.</summary>
+    private CertificateIdentifier? Certificate { get; set; }
 
     private bool IsActive => Status is AssignmentStatus.Open or AssignmentStatus.InProgress;
 
@@ -83,13 +83,13 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
     /// the Application checks it through the store and a unique index backs it up.
     /// </summary>
     public static Result<Assignment, AssignmentError> Assign(
-        AssignmentId id,
-        PersonId learner,
-        PharmacyId pharmacy,
-        CourseId course,
+        AssignmentIdentifier id,
+        PersonIdentifier learner,
+        PharmacyIdentifier pharmacy,
+        CourseIdentifier course,
         DueDate dueDate,
         RecurrenceInterval? recurrence,
-        PersonId assignedBy,
+        PersonIdentifier assignedBy,
         Timestamp now)
     {
         Ensure.That(id).IsNotNull();
@@ -100,17 +100,17 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
         Ensure.That(assignedBy).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        if (dueDate.AsDate() < now.DayInGermany()) return Failure(AssignmentErrors.DueDateInThePast(dueDate));
-        if (dueDate.IsTooFarFrom(now.DayInGermany())) return Failure(AssignmentErrors.DueDateTooFar(dueDate));
+        if (dueDate.AsDate() < now.DayInGermany()) return AssignmentErrors.DueDateInThePast(dueDate);
+        if (dueDate.IsTooFarFrom(now.DayInGermany())) return AssignmentErrors.DueDateTooFar(dueDate);
 
         var assignment = new Assignment(id, learner, pharmacy, course, dueDate, recurrence, assignedBy, now, null);
         assignment.Raise(new CourseAssigned(id, learner, pharmacy, course, dueDate));
-        return Success(assignment);
+        return assignment;
     }
 
     public Result<Unit, AssignmentError> ChangeDueDate(
         DueDate newDueDate,
-        PersonId changedBy,
+        PersonIdentifier changedBy,
         ChangeReason? reason,
         Timestamp now)
     {
@@ -118,12 +118,12 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
         Ensure.That(changedBy).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        if (!IsActive) return Failure(AssignmentErrors.NotActive(Id, Status));
+        if (!IsActive) return AssignmentErrors.NotActive(Id, Status);
 
-        if (newDueDate.AsDate() < now.DayInGermany()) return Failure(AssignmentErrors.DueDateInThePast(newDueDate));
-        if (newDueDate.IsTooFarFrom(now.DayInGermany())) return Failure(AssignmentErrors.DueDateTooFar(newDueDate));
+        if (newDueDate.AsDate() < now.DayInGermany()) return AssignmentErrors.DueDateInThePast(newDueDate);
+        if (newDueDate.IsTooFarFrom(now.DayInGermany())) return AssignmentErrors.DueDateTooFar(newDueDate);
 
-        if (newDueDate == DueDate) return Success(Unit.Value);
+        if (newDueDate == DueDate) return Unit.Value;
 
         var assignmentChange = new AssignmentChange(
             AssignmentChangeKind.DueDateChanged,
@@ -135,11 +135,11 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
         history.Add(assignmentChange);
         DueDate = newDueDate;
         Raise(new AssignmentDueDateChanged(Id, newDueDate));
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     public Result<Unit, AssignmentError> Cancel(
-        PersonId cancelledBy,
+        PersonIdentifier cancelledBy,
         ChangeReason reason,
         Timestamp now)
     {
@@ -150,15 +150,15 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
         if (Status == AssignmentStatus.Cancelled)
         {
             // MembershipEnded may arrive twice.
-            return Success(Unit.Value);
+            return Unit.Value;
         }
 
-        if (!IsActive) return Failure(AssignmentErrors.NotActive(Id, Status));
+        if (!IsActive) return AssignmentErrors.NotActive(Id, Status);
 
         history.Add(new AssignmentChange(AssignmentChangeKind.Cancelled, cancelledBy, now, null, null, reason));
         Status = AssignmentStatus.Cancelled;
         Raise(new AssignmentCancelled(Id, Learner, Pharmacy));
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>
@@ -221,24 +221,24 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
     /// it, whatever the two services' clocks say (docs/adr/0026).
     /// </summary>
     public Result<Unit, AssignmentError> Complete(
-        CertificateId certificate,
+        CertificateIdentifier certificate,
         Timestamp issuedAt)
     {
         Ensure.That(certificate).IsNotNull();
         Ensure.That(issuedAt).IsNotNull();
 
-        if (Status == AssignmentStatus.Completed && Certificate == certificate) return Success(Unit.Value);
+        if (Status == AssignmentStatus.Completed && Certificate == certificate) return Unit.Value;
 
-        if (!IsActive) return Failure(AssignmentErrors.NotActive(Id, Status));
+        if (!IsActive) return AssignmentErrors.NotActive(Id, Status);
 
-        if (Predates(issuedAt)) return Failure(AssignmentErrors.CertificatePredatesAssignment(Id, certificate));
+        if (Predates(issuedAt)) return AssignmentErrors.CertificatePredatesAssignment(Id, certificate);
 
         Status = AssignmentStatus.Completed;
         TestAccess = TestAccess.Available;
         CompletedAt = issuedAt;
         Certificate = certificate;
         Raise(new AssignmentCompleted(Id, Learner, Pharmacy, Course, certificate, issuedAt, DueDate));
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>
@@ -246,41 +246,24 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
     /// runs out. It records the assignment it follows and is never assigned before the completion it follows. Called by
     /// the consumer of the follow-up request (docs/adr/0026).
     /// </summary>
-    public Option<Assignment> FollowUp(
-        AssignmentId id,
+    public Assignment? FollowUp(
+        AssignmentIdentifier id,
         Timestamp now)
     {
         Ensure.That(id).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        if (Status != AssignmentStatus.Completed || Recurrence is null || CompletedAt is null)
-        {
-            return Option<Assignment>.None;
-        }
+        if (Completion is not CompletedWith { At: var completedAt } || Recurrence is null) return null;
 
-        var dueDate = DueDate.On(CompletedAt.DayInGermany().Plus(Recurrence));
-        var assignedAt = now > CompletedAt ? now : CompletedAt;
+        var dueDate = DueDate.On(completedAt.DayInGermany().Plus(Recurrence));
+        var assignedAt = now > completedAt ? now : completedAt;
         var next = new Assignment(id, Learner, Pharmacy, Course, dueDate, Recurrence, AssignedBy, assignedAt, Id);
         next.Raise(new CourseAssigned(id, Learner, Pharmacy, Course, dueDate));
-        return Option<Assignment>.Some(next);
+        return next;
     }
 
     /// <summary>What the dashboard shows on that day.</summary>
-    public AssignmentState StateOn(CalendarDate today)
-    {
-        Ensure.That(today).IsNotNull();
-
-        return Status switch
-        {
-            AssignmentStatus.Cancelled => AssignmentState.Cancelled,
-            AssignmentStatus.Completed when CompletedAt is not null && DueDate.IsMissedBy(CompletedAt) => AssignmentState.CompletedLate,
-            AssignmentStatus.Completed => AssignmentState.Completed,
-            _ when today > DueDate.AsDate() => AssignmentState.Overdue,
-            AssignmentStatus.InProgress when TestAccess == TestAccess.LockedAfterFailedAttempts => AssignmentState.Locked,
-            AssignmentStatus.InProgress => AssignmentState.InProgress,
-            _ => AssignmentState.Open,
-        };
-    }
+    public AssignmentState StateOn(CalendarDate today) => Status.StateOn(today, DueDate, TestAccess, Completion);
 
     private bool Predates(Timestamp issuedAt) => Follows is null ? issuedAt < AssignedAt : issuedAt <= AssignedAt;
 }

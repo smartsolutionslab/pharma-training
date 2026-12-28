@@ -1,9 +1,6 @@
-using System.Security.Claims;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
-using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.DTOs;
-using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Queries.ListMyCertificates;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -27,17 +24,11 @@ public sealed class MyCertificatesEndpoints : IEndpoint
     private static async Task<Results<Ok<PagedResult<HeldCertificateDto>>, ProblemHttpResult>> ListAsync(
         Page? page,
         PageSize? pageSize,
-        ClaimsPrincipal user,
+        CertificationCaller caller,
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var caller = CertificationCaller.PersonOf(user);
-        if (!caller.HasValue)
-        {
-            return Result<PagedResult<HeldCertificateDto>, ApiError>.Failure(CertificateFailures.IdentityIncomplete()).ToHttpResult();
-        }
-
-        var query = new ListMyCertificates(caller.Value.Value, page ?? Page.First, pageSize ?? PageSize.Default);
+        var query = caller.ToListMyCertificates(page ?? Page.First, pageSize ?? PageSize.Default);
         return (await dispatcher.QueryAsync(query, cancellationToken)).ToHttpResult();
     }
 }

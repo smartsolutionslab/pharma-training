@@ -6,8 +6,9 @@
 
   <ItemGroup>
     <ProjectReference Include="../../../src/Modules/Learning/Learning.Api/Learning.Api.csproj" />
+    <ProjectReference Include="../../../src/ServiceDefaults/ServiceDefaults.csproj" />
     <!-- The shared test doubles: the loopback HTTP server always, a model's or e-mail's fake with them. -->
-    <Compile Include="../../Fakes/*.cs" Link="Fakes/%(Filename)%(Extension)" />
+    <ProjectReference Include="../../Fakes/Fakes.csproj" />
   </ItemGroup>
 
   <ItemGroup>

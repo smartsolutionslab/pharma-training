@@ -97,8 +97,7 @@ public class CertificationVerificationLimitsTests
 
         using var provider = services.BuildServiceProvider();
         var registered = provider.GetRequiredService<UserRateLimits>().Find(CertificationVerificationLimits.Verify);
-        registered.HasValue.ShouldBeTrue();
-        Windows(registered.Value).ShouldBe([(3, TimeSpan.FromMinutes(1)), (500, TimeSpan.FromDays(1))]);
+        Windows(registered.ShouldNotBeNull()).ShouldBe([(3, TimeSpan.FromMinutes(1)), (500, TimeSpan.FromDays(1))]);
     }
 
     private static List<(int Permits, TimeSpan Length)> Windows(UserRateLimit limit) =>

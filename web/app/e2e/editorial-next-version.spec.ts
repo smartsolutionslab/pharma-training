@@ -71,41 +71,43 @@ async function publish(request: APIRequestContext, authorization: string, id: st
   await call(request, authorization, 'POST', `${id}/publish`);
 }
 
-test('an editor starts a new version of a published course and edits it as a draft with the chapters carried over', async ({
-  page,
-}) => {
-  const title = `E2E Neue Version ${Date.now()}`;
-  const { id, authorization } = await startCourse(page, title);
-  await publish(page.request, authorization, id);
-  await page.reload();
-  await expect(page.getByText('Veröffentlicht', { exact: true })).toBeVisible();
+test(
+  'an editor starts a new version of a published course and edits it as a draft with the chapters carried over',
+  { tag: '@editorial' },
+  async ({ page }) => {
+    const title = `E2E Neue Version ${Date.now()}`;
+    const { id, authorization } = await startCourse(page, title);
+    await publish(page.request, authorization, id);
+    await page.reload();
+    await expect(page.getByText('Veröffentlicht', { exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Neue Version anlegen' }).click();
+    await page.getByRole('button', { name: 'Neue Version anlegen' }).click();
 
-  await expect(page).toHaveURL(/\/editorial\/versions\/[0-9a-f-]{36}$/);
-  await expect(page).not.toHaveURL(new RegExp(`${id}$`));
-  await expect(page.getByRole('status').filter({ hasText: 'Version 2 wurde als Entwurf angelegt.' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
-  await expect(page.getByText('Version 2', { exact: true })).toBeVisible();
-  await expect(page.getByText('Entwurf', { exact: true })).toBeVisible();
-  const chapters = page.getByRole('list', { name: 'Kapitel' }).getByRole('listitem');
-  await expect(chapters).toHaveCount(1);
-  await expect(chapters.first()).toContainText('Einleitung');
-  await expect(page.getByRole('button', { name: 'Kapitel hinzufügen' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Neue Version anlegen' })).toHaveCount(0);
-  await page.reload();
-  await expect(page.getByText('Version 2', { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/editorial\/versions\/[0-9a-f-]{36}$/);
+    await expect(page).not.toHaveURL(new RegExp(`${id}$`));
+    await expect(page.getByRole('status').filter({ hasText: 'Version 2 wurde als Entwurf angelegt.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
+    await expect(page.getByText('Version 2', { exact: true })).toBeVisible();
+    await expect(page.getByText('Entwurf', { exact: true })).toBeVisible();
+    const chapters = page.getByRole('list', { name: 'Kapitel' }).getByRole('listitem');
+    await expect(chapters).toHaveCount(1);
+    await expect(chapters.first()).toContainText('Einleitung');
+    await expect(page.getByRole('button', { name: 'Kapitel hinzufügen' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Neue Version anlegen' })).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByText('Version 2', { exact: true })).toBeVisible();
 
-  // The published version has its successor now: asked again, the host refuses, and the page says so and stays.
-  await page.goto(`/editorial/versions/${id}`);
-  await expect(page.getByText('Veröffentlicht', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Neue Version anlegen' }).click();
-  // next-version-exists in the page's language, by its code (#147), not the catalog's fallback.
-  await expect(
-    page.getByRole('alert').filter({ hasText: 'Von dieser Schulung gibt es schon eine neuere Version.' }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('alert').filter({ hasText: 'Die neue Version konnte nicht angelegt werden.' }),
-  ).toHaveCount(0);
-  await expect(page).toHaveURL(new RegExp(`/editorial/versions/${id}$`));
-});
+    // The published version has its successor now: asked again, the host refuses, and the page says so and stays.
+    await page.goto(`/editorial/versions/${id}`);
+    await expect(page.getByText('Veröffentlicht', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Neue Version anlegen' }).click();
+    // next-version-exists in the page's language, by its code (#147), not the catalog's fallback.
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Von dieser Schulung gibt es schon eine neuere Version.' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Die neue Version konnte nicht angelegt werden.' }),
+    ).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/editorial/versions/${id}$`));
+  },
+);

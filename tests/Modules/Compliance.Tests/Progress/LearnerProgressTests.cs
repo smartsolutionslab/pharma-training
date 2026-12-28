@@ -14,14 +14,14 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Progress;
 public class LearnerProgressTests
 {
     private static readonly DateTimeOffset Monday = new(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1));
-    private static readonly PersonId Learner = PersonId.From(Guid.CreateVersion7());
-    private static readonly CourseId Course = CourseId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Learner = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly CourseIdentifier Course = CourseIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public void Without_starts_no_session_runs()
     {
-        LearnerProgress.Of(Learner, Course, [], []).RunningSession().HasValue.ShouldBeFalse();
-        LearnerProgress.Of(Learner, Course, [], [Certificate(At(1))]).RunningSession().HasValue.ShouldBeFalse();
+        LearnerProgress.Of(Learner, Course, [], []).RunningSession().ShouldBeNull();
+        LearnerProgress.Of(Learner, Course, [], [Certificate(At(1))]).RunningSession().ShouldBeNull();
     }
 
     [Fact]
@@ -42,15 +42,15 @@ public class LearnerProgressTests
 
         var running = LearnerProgress.Of(Learner, Course, [first, latest, between], []).RunningSession();
 
-        running.HasValue.ShouldBeTrue();
-        running.Value.ShouldBeSameAs(latest);
+        running.ShouldNotBeNull();
+        running.ShouldBeSameAs(latest);
     }
 
     [Fact]
     public void A_start_before_the_latest_certificate_of_the_course_is_finished_whatever_version_the_certificate_is_for()
     {
-        var onFirstVersion = CourseVersionId.From(Guid.CreateVersion7());
-        var onSecondVersion = CourseVersionId.From(Guid.CreateVersion7());
+        var onFirstVersion = CourseVersionIdentifier.From(Guid.CreateVersion7());
+        var onSecondVersion = CourseVersionIdentifier.From(Guid.CreateVersion7());
         var start = Start(At(2), version: onFirstVersion);
 
         var progress = LearnerProgress.Of(
@@ -59,7 +59,7 @@ public class LearnerProgressTests
             [start],
             [Certificate(At(1)), Certificate(At(3), onSecondVersion)]);
 
-        progress.RunningSession().HasValue.ShouldBeFalse();
+        progress.RunningSession().ShouldBeNull();
     }
 
     [Fact]
@@ -75,8 +75,8 @@ public class LearnerProgressTests
             [finished, afterTheFirstCertificate, afterTheLatestCertificate],
             [Certificate(At(2)), Certificate(At(4))]).RunningSession();
 
-        running.HasValue.ShouldBeTrue();
-        running.Value.ShouldBeSameAs(afterTheLatestCertificate);
+        running.ShouldNotBeNull();
+        running.ShouldBeSameAs(afterTheLatestCertificate);
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public class LearnerProgressTests
     {
         var progress = LearnerProgress.Of(Learner, Course, [Start(At(1)), Start(At(3))], [Certificate(At(4))]);
 
-        progress.RunningSession().HasValue.ShouldBeFalse();
+        progress.RunningSession().ShouldBeNull();
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public class LearnerProgressTests
     {
         var progress = LearnerProgress.Of(Learner, Course, [Start(At(2))], [Certificate(At(2))]);
 
-        progress.RunningSession().HasValue.ShouldBeFalse();
+        progress.RunningSession().ShouldBeNull();
     }
 
     [Fact]
@@ -104,8 +104,8 @@ public class LearnerProgressTests
 
         var running = LearnerProgress.Of(Learner, Course, [one, other], []).RunningSession();
 
-        running.HasValue.ShouldBeTrue();
-        running.Value.ShouldBeSameAs(greater);
+        running.ShouldNotBeNull();
+        running.ShouldBeSameAs(greater);
     }
 
     [Fact]
@@ -122,8 +122,8 @@ public class LearnerProgressTests
             [.. Enumerable.Reverse(starts)],
             [.. Enumerable.Reverse(certificates)]).RunningSession();
 
-        inOrder.Value.ShouldBeSameAs(greaterAtFour);
-        reversed.Value.ShouldBeSameAs(greaterAtFour);
+        inOrder.ShouldNotBeNull().ShouldBeSameAs(greaterAtFour);
+        reversed.ShouldNotBeNull().ShouldBeSameAs(greaterAtFour);
     }
 
     [Theory]
@@ -133,8 +133,8 @@ public class LearnerProgressTests
     [InlineData("certificate of another course")]
     public void Of_refuses_a_start_or_certificate_of_another_learner_or_course(string stranger)
     {
-        var otherLearner = PersonId.From(Guid.CreateVersion7());
-        var otherCourse = CourseId.From(Guid.CreateVersion7());
+        var otherLearner = PersonIdentifier.From(Guid.CreateVersion7());
+        var otherCourse = CourseIdentifier.From(Guid.CreateVersion7());
         List<LearningSessionStart> starts = [Start(At(1))];
         List<IssuedCertificate> certificates = [Certificate(At(2))];
         switch (stranger)
@@ -160,25 +160,25 @@ public class LearnerProgressTests
 
     private static LearningSessionStart Start(
         DateTimeOffset at,
-        CourseVersionId? version = null,
-        PersonId? learner = null,
-        CourseId? course = null) =>
+        CourseVersionIdentifier? version = null,
+        PersonIdentifier? learner = null,
+        CourseIdentifier? course = null) =>
         LearningSessionStart.Of(
-            LearningSessionId.From(Guid.CreateVersion7()),
+            LearningSessionIdentifier.From(Guid.CreateVersion7()),
             learner ?? Learner,
             course ?? Course,
-            version ?? CourseVersionId.From(Guid.CreateVersion7()),
+            version ?? CourseVersionIdentifier.From(Guid.CreateVersion7()),
             Timestamp.From(at));
 
     private static IssuedCertificate Certificate(
         DateTimeOffset at,
-        CourseVersionId? version = null,
-        PersonId? learner = null,
-        CourseId? course = null) =>
+        CourseVersionIdentifier? version = null,
+        PersonIdentifier? learner = null,
+        CourseIdentifier? course = null) =>
         IssuedCertificate.Of(
-            CertificateId.From(Guid.CreateVersion7()),
+            CertificateIdentifier.From(Guid.CreateVersion7()),
             learner ?? Learner,
             course ?? Course,
-            version ?? CourseVersionId.From(Guid.CreateVersion7()),
+            version ?? CourseVersionIdentifier.From(Guid.CreateVersion7()),
             Timestamp.From(at));
 }

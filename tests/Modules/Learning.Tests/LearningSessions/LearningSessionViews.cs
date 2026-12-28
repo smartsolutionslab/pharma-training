@@ -8,6 +8,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Tests.LearningSessio
 /// <summary>A session's view as Marten builds it inline: the stream's first event through the projection's <c>Create</c>, every later one through its <c>Apply</c>.</summary>
 internal static class LearningSessionViews
 {
+    /// <summary>The view as the module's reads answer it.</summary>
+    public static ViewedSession Viewed(IEnumerable<IDomainEvent> stream) =>
+        Project(stream).ToViewedSession() ?? throw new InvalidOperationException("The view never saw the session start.");
+
     public static LearningSessionView Project(IEnumerable<IDomainEvent> stream)
     {
         var projection = new LearningSessionViewProjection();

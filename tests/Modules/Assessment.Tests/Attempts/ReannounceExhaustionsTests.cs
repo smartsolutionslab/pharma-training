@@ -127,11 +127,11 @@ public class ReannounceExhaustionsTests
         await examination.AttemptThroughTheDomainAsync([D], [B, C]);
         var stream = examination.Stream();
         var exhausted = stream[^1].ShouldBeOfType<ExaminationExhausted>();
-        var loaded = (await examination.Store.LoadAsync<Examination>(examination.Examination, Token)).Value;
+        var loaded = (await examination.Store.LoadAsync<Examination>(examination.Examination, Token)).ShouldNotBeNull();
         return new PlantedExaminationEvent<ExaminationExhausted>(exhausted, loaded, stream.Count, Now.AddMinutes(-10));
     }
 
-    private Task<Result<Unit, ApiError>> PassAsync(AnnouncementSweepSettings? settings = null) =>
+    private Task<Result<Unit>> PassAsync(AnnouncementSweepSettings? settings = null) =>
         new ReannounceExhaustionsHandler(unannounced, announced, unitOfWork, settings ?? Settings(), time, logger)
             .HandleAsync(new ReannounceExhaustions(), TestContext.Current.CancellationToken);
 }

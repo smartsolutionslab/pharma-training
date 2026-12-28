@@ -17,7 +17,7 @@ public class MembershipEndedV1ConsumerTests
         await new MembershipEndedV1Consumer(copies, copies).HandleAsync(ended, TestContext.Current.CancellationToken);
 
         var ending = copies.Endings.ShouldHaveSingleItem();
-        (ending.Id, ending.PersonId, ending.PharmacyId).ShouldBe((ended.MembershipId, ended.PersonId, ended.PharmacyId));
+        (ending.Id.Value, ending.PersonId.Value, ending.PharmacyId.Value).ShouldBe((ended.MembershipId, ended.PersonId, ended.PharmacyId));
         copies.Members.ShouldBeEmpty();
         copies.Commits.ShouldBe(1);
     }
@@ -34,7 +34,7 @@ public class MembershipEndedV1ConsumerTests
             MembershipEvents.Ended(ended.MembershipId, ended.PersonId, ended.PharmacyId),
             TestContext.Current.CancellationToken);
 
-        copies.Endings.ShouldHaveSingleItem().Id.ShouldBe(ended.MembershipId);
+        copies.Endings.ShouldHaveSingleItem().Id.Value.ShouldBe(ended.MembershipId);
         copies.Commits.ShouldBe(1);
     }
 
@@ -56,8 +56,8 @@ public class MembershipEndedV1ConsumerTests
             MembershipEvents.Ended(started.MembershipId, started.PersonId, started.PharmacyId),
             TestContext.Current.CancellationToken);
 
-        copies.Members.ShouldHaveSingleItem().Id.ShouldBe(started.MembershipId);
-        copies.Endings.ShouldHaveSingleItem().Id.ShouldBe(started.MembershipId);
+        copies.Members.ShouldHaveSingleItem().Id.Value.ShouldBe(started.MembershipId);
+        copies.Endings.ShouldHaveSingleItem().Id.Value.ShouldBe(started.MembershipId);
     }
 
     [Fact]
@@ -80,10 +80,10 @@ public class MembershipEndedV1ConsumerTests
                 MembershipEvents.Started(membershipId, personId, pharmacyId),
                 TestContext.Current.CancellationToken);
 
-        copies.Endings.ShouldHaveSingleItem().Id.ShouldBe(membershipId);
-        copies.Members.ShouldHaveSingleItem().Id.ShouldBe(membershipId);
+        copies.Endings.ShouldHaveSingleItem().Id.Value.ShouldBe(membershipId);
+        copies.Members.ShouldHaveSingleItem().Id.Value.ShouldBe(membershipId);
         (await copies.IsEndedAsync(
-            MembershipId.From(membershipId),
+            MembershipIdentifier.From(membershipId),
             TestContext.Current.CancellationToken)).ShouldBeTrue();
         copies.Commits.ShouldBe(2);
     }

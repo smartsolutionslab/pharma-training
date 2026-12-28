@@ -39,9 +39,9 @@ public sealed class CertificateIssuedV1Consumer(
         Ensure.That(message.CourseVersionId).IsNotEmpty();
         Ensure.That(message.IssuedAt).Satisfies(at => at != default, "must be set.");
 
-        var certificate = message.ToCertificateId();
-        var person = message.ToPersonId();
-        var course = message.ToCourseId();
+        var certificate = message.ToCertificateIdentifier();
+        var person = message.ToPersonIdentifier();
+        var course = message.ToCourseIdentifier();
         var issuedAt = message.ToTimestamp();
         var kept = false;
         if (!await progress.HasCertificateAsync(certificate, cancellationToken))
@@ -50,7 +50,7 @@ public sealed class CertificateIssuedV1Consumer(
                 certificate,
                 person,
                 course,
-                message.ToCourseVersionId(),
+                message.ToCourseVersionIdentifier(),
                 issuedAt));
             kept = true;
         }
@@ -60,15 +60,15 @@ public sealed class CertificateIssuedV1Consumer(
         foreach (var assignment in active)
         {
             var completed = assignment.Complete(certificate, issuedAt);
-            if (completed.IsFailure)
+            if (completed is AssignmentError refusal)
             {
-                switch (completed.Error)
+                switch (refusal)
                 {
                     case CertificatePredatesAssignment:
                         continue;
                     case AssignmentNotActive:
                     case DueDateInThePast:
-                        throw new InvalidOperationException($"Assignment {assignment.Id} was loaded as active but refused certificate {certificate}: {completed.Error}.");
+                        throw new InvalidOperationException($"Assignment {assignment.Id} was loaded as active but refused certificate {certificate}: {refusal}.");
                 }
             }
 

@@ -34,33 +34,36 @@ function searchResult(label: string) {
 // e2e.sh stands in for the chat model only, not for the embeddings model, so Editorial's search may not embed: the
 // test accepts its passages or its being unavailable (searchResult), and checks that the panel shows the tool call,
 // its question and that result, and streams an answer from it, turn after turn.
-test('the assistant answers in the panel, streaming its text after its tool ran through the dispatcher, turn after turn', async ({
-  page,
-}) => {
-  await signIn(page);
+test(
+  'the assistant answers in the panel, streaming its text after its tool ran through the dispatcher, turn after turn',
+  { tag: ['@assistant', '@editorial'] },
+  async ({ page }) => {
+    await signIn(page);
 
-  await page.getByRole('link', { name: 'Assistent' }).click();
-  await expect(page.getByRole('heading', { name: 'Assistent' })).toBeVisible();
-  const messages = page.getByRole('list', { name: 'Nachrichten' });
-  const toolCalls = messages.getByRole('listitem').filter({ hasText: 'search_course_content' });
+    await page.getByRole('link', { name: 'Assistent' }).click();
+    // Level 1: the start page shows the same panel under an h2 "KI-Assistent", and a message typed there goes with that page.
+    await expect(page.getByRole('heading', { level: 1, name: 'Assistent' })).toBeVisible();
+    const messages = page.getByRole('list', { name: 'Nachrichten' });
+    const toolCalls = messages.getByRole('listitem').filter({ hasText: 'search_course_content' });
 
-  const first = await say(page, 'one two three');
+    const first = await say(page, 'one two three');
 
-  expect(first.filter((type) => type === 'TEXT_MESSAGE_CONTENT').length).toBeGreaterThan(1);
-  expect(first).toContain('TOOL_CALL_RESULT');
-  await expect(toolCalls.first()).toContainText('{"question":"one two three"}');
-  await expect(toolCalls.first()).toContainText(searchResult('Ergebnis: '));
-  await expect(messages).toContainText(searchResult('The tool said: '));
+    expect(first.filter((type) => type === 'TEXT_MESSAGE_CONTENT').length).toBeGreaterThan(1);
+    expect(first).toContain('TOOL_CALL_RESULT');
+    await expect(toolCalls.first()).toContainText('{"question":"one two three"}');
+    await expect(toolCalls.first()).toContainText(searchResult('Ergebnis: '));
+    await expect(messages).toContainText(searchResult('The tool said: '));
 
-  // A second turn is a new question: the tool runs again for it rather than the first answer coming back.
-  const second = await say(page, 'four five');
+    // A second turn is a new question: the tool runs again for it rather than the first answer coming back.
+    const second = await say(page, 'four five');
 
-  expect(second.filter((type) => type === 'TEXT_MESSAGE_CONTENT').length).toBeGreaterThan(1);
-  await expect(toolCalls).toHaveCount(2);
-  await expect(toolCalls.nth(1)).toContainText('{"question":"four five"}');
-  await expect(toolCalls.nth(1)).toContainText(searchResult('Ergebnis: '));
-  await expect(messages).toContainText(searchResult('The tool said: '));
-});
+    expect(second.filter((type) => type === 'TEXT_MESSAGE_CONTENT').length).toBeGreaterThan(1);
+    await expect(toolCalls).toHaveCount(2);
+    await expect(toolCalls.nth(1)).toContainText('{"question":"four five"}');
+    await expect(toolCalls.nth(1)).toContainText(searchResult('Ergebnis: '));
+    await expect(messages).toContainText(searchResult('The tool said: '));
+  },
+);
 
 /** An AG-UI event as the host streams it, with what the confirmation test reads of RUN_FINISHED. */
 type AgUiEvent = { type: string; outcome?: { type: string; interrupts?: { reason: string; toolCallId?: string }[] } };
@@ -124,90 +127,92 @@ function inDays(days: number) {
 test.describe('in English', () => {
   test.use({ locale: 'en-US' });
 
-  test('the assistant asks before it assigns a course: declined, nothing runs; confirmed, the call reaches Compliance', async ({
-    page,
-  }) => {
-    const name = pharmacyName('E2E Assistant');
-    const { id: pharmacy } = await registerPharmacy(page.request, name);
-    await signIn(page);
-    await workIn(page, name);
-    await page.getByRole('link', { name: 'Assistant' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Assistant' })).toBeVisible();
+  test(
+    'the assistant asks before it assigns a course: declined, nothing runs; confirmed, the call reaches Compliance',
+    { tag: ['@assistant', '@compliance', '@organisation'] },
+    async ({ page }) => {
+      const name = pharmacyName('E2E Assistant');
+      const { id: pharmacy } = await registerPharmacy(page.request, name);
+      await signIn(page);
+      await workIn(page, name);
+      await page.getByRole('link', { name: 'Assistant' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Assistant' })).toBeVisible();
 
-    const dueDate = inDays(30);
-    const message = `assign_course ${JSON.stringify({
-      pharmacy,
-      courseTitle: 'E2E course',
-      learners: ['Nobody Known'],
-      dueDate,
-      recurrenceMonths: null,
-    })}`;
-    const field = page.getByRole('textbox', { name: 'Message' });
-    const send = async () => {
-      await field.fill(message);
-      await page.getByRole('button', { name: 'Send' }).click();
-    };
-    const confirmation = page.getByRole('region', { name: 'Confirm assign_course' });
-    // The tool calls' entries, not the user's messages, which name the tool too.
-    const calls = page
-      .getByRole('list', { name: 'Messages' })
-      .getByRole('listitem')
-      .filter({ hasText: /Tool call/ })
-      .filter({ hasText: 'assign_course' });
+      const dueDate = inDays(30);
+      const message = `assign_course ${JSON.stringify({
+        pharmacy,
+        courseTitle: 'E2E course',
+        learners: ['Nobody Known'],
+        dueDate,
+        recurrenceMonths: null,
+      })}`;
+      const field = page.getByRole('textbox', { name: 'Message' });
+      const send = async () => {
+        await field.fill(message);
+        await page.getByRole('button', { name: 'Send' }).click();
+      };
+      const confirmation = page.getByRole('region', { name: 'Confirm assign_course' });
+      // The tool calls' entries, not the user's messages, which name the tool too.
+      const calls = page
+        .getByRole('list', { name: 'Messages' })
+        .getByRole('listitem')
+        .filter({ hasText: /Tool call/ })
+        .filter({ hasText: 'assign_course' });
 
-    const asked = await run(page, send);
+      const asked = await run(page, send);
 
-    expect(outcome(asked)).toBe('interrupt');
-    await expect(confirmation.getByRole('heading', { level: 2, name: 'Confirm assign_course' })).toBeVisible();
-    await expect(confirmation.getByRole('term')).toHaveText([
-      'pharmacy',
-      'courseTitle',
-      'learners',
-      'dueDate',
-      'recurrenceMonths',
-    ]);
-    await expect(confirmation.getByRole('definition')).toHaveText([
-      name,
-      'E2E course',
-      'Nobody Known',
-      dueDate,
-      'null',
-    ]);
-    await expect(calls.first()).toContainText(/awaiting your confirmation/i);
-    await expect(page.getByRole('status')).toContainText('asks you to confirm assign_course');
-    // The confirmation takes the focus, and gives it back to the message field once answered (#661).
-    await expect(confirmation).toBeFocused();
-    const results = await new AxeBuilder({ page }).include('main').analyze();
-    expect(results.violations).toEqual([]);
+      expect(outcome(asked)).toBe('interrupt');
+      await expect(confirmation.getByRole('heading', { level: 2, name: 'Confirm assign_course' })).toBeVisible();
+      await expect(confirmation.getByRole('term')).toHaveText([
+        'pharmacy',
+        'courseTitle',
+        'learners',
+        'dueDate',
+        'recurrenceMonths',
+      ]);
+      await expect(confirmation.getByRole('definition')).toHaveText([
+        name,
+        'E2E course',
+        'Nobody Known',
+        dueDate,
+        'null',
+      ]);
+      await expect(calls.first()).toContainText(/awaiting your confirmation/i);
+      await expect(page.getByRole('status')).toContainText('asks you to confirm assign_course');
+      // The confirmation takes the focus, and gives it back to the message field once answered (#661).
+      await expect(confirmation).toBeFocused();
+      const results = await new AxeBuilder({ page }).include('main').analyze();
+      expect(results.violations).toEqual([]);
 
-    const declined = await run(page, () => page.getByRole('button', { name: 'Decline assign_course' }).click());
+      const declined = await run(page, () => page.getByRole('button', { name: 'Decline assign_course' }).click());
 
-    expect(outcome(declined)).not.toBe('interrupt');
-    await expect(calls.first()).toContainText(/Result: .*reject/i);
-    await expect(confirmation).toHaveCount(0);
-    await expect(field).toBeFocused();
+      expect(outcome(declined)).not.toBe('interrupt');
+      await expect(calls.first()).toContainText(/Result: .*reject/i);
+      await expect(confirmation).toHaveCount(0);
+      await expect(field).toBeFocused();
 
-    // The same request again, confirmed this time: the call runs, and Compliance's members of the pharmacy, the
-    // developer alone, hold no one by the learner's name, which the tool reports as its result.
-    const askedAgain = await run(page, send);
+      // The same request again, confirmed this time: the call runs, and Compliance's members of the pharmacy, the
+      // developer alone, hold no one by the learner's name, which the tool reports as its result.
+      const askedAgain = await run(page, send);
 
-    expect(outcome(askedAgain)).toBe('interrupt');
-    await expect(calls).toHaveCount(2);
-    await expect(confirmation.getByRole('definition')).toHaveText([
-      name,
-      'E2E course',
-      'Nobody Known',
-      dueDate,
-      'null',
-    ]);
+      expect(outcome(askedAgain)).toBe('interrupt');
+      await expect(calls).toHaveCount(2);
+      await expect(confirmation.getByRole('definition')).toHaveText([
+        name,
+        'E2E course',
+        'Nobody Known',
+        dueDate,
+        'null',
+      ]);
 
-    const confirmed = await run(page, () => page.getByRole('button', { name: 'Confirm assign_course' }).click());
+      const confirmed = await run(page, () => page.getByRole('button', { name: 'Confirm assign_course' }).click());
 
-    expect(outcome(confirmed)).not.toBe('interrupt');
-    await expect(calls.nth(1)).toContainText('Result: Failed: assistant.learner-not-found:');
-    await expect(page.getByRole('list', { name: 'Messages' })).toContainText(
-      'The tool said: Failed: assistant.learner-not-found:',
-    );
-    await expect(confirmation).toHaveCount(0);
-  });
+      expect(outcome(confirmed)).not.toBe('interrupt');
+      await expect(calls.nth(1)).toContainText('Result: Failed: assistant.learner-not-found:');
+      await expect(page.getByRole('list', { name: 'Messages' })).toContainText(
+        'The tool said: Failed: assistant.learner-not-found:',
+      );
+      await expect(confirmation).toHaveCount(0);
+    },
+  );
 });

@@ -1,6 +1,8 @@
 using System.Security.Claims;
+using System.Text.Json;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Api;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
+using Microsoft.AspNetCore.Http;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Assignments;
 
@@ -10,21 +12,21 @@ public class ComplianceCallerTests
     private const string Subject = "019ab0c4-6f3e-7d21-9c4b-2e5f8a1d3b70";
 
     [Fact]
-    public void A_subject_that_is_a_guid_is_the_person()
+    public async Task A_subject_that_is_a_guid_is_the_person()
     {
-        var person = ComplianceCaller.PersonOf(Caller(new Claim("sub", Subject)));
+        var person = await PersonOfAsync(Caller(new Claim("sub", Subject)));
 
-        person.HasValue.ShouldBeTrue();
-        person.Value.ShouldBe(PersonId.From(Guid.Parse(Subject)));
+        person.ShouldNotBeNull();
+        person.ShouldBe(PersonIdentifier.From(Guid.Parse(Subject)));
     }
 
     [Fact]
-    public void A_mapped_name_identifier_is_read_too()
+    public async Task A_mapped_name_identifier_is_read_too()
     {
-        var person = ComplianceCaller.PersonOf(Caller(new Claim(ClaimTypes.NameIdentifier, Subject)));
+        var person = await PersonOfAsync(Caller(new Claim(ClaimTypes.NameIdentifier, Subject)));
 
-        person.HasValue.ShouldBeTrue();
-        person.Value.ShouldBe(PersonId.From(Guid.Parse(Subject)));
+        person.ShouldNotBeNull();
+        person.ShouldBe(PersonIdentifier.From(Guid.Parse(Subject)));
     }
 
     [Theory]
@@ -33,7 +35,7 @@ public class ComplianceCallerTests
     [InlineData("   ")]
     [InlineData("not-a-guid")]
     [InlineData("00000000-0000-0000-0000-000000000000")]
-    public void A_missing_blank_non_guid_or_empty_subject_is_no_person(string? subject)
+    public async Task A_missing_blank_non_guid_or_empty_subject_is_no_person(string? subject)
     {
         List<Claim> claims = [];
         if (subject is not null)
@@ -41,15 +43,31 @@ public class ComplianceCallerTests
             claims.Add(new Claim("sub", subject));
         }
 
-        var person = ComplianceCaller.PersonOf(Caller([.. claims]));
+        var person = await PersonOfAsync(Caller([.. claims]));
 
-        person.HasValue.ShouldBeFalse();
+        person.ShouldBeNull();
     }
 
     [Fact]
-    public void No_user_is_a_bug()
+    public async Task No_context_is_a_bug()
     {
-        Should.Throw<GuardException>(() => ComplianceCaller.PersonOf(null!));
+        await Should.ThrowAsync<GuardException>(async () => await ComplianceCaller.BindAsync(null!));
+    }
+
+    [Fact]
+    public void A_request_body_never_says_who_calls()
+    {
+        var body = $$"""{ "Person": "{{Subject}}" }""";
+
+        Should.Throw<JsonException>(() => JsonSerializer.Deserialize<ComplianceCaller>(body));
+    }
+
+    private static async Task<PersonIdentifier?> PersonOfAsync(ClaimsPrincipal user)
+    {
+        var context = new DefaultHttpContext { User = user };
+        var caller = await ComplianceCaller.BindAsync(context);
+
+        return caller?.ToPersonIdentifier();
     }
 
     private static ClaimsPrincipal Caller(params Claim[] claims)

@@ -33,12 +33,11 @@ public static class ErasedCertificates
         Ensure.That(retention).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        var keptFor = new Dictionary<PharmacyId, RetentionPeriod>();
+        var keptFor = new Dictionary<PharmacyIdentifier, RetentionPeriod>();
         foreach (var pharmacy in persons.Select(membership => membership.Pharmacy).Distinct())
         {
-            keptFor[pharmacy] = (await retention.FindAsync(pharmacy, cancellationToken)).Match(
-                stored => stored.Period,
-                () => RetentionPeriod.Default);
+            var stored = await retention.FindAsync(pharmacy, cancellationToken);
+            keptFor[pharmacy] = stored?.Period ?? RetentionPeriod.Default;
         }
 
         return [.. held.Where(certificate => !IsKept(certificate, persons, endings, keptFor, now))];
@@ -75,7 +74,7 @@ public static class ErasedCertificates
         Certificate certificate,
         IReadOnlyList<Membership> persons,
         IReadOnlyList<MembershipEnding> endings,
-        Dictionary<PharmacyId, RetentionPeriod> keptFor,
+        Dictionary<PharmacyIdentifier, RetentionPeriod> keptFor,
         Timestamp now) =>
         persons.Any(membership =>
             membership.Covers(certificate.IssuedAt, endings.FirstOrDefault(ending => ending.Id == membership.Id))

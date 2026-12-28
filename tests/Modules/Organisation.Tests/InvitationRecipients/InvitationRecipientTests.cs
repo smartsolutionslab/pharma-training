@@ -22,7 +22,7 @@ public class InvitationRecipientTests
     {
         var recipient = InvitationRecipient.NotYetMailed(Anna);
 
-        recipient.Id.ShouldBe(InvitationRecipientId.For(Anna));
+        recipient.Id.ShouldBe(InvitationRecipientIdentifier.For(Anna));
         recipient.MailedBeyond(
             At(Start),
             TenMinutes).ShouldBeNull("an address not yet mailed was taken for one mailed ahead");
@@ -41,7 +41,7 @@ public class InvitationRecipientTests
         (refused is RecipientMailError).ShouldBeTrue("an address was mailed again 9:59 minutes after its last mail");
         refused.ShouldBeRefused().Value.ShouldBeOfType<RecipientMailedRecently>().Code.ShouldBe(MailedRecently);
         var recently = refused.ShouldBeRefused().Value.ShouldBeOfType<RecipientMailedRecently>();
-        recently.Recipient.ShouldBe(InvitationRecipientId.For(Anna));
+        recently.Recipient.ShouldBe(InvitationRecipientIdentifier.For(Anna));
         recently.RetryAt.ShouldBe(At(Start.AddMinutes(10)));
         refused.ShouldBeRefused().Value.ShouldBeOfType<RecipientMailedRecently>().Message.ShouldNotContain(Anna.Value);
     }
@@ -113,7 +113,7 @@ public class InvitationRecipientTests
 
         var mailed = Should.NotThrow(() => recipient.RequestMail(At(Start), TenMinutes));
 
-        mailed.IsSuccess.ShouldBeTrue($"a mail stored {minutesBeforeTheEnd} minutes before the end of the calendar locked the address out");
+        (mailed is Unit).ShouldBeTrue($"a mail stored {minutesBeforeTheEnd} minutes before the end of the calendar locked the address out");
         recipient.LastMailedAt.ShouldBe(At(Start), "a stored instant at the end of the calendar was kept");
     }
 
@@ -134,7 +134,7 @@ public class InvitationRecipientTests
     [Fact]
     public void The_errors_factory_names_the_recipient_and_the_instant()
     {
-        var id = InvitationRecipientId.For(Anna);
+        var id = InvitationRecipientIdentifier.For(Anna);
 
         var error = InvitationRecipientErrors.MailedRecently(id, At(Start), At(Start.AddMinutes(-4)));
 

@@ -1,11 +1,10 @@
-import { useQueryClient } from '@tanstack/vue-query';
 import { computed, type MaybeRefOrGetter, toValue, watch } from 'vue';
 import {
   type GetOrganisationPharmaciesIdMembersParams,
-  getGetOrganisationPharmaciesMineQueryKey,
   useGetOrganisationPharmaciesIdInvitations,
   useGetOrganisationPharmaciesIdMembers,
 } from '@/api/generated';
+import { useReadMembershipsAgain } from '@/shell/useReadMembershipsAgain';
 import { refusesMembership } from './teamErrors';
 
 /** Both lists are read as one page of the largest size the host answers (PageSize.Maximum): a pharmacy has a few dozen. */
@@ -22,11 +21,11 @@ export function useTeam(pharmacyId: MaybeRefOrGetter<string | undefined>, enable
   const query = { enabled: computed(() => toValue(enabled) && toValue(pharmacyId) !== undefined) };
   const members = useGetOrganisationPharmaciesIdMembers(id, teamParams, { query });
   const invitations = useGetOrganisationPharmaciesIdInvitations(id, teamParams, { query });
-  const queryClient = useQueryClient();
+  const readMembershipsAgain = useReadMembershipsAgain();
   for (const list of [members, invitations]) {
     watch(list.error, (error) => {
       if (refusesMembership(error)) {
-        void queryClient.invalidateQueries({ queryKey: getGetOrganisationPharmaciesMineQueryKey() });
+        void readMembershipsAgain();
       }
     });
   }

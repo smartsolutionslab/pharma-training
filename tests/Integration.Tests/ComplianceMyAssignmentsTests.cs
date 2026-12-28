@@ -14,6 +14,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// through the edge, and Learning's and Certification's events are delivered to Compliance as their services send them,
 /// each with an instant in the past.
 /// </summary>
+[Trait("Module", "Compliance")]
 public class ComplianceMyAssignmentsTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";
@@ -74,7 +75,7 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
     }
 
     [Fact]
-    public async Task An_empty_pharmacy_id_is_no_pharmacy()
+    public async Task An_empty_pharmacy_id_is_invalid_input()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var employee = await aspire.CreateHostClientAsync("employee-a");
@@ -83,8 +84,23 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
 
         await ShouldBeRefusedAsync(
             response,
-            HttpStatusCode.NotFound,
-            "compliance.pharmacy-not-found",
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
+            cancellationToken);
+    }
+
+    [Fact]
+    public async Task A_malformed_pharmacy_id_is_invalid_input()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var employee = await aspire.CreateHostClientAsync("employee-a");
+
+        using var response = await employee.GetAsync(MyAssignmentsUri("?pharmacyId=not-a-guid"), cancellationToken);
+
+        await ShouldBeRefusedAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
             cancellationToken);
     }
 

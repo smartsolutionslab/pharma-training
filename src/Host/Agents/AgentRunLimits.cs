@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.RateLimits;
 using Microsoft.Extensions.AI;
@@ -11,11 +12,11 @@ namespace SmartSolutionsLab.PharmaTraining.Host.Agents;
 /// configuration says otherwise under <c>Agents:Limits</c>, like the editorial model limits (docs/adr/0020); a blank or
 /// absent value takes the default, and a value that is not a whole number from 1 stops the host, naming the key. A run
 /// whose conversation holds anything but text, tool calls, their results and approvals of a call (an image, a link, a
-/// file) is refused whatever its size, and one that holds more than <see cref="MaxMessages"/> messages or
-/// <see cref="MaxCharacters"/> characters (its text, a tool call's arguments, an approved call's and a tool's result
-/// alike) is refused too, both before the model sees it (#683). The endpoint reads at most <see cref="MaxBodyBytes"/>
-/// of a run's body and refuses a larger one as too large: before it reads a byte when the body declares its length,
-/// on the read past the limit when it does not.
+/// file) is refused whatever its size, and one that holds more than <see cref="MaxMessages"/> messages,
+/// <see cref="MaxContents"/> contents or <see cref="MaxCharacters"/> characters (its text, a tool call's arguments, an
+/// approved call's and a tool's result alike) is refused too, both before the model sees it (#683). The endpoint reads at
+/// most <see cref="MaxBodyBytes"/> of a run's body and refuses a larger one as too large: before it reads a byte when the
+/// body declares its length, on the read past the limit when it does not.
 /// </summary>
 public static class AgentRunLimits
 {
@@ -27,21 +28,30 @@ public static class AgentRunLimits
 
     public const int MaxMessages = 100;
 
+    /// <summary>
+    /// The most texts, calls, results and approvals in all messages together: an answer with a call holds two, and an
+    /// empty one costs the provider something although it has no characters.
+    /// </summary>
+    public const int MaxContents = 2 * MaxMessages;
+
     public const int MaxCharacters = 32_000;
 
+    /// <summary>The most UTF-8 takes for one UTF-16 character.</summary>
+    private const int BytesPerCharacter = 3;
+
+    /// <summary>What a message carries that is not counted: its id, role and keys, and a tool call's id and type.</summary>
+    private const int UncountedBytesPerMessage = 256;
+
+    /// <summary>What a run carries beside its messages: its ids, its state, and an approval's answer.</summary>
+    private const int EnvelopeBytes = 8_192;
+
     /// <summary>
-    /// The most bytes of a run's body the endpoint reads (#683), derived from the bounds, not chosen beside them:
-    /// <see cref="MaxCharacters"/> counted characters of three bytes each, the most UTF-8 takes for one UTF-16 unit as
-    /// the browser's <c>JSON.stringify</c> writes it (96 000); 256 bytes for each of <see cref="MaxMessages"/> messages
-    /// of what the bound does not count, a message's id, role and keys and a tool call's id, type and escaped
-    /// punctuation (25 600); and 8 192 for the run's envelope, its thread and run ids, its state, the approval in its
-    /// resume and empty tools, context and forwarded properties. Their sum, 129 792, rounded up to the next power of
-    /// two. Two kinds of content can meet it before the character bound: text of raw control characters or lone
-    /// surrogates, six bytes each as <c>\u00XX</c>, and a tool call's arguments as the host streams them, whose
-    /// non-ASCII and HTML-sensitive characters arrive escaped as <c>\uXXXX</c> and come back with the backslash escaped
-    /// again, seven bytes for one counted character. Such a run is refused as too long, which it is.
+    /// The most bytes of a run's body the endpoint reads: what the largest conversation takes, rounded up to a power of
+    /// two. Text that JSON writes as escapes takes more, and may be refused as too large before it has
+    /// <see cref="MaxCharacters"/> characters.
     /// </summary>
-    public const int MaxBodyBytes = 131_072;
+    public static int MaxBodyBytes { get; } = (int)BitOperations.RoundUpToPowerOf2(
+        (uint)((MaxCharacters * BytesPerCharacter) + (MaxMessages * UncountedBytesPerMessage) + EnvelopeBytes));
 
     public const string PerMinuteKey = "Agents:Limits:PerMinute";
 
@@ -62,23 +72,32 @@ public static class AgentRunLimits
     /// The refusal of a conversation the host does not run, or none when it may be run: content the host does not take,
     /// anywhere in it, is refused as unsupported whatever its size; then a conversation beyond the bounds as too large.
     /// </summary>
-    public static Option<ApiError> Refusal(IReadOnlyList<ChatMessage> messages)
+    /// <param name="arrived">
+    /// How many messages the browser sent: the conversion merges the calls of consecutive messages into one.
+    /// </param>
+    /// <param name="messages">The messages the agent would get.</param>
+    public static ApiError? Refusal(
+        int arrived,
+        IReadOnlyList<ChatMessage> messages)
     {
         Ensure.That(messages).IsNotNull();
 
+        var contents = 0;
         var characters = 0L;
         foreach (var content in messages.SelectMany(message => message.Contents))
         {
             var counted = Characters(content);
-            if (!counted.HasValue) return Option<ApiError>.Some(new AgentRunContentUnsupported());
+            if (counted is not { } countedValue) return new AgentRunContentUnsupported();
 
-            characters += counted.Value;
+            contents++;
+            characters += countedValue;
         }
 
-        if (messages.Count > MaxMessages) return Option<ApiError>.Some(new AgentRunTooLarge());
-        if (characters > MaxCharacters) return Option<ApiError>.Some(new AgentRunTooLarge());
+        if (Math.Max(arrived, messages.Count) > MaxMessages) return new AgentRunTooLarge();
+        if (contents > MaxContents) return new AgentRunTooLarge();
+        if (characters > MaxCharacters) return new AgentRunTooLarge();
 
-        return Option<ApiError>.None;
+        return null;
     }
 
     /// <summary>
@@ -87,15 +106,15 @@ public static class AgentRunLimits
     /// content (an image, a link, a hosted file, reasoning, a tool result of media parts or any other object, an
     /// approval of another kind of call, a kind a library adds later) is none: it is not counted, it is refused.
     /// </summary>
-    private static Option<long> Characters(AIContent content) => content switch
+    private static long? Characters(AIContent content) => content switch
     {
-        TextContent text => Option<long>.Some(text.Text?.Length ?? 0),
-        FunctionCallContent call => Option<long>.Some(CallCharacters(call)),
-        FunctionResultContent { Result: null } => Option<long>.Some(0),
-        FunctionResultContent { Result: string text } => Option<long>.Some(text.Length),
-        ToolApprovalRequestContent { ToolCall: FunctionCallContent call } => Option<long>.Some(CallCharacters(call)),
-        ToolApprovalResponseContent { ToolCall: FunctionCallContent call } => Option<long>.Some(CallCharacters(call)),
-        _ => Option<long>.None,
+        TextContent text => text.Text?.Length ?? 0,
+        FunctionCallContent call => CallCharacters(call),
+        FunctionResultContent { Result: null } => 0,
+        FunctionResultContent { Result: string text } => text.Length,
+        ToolApprovalRequestContent { ToolCall: FunctionCallContent call } => CallCharacters(call),
+        ToolApprovalResponseContent { ToolCall: FunctionCallContent call } => CallCharacters(call),
+        _ => null,
     };
 
     private static long CallCharacters(FunctionCallContent call) =>

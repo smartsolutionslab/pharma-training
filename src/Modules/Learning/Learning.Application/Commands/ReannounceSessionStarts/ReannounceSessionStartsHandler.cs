@@ -27,19 +27,19 @@ public sealed class ReannounceSessionStartsHandler(
     [FromKeyedServices(typeof(ReannounceSessionStarts))] AnnouncementSweepSettings settings,
     TimeProvider time,
     ILogger<ReannounceSessionStartsHandler> logger)
-    : ICommandHandler<ReannounceSessionStarts, Result<Unit, ApiError>>
+    : ICommandHandler<ReannounceSessionStarts, Result<Unit>>
 {
     private const string EventType = nameof(Domain.LearningSessions.Events.SessionStarted);
 
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         ReannounceSessionStarts command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
-        var pass = new AnnouncementSweepPass(EventType, unitOfWork, announced.Mark, settings, time, logger);
-        await pass.RunAsync(unannounced.FindAsync, AnnouncementOfAsync, cancellationToken);
-        return Success(Unit.Value);
+        var pass = new AnnouncementSweepPass(EventType, unitOfWork, Mark, settings, time, logger);
+        await pass.RunAsync(FindAsync, AnnouncementOfAsync, cancellationToken);
+        return Unit.Value;
     }
 
     /// <summary>The announcement of a stored session start: LearningSessionStartedV1, the start's own mapping.</summary>
@@ -50,4 +50,21 @@ public sealed class ReannounceSessionStartsHandler(
         var started = await unannounced.LoadAsync(stored, cancellationToken);
         return SweptEvents.Announce(started.ToIntegrationEvent());
     }
+
+    private void Mark(
+        UnannouncedEvent stored,
+        DateTimeOffset announcedAt) => announced.Add(stored.ToAnnouncedEvent(announcedAt));
+
+    private Task<IReadOnlyList<UnannouncedEvent>> FindAsync(
+        DateTimeOffset storedFrom,
+        DateTimeOffset storedUntil,
+        long after,
+        int limit,
+        CancellationToken cancellationToken) =>
+        unannounced.FindAsync(
+            storedFrom.ToTimestamp(),
+            storedUntil.ToTimestamp(),
+            after.ToEventSequence(),
+            limit.ToEventLimit(),
+            cancellationToken);
 }

@@ -9,8 +9,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Tests.Queries;
 
 /// <summary>
 /// The holder reads their certificate's PDF through a five-minute read URL on Certification's own blob, served inline as
-/// <c>application/pdf</c> (#50, docs/adr/0002). The checks run in this order, the first that fails answering: a caller
-/// who is a person (403), a certificate of that person, with someone else's not found like an unknown one, so nobody
+/// <c>application/pdf</c> (#50, docs/adr/0002). The checks run in this order, the first that fails answering: a
+/// certificate of that person, with someone else's not found like an unknown one, so nobody
 /// learns which ids exist (404), and a document already stored (409).
 /// </summary>
 public class GetCertificateDocumentTests
@@ -19,7 +19,7 @@ public class GetCertificateDocumentTests
 
     private readonly InMemoryCertificateStore certificates = new();
     private readonly IBlobUrls urls = Substitute.For<IBlobUrls>();
-    private readonly PersonId holder = PersonId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier holder = PersonIdentifier.From(Guid.CreateVersion7());
 
     public GetCertificateDocumentTests()
     {
@@ -36,11 +36,12 @@ public class GetCertificateDocumentTests
     {
         var certificate = StoredWithDocument("certificates/2027/03/anna.pdf");
 
-        var document = await HandleAsync(certificate.Id.Value, holder.Value);
+        var document = await HandleAsync(certificate.Id, holder);
 
         var expected = UrlFor(BlobName.From("certificates/2027/03/anna.pdf"));
-        document.IsSuccess.ShouldBeTrue(document.IsFailure ? document.Error.Code : string.Empty);
-        document.Value.ShouldBe(new CertificationDocumentUrlDto(expected.Url, expected.ExpiresAt));
+        (document is CertificationDocumentUrlDto).ShouldBeTrue(document is ApiError failure ? failure.Code : string.Empty);
+        var answered = document.Value.ShouldBeOfType<CertificationDocumentUrlDto>();
+        answered.ShouldBe(new CertificationDocumentUrlDto(expected.Url, expected.ExpiresAt));
         await urls.Received(1).CreateReadUrlAsync(
             BlobName.From("certificates/2027/03/anna.pdf"),
             BlobUrlLifetime.From(TimeSpan.FromMinutes(5)),
@@ -53,7 +54,7 @@ public class GetCertificateDocumentTests
     {
         var certificate = StoredWithDocument($"certificates/{Guid.CreateVersion7():D}.pdf");
 
-        var document = await HandleAsync(certificate.Id.Value, Guid.CreateVersion7());
+        var document = await HandleAsync(certificate.Id, PersonIdentifier.From(Guid.CreateVersion7()));
 
         ShouldBeRefused(document, HttpStatusCode.NotFound, "certification.certificate-not-found");
     }
@@ -63,15 +64,7 @@ public class GetCertificateDocumentTests
     {
         StoredWithDocument($"certificates/{Guid.CreateVersion7():D}.pdf");
 
-        var document = await HandleAsync(Guid.CreateVersion7(), holder.Value);
-
-        ShouldBeRefused(document, HttpStatusCode.NotFound, "certification.certificate-not-found");
-    }
-
-    [Fact]
-    public async Task The_empty_id_is_not_found_like_any_other()
-    {
-        var document = await HandleAsync(Guid.Empty, holder.Value);
+        var document = await HandleAsync(CertificateIdentifier.New(), holder);
 
         ShouldBeRefused(document, HttpStatusCode.NotFound, "certification.certificate-not-found");
     }
@@ -82,7 +75,7 @@ public class GetCertificateDocumentTests
         var certificate = TestCertificates.Issued(holder);
         certificates.Stored.Add(certificate);
 
-        var document = await HandleAsync(certificate.Id.Value, holder.Value);
+        var document = await HandleAsync(certificate.Id, holder);
 
         ShouldBeRefused(document, HttpStatusCode.Conflict, "certification.document-not-ready");
     }
@@ -93,19 +86,9 @@ public class GetCertificateDocumentTests
         var certificate = TestCertificates.Issued(holder);
         certificates.Stored.Add(certificate);
 
-        var document = await HandleAsync(certificate.Id.Value, Guid.CreateVersion7());
+        var document = await HandleAsync(certificate.Id, PersonIdentifier.From(Guid.CreateVersion7()));
 
         ShouldBeRefused(document, HttpStatusCode.NotFound, "certification.certificate-not-found");
-    }
-
-    [Fact]
-    public async Task A_caller_who_is_no_person_is_forbidden_before_anything_is_looked_up()
-    {
-        var certificate = StoredWithDocument($"certificates/{Guid.CreateVersion7():D}.pdf");
-
-        var document = await HandleAsync(certificate.Id.Value, Guid.Empty);
-
-        ShouldBeRefused(document, HttpStatusCode.Forbidden, "certification.identity-incomplete");
     }
 
     [Fact]
@@ -119,11 +102,11 @@ public class GetCertificateDocumentTests
     private static BlobUrl UrlFor(BlobName name) =>
         new(new Uri($"https://blobs.example/certification/{name.Value}?sp=r&sig=fake"), Now.AddMinutes(5));
 
-    private Task<Result<CertificationDocumentUrlDto, ApiError>> HandleAsync(
-        Guid certificateId,
-        Guid caller) =>
+    private Task<Result<CertificationDocumentUrlDto>> HandleAsync(
+        CertificateIdentifier certificate,
+        PersonIdentifier caller) =>
         new GetCertificateDocumentHandler(certificates, urls).HandleAsync(
-            new GetCertificateDocument(certificateId, caller),
+            new GetCertificateDocument(certificate, caller),
             TestContext.Current.CancellationToken);
 
     private Certificate StoredWithDocument(string location)
@@ -135,13 +118,14 @@ public class GetCertificateDocumentTests
     }
 
     private void ShouldBeRefused(
-        Result<CertificationDocumentUrlDto, ApiError> document,
+        Result<CertificationDocumentUrlDto> document,
         HttpStatusCode status,
         string code)
     {
-        document.IsFailure.ShouldBeTrue();
-        document.Error.Code.ShouldBe(code);
-        document.Error.Status.ShouldBe(status);
+        (document is ApiError).ShouldBeTrue();
+        var error = document.Value.ShouldBeAssignableTo<ApiError>();
+        error.Code.ShouldBe(code);
+        error.Status.ShouldBe(status);
         urls.ReceivedCalls().ShouldBeEmpty("nothing is signed for a refused caller");
     }
 }

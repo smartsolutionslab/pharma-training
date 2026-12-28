@@ -7,34 +7,31 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Que
 
 /// <summary>
 /// The pharmacy's retention period (#391, docs/adr/0039), checking in this order, the first that fails answering: the
-/// caller is a person (403); the caller has an active membership in the pharmacy (404); every such membership's current
-/// role grants <see cref="Capability.ManageRetention"/> (403). A pharmacy that chose none keeps the default of five years.
+/// caller has an active membership in the pharmacy (404); every such membership's current role grants
+/// <see cref="Capability.ManageRetention"/> (403). A pharmacy that chose none keeps the default of five years.
 /// </summary>
 public sealed class GetRetentionPeriodHandler(
     IMembershipStore memberships,
     IPharmacyRetentionStore retention)
-    : IQueryHandler<GetRetentionPeriod, Result<CertificationRetentionPeriodDto, ApiError>>
+    : IQueryHandler<GetRetentionPeriod, Result<CertificationRetentionPeriodDto>>
 {
-    public async Task<Result<CertificationRetentionPeriodDto, ApiError>> HandleAsync(
+    public async Task<Result<CertificationRetentionPeriodDto>> HandleAsync(
         GetRetentionPeriod query,
         CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Caller == Guid.Empty) return Failure(CertificateFailures.IdentityIncomplete());
-
-        // The empty Guid is no pharmacy; nobody is a member of it.
-        if (query.PharmacyId == Guid.Empty) return Failure(ExportFailures.PharmacyNotFound(query.PharmacyId));
-
-        var pharmacy = PharmacyId.From(query.PharmacyId);
+        var (pharmacy, caller) = query;
         var access = await CertificationAccess.RequireAsync(
             memberships,
-            PersonId.From(query.Caller),
+            caller,
             pharmacy,
             Capability.ManageRetention,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
-
-        return Success((await retention.FindAsync(pharmacy, cancellationToken)).ToCertificationRetentionPeriodDto());
+        return access switch
+        {
+            ApiError error => error,
+            Unit => (await retention.FindAsync(pharmacy, cancellationToken)).ToCertificationRetentionPeriodDto(),
+        };
     }
 }

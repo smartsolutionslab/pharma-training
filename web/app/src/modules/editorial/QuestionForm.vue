@@ -5,7 +5,10 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { EditorialChapterDto, EditorialQuestionDto, EditorialQuestionRequest } from '@/api/generated';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { NativeSelect } from '@/components/ui/native-select';
+import { Textarea } from '@/components/ui/textarea';
 import { toTypedSchema } from '@/forms/toTypedSchema';
 import type { MessageKey } from '@/i18n';
 import { questionBounds, questionSchema } from './questionSchema';
@@ -131,42 +134,39 @@ const submit = handleSubmit(
 
 <template>
   <form novalidate class="flex flex-col gap-4" @submit="submit">
-    <div class="flex flex-col gap-2">
-      <label :for="fields.chapter" class="text-body font-medium">{{ t('editorial.test.questionForm.chapter') }}</label>
-      <select
-        :id="fields.chapter"
+    <FormField
+      v-slot="{ control }"
+      :id="fields.chapter"
+      :label="t('editorial.test.questionForm.chapter')"
+      :error="message('chapterId')"
+      class="*:data-[slot=native-select-wrapper]:w-full"
+    >
+      <NativeSelect
         v-model="chapterId"
-        v-bind="chapterAttributes"
+        v-bind="{ ...control, ...chapterAttributes }"
         aria-required="true"
-        :aria-invalid="message('chapterId') ? true : undefined"
-        :aria-describedby="message('chapterId') ? `${fields.chapter}-error` : undefined"
-        class="border-input dark:bg-input/30 focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive text-body h-9 w-full rounded-md border bg-transparent px-3 outline-none focus-visible:ring-3"
+        class="shadow-none"
       >
         <option value="">{{ t('editorial.test.questionForm.chooseChapter') }}</option>
         <option v-for="chapter in byPosition" :key="chapter.id" :value="chapter.id">
           {{ `${t('editorial.chapters.position', { position: Number(chapter.position) })}: ${chapter.title}` }}
         </option>
-      </select>
-      <p v-if="message('chapterId')" :id="`${fields.chapter}-error`" role="alert" class="text-caption text-destructive">
-        {{ message('chapterId') }}
-      </p>
-    </div>
-    <div class="flex flex-col gap-2">
-      <label :for="fields.text" class="text-body font-medium">{{ t('editorial.test.questionForm.text') }}</label>
-      <textarea
-        :id="fields.text"
+      </NativeSelect>
+    </FormField>
+    <FormField
+      v-slot="{ control }"
+      :id="fields.text"
+      :label="t('editorial.test.questionForm.text')"
+      :error="textMessage"
+    >
+      <Textarea
         v-model="text"
-        v-bind="textAttributes"
+        v-bind="{ ...control, ...textAttributes }"
         rows="3"
         aria-required="true"
-        :aria-invalid="textMessage ? true : undefined"
-        :aria-describedby="textMessage ? `${fields.text}-error` : undefined"
-        class="border-input dark:bg-input/30 focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive text-body w-full rounded-md border bg-transparent px-3 py-2 outline-none focus-visible:ring-3"
-      ></textarea>
-      <p v-if="textMessage" :id="`${fields.text}-error`" role="alert" class="text-caption text-destructive">
-        {{ textMessage }}
-      </p>
-    </div>
+        class="field-sizing-fixed min-h-0 text-sm shadow-none"
+      />
+    </FormField>
     <div class="flex flex-col gap-2">
       <span :id="fields.type" class="text-body font-medium">{{ t('editorial.test.questionForm.type') }}</span>
       <div role="radiogroup" :aria-labelledby="fields.type" class="flex flex-wrap gap-4">

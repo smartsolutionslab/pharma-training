@@ -6,26 +6,26 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
 /// That Organisation ended a membership. Kept apart from the <see cref="Member"/>, so it is stored even when it arrives
 /// before the membership started, and the member is never deleted.
 /// </summary>
-public sealed class MembershipEnding : Entity<MembershipId>
+public sealed class MembershipEnding : Entity<MembershipIdentifier>
 {
     private MembershipEnding(
-        MembershipId id,
-        PersonId person,
-        PharmacyId pharmacy)
+        MembershipIdentifier id,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy)
         : base(id)
     {
         Person = person;
         Pharmacy = pharmacy;
     }
 
-    public PersonId Person { get; }
+    public PersonIdentifier Person { get; }
 
-    public PharmacyId Pharmacy { get; }
+    public PharmacyIdentifier Pharmacy { get; }
 
     public static MembershipEnding Of(
-        MembershipId id,
-        PersonId person,
-        PharmacyId pharmacy)
+        MembershipIdentifier id,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy)
     {
         Ensure.That(id).IsNotNull();
         Ensure.That(person).IsNotNull();

@@ -32,10 +32,10 @@ public class AssignmentFollowUpRequestedV1ConsumerTests
 
     // Compliance's clock reads an hour after the certificate was issued.
     private readonly FakeTimeProvider time = new(IssuedAt.AddHours(1));
-    private readonly PersonId learner = PersonId.From(Guid.CreateVersion7());
-    private readonly PersonId manager = PersonId.From(Guid.CreateVersion7());
-    private readonly PharmacyId pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private readonly CourseId course = CourseId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier learner = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier manager = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly PharmacyIdentifier pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private readonly CourseIdentifier course = CourseIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task A_completed_yearly_assignment_gets_its_follow_up_due_one_year_after_the_completion_day()
@@ -107,14 +107,14 @@ public class AssignmentFollowUpRequestedV1ConsumerTests
 
         // A manager assigned the course again after the completion, before the request was handled.
         var assignedAgain = Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             learner,
             pharmacy,
             course,
             DueAYearAfterTheCompletion,
             null,
             manager,
-            Timestamp.From(IssuedAt.AddMinutes(30))).Value;
+            Timestamp.From(IssuedAt.AddMinutes(30))).ShouldSucceed();
         store.Stored.Add(assignedAgain);
 
         await Consumer().HandleAsync(Requested(completed.Id.Value), TestContext.Current.CancellationToken);
@@ -275,7 +275,7 @@ public class AssignmentFollowUpRequestedV1ConsumerTests
     private AssignmentFollowUpRequestedV1Consumer Consumer(ILogger<AssignmentFollowUpRequestedV1Consumer> logger) =>
         new(store, members, store, time, logger);
 
-    private Task<MembershipId> MemberAsync() => ComplianceMembers.StartAsync(
+    private Task<MembershipIdentifier> MemberAsync() => ComplianceMembers.StartAsync(
         members,
         learner,
         pharmacy,
@@ -286,17 +286,17 @@ public class AssignmentFollowUpRequestedV1ConsumerTests
     private Assignment Completed(RecurrenceInterval? recurrence)
     {
         var assignment = Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             learner,
             pharmacy,
             course,
             Due,
             recurrence,
             manager,
-            Timestamp.From(AssignedAt)).Value;
-        assignment.Complete(
-            CertificateId.From(Guid.CreateVersion7()),
-            Timestamp.From(IssuedAt)).IsSuccess.ShouldBeTrue();
+            Timestamp.From(AssignedAt)).ShouldSucceed();
+        (assignment.Complete(
+            CertificateIdentifier.From(Guid.CreateVersion7()),
+            Timestamp.From(IssuedAt)) is Unit).ShouldBeTrue();
         store.Stored.Add(assignment);
         return assignment;
     }
@@ -304,15 +304,15 @@ public class AssignmentFollowUpRequestedV1ConsumerTests
     private Assignment Cancelled()
     {
         var assignment = Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             learner,
             pharmacy,
             course,
             Due,
             RecurrenceInterval.Yearly,
             manager,
-            Timestamp.From(AssignedAt)).Value;
-        assignment.Cancel(manager, ChangeReason.From("Versehen"), Timestamp.From(IssuedAt)).IsSuccess.ShouldBeTrue();
+            Timestamp.From(AssignedAt)).ShouldSucceed();
+        (assignment.Cancel(manager, ChangeReason.From("Versehen"), Timestamp.From(IssuedAt)) is Unit).ShouldBeTrue();
         store.Stored.Add(assignment);
         return assignment;
     }

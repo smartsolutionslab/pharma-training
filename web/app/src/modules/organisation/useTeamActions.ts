@@ -5,7 +5,6 @@ import {
   type ChangeOrganisationMembershipRequest,
   getGetOrganisationPharmaciesIdInvitationsQueryKey,
   getGetOrganisationPharmaciesIdMembersQueryKey,
-  getGetOrganisationPharmaciesMineQueryKey,
   type InviteOrganisationMemberRequest,
   type MyPharmacyDto,
   type PharmacyInvitationDto,
@@ -20,6 +19,7 @@ import { t } from '@/i18n';
 import type { ErrorMessage } from '@/i18n/errorText';
 import { notify } from '@/lib/notify';
 import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
+import { useReadMembershipsAgain } from '@/shell/useReadMembershipsAgain';
 import { refusesMembership, type TeamAction, teamFailureMessage, teamFailureText } from './teamErrors';
 
 /** A section of the page, whose heading a refusal of revoke or end shows under. */
@@ -70,7 +70,7 @@ export function useTeamActions(pharmacy: MaybeRefOrGetter<MyPharmacyDto | undefi
     queryClient.invalidateQueries({ queryKey: getGetOrganisationPharmaciesIdMembersQueryKey(id) });
   const readInvitations = (id: string) =>
     queryClient.invalidateQueries({ queryKey: getGetOrganisationPharmaciesIdInvitationsQueryKey(id) });
-  const readMine = () => queryClient.invalidateQueries({ queryKey: getGetOrganisationPharmaciesMineQueryKey() });
+  const readMine = useReadMembershipsAgain();
 
   /**
    * Runs an action: refused, it says why and reads both lists again (and the memberships, when the membership may be

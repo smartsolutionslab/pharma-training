@@ -9,11 +9,11 @@ public class MemberIdentityTests
     {
         var value = Guid.CreateVersion7();
 
-        var id = MembershipId.From(value);
+        var id = MembershipIdentifier.From(value);
 
         id.Value.ShouldBe(value);
         id.ToString().ShouldBe(value.ToString());
-        id.ShouldBe(MembershipId.From(value));
+        id.ShouldBe(MembershipIdentifier.From(value));
     }
 
     [Fact]
@@ -21,11 +21,11 @@ public class MemberIdentityTests
     {
         var value = Guid.CreateVersion7();
 
-        var id = PersonId.From(value);
+        var id = PersonIdentifier.From(value);
 
         id.Value.ShouldBe(value);
         id.ToString().ShouldBe(value.ToString());
-        id.ShouldBe(PersonId.From(value));
+        id.ShouldBe(PersonIdentifier.From(value));
     }
 
     [Fact]
@@ -33,24 +33,24 @@ public class MemberIdentityTests
     {
         var value = Guid.CreateVersion7();
 
-        var id = PharmacyId.From(value);
+        var id = PharmacyIdentifier.From(value);
 
         id.Value.ShouldBe(value);
         id.ToString().ShouldBe(value.ToString());
-        id.ShouldBe(PharmacyId.From(value));
+        id.ShouldBe(PharmacyIdentifier.From(value));
     }
 
     [Fact]
     public void An_empty_guid_is_no_membership_id() =>
-        Should.Throw<GuardException>(() => MembershipId.From(Guid.Empty));
+        Should.Throw<GuardException>(() => MembershipIdentifier.From(Guid.Empty));
 
     [Fact]
     public void An_empty_guid_is_no_person_id() =>
-        Should.Throw<GuardException>(() => PersonId.From(Guid.Empty));
+        Should.Throw<GuardException>(() => PersonIdentifier.From(Guid.Empty));
 
     [Fact]
     public void An_empty_guid_is_no_pharmacy_id() =>
-        Should.Throw<GuardException>(() => PharmacyId.From(Guid.Empty));
+        Should.Throw<GuardException>(() => PharmacyIdentifier.From(Guid.Empty));
 
     [Fact]
     public void A_membership_version_comes_back_from_its_value()

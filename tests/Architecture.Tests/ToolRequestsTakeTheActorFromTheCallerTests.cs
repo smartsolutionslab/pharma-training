@@ -107,7 +107,7 @@ public class ToolRequestsTakeTheActorFromTheCallerTests
     [InlineData("PharmacyMember (Guid)")]
     [InlineData("LearnerId (Guid)")]
     [InlineData("Caller (Guid)")]
-    [InlineData("Approver (Option<Guid>)")]
+    [InlineData("Approver (Guid?)")]
     [InlineData("UserId (Guid)")]
     [InlineData("Manager (Guid)")]
     [InlineData("Editor (Guid)")]
@@ -161,10 +161,10 @@ public class ToolRequestsTakeTheActorFromTheCallerTests
     [Theory]
     [InlineData(nameof(ProbeToolQueryHoldingTheLearnersGuid) + ".Learner (Guid)")]
     [InlineData(nameof(ProbeToolQueryListingLearners) + ".Learners (IReadOnlyList<ProbePersonId>)")]
-    [InlineData(nameof(ProbeToolQueryWithAnOptionalCaller) + ".Caller (Option<ProbePersonId>)")]
+    [InlineData(nameof(ProbeToolQueryWithAnOptionalCaller) + ".Caller (ProbePersonId)")]
     [InlineData(nameof(ProbeToolQueryNestingAPerson) + ".Filter.Person (ProbePersonId)")]
     [InlineData(nameof(ProbeToolQueryHoldingItself) + ".Earlier.By (Guid)")]
-    public void A_person_held_as_a_guid_in_a_collection_an_option_or_a_nested_value_fails_the_rule_naming_its_path_and_shape(string member)
+    public void A_person_held_as_a_guid_in_a_collection_an_optional_or_a_nested_value_fails_the_rule_naming_its_path_and_shape(string member)
     {
         var violations = new ToolRequestsTakeTheActorFromTheCaller().Violations(Probes()).ToList();
 

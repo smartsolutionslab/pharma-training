@@ -21,10 +21,10 @@ public class AssignmentTallyTests
             [Cell(AssignmentState.Open), Cell(AssignmentState.InProgress), Cell(AssignmentState.Locked), Cell(AssignmentState.Overdue)],
             Today);
 
-        tally.Assignments.ShouldBe(4);
-        tally.Compliant.ShouldBe(3);
-        tally.Overdue.ShouldBe(1);
-        tally.ComplianceRate.ShouldBe(0.75);
+        tally.Assignments.Value.ShouldBe(4);
+        tally.Compliant.Value.ShouldBe(3);
+        tally.Overdue.Value.ShouldBe(1);
+        (tally.ComplianceRate?.Value).ShouldBe(0.75);
     }
 
     [Fact]
@@ -37,10 +37,10 @@ public class AssignmentTallyTests
         ];
         var tally = AssignmentTally.Of(cells, Today);
 
-        tally.Assignments.ShouldBe(2);
-        tally.Compliant.ShouldBe(1);
-        tally.Overdue.ShouldBe(0);
-        tally.ComplianceRate.ShouldBe(0.5);
+        tally.Assignments.Value.ShouldBe(2);
+        tally.Compliant.Value.ShouldBe(1);
+        tally.Overdue.Value.ShouldBe(0);
+        (tally.ComplianceRate?.Value).ShouldBe(0.5);
     }
 
     [Fact]
@@ -54,10 +54,10 @@ public class AssignmentTallyTests
         ];
         var tally = AssignmentTally.Of(cells, Today);
 
-        tally.Assignments.ShouldBe(3);
-        tally.Compliant.ShouldBe(3);
-        tally.Overdue.ShouldBe(0);
-        tally.ComplianceRate.ShouldBe(1.0);
+        tally.Assignments.Value.ShouldBe(3);
+        tally.Compliant.Value.ShouldBe(3);
+        tally.Overdue.Value.ShouldBe(0);
+        (tally.ComplianceRate?.Value).ShouldBe(1.0);
     }
 
     [Fact]
@@ -74,8 +74,8 @@ public class AssignmentTallyTests
         ];
         var tally = AssignmentTally.Of(cells, Today);
 
-        tally.Open.ShouldBe(4);
-        tally.Overdue.ShouldBe(1);
+        tally.Open.Value.ShouldBe(4);
+        tally.Overdue.Value.ShouldBe(1);
     }
 
     [Fact]
@@ -83,10 +83,10 @@ public class AssignmentTallyTests
     {
         var tally = AssignmentTally.Of([], Today);
 
-        tally.Assignments.ShouldBe(0);
-        tally.Compliant.ShouldBe(0);
-        tally.Overdue.ShouldBe(0);
-        tally.Open.ShouldBe(0);
+        tally.Assignments.Value.ShouldBe(0);
+        tally.Compliant.Value.ShouldBe(0);
+        tally.Overdue.Value.ShouldBe(0);
+        tally.Open.Value.ShouldBe(0);
         tally.ComplianceRate.ShouldBeNull();
     }
 
@@ -94,8 +94,8 @@ public class AssignmentTallyTests
         AssignmentState state,
         DateOnly? validUntil = null) =>
         new(
-            CourseId.From(Guid.CreateVersion7()),
-            AssignmentId.New(),
+            CourseIdentifier.From(Guid.CreateVersion7()),
+            AssignmentIdentifier.New(),
             state,
             DueDate.From(new DateOnly(2026, 12, 15)),
             null,

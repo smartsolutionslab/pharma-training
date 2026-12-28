@@ -35,7 +35,7 @@ public static partial class InvitationMailClock
     public static void WarnWhenRequestedAhead(
         ILogger logger,
         Pharmacy pharmacy,
-        MembershipId membership,
+        MembershipIdentifier membership,
         Timestamp now,
         RenewCooldown cooldown)
     {

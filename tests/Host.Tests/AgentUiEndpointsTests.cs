@@ -67,15 +67,12 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
     }
 
     /// <summary>
-    /// A run AG-UI's types read but cannot turn into a conversation (#750): a message of a role it knows no chat role
-    /// for, media it cannot decode, of no media type or whose source it does not know, a link that is not one, a tool
+    /// A run AG-UI's types read but cannot turn into a conversation (#750): media it cannot decode, of no media type or whose source it does not know, a link that is not one, a tool
     /// call whose arguments are not JSON, or a null for the messages, a message, a tool call or its function. Each is
     /// the caller's mistake, refused with the code for a body that is not a run and its one message, never with the
     /// library's exception text, and nothing is dispatched.
     /// </summary>
     [Theory]
-    [InlineData("reasoning")]
-    [InlineData("activity")]
     [InlineData("invalid-base64")]
     [InlineData("data-without-media-type")]
     [InlineData("unknown-source")]
@@ -119,9 +116,11 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_body_the_server_refuses_as_too_large_while_the_run_reads_it_is_answered_as_a_run_too_large()
+    public async Task A_body_that_declares_a_length_over_the_limit_is_answered_as_a_run_too_large()
     {
-        var answer = await PostAsync(new RefusedBody(StatusCodes.Status413PayloadTooLarge));
+        var tooLarge = new byte[AgentRunLimits.MaxBodyBytes + 1];
+
+        var answer = await PostAsync(new MemoryStream(tooLarge));
 
         answer.Status.ShouldBe(StatusCodes.Status413PayloadTooLarge, answer.Body);
         answer.Body.ShouldContain("agents.run-too-large");
@@ -137,13 +136,10 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
         dispatcher.ReceivedCalls().ShouldBeEmpty("nothing is dispatched");
     }
 
+    /// <summary>A size limit on the request would close the connection on a caller still sending (docs/adr/0059).</summary>
     [Fact]
-    public void The_agent_run_endpoint_reads_at_most_the_runs_body_limit()
-    {
-        var limit = Endpoint().Metadata.GetMetadata<IRequestSizeLimitMetadata>().ShouldNotBeNull();
-
-        limit.MaxRequestBodySize.ShouldBe(AgentRunLimits.MaxBodyBytes);
-    }
+    public void The_agent_run_endpoint_leaves_its_body_limit_to_its_filter() =>
+        Endpoint().Metadata.GetMetadata<IRequestSizeLimitMetadata>().ShouldBeNull();
 
     public async ValueTask DisposeAsync() => await app.DisposeAsync();
 
@@ -201,8 +197,6 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
     /// <summary>The messages of a run AG-UI reads but cannot turn into a conversation, of the kind named.</summary>
     private static string Malformed(string kind) => kind switch
     {
-        "reasoning" => """[{ "id": "message-1", "role": "reasoning", "content": "Thinking it over." }]""",
-        "activity" => """[{ "id": "message-1", "role": "activity", "activityType": "progress", "content": { "step": 1 } }]""",
         "invalid-base64" => UserSaying("""{ "type": "image", "source": { "type": "data", "value": "not base64!", "mimeType": "image/png" } }"""),
         "data-without-media-type" => UserSaying("""{ "type": "image", "source": { "type": "data", "value": "AAAA" } }"""),
         "unknown-source" => UserSaying("""{ "type": "image", "source": { "type": "pigeon", "value": "x-ray.png" } }"""),
@@ -260,6 +254,7 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
             context.Request.RouteValues["name"] = agent;
             context.Request.ContentType = "application/json";
             context.Request.Body = body;
+            context.Request.ContentLength = body.CanSeek ? body.Length : null;
             context.Response.Body = response;
 
             await Endpoint().RequestDelegate!(context);

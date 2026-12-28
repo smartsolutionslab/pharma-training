@@ -15,8 +15,8 @@ public sealed class LearnerProgress
     private readonly IReadOnlyList<IssuedCertificate> certificates;
 
     private LearnerProgress(
-        PersonId learner,
-        CourseId course,
+        PersonIdentifier learner,
+        CourseIdentifier course,
         IReadOnlyList<LearningSessionStart> starts,
         IReadOnlyList<IssuedCertificate> certificates)
     {
@@ -26,14 +26,14 @@ public sealed class LearnerProgress
         this.certificates = certificates;
     }
 
-    public PersonId Learner { get; }
+    public PersonIdentifier Learner { get; }
 
-    public CourseId Course { get; }
+    public CourseIdentifier Course { get; }
 
     /// <summary>The learner's progress in the course; every start and certificate given must be the learner's, of the course.</summary>
     public static LearnerProgress Of(
-        PersonId learner,
-        CourseId course,
+        PersonIdentifier learner,
+        CourseIdentifier course,
         IReadOnlyCollection<LearningSessionStart> starts,
         IReadOnlyCollection<IssuedCertificate> certificates)
     {
@@ -61,16 +61,13 @@ public sealed class LearnerProgress
     }
 
     /// <summary>The session the learner has not finished yet; none when every start was followed by a certificate.</summary>
-    public Option<LearningSessionStart> RunningSession()
+    public LearningSessionStart? RunningSession()
     {
         var finishedUntil = certificates.Select(certificate => certificate.IssuedAt).Max();
-        var running = starts
+        return starts
             .Where(start => finishedUntil is null || start.StartedAt > finishedUntil)
             .OrderByDescending(start => start.StartedAt)
             .ThenByDescending(start => start.Id.Value)
             .FirstOrDefault();
-        if (running is null) return Option<LearningSessionStart>.None;
-
-        return Option<LearningSessionStart>.Some(running);
     }
 }

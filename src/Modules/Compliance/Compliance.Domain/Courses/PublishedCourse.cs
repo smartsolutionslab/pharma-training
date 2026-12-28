@@ -10,7 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Courses;
 public sealed class PublishedCourse
 {
     private PublishedCourse(
-        CourseId course,
+        CourseIdentifier course,
         CourseVersion latest,
         PublishedCourseState state,
         IReadOnlyList<CourseVersion> versions)
@@ -21,7 +21,7 @@ public sealed class PublishedCourse
         Versions = versions;
     }
 
-    public CourseId Course { get; }
+    public CourseIdentifier Course { get; }
 
     /// <summary>The version with the highest number, retired or not.</summary>
     public CourseVersion Latest { get; }
@@ -35,8 +35,8 @@ public sealed class PublishedCourse
     public IReadOnlyList<CourseVersion> Versions { get; }
 
     /// <summary>The course from its versions and retirements; none while no version of it has arrived.</summary>
-    public static Option<PublishedCourse> Of(
-        CourseId course,
+    public static PublishedCourse? Of(
+        CourseIdentifier course,
         IReadOnlyCollection<CourseVersion> versions,
         IReadOnlyCollection<CourseVersionRetirement> retirements)
     {
@@ -59,42 +59,36 @@ public sealed class PublishedCourse
                 $"retirement of {retirement.Id} belongs to another course than {course}.");
         }
 
-        if (versions.Count == 0) return Option<PublishedCourse>.None;
+        if (versions.Count == 0) return null;
 
         var latest = versions.OrderByDescending(version => version.Number).First();
         var state = retirements.Any(retirement => retirement.Id == latest.Id) ? PublishedCourseState.Retired : PublishedCourseState.Available;
         List<CourseVersion> byNumber = [.. versions.OrderBy(version => version.Number)];
-        return Option<PublishedCourse>.Some(new PublishedCourse(course, latest, state, byNumber));
+        return new PublishedCourse(course, latest, state, byNumber);
     }
 
     /// <summary>The version new sessions start on: the latest, unless it is retired.</summary>
-    public Option<CourseVersion> CurrentVersion()
+    public CourseVersion? CurrentVersion()
     {
-        if (State == PublishedCourseState.Retired) return Option<CourseVersion>.None;
-
-        return Option<CourseVersion>.Some(Latest);
+        return State == PublishedCourseState.Retired ? null : Latest;
     }
 
     /// <summary>
     /// How long a completion of the course stays valid: the validity of the version it was certified on, or the latest
     /// version's when that version is not known or has not arrived.
     /// </summary>
-    public ValidityMonths ValidityOf(Option<CourseVersionId> certified)
+    public ValidityMonths ValidityOf(CourseVersionIdentifier? certified)
     {
-        if (!certified.HasValue) return Latest.Validity;
+        if (certified is null) return Latest.Validity;
 
-        var found = FindVersion(certified.Value);
-        return found.HasValue ? found.Value.Validity : Latest.Validity;
+        return FindVersion(certified)?.Validity ?? Latest.Validity;
     }
 
     /// <summary>The version of this course with the id, retired or not; none when Compliance has not received it.</summary>
-    public Option<CourseVersion> FindVersion(CourseVersionId version)
+    public CourseVersion? FindVersion(CourseVersionIdentifier version)
     {
         Ensure.That(version).IsNotNull();
 
-        var found = Versions.FirstOrDefault(candidate => candidate.Id == version);
-        if (found is null) return Option<CourseVersion>.None;
-
-        return Option<CourseVersion>.Some(found);
+        return Versions.FirstOrDefault(candidate => candidate.Id == version);
     }
 }

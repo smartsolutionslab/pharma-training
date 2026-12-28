@@ -32,8 +32,8 @@ public sealed class AttemptsExhaustedV1Consumer(
             unitOfWork,
             time,
             message,
-            message.ToPersonId(),
-            message.ToCourseId(),
+            message.ToPersonIdentifier(),
+            message.ToCourseIdentifier(),
             (assignment, at) => assignment.MarkLocked(at),
             cancellationToken);
     }

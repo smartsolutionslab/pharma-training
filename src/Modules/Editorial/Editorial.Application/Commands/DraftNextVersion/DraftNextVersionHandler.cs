@@ -14,20 +14,19 @@ public sealed class DraftNextVersionHandler(
     ICourseVersionStore versions,
     IErasedPersonStore erased,
     IEditorialUnitOfWork unitOfWork)
-    : ICommandHandler<DraftNextVersion, Result<Guid, ApiError>>
+    : ICommandHandler<DraftNextVersion, Result<Guid>>
 {
     private readonly IErasedPersonStore erased = erased;
 
-    public async Task<Result<Guid, ApiError>> HandleAsync(
+    public async Task<Result<Guid>> HandleAsync(
         DraftNextVersion command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
+        var source = await versions.FindAsync(command.Version, cancellationToken);
+        if (source is null) return CourseVersionFailures.NotFound(command.Version.Value);
 
-        var source = found.Value;
         var erasedReviewers = await ErasedReviewersAsync(source, cancellationToken);
         var drafted = source.DraftNext(
             CourseVersionId.New(),
@@ -36,27 +35,45 @@ public sealed class DraftNextVersionHandler(
             QuestionId.New,
             AnswerOptionId.New,
             erasedReviewers);
-        if (drafted.IsFailure) return Failure(CourseVersionFailures.From(drafted.Error));
+        return drafted switch
+        {
+            DomainError refusal => CourseVersionFailures.From(refusal),
+            CourseVersion next => await SaveAsync(next, command.Version, cancellationToken),
+        };
+    }
 
-        var next = drafted.Value;
+    private async Task<Result<Guid>> SaveAsync(
+        CourseVersion next,
+        CourseVersionId source,
+        CancellationToken cancellationToken)
+    {
         var existing = await versions.FindByNumberAsync(next.Course, next.Number, cancellationToken);
-        if (existing.HasValue) return Failure(CourseVersionFailures.NextVersionExists());
+        if (existing is not null) return CourseVersionFailures.NextVersionExists();
 
         versions.Add(next);
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure)
+        return await unitOfWork.TryCommitAsync(cancellationToken) switch
         {
-            // The commit lost (a deadlock or a serialization failure). If another editor drafted this number meanwhile,
-            // say so; a unique violation never reaches here, it answers 409 already-exists. The lost commit aborted the
-            // transaction that holds the copied reviewers (#115), so it is rolled back before the number is read again.
-            await unitOfWork.RollbackAsync(cancellationToken);
-            var concurrent = await versions.FindByNumberAsync(next.Course, next.Number, cancellationToken);
-            if (concurrent.HasValue) return Failure(CourseVersionFailures.NextVersionExists());
+            LostRace race => await LostAsync(race, next, source, cancellationToken),
+            Unit => next.Id.Value,
+        };
+    }
 
-            return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
-        }
+    /// <summary>
+    /// The commit lost (a deadlock or a serialization failure). If another editor drafted this number meanwhile, say so;
+    /// a unique violation never reaches here, it answers 409 already-exists. The lost commit aborted the transaction that
+    /// holds the copied reviewers (#115), so it is rolled back before the number is read again.
+    /// </summary>
+    private async Task<ApiError> LostAsync(
+        LostRace race,
+        CourseVersion next,
+        CourseVersionId source,
+        CancellationToken cancellationToken)
+    {
+        await unitOfWork.RollbackAsync(cancellationToken);
+        var concurrent = await versions.FindByNumberAsync(next.Course, next.Number, cancellationToken);
+        if (concurrent is not null) return CourseVersionFailures.NextVersionExists();
 
-        return Success(next.Id.Value);
+        return CourseVersionFailures.LostRace(race, source.Value);
     }
 
     /// <summary>

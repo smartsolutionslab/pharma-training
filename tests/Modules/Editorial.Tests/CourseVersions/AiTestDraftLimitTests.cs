@@ -22,8 +22,8 @@ public class AiTestDraftLimitTests
             QuestionId.New,
             AnswerOptionId.New);
 
-        applied.IsFailure.ShouldBeTrue();
-        applied.Error.Code.ShouldBe("editorial.too-many-questions");
+        applied.ShouldBeRefused();
+        applied.ShouldBeRefused().Code.ShouldBe("editorial.too-many-questions");
         Snapshot(version).ShouldBe(before);
     }
 
@@ -38,8 +38,8 @@ public class AiTestDraftLimitTests
             QuestionId.New,
             AnswerOptionId.New));
 
-        applied.IsFailure.ShouldBeTrue();
-        applied.Error.Code.ShouldBe("editorial.too-many-questions");
+        applied.ShouldBeRefused();
+        applied.ShouldBeRefused().Code.ShouldBe("editorial.too-many-questions");
         Snapshot(version).ShouldBe(before);
     }
 
@@ -53,7 +53,7 @@ public class AiTestDraftLimitTests
             QuestionId.New,
             AnswerOptionId.New);
 
-        applied.IsSuccess.ShouldBeTrue();
+        applied.ShouldSucceed();
         version.Questions.Count.ShouldBe(QuestionCount.Maximum);
         version.Questions.Count(question => question.Review == ReviewState.Approved).ShouldBe(1);
     }
@@ -62,7 +62,7 @@ public class AiTestDraftLimitTests
     private static CourseVersion WithApprovedAndUnreviewed(out ChapterId chapter)
     {
         var version = DraftWithApprovedQuestion(out chapter, out _);
-        version.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        version.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).ShouldSucceed();
         return version;
     }
 

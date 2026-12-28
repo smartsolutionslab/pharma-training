@@ -11,9 +11,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries
 public sealed class RequestChapterUploadHandler(
     ICourseVersionStore versions,
     IBlobUrls urls)
-    : IQueryHandler<RequestChapterUpload, Result<EditorialChapterUploadDto, ApiError>>
+    : IQueryHandler<RequestChapterUpload, Result<EditorialChapterUploadDto>>
 {
-    public async Task<Result<EditorialChapterUploadDto, ApiError>> HandleAsync(
+    public async Task<Result<EditorialChapterUploadDto>> HandleAsync(
         RequestChapterUpload query,
         CancellationToken cancellationToken)
     {
@@ -21,7 +21,7 @@ public sealed class RequestChapterUploadHandler(
 
         if (query.Kind is not (EditorialChapterKind.Pdf or EditorialChapterKind.Video))
         {
-            return Failure(CourseVersionFailures.InvalidUploadKind());
+            return CourseVersionFailures.InvalidUploadKind();
         }
 
         var kind = query.Kind.ToDomain();
@@ -31,12 +31,14 @@ public sealed class RequestChapterUploadHandler(
             query.Version,
             version => ChapterUploads.NameFor(version, kind),
             cancellationToken);
-        if (signed.IsFailure) return Failure(signed.Error);
-
-        return Success(new ChapterUpload(
-            signed.Value.Name,
-            signed.Value.Url,
-            ChapterUploads.ContentTypeOf(kind),
-            ChapterUploads.MaxBytesOf(kind)).ToDto());
+        return signed switch
+        {
+            ApiError error => error,
+            SignedUpload upload => new ChapterUpload(
+                upload.Name,
+                upload.Url,
+                ChapterUploads.ContentTypeOf(kind),
+                ChapterUploads.MaxBytesOf(kind)).ToDto(),
+        };
     }
 }

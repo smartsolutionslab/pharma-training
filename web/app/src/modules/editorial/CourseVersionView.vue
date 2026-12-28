@@ -17,6 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { t as translate } from '@/i18n';
 import { type ErrorMessage, errorText } from '@/i18n/errorText';
 import { notify } from '@/lib/notify';
+import type { Settled } from '@/lib/settle';
 import { type FocusTarget, useFocusAfter } from '@/lib/useFocusAfter';
 import ChapterForm from './ChapterForm.vue';
 import ChapterList from './ChapterList.vue';
@@ -30,7 +31,7 @@ import RemoveChapterDialog from './RemoveChapterDialog.vue';
 import ReturnHistory from './ReturnHistory.vue';
 import ReturnVersionDialog from './ReturnVersionDialog.vue';
 import { useChapterMutations } from './useChapterMutations';
-import { useCourseVersionWorkflow, type WorkflowResult } from './useCourseVersionWorkflow';
+import { useCourseVersionWorkflow } from './useCourseVersionWorkflow';
 import { useDraftNextVersion } from './useDraftNextVersion';
 import { useReorderChapters } from './useReorderChapters';
 import { type WorkflowAction, workflowFailure, workflowFailureText } from './workflowErrors';
@@ -245,7 +246,7 @@ function closeDialogs() {
  */
 async function take(
   action: WorkflowAction,
-  step: () => Promise<WorkflowResult>,
+  step: () => Promise<Settled<undefined>>,
   keepOpen?: (failure: ErrorMessage) => boolean,
 ): Promise<'done' | ErrorMessage> {
   const before = version.value;

@@ -1,17 +1,22 @@
+using SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
+
 namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Consumers;
 
 /// <summary>The checks the consumers share on what another module sent.</summary>
 internal static class ConsumerGuards
 {
-    /// <summary>
-    /// Text that is there, not blank, no longer than the publisher allows, and holding no NUL character, which
-    /// PostgreSQL refuses.
-    /// </summary>
-    public static void IsText(
-        string value,
-        string name,
-        int maxLength) =>
-        Ensure.That(value, name).IsNotNullOrWhiteSpace().HasMaxLength(maxLength).Satisfies(
-            text => !text.Contains('\0', StringComparison.Ordinal),
-            "must not contain a NUL character.");
+    /// <summary>Refuses a role Organisation does not define, by the field's name, so a poison message says which field.</summary>
+    public static void IsKnown(MembershipRoleV1 role) =>
+        Ensure.That((int)role, nameof(MembershipStartedV1.Role)).Satisfies(
+            value => Enum.IsDefined((MembershipRoleV1)value),
+            "is no role Certification knows.");
+
+    extension(EnsuredString text)
+    {
+        /// <summary>PostgreSQL refuses a NUL character.</summary>
+        public EnsuredString HasNoNulCharacter() =>
+            text.Satisfies(
+                value => !value.Contains('\0', StringComparison.Ordinal),
+                "must not contain a NUL character.");
+    }
 }

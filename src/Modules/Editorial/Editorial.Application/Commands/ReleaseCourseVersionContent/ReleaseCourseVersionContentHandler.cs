@@ -20,29 +20,29 @@ public sealed partial class ReleaseCourseVersionContentHandler(
     IBlobWrites writes,
     IBlobUrls urls,
     ILogger<ReleaseCourseVersionContentHandler> logger)
-    : ICommandHandler<ReleaseCourseVersionContent, Result<Unit, ApiError>>
+    : ICommandHandler<ReleaseCourseVersionContent, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         ReleaseCourseVersionContent command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindAsync(command.Version, cancellationToken);
-        if (!found.HasValue || found.Value.PublishedAt is null)
+        var version = await versions.FindAsync(command.Version, cancellationToken);
+        if (version is not { PublishedAt: not null })
         {
             NotPublished(logger, command.Version.Value);
-            return Success(Unit.Value);
+            return Unit.Value;
         }
 
         var announcement = await CourseVersionAnnouncement.SignContentAsync(
-            found.Value,
+            version,
             writes,
             urls,
             cancellationToken);
         await announcement.PublishAsync(unitOfWork);
         await unitOfWork.CommitAsync(cancellationToken);
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The content of course version {Version} was asked for again, but Editorial never published that version; nothing sent.")]

@@ -4,5 +4,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments
 
 [DeliberatelyUnhandled("Only the dashboard read model cares; no integration event in MVP 1.")]
 public sealed record AssignmentDueDateChanged(
-    AssignmentId Assignment,
+    AssignmentIdentifier Assignment,
     DueDate NewDueDate) : IDomainEvent;

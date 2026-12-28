@@ -25,9 +25,9 @@ public class MembershipEndedV1ConsumerTests
 
     private readonly InMemoryAssignmentStore assignments = new();
     private readonly FakeTimeProvider time = new(Monday);
-    private readonly PersonId manager = PersonId.From(Guid.CreateVersion7());
-    private readonly PersonId leaver = PersonId.From(Guid.CreateVersion7());
-    private readonly PharmacyId pharmacy = PharmacyId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier manager = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier leaver = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly PharmacyIdentifier pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task An_ended_membership_is_stored_as_an_ending_once_the_unit_of_work_commits()
@@ -42,9 +42,9 @@ public class MembershipEndedV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         var ending = store.Endings.ShouldHaveSingleItem();
-        ending.Id.ShouldBe(MembershipId.From(membershipId));
-        ending.Person.ShouldBe(PersonId.From(personId));
-        ending.Pharmacy.ShouldBe(PharmacyId.From(pharmacyId));
+        ending.Id.ShouldBe(MembershipIdentifier.From(membershipId));
+        ending.Person.ShouldBe(PersonIdentifier.From(personId));
+        ending.Pharmacy.ShouldBe(PharmacyIdentifier.From(pharmacyId));
         store.Commits.ShouldBe(1);
     }
 
@@ -64,7 +64,7 @@ public class MembershipEndedV1ConsumerTests
             MembershipEvents.Ended(membershipId, personId, pharmacyId),
             TestContext.Current.CancellationToken);
 
-        store.Endings.ShouldHaveSingleItem().Id.ShouldBe(MembershipId.From(membershipId));
+        store.Endings.ShouldHaveSingleItem().Id.ShouldBe(MembershipIdentifier.From(membershipId));
         store.Commits.ShouldBe(1);
     }
 
@@ -90,8 +90,8 @@ public class MembershipEndedV1ConsumerTests
             MembershipEvents.Ended(started.MembershipId, started.PersonId, started.PharmacyId),
             TestContext.Current.CancellationToken);
 
-        store.Members.ShouldHaveSingleItem().Id.ShouldBe(MembershipId.From(started.MembershipId));
-        store.Endings.ShouldHaveSingleItem().Id.ShouldBe(MembershipId.From(started.MembershipId));
+        store.Members.ShouldHaveSingleItem().Id.ShouldBe(MembershipIdentifier.From(started.MembershipId));
+        store.Endings.ShouldHaveSingleItem().Id.ShouldBe(MembershipIdentifier.From(started.MembershipId));
     }
 
     [Fact]
@@ -114,10 +114,10 @@ public class MembershipEndedV1ConsumerTests
                 MembershipEvents.Started(membershipId, personId, pharmacyId, "Ada"),
                 TestContext.Current.CancellationToken);
 
-        store.Endings.ShouldHaveSingleItem().Id.ShouldBe(MembershipId.From(membershipId));
-        store.Members.ShouldHaveSingleItem().Id.ShouldBe(MembershipId.From(membershipId));
+        store.Endings.ShouldHaveSingleItem().Id.ShouldBe(MembershipIdentifier.From(membershipId));
+        store.Members.ShouldHaveSingleItem().Id.ShouldBe(MembershipIdentifier.From(membershipId));
         (await store.IsEndedAsync(
-            MembershipId.From(membershipId),
+            MembershipIdentifier.From(membershipId),
             TestContext.Current.CancellationToken)).ShouldBeTrue();
     }
 
@@ -193,9 +193,9 @@ public class MembershipEndedV1ConsumerTests
         var membership = await ComplianceMembers.StartAsync(store, leaver, pharmacy, MembershipRole.Employee);
         var open = Seed(leaver, pharmacy);
         var completed = Seed(leaver, pharmacy);
-        completed.Complete(
-            CertificateId.From(Guid.CreateVersion7()),
-            Timestamp.From(Monday.AddHours(2))).IsSuccess.ShouldBeTrue();
+        (completed.Complete(
+            CertificateIdentifier.From(Guid.CreateVersion7()),
+            Timestamp.From(Monday.AddHours(2))) is Unit).ShouldBeTrue();
 
         await ConsumerOf(store).HandleAsync(
             MembershipEvents.Ended(membership.Value, leaver.Value, pharmacy.Value),
@@ -210,8 +210,8 @@ public class MembershipEndedV1ConsumerTests
     public async Task Leaving_one_pharmacy_leaves_the_leavers_assignments_in_another_and_other_learners_assignments_open()
     {
         var store = new InMemoryMemberStore();
-        var otherPharmacy = PharmacyId.From(Guid.CreateVersion7());
-        var colleague = PersonId.From(Guid.CreateVersion7());
+        var otherPharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+        var colleague = PersonIdentifier.From(Guid.CreateVersion7());
         var membership = await ComplianceMembers.StartAsync(store, leaver, pharmacy, MembershipRole.Employee);
         await ComplianceMembers.StartAsync(store, leaver, otherPharmacy, MembershipRole.Employee);
         await ComplianceMembers.StartAsync(store, colleague, pharmacy, MembershipRole.Employee);
@@ -330,7 +330,7 @@ public class MembershipEndedV1ConsumerTests
     public async Task A_hold_past_the_lock_timeout_throws_so_the_delivery_is_tried_again_and_stores_nothing()
     {
         var store = new InMemoryMemberStore();
-        var membership = MembershipId.From(Guid.CreateVersion7());
+        var membership = MembershipIdentifier.From(Guid.CreateVersion7());
 
         // Stored as if committed earlier, so the act is the only commit there could be.
         store.Members.Add(Member.Started(
@@ -357,18 +357,18 @@ public class MembershipEndedV1ConsumerTests
 
     /// <summary>An open assignment of a course of its own, stored as if committed earlier.</summary>
     private Assignment Seed(
-        PersonId learner,
-        PharmacyId at)
+        PersonIdentifier learner,
+        PharmacyIdentifier at)
     {
         var assignment = Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             learner,
             at,
-            CourseId.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
             EndOfMarch,
             null,
             manager,
-            Timestamp.From(Monday)).Value;
+            Timestamp.From(Monday)).ShouldSucceed();
         assignments.Stored.Add(assignment);
         return assignment;
     }

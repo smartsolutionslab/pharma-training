@@ -19,7 +19,8 @@ public static partial class EventTopics
 
     private const string TopicHost = "topic";
 
-    private static readonly string ContractsNamespace = typeof(IntegrationEvent).Namespace!;
+    private static readonly string ContractsNamespace = typeof(IntegrationEvent).Namespace
+        ?? throw new InvalidOperationException("IntegrationEvent is declared in a namespace.");
 
     /// <summary>The topic of an event: the event's full name in lower case, as the AppHost declares it.</summary>
     public static string Of(Type @event)

@@ -1,3 +1,5 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
+
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 
 /// <summary>
@@ -7,11 +9,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 public interface ICourseAssignments
 {
     /// <summary>Assigns the course to the people, due on the date and recurring every so many months if given.</summary>
-    Task<Result<CourseAssignmentOutcome, ApiError>> AssignAsync(
-        Guid pharmacy,
-        Guid course,
-        IReadOnlyList<Guid> personIds,
-        DateOnly dueDate,
-        int? recurrenceMonths,
+    Task<Result<CourseAssignmentOutcome>> AssignAsync(
+        PharmacyIdentifier pharmacy,
+        CourseIdentifier course,
+        IReadOnlyList<PersonIdentifier> people,
+        DueDate dueDate,
+        RecurrenceInterval? recurrence,
         CancellationToken cancellationToken);
 }

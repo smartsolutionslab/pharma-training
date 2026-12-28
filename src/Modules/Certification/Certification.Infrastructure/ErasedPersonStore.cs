@@ -20,7 +20,7 @@ public sealed class ErasedPersonStore(CertificationDbContext context) : IErasedP
     /// open; the unit of work commits it). It ends with the transaction, committed or rolled back.
     /// </summary>
     public async Task HoldAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();
@@ -37,7 +37,7 @@ public sealed class ErasedPersonStore(CertificationDbContext context) : IErasedP
     }
 
     public Task<bool> IsErasedAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken) =>
         context.Set<ErasedPerson>().AnyAsync(erased => erased.Person == person, cancellationToken);
 
@@ -47,7 +47,7 @@ public sealed class ErasedPersonStore(CertificationDbContext context) : IErasedP
     /// The tombstones for which a certificate with the person as its holder exists, one <c>EXISTS</c> per tombstone in a
     /// single query, ordered by the person's id and read without tracking.
     /// </summary>
-    public async Task<IReadOnlyList<PersonId>> HoldingCertificatesAsync(CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<PersonIdentifier>> HoldingCertificatesAsync(CancellationToken cancellationToken) =>
         await context.Set<ErasedPerson>()
             .AsNoTracking()
             .Where(erased => context.Set<Certificate>().Any(certificate => certificate.Holder == erased.Person))

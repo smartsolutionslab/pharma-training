@@ -34,7 +34,7 @@ public sealed class RecordErasureAccountDeletedHandler(
 
         if (await erasures.LoadAsync(command.Erasure, cancellationToken) is not { } erasure)
         {
-            return ErasureFailures.NotFound(command.Erasure.Value);
+            return ErasureFailures.NotFound(command.Erasure);
         }
 
         if (erasure.HasCompleted(ErasureModule.Keycloak)) return Unit.Value;
@@ -43,7 +43,7 @@ public sealed class RecordErasureAccountDeletedHandler(
         // erasure's hold on the person is what refuses a second request and new invitations, so it is never let go early.
         if (!erasure.HasCompleted(ErasureModule.Organisation)) return ErasureFailures.ConfirmationPending();
 
-        if (erasure.Person is not { } person) return ErasureFailures.PersonUnknown();
+        if (erasure.State is not PendingErasure { Person: var person }) return ErasureFailures.PersonUnknown();
 
         if (await accounts.FindAsync(person, cancellationToken) is not null) return ErasureFailures.AccountExists();
 

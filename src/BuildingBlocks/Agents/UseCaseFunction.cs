@@ -2,9 +2,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventStore;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using Microsoft.Extensions.AI;
 
@@ -19,21 +17,22 @@ internal sealed class UseCaseFunction : AIFunction
 {
     /// <summary>
     /// Web defaults, but a missing argument or a null where the record allows none is refused, not defaulted; a
-    /// <see cref="Page"/> and a <see cref="PageSize"/> are whole numbers within their bounds; an absent
-    /// <see cref="Option{T}"/> is <c>null</c>, in the arguments and in the answer.
+    /// <see cref="Page"/> and a <see cref="PageSize"/> are whole numbers within their bounds. A value object is its backing value.
     /// </summary>
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         RespectRequiredConstructorParameters = true,
         RespectNullableAnnotations = true,
-        Converters = { new PageJsonConverter(), new PageSizeJsonConverter(), new OptionJsonConverterFactory() },
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { OptionsAreRequired, ActingPersonsFromTheirGuid } },
+        Converters = { new PageJsonConverter(), new PageSizeJsonConverter(), new ValueObjectJsonConverterFactory() },
+        // Named here, not left to the first schema or call: AIJsonUtilities would otherwise set it on the shared
+        // instance while a tool built on another thread may already have made it read-only.
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
     };
 
-    /// <summary>The same options for the schema, which describe an <see cref="Option{T}"/> property as its value's type.</summary>
+    /// <summary>The same options for the schema, which leaves out the acting persons the caller fills.</summary>
     private static readonly JsonSerializerOptions SchemaJson = new(Json)
     {
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { OptionsAreRequired, OptionsAsTheirValues, ActingPersonsLeftOut } },
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { ActingPersonsLeftOut } },
     };
 
     private readonly Type request;
@@ -205,12 +204,18 @@ internal sealed class UseCaseFunction : AIFunction
     /// <summary>
     /// A <see cref="Page"/> or a <see cref="PageSize"/> as the whole number within its bounds that the converters read, or
     /// null where the property may be null; the converters are opaque to schema generation, which would otherwise describe
-    /// the record behind them.
+    /// the record behind them. A value object, as opaque, is described by its backing value's schema.
     /// </summary>
-    private static JsonNode Paging(
+    private static JsonNode Primitives(
         AIJsonSchemaCreateContext context,
         JsonNode node)
     {
+        node = ValueObjectJsonSchema.Describe(
+            context.TypeInfo,
+            context.PropertyInfo is { IsSetNullable: true },
+            node,
+            backing => AIJsonUtilities.CreateJsonSchema(backing, serializerOptions: Json));
+
         var maximum = context.TypeInfo.Type == typeof(Page) ? Page.Maximum : context.TypeInfo.Type == typeof(PageSize) ? PageSize.Maximum : 0;
         if (maximum == 0) return node;
 
@@ -222,14 +227,15 @@ internal sealed class UseCaseFunction : AIFunction
     private static object Answer(object outcome)
     {
         var type = outcome.GetType();
-        var definition = type.IsGenericType ? type.GetGenericTypeDefinition() : type;
-        var isOld = definition == typeof(Result<,>);
-        if (!isOld && definition != typeof(Result<>)) return JsonSerializer.SerializeToElement(outcome, type, Json);
+        if (!type.IsGenericType || type.GetGenericTypeDefinition() != typeof(Result<>))
+        {
+            return JsonSerializer.SerializeToElement(outcome, type, Json);
+        }
 
         var unwrapped = typeof(UseCaseFunction).GetMethod(
-            isOld ? nameof(OldUnwrapped) : nameof(Unwrapped),
+            nameof(Unwrapped),
             BindingFlags.NonPublic | BindingFlags.Static)
-            ?? throw new InvalidOperationException($"{nameof(UseCaseFunction)} has no method to unwrap a {definition}.");
+            ?? throw new InvalidOperationException($"{nameof(UseCaseFunction)} has no {nameof(Unwrapped)}.");
         return unwrapped.MakeGenericMethod(type.GetGenericArguments()).Invoke(null, [outcome])
             ?? throw new InvalidOperationException("A result was unwrapped to nothing.");
     }
@@ -243,87 +249,22 @@ internal sealed class UseCaseFunction : AIFunction
             T value => JsonSerializer.SerializeToElement(value, Json),
         };
 
-    /// <summary>The answer of a handler that still returns the old <c>Result&lt;T, ApiError&gt;</c>, until fabric 0.14.0 removes it.</summary>
-    /// <remarks>Read by the result's own flag, not its cases: its value may be an <see cref="ApiError"/>, or of the error's type.</remarks>
-    private static object OldUnwrapped<T, TError>(Result<T, TError> outcome)
-        where T : notnull
-        where TError : notnull =>
-        outcome.Match<object>(
-            value => JsonSerializer.SerializeToElement(value, Json),
-            error => $"Failed: {OldError(error)}");
-
-    private static string OldError(object error) =>
-        error is ApiError(var code, var message, _)
-            ? $"{code}: {message}"
-            : JsonSerializer.Serialize(error, error.GetType(), Json);
-
     /// <summary>
-    /// The record's schema, in one pass: an <see cref="Option{T}"/> property is written as its value's schema (the
-    /// converter is opaque to schema generation), then made <c>anyOf: [value, {"type": "null"}]</c>. Wrapping moves the
-    /// value one level down, so every <c>$ref</c> into it is rebased to where it now is. A confirmed command's schema
-    /// allows no other argument (<c>additionalProperties: false</c>), since a call with one is refused.
+    /// The record's schema, without its acting persons. A confirmed command's schema allows no other argument
+    /// (<c>additionalProperties: false</c>), since a call with one is refused.
     /// </summary>
     private static JsonElement Schema(
         Type request,
         bool confirmed)
     {
-        List<string[]> optional = [];
-        var inference = new AIJsonSchemaCreateOptions
-        {
-            TransformSchemaNode = (context, node) =>
-            {
-                node = Paging(context, node);
-                if (context.PropertyInfo?.AttributeProvider is not PropertyInfo { PropertyType: var type } || !OptionJsonConverterFactory.IsOption(type))
-                {
-                    return node;
-                }
-
-                optional.Add(context.Path.ToArray());
-                return new JsonObject { ["anyOf"] = new JsonArray(node, new JsonObject { ["type"] = "null" }) };
-            },
-        };
-        var schema = JsonSerializer.SerializeToNode(AIJsonUtilities.CreateJsonSchema(
+        var schema = AIJsonUtilities.CreateJsonSchema(
             request,
             serializerOptions: SchemaJson,
-            inferenceOptions: inference))
-            ?? throw new InvalidOperationException($"{request.Name} has no schema.");
-        Rebase(schema, optional);
-        if (confirmed && schema is JsonObject closed)
-        {
-            closed["additionalProperties"] = false;
-        }
+            inferenceOptions: new AIJsonSchemaCreateOptions { TransformSchemaNode = Primitives });
+        if (!confirmed || JsonObject.Create(schema) is not { } closed) return schema;
 
-        return JsonSerializer.SerializeToElement(schema);
-    }
-
-    /// <summary>
-    /// An <see cref="Option{T}"/> argument must be present, <c>null</c> when absent, even when its constructor parameter
-    /// has a default: a model that leaves it out has not said it is absent.
-    /// </summary>
-    private static void OptionsAreRequired(JsonTypeInfo typeInfo)
-    {
-        if (typeInfo.Kind != JsonTypeInfoKind.Object) return;
-
-        foreach (var property in typeInfo.Properties.Where(property => OptionJsonConverterFactory.IsOption(property.PropertyType)))
-        {
-            property.IsRequired = true;
-        }
-    }
-
-    /// <summary>
-    /// Reads an acting person (<see cref="ActingPersonAttribute"/>) from the Guid the caller's subject is written as,
-    /// through the value object's own <c>From(Guid)</c>.
-    /// </summary>
-    private static void ActingPersonsFromTheirGuid(JsonTypeInfo typeInfo)
-    {
-        if (typeInfo.Kind != JsonTypeInfoKind.Object) return;
-
-        foreach (var property in typeInfo.Properties.Where(property => IsActingPerson(property) && DispatcherTool.IsGuidValueObject(property.PropertyType)))
-        {
-            property.CustomConverter = (JsonConverter)Activator.CreateInstance(typeof(ValueObjectJsonConverter<,>).MakeGenericType(
-                property.PropertyType,
-                typeof(Guid)))!;
-        }
+        closed["additionalProperties"] = false;
+        return JsonSerializer.SerializeToElement(closed);
     }
 
     /// <summary>Leaves every acting person (<see cref="ActingPersonAttribute"/>) out of the schema: the model never fills one.</summary>
@@ -341,70 +282,6 @@ internal sealed class UseCaseFunction : AIFunction
     }
 
     private static bool IsActingPerson(JsonPropertyInfo property) => property.AttributeProvider is PropertyInfo info && DispatcherTool.IsActingPerson(info);
-
-    /// <summary>Describes an <see cref="Option{T}"/> property as a property of its value's type, for the schema only.</summary>
-    private static void OptionsAsTheirValues(JsonTypeInfo typeInfo)
-    {
-        if (typeInfo.Kind != JsonTypeInfoKind.Object) return;
-
-        for (var index = 0; index < typeInfo.Properties.Count; index++)
-        {
-            var property = typeInfo.Properties[index];
-            if (!OptionJsonConverterFactory.IsOption(property.PropertyType)) continue;
-
-            var value = typeInfo.CreateJsonPropertyInfo(property.PropertyType.GetGenericArguments()[0], property.Name);
-            value.AttributeProvider = property.AttributeProvider;
-            value.IsRequired = true;
-            value.IsGetNullable = false;
-            value.IsSetNullable = false;
-            value.Get = _ => null;
-            value.Set = (_, _) => { };
-            typeInfo.Properties[index] = value;
-        }
-    }
-
-    /// <summary>
-    /// Points every <c>$ref</c> that passes through a wrapped property at the value inside its <c>anyOf</c>:
-    /// <c>#/properties/pair/properties/first</c> becomes <c>#/properties/pair/anyOf/0/properties/first</c>.
-    /// </summary>
-    private static void Rebase(
-        JsonNode? node,
-        List<string[]> optional)
-    {
-        if (node is JsonArray array)
-        {
-            foreach (var item in array)
-            {
-                Rebase(item, optional);
-            }
-        }
-
-        if (node is not JsonObject schema) return;
-
-        if (schema["$ref"] is JsonValue reference && reference.GetValue<string>() is var pointer && pointer.StartsWith(
-            "#/",
-            StringComparison.Ordinal))
-        {
-            var segments = pointer[2..].Split('/');
-            List<string> rebased = [];
-            for (var index = 0; index < segments.Length; index++)
-            {
-                rebased.Add(segments[index]);
-                if (optional.Any(path => path.AsSpan().SequenceEqual(segments.AsSpan(0, index + 1))))
-                {
-                    rebased.Add("anyOf");
-                    rebased.Add("0");
-                }
-            }
-
-            schema["$ref"] = "#/" + string.Join('/', rebased);
-        }
-
-        foreach (var (_, child) in schema)
-        {
-            Rebase(child, optional);
-        }
-    }
 
     /// <summary><c>FindInvoice</c> becomes <c>find_invoice</c>.</summary>
     private static string SnakeCase(string name)

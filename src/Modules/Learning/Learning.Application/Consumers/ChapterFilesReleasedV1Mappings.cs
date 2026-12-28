@@ -8,6 +8,18 @@ internal static class ChapterFilesReleasedV1Mappings
 {
     extension(ChapterFilesReleasedV1 message)
     {
-        public CourseVersionId ToCourseVersionId() => CourseVersionId.From(message.CourseVersionId);
+        public CourseVersionIdentifier ToCourseVersionIdentifier() => CourseVersionIdentifier.From(message.CourseVersionId);
+    }
+
+    extension(ReleasedChapterFileV1 file)
+    {
+        public ChapterIdentifier ToChapterIdentifier() => ChapterIdentifier.From(file.ChapterId);
+
+        public ChapterKind ToChapterKind() => file.Kind switch
+        {
+            ChapterKindV1.Pdf => ChapterKind.Pdf,
+            ChapterKindV1.Video => ChapterKind.Video,
+            _ => throw new InvalidOperationException($"Chapter kind {file.Kind} has no file."),
+        };
     }
 }

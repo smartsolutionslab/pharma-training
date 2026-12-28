@@ -11,7 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 public class RegisterPharmacyTests
 {
     private static readonly DateTimeOffset Start = new(2027, 3, 1, 9, 0, 0, TimeSpan.Zero);
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task A_registered_pharmacy_is_stored_once_the_unit_of_work_commits_and_its_id_answered()
@@ -23,8 +23,8 @@ public class RegisterPharmacyTests
             TestContext.Current.CancellationToken);
 
         var pharmacy = store.Stored.ShouldHaveSingleItem();
-        registered.ShouldSucceed().ShouldBe(pharmacy.Id.Value);
-        registered.ShouldSucceed().Version.ShouldBe(7);
+        registered.ShouldSucceed().ShouldBe(pharmacy.Id);
+        registered.ShouldSucceed().Value.Version.ShouldBe(7);
         pharmacy.Name.ShouldBe(PharmacyName.From("Stadt-Apotheke"));
         pharmacy.RegisteredAt.ShouldBe(Timestamp.From(Start));
         store.Commits.ShouldBe(1);
@@ -43,10 +43,10 @@ public class RegisterPharmacyTests
         founder.Status.ShouldBe(MembershipStatus.Active);
         founder.Role.ShouldBe(MembershipRole.Manager);
         founder.JobFunction.ShouldBe(JobFunction.Pta);
-        founder.Person.ShouldBe(Owner);
-        founder.Name.ShouldBe(DisplayName.From("Olaf Owner"));
-        founder.Email.ShouldBe(EmailAddress.From("owner@example.com"));
-        founder.StartedAt.ShouldBe(Timestamp.From(Start));
+        founder.Active().Person.ShouldBe(Owner);
+        founder.Active().Name.ShouldBe(DisplayName.From("Olaf Owner"));
+        founder.Active().Email.ShouldBe(EmailAddress.From("owner@example.com"));
+        founder.Active().StartedAt.ShouldBe(Timestamp.From(Start));
     }
 
     [Fact]
@@ -63,12 +63,12 @@ public class RegisterPharmacyTests
         var founder = pharmacy.Memberships.ShouldHaveSingleItem();
         store.Published.Count.ShouldBe(2);
         var pharmacyRegistered = store.Published.OfType<PharmacyRegisteredV1>().ShouldHaveSingleItem();
-        pharmacyRegistered.PharmacyId.ShouldBe(registered.ShouldSucceed());
+        pharmacyRegistered.PharmacyId.ShouldBe(registered.ShouldSucceed().Value);
         pharmacyRegistered.Name.ShouldBe("Stadt-Apotheke");
         var membershipStarted = store.Published.OfType<MembershipStartedV1>().ShouldHaveSingleItem();
         membershipStarted.MembershipId.ShouldBe(founder.Id.Value);
         membershipStarted.PersonId.ShouldBe(Owner.Value);
-        membershipStarted.PharmacyId.ShouldBe(registered.ShouldSucceed());
+        membershipStarted.PharmacyId.ShouldBe(registered.ShouldSucceed().Value);
         membershipStarted.DisplayName.ShouldBe("Olaf Owner");
         membershipStarted.JobFunction.ShouldBe(JobFunctionV1.Pharmacist);
         membershipStarted.Role.ShouldBe(MembershipRoleV1.Manager);
@@ -81,7 +81,7 @@ public class RegisterPharmacyTests
         var store = new InMemoryPharmacyStore();
 
         var refused = await Handler(store).HandleAsync(
-            Command("Stadt-Apotheke", verified: false),
+            Command("Stadt-Apotheke", verification: EmailVerification.Unverified),
             TestContext.Current.CancellationToken);
 
         (refused is ApiError).ShouldBeTrue();
@@ -98,9 +98,9 @@ public class RegisterPharmacyTests
     {
         var store = new InMemoryPharmacyStore();
         store.StoredErasures.Add(Erasure.Request(
-            ErasureId.New(),
+            ErasureIdentifier.New(),
             Owner,
-            PersonId.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             Timestamp.From(Start.AddMinutes(-5))));
 
         var refused = await Handler(store).HandleAsync(
@@ -141,11 +141,11 @@ public class RegisterPharmacyTests
     private static RegisterPharmacy Command(
         string name,
         JobFunction jobFunction = JobFunction.Pharmacist,
-        bool verified = true) =>
+        EmailVerification verification = EmailVerification.Verified) =>
         new(
             PharmacyName.From(name),
             jobFunction,
             Owner,
             DisplayName.From("Olaf Owner"),
-            AccountEmail.From(EmailAddress.From("owner@example.com"), verified));
+            AccountEmail.From(EmailAddress.From("owner@example.com"), verification));
 }

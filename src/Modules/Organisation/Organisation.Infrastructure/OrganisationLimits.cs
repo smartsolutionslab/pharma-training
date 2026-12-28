@@ -1,9 +1,6 @@
 using System.Globalization;
-using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.RateLimits;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
-using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.InvitationRecipients;
-using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 using Microsoft.Extensions.Configuration;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure;
@@ -50,58 +47,13 @@ public static class OrganisationLimits
 
     public const string OwnerAddressKey = "Mail:OwnerAddress";
 
-    private const int MostCooldownMinutes = 24 * 60;
-
-    private const int MostErasureAlertThreshold = 10000;
-
-    private static readonly TimeSpan LeastErasureAlertWindow = TimeSpan.FromMinutes(1);
-
-    private static readonly TimeSpan MostErasureAlertWindow = TimeSpan.FromDays(1);
-
-    public static InvitationMailLimits InvitationMailsFrom(IConfiguration configuration)
-    {
-        Ensure.That(configuration).IsNotNull();
-
-        var cooldown = WholeNumber(
-            configuration,
-            RenewCooldownMinutesKey,
-            InvitationMailLimits.DefaultRenewCooldownMinutes,
-            MostCooldownMinutes);
-        var cap = WholeNumber(
-            configuration,
-            MailsPerPharmacyPerDayKey,
-            InvitationMailLimits.DefaultMailsPerPharmacyPerDay,
-            DailyMailCap.Maximum);
-        return new InvitationMailLimits(RenewCooldown.From(TimeSpan.FromMinutes(cooldown)), DailyMailCap.From(cap));
-    }
-
-    /// <summary>The limits across pharmacies: how often an address is mailed and how many mails a sender requests a UTC day.</summary>
-    public static RecipientAndSenderMailLimits RecipientAndSenderMailsFrom(IConfiguration configuration)
-    {
-        Ensure.That(configuration).IsNotNull();
-
-        var cooldown = WholeNumber(
-            configuration,
-            RecipientCooldownMinutesKey,
-            RecipientAndSenderMailLimits.DefaultRecipientCooldownMinutes,
-            MostCooldownMinutes);
-        var cap = WholeNumber(
-            configuration,
-            MailsPerSenderPerDayKey,
-            RecipientAndSenderMailLimits.DefaultMailsPerSenderPerDay,
-            DailyMailCap.Maximum);
-        return new RecipientAndSenderMailLimits(
-            RecipientCooldown.From(TimeSpan.FromMinutes(cooldown)),
-            DailyMailCap.From(cap));
-    }
-
     /// <summary>The per-user limit on accepting invitations: so many a minute and so many a day.</summary>
     public static UserRateLimit AcceptFrom(IConfiguration configuration)
     {
         Ensure.That(configuration).IsNotNull();
 
-        var perMinute = WholeNumber(configuration, AcceptPerMinuteKey, DefaultAcceptsPerMinute, int.MaxValue);
-        var perDay = WholeNumber(configuration, AcceptPerDayKey, DefaultAcceptsPerDay, int.MaxValue);
+        var perMinute = WholeNumber(configuration, AcceptPerMinuteKey, DefaultAcceptsPerMinute);
+        var perDay = WholeNumber(configuration, AcceptPerDayKey, DefaultAcceptsPerDay);
         return UserRateLimit.Of(
             AcceptInvitation,
             PharmacyFailures.AcceptLimitReached(),
@@ -109,69 +61,10 @@ public static class OrganisationLimits
             UserRateWindow.Of(perDay, TimeSpan.FromDays(1)));
     }
 
-    /// <summary>When one support account's erasures alert the owner, and the owner's address, if one is set (#514).</summary>
-    public static ErasureAlertSettings ErasureAlertFrom(IConfiguration configuration)
-    {
-        Ensure.That(configuration).IsNotNull();
-
-        var threshold = WholeNumber(
-            configuration,
-            ErasureAlertThresholdKey,
-            ErasureAlertSettings.DefaultThreshold,
-            MostErasureAlertThreshold);
-        var window = Duration(
-            configuration,
-            ErasureAlertWindowKey,
-            ErasureAlertSettings.DefaultWindow,
-            LeastErasureAlertWindow,
-            MostErasureAlertWindow);
-        return new ErasureAlertSettings
-        {
-            Threshold = threshold,
-            Window = window,
-            OwnerAddress = OwnerAddress(configuration),
-        };
-    }
-
-    private static TimeSpan Duration(
-        IConfiguration configuration,
-        string key,
-        TimeSpan fallback,
-        TimeSpan least,
-        TimeSpan most)
-    {
-        var value = configuration[key];
-        if (string.IsNullOrWhiteSpace(value)) return fallback;
-
-        if (!SettingDuration.TryParse(value, out var duration) || duration < least || duration > most)
-        {
-            throw new InvalidOperationException(
-                $"The setting {key} is '{value}'; it accepts a duration from {Render(least)} to {Render(most)}, or nothing for {Render(fallback)}.");
-        }
-
-        return duration;
-    }
-
-    private static EmailAddress? OwnerAddress(IConfiguration configuration)
-    {
-        var value = configuration[OwnerAddressKey];
-        if (string.IsNullOrWhiteSpace(value)) return null;
-
-        if (!EmailAddress.TryFrom(value, out var address))
-        {
-            throw new InvalidOperationException($"The setting {OwnerAddressKey} is '{value}'; it accepts an email address, or nothing for no owner's alert mail.");
-        }
-
-        return address;
-    }
-
-    private static string Render(TimeSpan duration) => duration.ToString("c", CultureInfo.InvariantCulture);
-
     private static int WholeNumber(
         IConfiguration configuration,
         string key,
-        int fallback,
-        int most)
+        int fallback)
     {
         var value = configuration[key];
         if (string.IsNullOrWhiteSpace(value)) return fallback;
@@ -180,10 +73,9 @@ public static class OrganisationLimits
             value,
             NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite,
             CultureInfo.InvariantCulture,
-            out var number) || number < 1 || number > most)
+            out var number) || number < 1)
         {
-            var range = most == int.MaxValue ? "from 1" : $"from 1 to {most}";
-            throw new InvalidOperationException($"The setting {key} is '{value}'; it accepts a whole number {range}, or nothing for {fallback}.");
+            throw new InvalidOperationException($"The setting {key} is '{value}'; it accepts a whole number from 1, or nothing for {fallback}.");
         }
 
         return number;

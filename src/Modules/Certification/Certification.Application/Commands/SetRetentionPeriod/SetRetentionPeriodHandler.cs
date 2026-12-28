@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Certificates;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Memberships;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Retention;
 
@@ -7,9 +8,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Com
 
 /// <summary>
 /// Sets the pharmacy's retention period (#391, docs/adr/0039), checking in this order, the first that fails answering:
-/// the caller is a person (403); the pharmacy id is not empty and the caller has an active membership in it (404); every
-/// such membership's current role grants <see cref="Capability.ManageRetention"/> (403, docs/adr/0003); the requested
-/// years are a period of 2 to 30 (400). So only a caller who may set the period learns what it may be. The period
+/// the caller has an active membership in the pharmacy (404); every such membership's current role grants
+/// <see cref="Capability.ManageRetention"/> (403, docs/adr/0003); the requested years are a period of 2 to 30 (400). So only a caller who may set the period learns what it may be. The period
 /// replaces the one the pharmacy held in one upsert; the last set wins. A period that differs from the one stored is
 /// logged with the pharmacy, both periods and the caller's person id (#422); a refused or unchanged one is not.
 /// </summary>
@@ -17,37 +17,38 @@ public sealed partial class SetRetentionPeriodHandler(
     IMembershipStore memberships,
     IPharmacyRetentionStore retention,
     ILogger<SetRetentionPeriodHandler> logger)
-    : ICommandHandler<SetRetentionPeriod, Result<Unit, ApiError>>
+    : ICommandHandler<SetRetentionPeriod, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         SetRetentionPeriod command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
-        if (!command.Caller.HasValue) return Failure(CertificateFailures.IdentityIncomplete());
-
-        // The empty Guid is no pharmacy; nobody is a member of it.
-        if (!command.Pharmacy.HasValue) return Failure(ExportFailures.PharmacyNotFound(Guid.Empty));
-
-        var caller = command.Caller.Value;
-        var pharmacy = command.Pharmacy.Value;
+        var (pharmacy, period, caller) = command;
         var access = await CertificationAccess.RequireAsync(
             memberships,
             caller,
             pharmacy,
             Capability.ManageRetention,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
-
-        if (command.Years.Value is not { } years || !RetentionPeriod.TryFrom(years, out var period))
+        return access switch
         {
-            return Failure(RetentionFailures.InvalidPeriod());
-        }
+            ApiError error => error,
+            Unit => await SetAsync(pharmacy, period, caller, cancellationToken),
+        };
+    }
+
+    private async Task<Result<Unit>> SetAsync(
+        PharmacyIdentifier pharmacy,
+        RetentionPeriod? requested,
+        PersonIdentifier caller,
+        CancellationToken cancellationToken)
+    {
+        if (requested is not { } period) return RetentionFailures.InvalidPeriod();
 
         // Read for the log only; the upsert below still replaces whatever is stored, so the last set wins.
-        var previous = (await retention.FindAsync(pharmacy, cancellationToken))
-            .Match<int?>(kept => kept.Period.Value, () => null);
+        var previous = (await retention.FindAsync(pharmacy, cancellationToken))?.Period.Value;
 
         await retention.SetAsync(PharmacyRetention.Chosen(pharmacy, period), cancellationToken);
 
@@ -56,7 +57,7 @@ public sealed partial class SetRetentionPeriodHandler(
             PeriodSet(logger, pharmacy.Value, previous, period.Value, caller.Value);
         }
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Pharmacy {Pharmacy} keeps certificates for {Years} years, {PreviousYears} before; set by person {Person}.")]

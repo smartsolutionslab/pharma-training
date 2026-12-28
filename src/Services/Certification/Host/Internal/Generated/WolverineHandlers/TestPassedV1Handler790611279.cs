@@ -35,13 +35,25 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var testPassedV1 = (SmartSolutionsLab.PharmaTraining.Contracts.Assessment.TestPassedV1)context.Envelope.Message;
 
-            SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Consumers.TestPassedV1Consumer");
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Consumers.TestPassedV1Consumer");
-            var testPassedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Consumers.TestPassedV1Consumer(certificateStore, membershipStore, courseVersionStore, erasedPersonStore, certificationUnitOfWork, _loggerOfTestPassedV1Consumer);
-            
-            // The actual message execution
-            await testPassedV1Consumer.HandleAsync(testPassedV1, cancellation).ConfigureAwait(false);
+            var consumerEntry = SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.ConsumerEntry.Start(context.Runtime, "SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Consumers.TestPassedV1Consumer.HandleAsync(TestPassedV1)", "TestPassedV1Consumer", cancellation);
+            try
+            {
+                SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Consumers.TestPassedV1Consumer");
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Consumers.TestPassedV1Consumer");
+                var testPassedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Consumers.TestPassedV1Consumer(certificateStore, membershipStore, courseVersionStore, erasedPersonStore, certificationUnitOfWork, _loggerOfTestPassedV1Consumer);
+                
+                // The actual message execution
+                await testPassedV1Consumer.HandleAsync(testPassedV1, cancellation).ConfigureAwait(false);
+            }
+            catch (System.Exception consumerException) when (consumerEntry.Threw(consumerException))
+            {
+                throw;
+            }
+            finally
+            {
+                consumerEntry.Dispose();
+            }
         }
     }
 

@@ -26,7 +26,7 @@ public class ReplaceFileChapterTests
     {
         var version = DraftWithChapter(out var first);
         var second = ChapterId.New();
-        version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
         store.Stored.Add(version);
         var file = IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
@@ -35,7 +35,7 @@ public class ReplaceFileChapterTests
             Command(version.Id, first, ChapterKind.Pdf, file),
             TestContext.Current.CancellationToken);
 
-        replaced.IsSuccess.ShouldBeTrue(replaced.IsFailure ? replaced.Error.Code : string.Empty);
+        replaced.ShouldSucceed();
         version.Chapters.Select(chapter => chapter.Id).ShouldBe([first, second]);
         var chapter = version.Chapters[0];
         chapter.Kind.ShouldBe(ChapterKind.Pdf);
@@ -58,7 +58,7 @@ public class ReplaceFileChapterTests
             Command(version.Id, chapter, ChapterKind.Video, file, VideoDuration.From(90)),
             TestContext.Current.CancellationToken);
 
-        replaced.IsSuccess.ShouldBeTrue(replaced.IsFailure ? replaced.Error.Code : string.Empty);
+        replaced.ShouldSucceed();
         var stored = version.Chapters.ShouldHaveSingleItem();
         stored.Kind.ShouldBe(ChapterKind.Video);
         stored.File.ShouldBe(BlobReference.From(file));
@@ -82,7 +82,7 @@ public class ReplaceFileChapterTests
             Author);
         var replaced = await Handler().HandleAsync(replaceFileChapter, TestContext.Current.CancellationToken);
 
-        replaced.IsSuccess.ShouldBeTrue(replaced.IsFailure ? replaced.Error.Code : string.Empty);
+        replaced.ShouldSucceed();
         var stored = next.Chapters.ShouldHaveSingleItem();
         stored.Title.ShouldBe(ChapterTitle.From("Hygieneplan 2028"));
         stored.File.ShouldBe(file);
@@ -98,19 +98,19 @@ public class ReplaceFileChapterTests
         var file = IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
         var pdf = ChapterId.New();
-        version.AddChapter(Chapter.OfPdf(
+        (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Hygieneplan"),
             BlobReference.From(file),
             PdfTextExtraction.NoText,
-            null)).IsSuccess.ShouldBeTrue();
+            null)) is ChapterId).ShouldBeTrue();
 
         var replaced = await Handler().HandleAsync(
             Command(version.Id, text, ChapterKind.Pdf, file),
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            replaced.IsFailure ? replaced.Error : null,
+            replaced.ShouldBeRefused(),
             "editorial.file-in-use",
             HttpStatusCode.Conflict,
             "one blob is the file of one chapter of a version");
@@ -127,12 +127,12 @@ public class ReplaceFileChapterTests
         var file = IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
         var pdf = ChapterId.New();
-        version.AddChapter(Chapter.OfPdf(
+        (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Hygieneplan"),
             BlobReference.From(file),
             PdfTextExtraction.NoText,
-            null)).IsSuccess.ShouldBeTrue();
+            null)) is ChapterId).ShouldBeTrue();
 
         var replaceFileChapter = new ReplaceFileChapter(
             version.Id,
@@ -144,7 +144,7 @@ public class ReplaceFileChapterTests
             Author);
         var replaced = await Handler().HandleAsync(replaceFileChapter, TestContext.Current.CancellationToken);
 
-        replaced.IsSuccess.ShouldBeTrue(replaced.IsFailure ? replaced.Error.Code : string.Empty);
+        replaced.ShouldSucceed();
         var stored = version.Chapters.ShouldHaveSingleItem();
         stored.Title.ShouldBe(ChapterTitle.From("Hygieneplan 2028"));
         stored.File.ShouldBe(BlobReference.From(file));
@@ -164,7 +164,7 @@ public class ReplaceFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            replaced.IsFailure ? replaced.Error : null,
+            replaced.ShouldBeRefused(),
             "editorial.upload-not-accepted",
             HttpStatusCode.BadRequest,
             "the declared content type is the uploader's word, not the file's");
@@ -186,7 +186,7 @@ public class ReplaceFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            replaced.IsFailure ? replaced.Error : null,
+            replaced.ShouldBeRefused(),
             "editorial.invalid-chapter-file",
             HttpStatusCode.BadRequest);
         blobs.Lookups.ShouldBe(0);
@@ -204,7 +204,7 @@ public class ReplaceFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            replaced.IsFailure ? replaced.Error : null,
+            replaced.ShouldBeRefused(),
             "editorial.upload-not-found",
             HttpStatusCode.Conflict);
         version.Chapters.Single().Kind.ShouldBe(ChapterKind.Text);
@@ -224,7 +224,7 @@ public class ReplaceFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            replaced.IsFailure ? replaced.Error : null,
+            replaced.ShouldBeRefused(),
             "editorial.upload-not-accepted",
             HttpStatusCode.BadRequest);
         version.Chapters.Single().Kind.ShouldBe(ChapterKind.Text);
@@ -244,7 +244,7 @@ public class ReplaceFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            replaced.IsFailure ? replaced.Error : null,
+            replaced.ShouldBeRefused(),
             "editorial.chapter-not-found",
             HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
@@ -262,7 +262,7 @@ public class ReplaceFileChapterTests
             Command(version.Id, chapter, ChapterKind.Pdf, file),
             TestContext.Current.CancellationToken);
 
-        ShouldBeRefused(replaced.IsFailure ? replaced.Error : null, "editorial.not-a-draft", HttpStatusCode.Conflict);
+        ShouldBeRefused(replaced.ShouldBeRefused(), "editorial.not-a-draft", HttpStatusCode.Conflict);
         version.Chapters.Single().Kind.ShouldBe(ChapterKind.Text);
         store.Commits.ShouldBe(0);
     }
@@ -277,7 +277,7 @@ public class ReplaceFileChapterTests
             Command(version.Id, chapter, ChapterKind.Pdf, IssuedName(version.Id, ".pdf")),
             TestContext.Current.CancellationToken);
 
-        ShouldBeRefused(replaced.IsFailure ? replaced.Error : null, "editorial.not-a-draft", HttpStatusCode.Conflict);
+        ShouldBeRefused(replaced.ShouldBeRefused(), "editorial.not-a-draft", HttpStatusCode.Conflict);
         blobs.Lookups.ShouldBe(0);
         version.Chapters.Single().Kind.ShouldBe(ChapterKind.Text);
         store.Commits.ShouldBe(0);
@@ -296,7 +296,7 @@ public class ReplaceFileChapterTests
             Command(version.Id, chapter, ChapterKind.Pdf, file),
             TestContext.Current.CancellationToken);
 
-        ShouldBeRefused(replaced.IsFailure ? replaced.Error : null, "editorial.not-a-draft", HttpStatusCode.Conflict);
+        ShouldBeRefused(replaced.ShouldBeRefused(), "editorial.not-a-draft", HttpStatusCode.Conflict);
         blobs.Lookups.ShouldBe(0);
         version.Chapters.Single().Kind.ShouldBe(ChapterKind.Text);
         store.Commits.ShouldBe(0);
@@ -314,7 +314,7 @@ public class ReplaceFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            replaced.IsFailure ? replaced.Error : null,
+            replaced.ShouldBeRefused(),
             "editorial.chapter-not-found",
             HttpStatusCode.NotFound);
         blobs.Lookups.ShouldBe(0);
@@ -331,7 +331,7 @@ public class ReplaceFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            replaced.IsFailure ? replaced.Error : null,
+            replaced.ShouldBeRefused(),
             "editorial.course-version-not-found",
             HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
@@ -342,7 +342,7 @@ public class ReplaceFileChapterTests
     {
         var (next, copied, file) = NextOfPublishedWithPdf();
         var text = ChapterId.New();
-        next.AddChapter(TextChapter(text, "Flächendesinfektion", "Wischen.")).IsSuccess.ShouldBeTrue();
+        (next.AddChapter(TextChapter(text, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
         store.Stored.Add(next);
 
         var replaced = await Handler().HandleAsync(
@@ -350,7 +350,7 @@ public class ReplaceFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            replaced.IsFailure ? replaced.Error : null,
+            replaced.ShouldBeRefused(),
             "editorial.file-in-use",
             HttpStatusCode.Conflict,
             "the copied chapter holds the file, which sits under the version it was copied from");
@@ -370,7 +370,7 @@ public class ReplaceFileChapterTests
         var version = DraftWithChapter(out var text);
         var holder = ChapterId.New();
         var file = BlobReference.From(IssuedName(version.Id, extension));
-        version.AddChapter(FileChapter(holder, kind, file)).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(FileChapter(holder, kind, file)) is ChapterId).ShouldBeTrue();
         store.Stored.Add(version);
 
         var replaced = await Handler().HandleAsync(
@@ -378,7 +378,7 @@ public class ReplaceFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            replaced.IsFailure ? replaced.Error : null,
+            replaced.ShouldBeRefused(),
             "editorial.file-in-use",
             HttpStatusCode.Conflict,
             "another chapter of the version holds the file; the in-use check comes before the storage's");
@@ -393,8 +393,8 @@ public class ReplaceFileChapterTests
     public async Task The_reset_names_the_commands_editor()
     {
         var version = DraftWithChapter(out var chapter);
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         store.Stored.Add(version);
         var file = IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
@@ -409,7 +409,7 @@ public class ReplaceFileChapterTests
             Reviewer);
         var replaced = await Handler().HandleAsync(replaceFileChapter, TestContext.Current.CancellationToken);
 
-        replaced.IsSuccess.ShouldBeTrue(replaced.IsFailure ? replaced.Error.Code : string.Empty);
+        replaced.ShouldSucceed();
         version.DomainEvents.OfType<QuestionApprovalsReset>().ShouldHaveSingleItem()
             .ShouldBe(new QuestionApprovalsReset(version.Id, Reviewer, ApprovalResetReason.ChapterReplaced));
         store.Commits.ShouldBe(1);
@@ -429,7 +429,7 @@ public class ReplaceFileChapterTests
             Command(version.Id, chapter, ChapterKind.Pdf, file),
             TestContext.Current.CancellationToken);
 
-        replaced.IsSuccess.ShouldBeTrue(replaced.IsFailure ? replaced.Error.Code : string.Empty);
+        replaced.ShouldSucceed();
         reads.Read.ShouldHaveSingleItem().ShouldBe(content);
         var stored = version.Chapters.ShouldHaveSingleItem();
         stored.Kind.ShouldBe(ChapterKind.Pdf);
@@ -445,12 +445,12 @@ public class ReplaceFileChapterTests
         var version = Draft();
         store.Stored.Add(version);
         var pdf = ChapterId.New();
-        version.AddChapter(Chapter.OfPdf(
+        (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Hygieneplan"),
             BlobReference.From(IssuedName(version.Id, ".pdf")),
             PdfTextExtraction.Complete,
-            PdfText.From(Extracted))).IsSuccess.ShouldBeTrue();
+            PdfText.From(Extracted))) is ChapterId).ShouldBeTrue();
         var file = IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 2048);
         const string Cut = "Die neue Fassung des Hygieneplans, bis zur Grenze gelesen und dort abgeschnitten.";
@@ -460,7 +460,7 @@ public class ReplaceFileChapterTests
             Command(version.Id, pdf, ChapterKind.Pdf, file),
             TestContext.Current.CancellationToken);
 
-        replaced.IsSuccess.ShouldBeTrue(replaced.IsFailure ? replaced.Error.Code : string.Empty);
+        replaced.ShouldSucceed();
         reads.Read.ShouldHaveSingleItem().Length.ShouldBe(2048, "the whole new file is read");
         var stored = version.Chapters.ShouldHaveSingleItem();
         stored.File.ShouldBe(BlobReference.From(file));
@@ -474,12 +474,12 @@ public class ReplaceFileChapterTests
         var version = Draft();
         store.Stored.Add(version);
         var pdf = ChapterId.New();
-        version.AddChapter(Chapter.OfPdf(
+        (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Hygieneplan"),
             BlobReference.From(IssuedName(version.Id, ".pdf")),
             PdfTextExtraction.Complete,
-            PdfText.From(Extracted))).IsSuccess.ShouldBeTrue();
+            PdfText.From(Extracted))) is ChapterId).ShouldBeTrue();
         var file = IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
 
@@ -487,7 +487,7 @@ public class ReplaceFileChapterTests
             Command(version.Id, pdf, ChapterKind.Pdf, file),
             TestContext.Current.CancellationToken);
 
-        replaced.IsSuccess.ShouldBeTrue(replaced.IsFailure ? replaced.Error.Code : string.Empty);
+        replaced.ShouldSucceed();
         var stored = version.Chapters.ShouldHaveSingleItem();
         stored.Extraction.ShouldBe(PdfTextExtraction.NoText);
         stored.ExtractedText.ShouldBeNull();
@@ -501,12 +501,12 @@ public class ReplaceFileChapterTests
         store.Stored.Add(version);
         var pdf = ChapterId.New();
         var held = BlobReference.From(IssuedName(version.Id, ".pdf"));
-        version.AddChapter(Chapter.OfPdf(
+        (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Hygieneplan"),
             held,
             PdfTextExtraction.Complete,
-            PdfText.From(Extracted))).IsSuccess.ShouldBeTrue();
+            PdfText.From(Extracted))) is ChapterId).ShouldBeTrue();
         var file = IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
         var retryAt = new DateTimeOffset(2026, 11, 24, 9, 0, 5, TimeSpan.Zero);
@@ -516,11 +516,11 @@ public class ReplaceFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            replaced.IsFailure ? replaced.Error : null,
+            replaced.ShouldBeRefused(),
             "editorial.pdf-readers-busy",
             HttpStatusCode.TooManyRequests,
             "every PDF reader is busy");
-        replaced.Error.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(retryAt);
+        replaced.ShouldBeRefused().ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(retryAt);
         var stored = version.Chapters.ShouldHaveSingleItem();
         stored.Title.ShouldBe(ChapterTitle.From("Hygieneplan"));
         stored.File.ShouldBe(held);
@@ -537,12 +537,12 @@ public class ReplaceFileChapterTests
         var file = IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
         var pdf = ChapterId.New();
-        version.AddChapter(Chapter.OfPdf(
+        (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Hygieneplan"),
             BlobReference.From(file),
             PdfTextExtraction.Truncated,
-            PdfText.From(Extracted))).IsSuccess.ShouldBeTrue();
+            PdfText.From(Extracted))) is ChapterId).ShouldBeTrue();
         var reads = new FakePdfTextExtractor(FakePdfTextExtractor.NoText);
 
         var replaceFileChapter = new ReplaceFileChapter(
@@ -555,7 +555,7 @@ public class ReplaceFileChapterTests
             Author);
         var replaced = await Handler(reads).HandleAsync(replaceFileChapter, TestContext.Current.CancellationToken);
 
-        replaced.IsSuccess.ShouldBeTrue(replaced.IsFailure ? replaced.Error.Code : string.Empty);
+        replaced.ShouldSucceed();
         reads.Read.ShouldBeEmpty();
         blobs.StartReads.ShouldBe(0);
         var stored = version.Chapters.ShouldHaveSingleItem();
@@ -581,7 +581,7 @@ public class ReplaceFileChapterTests
             Author);
         var replaced = await Handler(reads).HandleAsync(replaceFileChapter, TestContext.Current.CancellationToken);
 
-        replaced.IsSuccess.ShouldBeTrue(replaced.IsFailure ? replaced.Error.Code : string.Empty);
+        replaced.ShouldSucceed();
         reads.Read.ShouldBeEmpty();
         var stored = next.Chapters.ShouldHaveSingleItem();
         stored.Extraction.ShouldBe(PdfTextExtraction.Complete);
@@ -594,12 +594,12 @@ public class ReplaceFileChapterTests
         var version = Draft();
         store.Stored.Add(version);
         var pdf = ChapterId.New();
-        version.AddChapter(Chapter.OfPdf(
+        (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Hygieneplan"),
             BlobReference.From(IssuedName(version.Id, ".pdf")),
             PdfTextExtraction.Complete,
-            PdfText.From(Extracted))).IsSuccess.ShouldBeTrue();
+            PdfText.From(Extracted))) is ChapterId).ShouldBeTrue();
         var file = IssuedName(version.Id, ".mp4");
         blobs.Upload(file, "video/mp4", 10_000_000);
         var reads = new FakePdfTextExtractor(FakePdfTextExtractor.Complete(Extracted));
@@ -608,7 +608,7 @@ public class ReplaceFileChapterTests
             Command(version.Id, pdf, ChapterKind.Video, file, VideoDuration.From(90)),
             TestContext.Current.CancellationToken);
 
-        replaced.IsSuccess.ShouldBeTrue(replaced.IsFailure ? replaced.Error.Code : string.Empty);
+        replaced.ShouldSucceed();
         reads.Read.ShouldBeEmpty();
         var stored = version.Chapters.ShouldHaveSingleItem();
         stored.Kind.ShouldBe(ChapterKind.Video);
@@ -631,7 +631,7 @@ public class ReplaceFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            replaced.IsFailure ? replaced.Error : null,
+            replaced.ShouldBeRefused(),
             "editorial.upload-not-accepted",
             HttpStatusCode.BadRequest,
             "fewer bytes than the file had when it was found are no file to record");
@@ -648,26 +648,26 @@ public class ReplaceFileChapterTests
         var first = Draft();
         var chapter = ChapterId.New();
         var file = BlobReference.From(IssuedName(first.Id, ".pdf"));
-        first.AddChapter(Chapter.OfPdf(
+        (first.AddChapter(Chapter.OfPdf(
             chapter,
             ChapterTitle.From("Hygieneplan"),
             file,
             extraction,
-            text)).IsSuccess.ShouldBeTrue();
-        first.SetBlueprint(
+            text)) is ChapterId).ShouldBeTrue();
+        (first.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
-        var question = first.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        first.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        first.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        first.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
-        first.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
+        var question = first.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        (first.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (first.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (first.SubmitForReview(Author) is Unit).ShouldBeTrue();
+        (first.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
         var next = first.DraftNext(
             CourseVersionId.New(),
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
         return (next, next.Chapters.Single().Id, file);
     }
 

@@ -4,7 +4,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Invitatio
 
 /// <summary>Mailing an address an invitation within its cooldown, whichever pharmacy mailed it; it may be mailed again from <paramref name="RetryAt"/>; refused at <paramref name="RefusedAt"/>, on the clock <paramref name="RetryAt"/> was computed on. It names no address.</summary>
 public sealed record RecipientMailedRecently(
-    InvitationRecipientId Recipient,
+    InvitationRecipientIdentifier Recipient,
     Timestamp RetryAt,
     Timestamp RefusedAt)
     : DomainError(

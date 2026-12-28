@@ -46,7 +46,7 @@ public sealed class CourseCatalogEdgeTests : IDisposable
             SizeOf(50),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        result.ShouldSucceed();
         var request = edge.Requests.ShouldHaveSingleItem();
         request.Method.ShouldBe(HttpMethod.Get);
         request.Uri.GetLeftPart(UriPartial.Path).ShouldBe("http://host/catalog/courses");
@@ -81,17 +81,17 @@ public sealed class CourseCatalogEdgeTests : IDisposable
             SizeOf(2),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.TotalCount.ShouldBe(12);
-        result.Value.Page.ShouldBe(2);
-        result.Value.PageSize.ShouldBe(2);
+        var value = result.ShouldSucceed();
+        value.TotalCount.ShouldBe(12);
+        value.Page.ShouldBe(2);
+        value.PageSize.ShouldBe(2);
         IReadOnlyList<AssistantCourseDto> expected =
         [
             new AssistantCourseDto(insulin, "Insulin richtig lagern"),
             new AssistantCourseDto(hygiene, "Hygiene"),
         ];
-        result.Value.Items.ShouldBe(expected);
-        var json = JsonSerializer.Serialize(result.Value);
+        value.Items.ShouldBe(expected);
+        var json = JsonSerializer.Serialize(value);
         json.ShouldNotContain("signed-secret", Case.Sensitive, "a signed URL never reaches the model");
         json.ShouldNotContain("Kühlkette", Case.Sensitive, "the description is not the lookup's");
     }
@@ -104,8 +104,8 @@ public sealed class CourseCatalogEdgeTests : IDisposable
             PageSize.Default,
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("assistant.no-caller");
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.no-caller");
         edge.Requests.ShouldBeEmpty();
     }
 
@@ -119,8 +119,8 @@ public sealed class CourseCatalogEdgeTests : IDisposable
             PageSize.Default,
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("assistant.module-refused");
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.module-refused");
     }
 
     [Fact]
@@ -133,8 +133,23 @@ public sealed class CourseCatalogEdgeTests : IDisposable
             PageSize.Default,
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue("the contract broke; a course is never null");
-        result.Error.Code.ShouldBe("assistant.module-unavailable");
+        var error = result.ShouldBeRefused("the contract broke; a course is never null");
+        error.Code.ShouldBe("assistant.module-unavailable");
+    }
+
+    [Fact]
+    public async Task A_course_with_an_empty_id_fails_as_the_module_unavailable()
+    {
+        edge.Answer(
+            HttpStatusCode.OK,
+            $$"""{"items":[{"courseId":"{{Guid.Empty:D}}","title":"Hygiene"}],"totalCount":1,"page":1,"pageSize":20}""");
+
+        var result = await Catalog(Signed("Bearer " + CallerToken)).ListCoursesAsync(
+            Page.First,
+            PageSize.Default,
+            TestContext.Current.CancellationToken);
+
+        result.ShouldBeRefused().Code.ShouldBe("assistant.module-unavailable");
     }
 
     [Fact]

@@ -11,28 +11,18 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Api;
 /// </summary>
 public static class CallerClaims
 {
-    /// <summary>The person, from the subject alone; a subject that is no Guid, or the empty one, is no person.</summary>
-    public static PersonId? PersonOf(ClaimsPrincipal user)
-    {
-        Ensure.That(user).IsNotNull();
-
-        if (user.SubjectId() is { } person) return PersonId.From(person);
-
-        return null;
-    }
-
     /// <summary>The person with their name (or, without one that fits, their user name) and a valid e-mail address.</summary>
     public static Caller? Of(ClaimsPrincipal user)
     {
         Ensure.That(user).IsNotNull();
 
-        if (PersonOf(user) is { } person
+        if (user.SubjectId() is { } person
             && (DisplayName.TryFrom(
                 First(user, "name", ClaimTypes.Name),
                 out var name) || DisplayName.TryFrom(First(user, "preferred_username"), out name))
             && EmailAddress.TryFrom(First(user, "email", ClaimTypes.Email), out var email))
         {
-            return new Caller(person, name, email);
+            return new Caller(PersonIdentifier.From(person), name, email);
         }
 
         return null;

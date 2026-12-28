@@ -258,6 +258,11 @@ public static class TestDraftExamples
 
         private static TValue Succeed<TValue>(Result<TValue, DomainError> result)
             where TValue : notnull =>
-            result.IsSuccess ? result.Value : throw new InvalidOperationException($"An AI test draft example could not be built: {result.Error.Code}.");
+            result switch
+            {
+                TValue value => value,
+                DomainError error => throw new InvalidOperationException(
+                    $"An AI test draft example could not be built: {error.Code}."),
+            };
     }
 }

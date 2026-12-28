@@ -1,12 +1,14 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Commands.StartLearningSession;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Api.Endpoints;
 
-/// <summary>The values the body names, made by their factories; what a refused one answers is the endpoint's to say.</summary>
+/// <summary>The body as the command it sends; a value a factory refuses is answered with 400 <c>invalid-argument</c>.</summary>
 internal static class StartLearningSessionRequestMappings
 {
     extension(StartLearningSessionRequest request)
     {
-        public CourseVersionId ToCourseVersionId() => CourseVersionId.From(request.CourseVersionId);
+        public StartLearningSession ToStartLearningSession(LearningCaller caller) =>
+            new(PersonIdentifier.From(caller.Person), CourseVersionIdentifier.From(request.CourseVersionId));
     }
 }

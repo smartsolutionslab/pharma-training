@@ -36,13 +36,25 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var invitationMailRequestedV1 = (SmartSolutionsLab.PharmaTraining.Contracts.Organisation.InvitationMailRequestedV1)context.Envelope.Message;
 
-            SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.InvitationMailRequestedV1Consumer");
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.InvitationMailRequestedV1Consumer");
-            var invitationMailRequestedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.InvitationMailRequestedV1Consumer(pharmacyStore, organisationUnitOfWork, _mailSender, _frontendLinks, databaseClock, _loggerOfInvitationMailRequestedV1Consumer);
-            
-            // The actual message execution
-            await invitationMailRequestedV1Consumer.HandleAsync(invitationMailRequestedV1, cancellation).ConfigureAwait(false);
+            var consumerEntry = SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.ConsumerEntry.Start(context.Runtime, "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.InvitationMailRequestedV1Consumer.HandleAsync(InvitationMailRequestedV1)", "InvitationMailRequestedV1Consumer", cancellation);
+            try
+            {
+                SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.InvitationMailRequestedV1Consumer");
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.InvitationMailRequestedV1Consumer");
+                var invitationMailRequestedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.InvitationMailRequestedV1Consumer(pharmacyStore, organisationUnitOfWork, _mailSender, _frontendLinks, databaseClock, _loggerOfInvitationMailRequestedV1Consumer);
+                
+                // The actual message execution
+                await invitationMailRequestedV1Consumer.HandleAsync(invitationMailRequestedV1, cancellation).ConfigureAwait(false);
+            }
+            catch (System.Exception consumerException) when (consumerEntry.Threw(consumerException))
+            {
+                throw;
+            }
+            finally
+            {
+                consumerEntry.Dispose();
+            }
         }
     }
 

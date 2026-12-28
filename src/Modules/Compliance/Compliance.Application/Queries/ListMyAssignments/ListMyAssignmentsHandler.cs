@@ -11,7 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Querie
 /// <summary>
 /// Lists the learner's active assignments in the pharmacy after checking that they are a member there (docs/adr/0003,
 /// docs/adr/0015). A learner has a handful of them, so they are resolved, ordered and paged in memory: each state is the
-/// assignment's own <see cref="Assignment.StateOn"/> on today's German day, and the version to open follows the running
+/// assignment's <see cref="AssignmentRecord.StateOn"/> on today's German day, and the version to open follows the running
 /// session (docs/adr/0028). The thumbnails of the page's rows are read in one query and a URL is signed only for a row
 /// whose course's latest version has one recorded (docs/adr/0051).
 /// </summary>
@@ -22,9 +22,9 @@ public sealed class ListMyAssignmentsHandler(
     ILearnerProgressStore progress,
     IBlobUrls urls,
     TimeProvider time)
-    : IQueryHandler<ListMyAssignments, Result<PagedResult<ComplianceMyAssignmentDto>, ApiError>>
+    : IQueryHandler<ListMyAssignments, Result<PagedResult<ComplianceMyAssignmentDto>>>
 {
-    public async Task<Result<PagedResult<ComplianceMyAssignmentDto>, ApiError>> HandleAsync(
+    public async Task<Result<PagedResult<ComplianceMyAssignmentDto>>> HandleAsync(
         ListMyAssignments query,
         CancellationToken cancellationToken)
     {
@@ -35,14 +35,23 @@ public sealed class ListMyAssignmentsHandler(
             query.Learner,
             query.Pharmacy,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
+        return access switch
+        {
+            ApiError error => error,
+            Unit => await ListAsync(query, cancellationToken),
+        };
+    }
 
+    private async Task<PagedResult<ComplianceMyAssignmentDto>> ListAsync(
+        ListMyAssignments query,
+        CancellationToken cancellationToken)
+    {
         var today = Timestamp.From(time.GetUtcNow()).DayInGermany();
         var active = await assignments.ReadActiveOfLearnerInPharmacyAsync(
             query.Learner,
             query.Pharmacy,
             cancellationToken);
-        List<CourseId> assigned = [.. active.Select(assignment => assignment.Course).Distinct()];
+        List<CourseIdentifier> assigned = [.. active.Select(assignment => assignment.Course).Distinct()];
         var published = (await courses.FindCoursesAsync(
             assigned,
             cancellationToken)).ToDictionary(course => course.Course);
@@ -68,15 +77,15 @@ public sealed class ListMyAssignmentsHandler(
             rows.Count,
             query.Page.Value,
             query.PageSize.Value);
-        return Success(pagedResult);
+        return pagedResult;
     }
 
     /// <summary>A read URL per latest version on the page whose thumbnail is recorded: a row means the copy is there.</summary>
-    private async Task<Dictionary<CourseVersionId, Uri>> SignThumbnailsAsync(
+    private async Task<Dictionary<CourseVersionIdentifier, Uri>> SignThumbnailsAsync(
         List<MyAssignment> page,
         CancellationToken cancellationToken)
     {
-        Dictionary<CourseVersionId, Uri> signed = [];
+        Dictionary<CourseVersionIdentifier, Uri> signed = [];
         if (page.Count == 0) return signed;
 
         var thumbnails = await courses.FindThumbnailsAsync(
@@ -84,17 +93,18 @@ public sealed class ListMyAssignmentsHandler(
             cancellationToken);
         foreach (var thumbnail in thumbnails)
         {
-            signed[thumbnail.Id] = await urls.SignReadUrlAsync(thumbnail.Id, thumbnail.Type, cancellationToken);
+            var url = await urls.SignReadUrlAsync(thumbnail.Id, thumbnail.Type, cancellationToken);
+            signed[thumbnail.Id] = url.Url;
         }
 
         return signed;
     }
 
     private static MyAssignment Row(
-        Assignment assignment,
+        AssignmentRecord assignment,
         CalendarDate today,
-        Dictionary<CourseId, PublishedCourse> published,
-        Dictionary<CourseId, Option<LearningSessionStart>> running)
+        Dictionary<CourseIdentifier, PublishedCourse> published,
+        Dictionary<CourseIdentifier, LearningSessionStart?> running)
     {
         // An active assignment always has a stored version: assigning refuses a course without one, and the copies are
         // never removed.
@@ -103,7 +113,7 @@ public sealed class ListMyAssignmentsHandler(
             throw new InvalidOperationException($"Assignment {assignment.Id} is active, but Compliance holds no version of its course {assignment.Course}.");
         }
 
-        var session = running.GetValueOrDefault(assignment.Course, Option<LearningSessionStart>.None);
+        var session = running.GetValueOrDefault(assignment.Course);
         return new MyAssignment(
             assignment,
             assignment.StateOn(today),

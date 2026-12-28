@@ -13,35 +13,35 @@ internal static class TestCertificates
 
     public static readonly DateTimeOffset PassedAt = new(2027, 3, 1, 23, 30, 0, TimeSpan.Zero);
 
-    public static Certificate Issued(PersonId holder) => Issued(holder, "Anna Berger", "Hygiene 2027");
+    public static Certificate Issued(PersonIdentifier holder) => Issued(holder, "Anna Berger", "Hygiene 2027");
 
     public static Certificate Issued(
-        PersonId holder,
+        PersonIdentifier holder,
         string holderName,
         string courseTitle) =>
         Issued(holder, holderName, courseTitle, PassedAt, VerificationCode.From(Code));
 
     /// <summary>A yearly certificate of the holder's in the course, passed at the instant, with a code of its own.</summary>
     public static Certificate Issued(
-        PersonId holder,
+        PersonIdentifier holder,
         string courseTitle,
         DateTimeOffset passedAt) =>
         Issued(holder, "Anna Berger", courseTitle, passedAt, VerificationCodes.Next());
 
     private static Certificate Issued(
-        PersonId holder,
+        PersonIdentifier holder,
         string holderName,
         string courseTitle,
         DateTimeOffset passedAt,
         VerificationCode code)
     {
         var certificate = Certificate.Issue(
-            CertificateId.New(),
-            AttemptId.From(Guid.CreateVersion7()),
+            CertificateIdentifier.New(),
+            AttemptIdentifier.From(Guid.CreateVersion7()),
             holder,
             HolderName.From(holderName),
-            CourseId.From(Guid.CreateVersion7()),
-            CourseVersionId.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
             CourseTitle.From(courseTitle),
             CourseVersionNumber.From(3),
             RecurrenceInterval.Yearly,

@@ -29,46 +29,63 @@ public sealed class RetryLaterEndpoints : IEndpoint
         Ensure.That(endpoints).IsNotNull();
 
         endpoints.MapGet("/later", (TimeProvider time) =>
-            Result<string, ApiError>.Failure(ApiError.RetryLater(
+        {
+            Result<string> refused = ApiError.RetryLater(
                 new TooSoon(),
-                time.GetUtcNow() + Wait)).ToHttpResult());
+                time.GetUtcNow() + Wait);
+            return refused.ToHttpResult();
+        });
 
         // Refused on another clock than the host's, as the database's: the refusal carries the instant it was refused at.
         endpoints.MapGet("/later-ahead", (TimeProvider time) =>
         {
             var refusedAt = time.GetUtcNow() + Ahead;
-            return Result<string, ApiError>.Failure(ApiError.RetryLater(
+            Result<string> refused = ApiError.RetryLater(
                 new TooSoon(),
                 refusedAt + Wait,
-                refusedAt)).ToHttpResult();
+                refusedAt);
+            return refused.ToHttpResult();
         });
 
         endpoints.MapGet("/later-behind", (TimeProvider time) =>
         {
             var refusedAt = time.GetUtcNow() - Behind;
-            return Result<string, ApiError>.Failure(ApiError.RetryLater(
+            Result<string> refused = ApiError.RetryLater(
                 new TooSoon(),
                 refusedAt + Wait,
-                refusedAt)).ToHttpResult();
+                refusedAt);
+            return refused.ToHttpResult();
         });
 
         endpoints.MapGet("/past", (TimeProvider time) =>
-            Result<string, ApiError>.Failure(ApiError.RetryLater(
+        {
+            Result<string> refused = ApiError.RetryLater(
                 new TooSoon(),
-                time.GetUtcNow() - TimeSpan.FromSeconds(5))).ToHttpResult());
+                time.GetUtcNow() - TimeSpan.FromSeconds(5));
+            return refused.ToHttpResult();
+        });
 
         endpoints.MapPost("/later-create", (TimeProvider time) =>
-            Result<string, ApiError>.Failure(ApiError.RetryLater(
+        {
+            Result<string> refused = ApiError.RetryLater(
                 new TooSoon(),
-                time.GetUtcNow() + Wait)).ToCreatedHttpResult(value => $"/refusals/{value}"));
+                time.GetUtcNow() + Wait);
+            return refused.ToCreatedHttpResult(value => $"/refusals/{value}");
+        });
 
         endpoints.MapPut("/later-change", (TimeProvider time) =>
-            Result<Unit, ApiError>.Failure(ApiError.RetryLater(
+        {
+            Result<Unit> refused = ApiError.RetryLater(
                 new TooSoon(),
-                time.GetUtcNow() + Wait)).ToNoContentHttpResult());
+                time.GetUtcNow() + Wait);
+            return refused.ToNoContentHttpResult();
+        });
 
         endpoints.MapGet("/conflict", () =>
-            Result<string, ApiError>.Failure(ApiError.From(new TooSoon(), HttpStatusCode.Conflict)).ToHttpResult());
+        {
+            Result<string> refused = ApiError.From(new TooSoon(), HttpStatusCode.Conflict);
+            return refused.ToHttpResult();
+        });
 
         MapUnionResults(endpoints);
     }

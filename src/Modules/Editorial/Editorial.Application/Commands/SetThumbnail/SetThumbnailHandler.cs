@@ -12,9 +12,9 @@ public sealed class SetThumbnailHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork,
     IStoredBlobs blobs)
-    : ICommandHandler<SetThumbnail, Result<Unit, ApiError>>
+    : ICommandHandler<SetThumbnail, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         SetThumbnail command,
         CancellationToken cancellationToken)
     {
@@ -27,17 +27,18 @@ public sealed class SetThumbnailHandler(
             cancellationToken);
     }
 
-    private async Task<Result<Unit, ApiError>> SetAsync(
+    private async Task<Result<Unit>> SetAsync(
         CourseVersion version,
         SetThumbnail command,
         CancellationToken cancellationToken)
     {
-        var accepts = version.AcceptsUploads();
-        if (accepts.IsFailure) return Failure(CourseVersionFailures.From(accepts.Error));
+        if (version.AcceptsUploads().WithApiErrors() is ApiError refused) return refused;
 
         var accepted = await ThumbnailUploads.AcceptAsync(blobs, command.File, command.Version, cancellationToken);
-        if (accepted.IsFailure) return Failure(accepted.Error);
-
-        return version.SetThumbnail(command.File).MapError(error => CourseVersionFailures.From(error));
+        return accepted switch
+        {
+            ApiError error => error,
+            ThumbnailType => version.SetThumbnail(command.File).WithApiErrors(),
+        };
     }
 }

@@ -9,8 +9,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Querie
 /// its German day plus the months of the course's latest version (Compliance does not keep the certificate's own).
 /// </summary>
 public sealed record ComplianceMatrixCell(
-    CourseId Course,
-    AssignmentId Assignment,
+    CourseIdentifier Course,
+    AssignmentIdentifier Assignment,
     AssignmentState State,
     DueDate DueDate,
     CalendarDate? LastCompletedOn,

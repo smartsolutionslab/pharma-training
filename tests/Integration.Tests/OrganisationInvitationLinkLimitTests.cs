@@ -12,6 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// the cap by hand, clears its mailed mark and hands the handled request back to the inbox, so it is delivered again.
 /// </summary>
 [Collection(InvitationSenders.Name)]
+[Trait("Module", "Organisation")]
 public class OrganisationInvitationLinkLimitTests(AspireFixture aspire)
 {
     private const int MaxLinksPerVersion = 5;

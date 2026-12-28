@@ -29,9 +29,9 @@ public class MembershipStartedV1ConsumerTests
                 TestContext.Current.CancellationToken);
 
         var membership = store.Memberships.ShouldHaveSingleItem();
-        membership.Id.ShouldBe(MembershipId.From(membershipId));
-        membership.Person.ShouldBe(PersonId.From(personId));
-        membership.Pharmacy.ShouldBe(PharmacyId.From(pharmacyId));
+        membership.Id.ShouldBe(MembershipIdentifier.From(membershipId));
+        membership.Person.ShouldBe(PersonIdentifier.From(personId));
+        membership.Pharmacy.ShouldBe(PharmacyIdentifier.From(pharmacyId));
         membership.HolderName.ShouldBe(HolderName.From("Ada Lovelace"));
         membership.StartedAt.ShouldBe(Timestamp.From(startedAt));
         store.Endings.ShouldBeEmpty();
@@ -110,7 +110,7 @@ public class MembershipStartedV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         store.Memberships.Count.ShouldBe(2);
-        store.Memberships.ShouldAllBe(membership => membership.Person == PersonId.From(personId));
+        store.Memberships.ShouldAllBe(membership => membership.Person == PersonIdentifier.From(personId));
     }
 
     [Theory]
@@ -261,7 +261,7 @@ public class MembershipStartedV1ConsumerTests
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             "Ada Lovelace");
-        erased.Tombstone(PersonId.From(started.PersonId), MembershipEvents.StartedAt);
+        erased.Tombstone(PersonIdentifier.From(started.PersonId), MembershipEvents.StartedAt);
 
         await new MembershipStartedV1Consumer(store, erased, store, logger).HandleAsync(
             started,

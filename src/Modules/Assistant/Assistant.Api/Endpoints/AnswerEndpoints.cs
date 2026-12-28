@@ -1,6 +1,7 @@
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Infrastructure;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.AskTheAssistant;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -23,9 +24,11 @@ public sealed class AnswerEndpoints : IEndpoint
         endpoints.MapPost(
             "/answers",
             async (AskTheAssistantRequest request, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-                (await dispatcher.QueryAsync(
-                    new AskTheAssistant(request.Question ?? string.Empty, request.PharmacyId),
-                    cancellationToken)).ToHttpResult())
+                request.Question is { } question
+                    ? (await dispatcher.QueryAsync(
+                        new AskTheAssistant(question, request.PharmacyId),
+                        cancellationToken)).ToHttpResult()
+                    : AssistantFailures.InvalidQuestion().ToProblem())
             .RequireAuthorization()
             .RequireUserRateLimit(AssistantLimits.Answers);
     }

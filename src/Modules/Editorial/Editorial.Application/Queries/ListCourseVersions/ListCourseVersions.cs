@@ -8,4 +8,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries
 public sealed record ListCourseVersions(
     CourseVersionStatus? Status,
     Page Page,
-    PageSize PageSize) : IQuery<Result<PagedResult<EditorialCourseVersionSummaryDto>, ApiError>>;
+    PageSize PageSize) : IQuery<Result<PagedResult<EditorialCourseVersionSummaryDto>>>;

@@ -9,6 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// A pharmacy's management lists its active members by name and its invitations still open or run out by expiry,
 /// a page at a time, through the running application; nobody else may. Second members are seeded in the database.
 /// </summary>
+[Trait("Module", "Organisation")]
 public class OrganisationMemberListsTests(AspireFixture aspire)
 {
     private static readonly Uri Pharmacies = new("/organisation/pharmacies", UriKind.Relative);
@@ -249,7 +250,7 @@ public class OrganisationMemberListsTests(AspireFixture aspire)
     [Theory]
     [InlineData("members")]
     [InlineData("invitations")]
-    public async Task The_empty_pharmacy_id_is_no_pharmacy(string list)
+    public async Task The_empty_pharmacy_id_is_an_invalid_argument(string list)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var owner = await aspire.CreateHostClientAsync("owner");
@@ -259,8 +260,8 @@ public class OrganisationMemberListsTests(AspireFixture aspire)
 
         await ShouldBeRefusedAsync(
             refused,
-            HttpStatusCode.NotFound,
-            "organisation.pharmacy-not-found",
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
             cancellationToken);
     }
 

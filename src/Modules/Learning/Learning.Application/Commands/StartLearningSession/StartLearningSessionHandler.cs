@@ -29,34 +29,34 @@ public sealed class StartLearningSessionHandler(
     ILearningUnitOfWork unitOfWork,
     IAnnouncedEvents announced,
     TimeProvider time)
-    : ICommandHandler<StartLearningSession, Result<LearningSessionStart, ApiError>>
+    : ICommandHandler<StartLearningSession, Result<LearningSessionStart>>
 {
-    public async Task<Result<LearningSessionStart, ApiError>> HandleAsync(
+    public async Task<Result<LearningSessionStart>> HandleAsync(
         StartLearningSession command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
         var access = await LearnerAccess.RequireActiveMemberAsync(memberships, command.Learner, cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
+        if (access is ApiError error) return error;
 
         var copy = await versions.FindAsync(command.Version, cancellationToken);
-        if (!copy.HasValue) return Failure(LearningSessionFailures.CourseVersionNotFound(command.Version.Value));
+        if (copy is not { } copyValue) return LearningSessionFailures.CourseVersionNotFound(command.Version);
 
         var runs = await sessions.ListAsync(command.Learner, command.Version, cancellationToken);
         var unfinished = runs
             .Where(run => run.Status != SessionStatus.Finished)
             .OrderByDescending(run => run.StartedAt)
             .FirstOrDefault();
-        if (unfinished is not null) return Success(new LearningSessionStart(unfinished.Id, Created: false));
+        if (unfinished is not null) return new LearningSessionStart(unfinished.Id, SessionStartOutcome.Resumed);
 
         if (await versions.IsRetiredAsync(command.Version, cancellationToken))
         {
-            return Failure(LearningSessionFailures.CourseVersionRetired(command.Version.Value));
+            return LearningSessionFailures.CourseVersionRetired(command.Version);
         }
 
-        var now = time.GetUtcNow();
-        var session = Start(command, copy.Value, SessionRun.From(runs.Count + 1), now);
+        var now = Timestamp.From(time.GetUtcNow());
+        var session = Start(command, copyValue, SessionRun.From(runs.Count + 1), now);
 
         // Saving clears the pending events, so the start is taken before, with the version Marten stores it at: the
         // session's version before the save plus its place among the pending events, counted from 1.
@@ -70,31 +70,37 @@ public sealed class StartLearningSessionHandler(
 
         // The announcement and its marker are committed with the start itself, so a sweep never announces it again.
         await unitOfWork.PublishAsync(started.ToIntegrationEvent());
-        announced.Add(new AnnouncedEvent { StreamId = session.Id.Value, StreamVersion = streamVersion, AnnouncedAt = now });
+        var marker = new AnnouncedEvent
+        {
+            StreamId = session.Id,
+            StreamVersion = StreamVersion.From(streamVersion),
+            AnnouncedAt = now,
+        };
+        announced.Add(marker);
         await unitOfWork.CommitAsync(cancellationToken);
-        return Success(new LearningSessionStart(session.Id.Value, Created: true));
+        return new LearningSessionStart(session.Id, SessionStartOutcome.Started);
     }
 
     private static LearningSession Start(
         StartLearningSession command,
         CourseVersionCopy version,
         SessionRun run,
-        DateTimeOffset now)
+        Timestamp now)
     {
-        var chapters = version.Chapters.OrderBy(chapter => chapter.Position).ToList();
+        var chapters = version.Chapters.OrderBy(chapter => chapter.Position.Value).ToList();
         return LearningSession.Start(
-            LearningSessionId.For(command.Learner, command.Version, run),
+            LearningSessionIdentifier.For(command.Learner, command.Version, run),
             command.Learner,
-            CourseId.From(version.CourseId),
+            version.CourseId,
             command.Version,
             ChaptersOf(chapters, ChapterKind.Text),
             ChaptersOf(chapters, ChapterKind.Pdf),
             ChaptersOf(chapters, ChapterKind.Video),
-            Timestamp.From(now));
+            now);
     }
 
-    private static List<ChapterId> ChaptersOf(
+    private static List<ChapterIdentifier> ChaptersOf(
         IEnumerable<CourseVersionChapterCopy> chapters,
         ChapterKind kind) =>
-        [.. chapters.Where(chapter => chapter.Kind == kind).Select(chapter => ChapterId.From(chapter.ChapterId))];
+        [.. chapters.Where(chapter => chapter.Kind == kind).Select(chapter => chapter.ChapterId)];
 }

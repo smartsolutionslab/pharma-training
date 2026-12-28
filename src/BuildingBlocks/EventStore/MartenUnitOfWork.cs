@@ -9,13 +9,13 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventStore;
 
 /// <summary>
 /// The unit of work of an event-sourced module on Marten. An integration event commits in one transaction with what it
-/// announces, through Wolverine's outbox, which sends it once that transaction commits: with the events the module's
-/// aggregate stores staged, in the event store's (IntegrateWithWolverine), or, where none are staged, with what the module
-/// recorded through its DbContext, in that context's own, as in a module without an event store. A transaction the use case
-/// opened on the context, such as one holding an advisory lock, is committed with it.
+/// announces, through Wolverine's outbox, which sends it once that transaction commits.
+/// It announces the events the module's aggregate stores staged, in the event store's transaction, or, where none are
+/// staged, what the module recorded through its DbContext (a table its queries read), in that context's own. A
+/// transaction the use case opened on the context, such as one holding an advisory lock, is committed with it.
 /// <para>
-/// Staged events and the DbContext's rows are two transactions, the events first (docs/adr/0012), so a commit of both that
-/// also publishes is refused: its announcement could be sent without the rows.
+/// Staged events and the DbContext's changes are two transactions, the events first, so a commit of both that also
+/// publishes is refused: its announcement could be sent without the rows.
 /// </para>
 /// </summary>
 public abstract class MartenUnitOfWork<TContext>(
@@ -38,31 +38,34 @@ public abstract class MartenUnitOfWork<TContext>(
     {
         var events = aggregates as IMartenAggregateStore
             ?? throw new InvalidOperationException($"{aggregates.GetType().Name} is not a Marten aggregate store; {GetType().Name} commits only what one staged.");
-        // Every adapter over the module's store that the scope created stages in one log, in the order of its saves.
-        if (!events.HasStagedEvents && queued.Count > 0)
-        {
-            await CommitWithAnnouncementsAsync(cancellationToken);
-            return;
-        }
-
         if (events.HasStagedEvents)
         {
-            if (queued.Count > 0 && (context.ChangeTracker.HasChanges() || context.Database.CurrentTransaction is not null))
+            if (queued.Count > 0 && await ContextHasChangesAsync(cancellationToken))
             {
                 throw new InvalidOperationException(
-                    $"{GetType().Name} cannot commit aggregate events, the DbContext's changes and integration events in one transaction; publish in a commit of the events or of the changes alone.");
+                    $"{GetType().Name} cannot commit an aggregate's events, the changes of {typeof(TContext).Name} and "
+                    + "integration events in one transaction; publish in a commit of either alone.");
             }
 
             await CommitStagedEventsAsync(events, cancellationToken);
         }
 
-        await context.SaveChangesAsync(cancellationToken);
-        if (context.Database.CurrentTransaction is not null)
-        {
-            await context.Database.CommitTransactionAsync(cancellationToken);
-        }
+        await CommitContextAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Whether the DbContext has something to commit: changes it tracks, or what a statement wrote in the transaction
+    /// the use case opened. PostgreSQL gives a transaction its id with its first write; one that only holds an advisory
+    /// lock has none.
+    /// </summary>
+    private async Task<bool> ContextHasChangesAsync(CancellationToken cancellationToken) =>
+        context.ChangeTracker.HasChanges()
+        || (context.Database.CurrentTransaction is not null
+            && await context.Database
+                .SqlQuery<bool>($"select pg_current_xact_id_if_assigned() is not null as \"Value\"")
+                .SingleAsync(cancellationToken));
+
+    /// <summary>Commits the staged events and the queued integration events in one event store transaction.</summary>
     private async Task CommitStagedEventsAsync(
         IMartenAggregateStore events,
         CancellationToken cancellationToken)
@@ -72,6 +75,7 @@ public abstract class MartenUnitOfWork<TContext>(
         var messages = queued.Count > 0 ? new MessageContext(runtime) : null;
         await using (var session = messages is null ? events.OpenSession() : events.OpenSession(messages))
         {
+            // Every adapter over the module's store that the scope created stages in one log, in the order of saving.
             events.AppendStagedEvents(session);
             if (messages is not null)
             {
@@ -89,16 +93,26 @@ public abstract class MartenUnitOfWork<TContext>(
         queued.Clear();
     }
 
-    /// <summary>Commits the DbContext's changes and the integration events in the context's one transaction.</summary>
-    private async Task CommitWithAnnouncementsAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Commits the DbContext's changes and the integration events still queued in one transaction of the context: the
+    /// one the use case opened, or one of its own, which a failure rolls back.
+    /// </summary>
+    private async Task CommitContextAsync(CancellationToken cancellationToken)
     {
-        if (context.Database.CurrentTransaction is null)
+        if (queued.Count == 0 && context.Database.CurrentTransaction is null)
         {
-            await context.Database.BeginTransactionAsync(cancellationToken);
+            await context.SaveChangesAsync(cancellationToken);
+            return;
         }
 
-        // Saved before anything is published, so a save that fails leaves no envelope in the transaction.
-        await context.SaveChangesAsync(cancellationToken);
+        await using var opened = context.Database.CurrentTransaction is null
+            ? await context.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        // The tracked changes stay pending until the commit succeeds, so a retry after a failure saves them again.
+        await context.SaveChangesAsync(acceptAllChangesOnSuccess: false, cancellationToken);
+
+        // An outbox of this attempt's own, for the same reason as above.
         var outbox = new DbContextOutbox<TContext>(runtime, context, []);
         foreach (var integrationEvent in queued)
         {
@@ -106,9 +120,10 @@ public abstract class MartenUnitOfWork<TContext>(
         }
 
         await context.Database.CommitTransactionAsync(cancellationToken);
-
-        // Before the flush: what it fails to send is stored, and Wolverine's durability agent sends it.
+        context.ChangeTracker.AcceptAllChanges();
         queued.Clear();
+
+        // After the queue is cleared: what the flush fails to send is stored, and Wolverine's agent sends it.
         await outbox.FlushOutgoingMessagesAsync();
     }
 }

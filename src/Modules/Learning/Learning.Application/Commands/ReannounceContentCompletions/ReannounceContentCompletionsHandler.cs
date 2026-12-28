@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Contracts.Learning;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.IntegrationEvents;
-using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadModels;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Commands.ReannounceContentCompletions;
 
@@ -28,11 +27,11 @@ public sealed partial class ReannounceContentCompletionsHandler(
     [FromKeyedServices(typeof(ReannounceContentCompletions))] AnnouncementSweepSettings settings,
     TimeProvider time,
     ILogger<ReannounceContentCompletionsHandler> logger)
-    : ICommandHandler<ReannounceContentCompletions, Result<Unit, ApiError>>
+    : ICommandHandler<ReannounceContentCompletions, Result<Unit>>
 {
     private const string EventType = nameof(Domain.LearningSessions.Events.ContentCompleted);
 
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         ReannounceContentCompletions command,
         CancellationToken cancellationToken)
     {
@@ -42,7 +41,7 @@ public sealed partial class ReannounceContentCompletionsHandler(
         var storedFrom = now - settings.Lookback;
         var storedUntil = now - settings.GracePeriod;
         var pages = UnannouncedEventPages.ReadAsync(
-            (after, limit, token) => unannounced.FindAsync(storedFrom, storedUntil, after, limit, token),
+            (after, limit, token) => FindAsync(storedFrom, storedUntil, after, limit, token),
             settings.BatchSize,
             cancellationToken);
         var reannounced = 0;
@@ -52,10 +51,10 @@ public sealed partial class ReannounceContentCompletionsHandler(
             await foreach (var stored in pages)
             {
                 var announcement = await AnnouncementOfAsync(stored, unreadable, cancellationToken);
-                if (!announcement.HasValue) continue;
+                if (announcement is not { } announcementValue) continue;
 
-                await unitOfWork.PublishAsync(announcement.Value);
-                announced.Add(new AnnouncedEvent { StreamId = stored.StreamId, StreamVersion = stored.StreamVersion, AnnouncedAt = now });
+                await unitOfWork.PublishAsync(announcementValue);
+                announced.Add(stored.ToAnnouncedEvent(now));
                 LogReannounced(logger, EventType, stored.StreamId, stored.StreamVersion, stored.StoredAt);
                 await unitOfWork.CommitAsync(cancellationToken);
                 reannounced++;
@@ -68,7 +67,7 @@ public sealed partial class ReannounceContentCompletionsHandler(
             unreadable.LogSummary(logger);
         }
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>
@@ -76,7 +75,7 @@ public sealed partial class ReannounceContentCompletionsHandler(
     /// Warning and skipped, and the pass reads on past it. It keeps no marker, so every pass tries it again until the
     /// lookback. A database failure is no unreadable data: it ends the pass.
     /// </summary>
-    private async Task<Option<ContentCompletedV1>> AnnouncementOfAsync(
+    private async Task<ContentCompletedV1?> AnnouncementOfAsync(
         UnannouncedEvent stored,
         UnreadableEvents unreadable,
         CancellationToken cancellationToken)
@@ -84,15 +83,28 @@ public sealed partial class ReannounceContentCompletionsHandler(
         try
         {
             var completed = await unannounced.LoadAsync(stored, cancellationToken);
-            return Option<ContentCompletedV1>.Some(completed.ToIntegrationEvent());
+            return completed.ToIntegrationEvent();
         }
         catch (Exception exception) when (exception is not (OperationCanceledException or DbException))
         {
             // Noted by its type alone: a message about the stored data may quote it, and it is about a learner.
             unreadable.Add(stored, exception);
-            return Option<ContentCompletedV1>.None;
+            return null;
         }
     }
+
+    private Task<IReadOnlyList<UnannouncedEvent>> FindAsync(
+        DateTimeOffset storedFrom,
+        DateTimeOffset storedUntil,
+        long after,
+        int limit,
+        CancellationToken cancellationToken) =>
+        unannounced.FindAsync(
+            storedFrom.ToTimestamp(),
+            storedUntil.ToTimestamp(),
+            after.ToEventSequence(),
+            limit.ToEventLimit(),
+            cancellationToken);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Re-announced {EventType} of stream {StreamId} at version {StreamVersion}, stored at {StoredAt} without its announcement.")]
     private static partial void LogReannounced(

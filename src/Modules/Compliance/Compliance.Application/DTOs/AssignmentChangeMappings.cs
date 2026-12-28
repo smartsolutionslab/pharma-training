@@ -9,7 +9,7 @@ public static class AssignmentChangeMappings
     extension(AssignmentChange change)
     {
         /// <summary>A history entry of the learner's assignment; one the learner made themselves is a self-change (#284).</summary>
-        public ComplianceAssignmentChangeDto ToDto(PersonId learner)
+        public ComplianceAssignmentChangeDto ToDto(PersonIdentifier learner)
         {
             Ensure.That(change).IsNotNull();
             Ensure.That(learner).IsNotNull();

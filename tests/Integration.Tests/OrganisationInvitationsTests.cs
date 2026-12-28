@@ -14,6 +14,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// and the database backs the rules the aggregate checks: one invited-or-active row per address, one row per token hash.
 /// </summary>
 [Collection(InvitationSenders.Name)]
+[Trait("Module", "Organisation")]
 public partial class OrganisationInvitationsTests(AspireFixture aspire)
 {
     private const string UniqueViolation = "23505";
@@ -179,7 +180,7 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
         var otherPharmacy = await RegisterAsync(owner, cancellationToken);
         var (elsewhere, _) = await InviteAsync(owner, otherPharmacy, Invitee(), cancellationToken);
         var own = await MembershipOfAsync(owner, pharmacy, cancellationToken);
-        List<Guid> notOpenHere = [Guid.Empty, Guid.CreateVersion7(), own, elsewhere];
+        List<Guid> notOpenHere = [Guid.CreateVersion7(), own, elsewhere];
 
         foreach (var membership in notOpenHere)
         {
@@ -276,7 +277,7 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
     }
 
     [Fact]
-    public async Task The_empty_pharmacy_id_is_no_pharmacy()
+    public async Task The_empty_pharmacy_id_is_an_invalid_argument()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var owner = await aspire.CreateHostClientAsync("owner");
@@ -292,18 +293,40 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
 
         await ShouldBeRefusedAsync(
             invited,
-            HttpStatusCode.NotFound,
-            "organisation.pharmacy-not-found",
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
             cancellationToken);
         await ShouldBeRefusedAsync(
             renewed,
-            HttpStatusCode.NotFound,
-            "organisation.pharmacy-not-found",
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
             cancellationToken);
         await ShouldBeRefusedAsync(
             revoked,
-            HttpStatusCode.NotFound,
-            "organisation.pharmacy-not-found",
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
+            cancellationToken);
+    }
+
+    [Fact]
+    public async Task The_empty_membership_id_is_an_invalid_argument()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var owner = await aspire.CreateHostClientAsync("owner");
+        var pharmacy = await RegisterAsync(owner, cancellationToken);
+
+        using var renewed = await owner.PostAsync(RenewUri(pharmacy, Guid.Empty), content: null, cancellationToken);
+        using var revoked = await owner.DeleteAsync(InvitationUri(pharmacy, Guid.Empty), cancellationToken);
+
+        await ShouldBeRefusedAsync(
+            renewed,
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
+            cancellationToken);
+        await ShouldBeRefusedAsync(
+            revoked,
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
             cancellationToken);
     }
 
@@ -311,9 +334,9 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
     [InlineData("\"email\":\"kein-at\",\"jobFunction\":\"Pta\",\"role\":\"Employee\"")]
     [InlineData("\"email\":\"invitee@example.com\",\"jobFunction\":\"Pta\",\"role\":42")]
     [InlineData("\"email\":\"invitee@example.com\",\"jobFunction\":42,\"role\":\"Employee\"")]
-    public async Task The_empty_pharmacy_id_is_no_pharmacy_whatever_the_invitation_gets_wrong(string fields)
+    public async Task The_empty_pharmacy_id_is_an_invalid_argument_whatever_the_invitation_gets_wrong(string fields)
     {
-        // Renew and revoke answer the empty id before anything else; invite must answer it as they do.
+        // Renew and revoke refuse the empty id before anything else; invite must refuse it as they do.
         var cancellationToken = TestContext.Current.CancellationToken;
         using var owner = await aspire.CreateHostClientAsync("owner");
         using var body = new StringContent($"{{{fields}}}", Encoding.UTF8, "application/json");
@@ -322,8 +345,8 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
 
         await ShouldBeRefusedAsync(
             invited,
-            HttpStatusCode.NotFound,
-            "organisation.pharmacy-not-found",
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
             cancellationToken);
     }
 

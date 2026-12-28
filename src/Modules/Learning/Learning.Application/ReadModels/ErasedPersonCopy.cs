@@ -1,3 +1,5 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
+
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadModels;
 
 /// <summary>
@@ -6,7 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadMode
 /// </summary>
 public sealed class ErasedPersonCopy
 {
-    public Guid PersonId { get; set; }
+    public required PersonIdentifier PersonId { get; set; }
 
-    public DateTimeOffset ErasedAt { get; set; }
+    public required Timestamp ErasedAt { get; set; }
 }

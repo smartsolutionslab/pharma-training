@@ -25,45 +25,43 @@ internal sealed class InMemoryCourseVersionCopies : ICourseVersionCopies, ILearn
     public List<IntegrationEvent> Published { get; } = [];
 
     public Task<bool> ExistsAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Versions.Any(stored => stored.Id == version.Value));
+        Task.FromResult(Versions.Any(stored => stored.Id == version));
 
     public void Add(CourseVersionCopy version) => added.Add(version);
 
-    public Task<Option<CourseVersionCopy>> FindAsync(
-        CourseVersionId version,
+    public Task<CourseVersionCopy?> FindAsync(
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Versions.FirstOrDefault(stored => stored.Id == version.Value) is { } found
-            ? Option<CourseVersionCopy>.Some(found)
-            : Option<CourseVersionCopy>.None);
+        Task.FromResult(Versions.FirstOrDefault(stored => stored.Id == version) is { } found
+            ? (CourseVersionCopy?)found
+            : (CourseVersionCopy?)null);
 
-    public Task<Option<VideoDuration>> FindVideoDurationAsync(
-        CourseVersionId version,
-        ChapterId chapter,
+    public Task<VideoDuration?> FindVideoDurationAsync(
+        CourseVersionIdentifier version,
+        ChapterIdentifier chapter,
         CancellationToken cancellationToken) =>
         Task.FromResult(Versions
-            .Where(stored => stored.Id == version.Value)
+            .Where(stored => stored.Id == version)
             .SelectMany(stored => stored.Chapters)
-            .FirstOrDefault(stored => stored.ChapterId == chapter.Value && stored.Kind == ChapterKind.Video) is { VideoDurationSeconds: { } seconds }
-            ? Option<VideoDuration>.Some(VideoDuration.From(seconds))
-            : Option<VideoDuration>.None);
+            .FirstOrDefault(stored => stored.ChapterId == chapter && stored.Kind == ChapterKind.Video)?.VideoDurationSeconds);
 
     public Task<bool> IsRetiredAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Retirements.Any(stored => stored.CourseVersionId == version.Value));
+        Task.FromResult(Retirements.Any(stored => stored.CourseVersionId == version));
 
     public void Add(CourseVersionRetirement retirement) => addedRetirements.Add(retirement);
 
     /// <summary>Every version Learning holds with the chapter, by its number and the chapter's kind there (#41).</summary>
     public Task<IReadOnlyList<ChapterPlacement>> ListPlacementsAsync(
-        ChapterId chapter,
+        ChapterIdentifier chapter,
         CancellationToken cancellationToken)
     {
         IReadOnlyList<ChapterPlacement> placements = [.. Versions
             .SelectMany(version => version.Chapters
-                .Where(copied => copied.ChapterId == chapter.Value)
+                .Where(copied => copied.ChapterId == chapter)
                 .Select(copied => new ChapterPlacement(version.Id, version.VersionNumber, copied.Kind)))];
         return Task.FromResult(placements);
     }

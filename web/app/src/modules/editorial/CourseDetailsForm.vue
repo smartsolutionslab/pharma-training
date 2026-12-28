@@ -4,6 +4,8 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useGetEditorialCourseVersionsId } from '@/api/generated';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
+import { Textarea } from '@/components/ui/textarea';
 import { toTypedSchema } from '@/forms/toTypedSchema';
 import { type MessageKey, t as translate } from '@/i18n';
 import { ApiError } from '@/api/baseApi';
@@ -34,11 +36,7 @@ const { t } = useI18n();
 const ids = {
   title: 'course-details-title',
   description: 'course-details-description',
-  count: 'course-details-description-count',
-  error: 'course-details-description-error',
   thumbnail: 'course-details-thumbnail',
-  hint: 'course-details-thumbnail-hint',
-  thumbnailError: 'course-details-thumbnail-error',
 };
 
 const editable = computed(() => version.value?.status === 'Draft');
@@ -202,23 +200,22 @@ async function remove() {
     <h2 :id="ids.title">{{ t('editorial.details.title') }}</h2>
     <template v-if="editable">
       <form novalidate class="flex flex-col gap-2" @submit="save">
-        <label :for="ids.description" class="text-body font-medium">{{ t('editorial.details.description') }}</label>
-        <textarea
+        <FormField
+          v-slot="{ control }"
           :id="ids.description"
-          v-model="description"
-          v-bind="descriptionAttributes"
-          rows="4"
-          aria-required="true"
-          :aria-invalid="descriptionError ? true : undefined"
-          :aria-describedby="descriptionError ? `${ids.count} ${ids.error}` : ids.count"
-          class="border-input dark:bg-input/30 focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive text-body w-full rounded-md border bg-transparent px-3 py-2 outline-none focus-visible:ring-3"
-        ></textarea>
-        <p :id="ids.count" class="text-caption text-muted-foreground tabular-nums">
-          {{ t('editorial.details.descriptionCount', { count, max: descriptionMaxLength }) }}
-        </p>
-        <p v-if="descriptionError" :id="ids.error" role="alert" class="text-caption text-destructive">
-          {{ descriptionError }}
-        </p>
+          :label="t('editorial.details.description')"
+          :description="t('editorial.details.descriptionCount', { count, max: descriptionMaxLength })"
+          :error="descriptionError"
+          class="[&>p]:tabular-nums"
+        >
+          <Textarea
+            v-model="description"
+            v-bind="{ ...control, ...descriptionAttributes }"
+            rows="4"
+            aria-required="true"
+            class="field-sizing-fixed min-h-0 text-sm shadow-none"
+          />
+        </FormField>
         <div class="flex justify-end">
           <Button type="submit" :disabled="isSaving">{{ t('editorial.details.save') }}</Button>
         </div>
@@ -238,21 +235,22 @@ async function remove() {
             {{ t('editorial.details.removeThumbnail') }}
           </Button>
         </div>
-        <label :for="ids.thumbnail" class="text-body font-medium">{{ t('editorial.details.thumbnail') }}</label>
-        <input
+        <FormField
+          v-slot="{ control }"
           :id="ids.thumbnail"
-          type="file"
-          :accept="thumbnailAccept"
-          :disabled="busy"
-          :aria-invalid="fileError ? true : undefined"
-          :aria-describedby="fileError ? `${ids.hint} ${ids.thumbnailError}` : ids.hint"
-          class="text-body file:bg-secondary file:text-secondary-foreground file:mr-3 file:rounded-md file:border-0 file:px-3 file:py-1"
-          @change="choose"
-        />
-        <p :id="ids.hint" class="text-caption text-muted-foreground">{{ t('editorial.details.thumbnailHint') }}</p>
-        <p v-if="fileError" :id="ids.thumbnailError" role="alert" class="text-caption text-destructive">
-          {{ t(fileError.key, { max: fileError.max }) }}
-        </p>
+          :label="t('editorial.details.thumbnail')"
+          :description="t('editorial.details.thumbnailHint')"
+          :error="fileError && t(fileError.key, { max: fileError.max })"
+        >
+          <input
+            v-bind="control"
+            type="file"
+            :accept="thumbnailAccept"
+            :disabled="busy"
+            class="text-body file:bg-secondary file:text-secondary-foreground file:mr-3 file:rounded-md file:border-0 file:px-3 file:py-1"
+            @change="choose"
+          />
+        </FormField>
         <UploadProgress
           v-if="uploading !== undefined && sending !== undefined"
           :name="sending.name"
