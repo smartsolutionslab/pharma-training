@@ -19,7 +19,7 @@ public static class LearnerAccess
         Ensure.That(person).IsNotNull();
 
         var held = await memberships.OfPersonAsync(person, cancellationToken);
-        if (!held.IsActive) return LearningSessionFailures.MembershipMissing();
+        if (!held.IsActive()) return LearningSessionFailures.MembershipMissing();
 
         return Unit.Value;
     }

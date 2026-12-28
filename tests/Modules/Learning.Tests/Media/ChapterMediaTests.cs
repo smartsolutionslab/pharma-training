@@ -33,7 +33,6 @@ public class ChapterMediaTests
     {
         Should.Throw<GuardException>(() => ChapterMedia.NameFor(Version, Chapter, ChapterKind.Text));
         Should.Throw<GuardException>(() => ChapterMedia.ReadHeadersFor(ChapterKind.Text));
-        Should.Throw<GuardException>(() => ChapterMedia.ContentTypeOf(ChapterKind.Text));
     }
 
     [Theory]
@@ -43,7 +42,6 @@ public class ChapterMediaTests
         ChapterKind kind,
         string contentType)
     {
-        ChapterMedia.ContentTypeOf(kind).ShouldBe(contentType);
         ChapterMedia.ReadHeadersFor(kind).ShouldBe(BlobReadHeaders.Inline(contentType));
         ChapterMedia.ReadHeadersFor(kind).Disposition.ShouldBe(BlobDisposition.Inline);
     }

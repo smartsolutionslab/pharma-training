@@ -51,15 +51,8 @@ public sealed class ChapterFilesReleasedV1Consumer(IBlobCopies copies)
         var version = message.ToCourseVersionIdentifier();
         foreach (var file in message.Files)
         {
-            var target = ChapterMedia.NameFor(version, file.ChapterId.ToChapterIdentifier(), KindOf(file.Kind));
+            var target = ChapterMedia.NameFor(version, file.ToChapterIdentifier(), file.ToChapterKind());
             await copies.CopyFromAsync(new BlobUrl(file.ReadUrl, file.ExpiresAt), target, cancellationToken);
         }
     }
-
-    private static ChapterKind KindOf(ChapterKindV1 kind) => kind switch
-    {
-        ChapterKindV1.Pdf => ChapterKind.Pdf,
-        ChapterKindV1.Video => ChapterKind.Video,
-        _ => throw new InvalidOperationException($"Chapter kind {kind} has no file."),
-    };
 }

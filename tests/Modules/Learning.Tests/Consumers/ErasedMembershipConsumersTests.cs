@@ -3,6 +3,7 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadModels;
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Tests.Consumers;
 
@@ -80,8 +81,8 @@ public class ErasedMembershipConsumersTests
     {
         var erasedPersonCopy = new ErasedPersonCopy
         {
-            PersonId = person,
-            ErasedAt = new DateTimeOffset(2027, 2, 1, 9, 0, 0, TimeSpan.Zero)
+            PersonId = PersonIdentifier.From(person),
+            ErasedAt = Timestamp.From(new DateTimeOffset(2027, 2, 1, 9, 0, 0, TimeSpan.Zero))
         };
 
         copies.ErasedPersons.Add(erasedPersonCopy);

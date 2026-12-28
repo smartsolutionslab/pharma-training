@@ -60,14 +60,7 @@ public sealed partial class MembershipChangedV1Consumer(
             return;
         }
 
-        var membershipChangeCopy = new MembershipChangeCopy
-        {
-            MembershipId = message.MembershipId,
-            Version = message.Version,
-            PersonId = message.PersonId,
-            PharmacyId = message.PharmacyId,
-        };
-        memberships.Add(membershipChangeCopy);
+        memberships.Add(message.ToMembershipChangeCopy());
         await unitOfWork.CommitAsync(cancellationToken);
     }
 

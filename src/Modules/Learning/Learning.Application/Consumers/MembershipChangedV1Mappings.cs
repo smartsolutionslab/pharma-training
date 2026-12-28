@@ -1,4 +1,5 @@
 using SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadModels;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.Memberships;
 
@@ -14,5 +15,14 @@ internal static class MembershipChangedV1Mappings
         public MembershipIdentifier ToMembershipIdentifier() => MembershipIdentifier.From(message.MembershipId);
 
         public MembershipVersion ToMembershipVersion() => MembershipVersion.From(message.Version);
+
+        public MembershipChangeCopy ToMembershipChangeCopy() =>
+            new()
+            {
+                MembershipId = MembershipIdentifier.From(message.MembershipId),
+                Version = MembershipVersion.From(message.Version),
+                PersonId = PersonIdentifier.From(message.PersonId),
+                PharmacyId = PharmacyIdentifier.From(message.PharmacyId),
+            };
     }
 }

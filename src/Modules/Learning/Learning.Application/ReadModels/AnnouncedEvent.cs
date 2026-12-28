@@ -1,3 +1,5 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
+
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadModels;
 
 /// <summary>
@@ -7,9 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadMode
 /// </summary>
 public sealed class AnnouncedEvent
 {
-    public Guid StreamId { get; set; }
+    public required LearningSessionIdentifier StreamId { get; set; }
 
-    public long StreamVersion { get; set; }
+    public required StreamVersion StreamVersion { get; set; }
 
-    public DateTimeOffset AnnouncedAt { get; set; }
+    public required Timestamp AnnouncedAt { get; set; }
 }

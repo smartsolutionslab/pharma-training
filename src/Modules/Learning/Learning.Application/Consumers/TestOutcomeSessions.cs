@@ -10,38 +10,31 @@ internal static class TestOutcomeSessions
 {
     public static async Task<LearningSession> LoadAsync(
         ILearningAggregateStore sessions,
-        string outcome,
-        Guid sessionId,
-        Guid personId,
-        Guid courseId,
-        Guid courseVersionId,
+        TestOutcome outcome,
         CancellationToken cancellationToken)
     {
-        var loaded = await sessions.LoadAsync<LearningSession>(
-            sessionId.ToLearningSessionIdentifier(),
-            cancellationToken);
-        if (loaded is not { } loadedValue)
+        var loaded = await sessions.LoadAsync<LearningSession>(outcome.Session, cancellationToken);
+        if (loaded is not { } session)
         {
-            throw new InvalidOperationException($"{outcome} names session {sessionId}, but Learning holds no session {sessionId}.");
+            throw new InvalidOperationException($"{outcome.Kind} names session {outcome.Session}, but Learning holds no session {outcome.Session}.");
         }
 
-        var session = loadedValue;
-        Compare(outcome, sessionId, "PersonId", personId, session.Learner.Value);
-        Compare(outcome, sessionId, "CourseId", courseId, session.Course.Value);
-        Compare(outcome, sessionId, "CourseVersionId", courseVersionId, session.CourseVersion.Value);
+        Compare(outcome, "PersonId", outcome.Learner, session.Learner);
+        Compare(outcome, "CourseId", outcome.Course, session.Course);
+        Compare(outcome, "CourseVersionId", outcome.CourseVersion, session.CourseVersion);
         return session;
     }
 
-    private static void Compare(
-        string outcome,
-        Guid sessionId,
+    private static void Compare<TIdentifier>(
+        TestOutcome outcome,
         string field,
-        Guid named,
-        Guid held)
+        TIdentifier named,
+        TIdentifier held)
+        where TIdentifier : IValueObject<Guid>
     {
-        if (named != held)
+        if (!named.Equals(held))
         {
-            throw new InvalidOperationException($"{outcome} for session {sessionId} names {field} {named}, but the session holds {held}.");
+            throw new InvalidOperationException($"{outcome.Kind} for session {outcome.Session} names {field} {named}, but the session holds {held}.");
         }
     }
 }

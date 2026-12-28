@@ -46,7 +46,7 @@ public class LearningSessionFailuresTests
     [Fact]
     public void A_lost_race_answers_409_session_changed()
     {
-        var mapped = LearningSessionFailures.Changed(Session.Value);
+        var mapped = LearningSessionFailures.Changed(Session);
 
         mapped.Code.ShouldBe("learning.session-changed");
         mapped.Status.ShouldBe(HttpStatusCode.Conflict);
@@ -59,7 +59,7 @@ public class LearningSessionFailuresTests
     [InlineData("40001")]
     public void A_deadlocked_save_is_a_concurrent_save_to_try_again(string sqlState)
     {
-        var error = LearningSessionFailures.LostRace(LostRaces.Deadlocked(sqlState), Guid.CreateVersion7());
+        var error = LearningSessionFailures.LostRace(LostRaces.Deadlocked(sqlState), Session);
 
         error.Code.ShouldBe("learning.concurrent-save");
         error.Status.ShouldBe(System.Net.HttpStatusCode.Conflict);
@@ -70,6 +70,6 @@ public class LearningSessionFailuresTests
     {
         LearningSessionFailures.LostRace(
             LostRaces.VersionMovedOn(),
-            Guid.CreateVersion7()).Code.ShouldBe("learning.session-changed");
+            Session).Code.ShouldBe("learning.session-changed");
     }
 }

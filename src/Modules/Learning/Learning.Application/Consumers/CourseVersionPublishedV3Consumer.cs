@@ -41,6 +41,7 @@ public sealed partial class CourseVersionPublishedV3Consumer(
         Ensure.That(message).IsNotNull();
         Ensure.That(message.CourseId).IsNotEmpty();
         Ensure.That(message.CourseVersionId).IsNotEmpty();
+        Ensure.That(message.VersionNumber).AtLeast(1);
         Ensure.That(message.Content).IsNotNull();
         Ensure.That(message.Content.ReadUrl).IsNotNull();
         Ensure.That(message.Content.Sha256).IsNotNull().Matches(Sha256(), "must be 64 lower-case hex characters.");
@@ -50,7 +51,7 @@ public sealed partial class CourseVersionPublishedV3Consumer(
         var read = await claimChecks.ReadAsync(
             new BlobUrl(message.Content.ReadUrl, message.Content.ExpiresAt),
             message.Content.Sha256,
-            BlobName.From($"course-versions/{message.CourseVersionId:D}/content-{message.Content.Sha256}.json"),
+            message.ToContentBlobName(),
             cancellationToken);
         switch (read)
         {
@@ -101,35 +102,13 @@ public sealed partial class CourseVersionPublishedV3Consumer(
         }
     }
 
-    private static ChapterKind KindOf(ChapterKindV1 kind) => kind switch
-    {
-        ChapterKindV1.Text => ChapterKind.Text,
-        ChapterKindV1.Pdf => ChapterKind.Pdf,
-        ChapterKindV1.Video => ChapterKind.Video,
-        _ => throw new InvalidOperationException($"Chapter kind {kind} has no counterpart in Learning."),
-    };
-
     private async Task StoreAsync(
         CourseVersionPublishedV3 message,
         CourseVersionContentV1 document,
         CancellationToken cancellationToken)
     {
         EnsureChapters(message, document);
-        var courseVersionCopy = new CourseVersionCopy
-        {
-            Id = message.CourseVersionId,
-            CourseId = message.CourseId,
-            VersionNumber = message.VersionNumber,
-            Chapters = [.. document.Chapters.Select(chapter => new CourseVersionChapterCopy
-            {
-                CourseVersionId = message.CourseVersionId,
-                ChapterId = chapter.ChapterId,
-                Position = chapter.Position,
-                Kind = KindOf(chapter.Kind),
-                VideoDurationSeconds = chapter.VideoDurationSeconds,
-            })],
-        };
-        versions.Add(courseVersionCopy);
+        versions.Add(message.ToCourseVersionCopy(document));
         await unitOfWork.CommitAsync(cancellationToken);
     }
 }

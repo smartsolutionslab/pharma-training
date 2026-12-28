@@ -53,7 +53,7 @@ public sealed partial class MembershipStartedV1Consumer(
 
         if (await memberships.ExistsAsync(message.ToMembershipIdentifier(), cancellationToken)) return;
 
-        memberships.Add(new MemberCopy { Id = message.MembershipId, PersonId = message.PersonId, PharmacyId = message.PharmacyId });
+        memberships.Add(message.ToMemberCopy());
         await unitOfWork.CommitAsync(cancellationToken);
     }
 

@@ -23,7 +23,7 @@ public class MembershipStartedV1ConsumerTests
                 TestContext.Current.CancellationToken);
 
         var member = copies.Members.ShouldHaveSingleItem();
-        (member.Id, member.PersonId, member.PharmacyId).ShouldBe((started.MembershipId, started.PersonId, started.PharmacyId));
+        (member.Id.Value, member.PersonId.Value, member.PharmacyId.Value).ShouldBe((started.MembershipId, started.PersonId, started.PharmacyId));
         copies.Endings.ShouldBeEmpty();
         copies.Changes.ShouldBeEmpty();
         copies.Commits.ShouldBe(1);
@@ -46,7 +46,7 @@ public class MembershipStartedV1ConsumerTests
             MembershipEvents.Started(started.MembershipId, started.PersonId, started.PharmacyId),
             TestContext.Current.CancellationToken);
 
-        copies.Members.ShouldHaveSingleItem().Id.ShouldBe(started.MembershipId);
+        copies.Members.ShouldHaveSingleItem().Id.Value.ShouldBe(started.MembershipId);
         copies.Commits.ShouldBe(1);
     }
 
@@ -70,7 +70,7 @@ public class MembershipStartedV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         copies.Members.Count.ShouldBe(2);
-        copies.Members.ShouldAllBe(member => member.PersonId == personId);
+        copies.Members.ShouldAllBe(member => member.PersonId.Value == personId);
         copies.Members.Select(member => member.PharmacyId).Distinct().Count().ShouldBe(2);
     }
 

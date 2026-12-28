@@ -1,4 +1,5 @@
 using SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadModels;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers;
@@ -9,5 +10,12 @@ internal static class CourseVersionRetiredV1Mappings
     extension(CourseVersionRetiredV1 message)
     {
         public CourseVersionIdentifier ToCourseVersionIdentifier() => CourseVersionIdentifier.From(message.CourseVersionId);
+
+        public CourseVersionRetirement ToCourseVersionRetirement() =>
+            new()
+            {
+                CourseVersionId = CourseVersionIdentifier.From(message.CourseVersionId),
+                CourseId = CourseIdentifier.From(message.CourseId),
+            };
     }
 }

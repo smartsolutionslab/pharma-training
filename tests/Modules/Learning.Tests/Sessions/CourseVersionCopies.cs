@@ -21,16 +21,18 @@ internal static class CourseVersionCopies
         params (Guid ChapterId, int Position, ChapterKind Kind)[] chapters) =>
         new()
         {
-            Id = courseVersionId,
-            CourseId = Guid.CreateVersion7(),
-            VersionNumber = 1,
+            Id = CourseVersionIdentifier.From(courseVersionId),
+            CourseId = CourseIdentifier.From(Guid.CreateVersion7()),
+            VersionNumber = CourseVersionNumber.From(1),
             Chapters = [.. chapters.Select(chapter => new CourseVersionChapterCopy
             {
-                CourseVersionId = courseVersionId,
-                ChapterId = chapter.ChapterId,
-                Position = chapter.Position,
+                CourseVersionId = CourseVersionIdentifier.From(courseVersionId),
+                ChapterId = ChapterIdentifier.From(chapter.ChapterId),
+                Position = ChapterPosition.From(chapter.Position),
                 Kind = chapter.Kind,
-                VideoDurationSeconds = chapter.Kind == ChapterKind.Video ? videoSeconds : null,
+                VideoDurationSeconds = chapter.Kind == ChapterKind.Video && videoSeconds is { } seconds
+                    ? VideoDuration.From(seconds)
+                    : null,
             })],
         };
 }

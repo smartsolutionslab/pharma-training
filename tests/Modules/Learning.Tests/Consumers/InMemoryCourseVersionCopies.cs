@@ -27,14 +27,14 @@ internal sealed class InMemoryCourseVersionCopies : ICourseVersionCopies, ILearn
     public Task<bool> ExistsAsync(
         CourseVersionIdentifier version,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Versions.Any(stored => stored.Id == version.Value));
+        Task.FromResult(Versions.Any(stored => stored.Id == version));
 
     public void Add(CourseVersionCopy version) => added.Add(version);
 
     public Task<CourseVersionCopy?> FindAsync(
         CourseVersionIdentifier version,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Versions.FirstOrDefault(stored => stored.Id == version.Value) is { } found
+        Task.FromResult(Versions.FirstOrDefault(stored => stored.Id == version) is { } found
             ? (CourseVersionCopy?)found
             : (CourseVersionCopy?)null);
 
@@ -43,16 +43,14 @@ internal sealed class InMemoryCourseVersionCopies : ICourseVersionCopies, ILearn
         ChapterIdentifier chapter,
         CancellationToken cancellationToken) =>
         Task.FromResult(Versions
-            .Where(stored => stored.Id == version.Value)
+            .Where(stored => stored.Id == version)
             .SelectMany(stored => stored.Chapters)
-            .FirstOrDefault(stored => stored.ChapterId == chapter.Value && stored.Kind == ChapterKind.Video) is { VideoDurationSeconds: { } seconds }
-            ? (VideoDuration?)VideoDuration.From(seconds)
-            : (VideoDuration?)null);
+            .FirstOrDefault(stored => stored.ChapterId == chapter && stored.Kind == ChapterKind.Video)?.VideoDurationSeconds);
 
     public Task<bool> IsRetiredAsync(
         CourseVersionIdentifier version,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Retirements.Any(stored => stored.CourseVersionId == version.Value));
+        Task.FromResult(Retirements.Any(stored => stored.CourseVersionId == version));
 
     public void Add(CourseVersionRetirement retirement) => addedRetirements.Add(retirement);
 
@@ -63,7 +61,7 @@ internal sealed class InMemoryCourseVersionCopies : ICourseVersionCopies, ILearn
     {
         IReadOnlyList<ChapterPlacement> placements = [.. Versions
             .SelectMany(version => version.Chapters
-                .Where(copied => copied.ChapterId == chapter.Value)
+                .Where(copied => copied.ChapterId == chapter)
                 .Select(copied => new ChapterPlacement(version.Id, version.VersionNumber, copied.Kind)))];
         return Task.FromResult(placements);
     }

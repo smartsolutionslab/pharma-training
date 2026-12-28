@@ -34,7 +34,7 @@ public static class ChapterMedia
     /// The content type a file of the kind is served with. It is the kind's, not the copied blob's property: Editorial
     /// accepts an upload only with the kind's type, and a wrong property never picks the type.
     /// </summary>
-    public static string ContentTypeOf(ChapterKind kind) => TakingAFile(kind) switch
+    private static string ContentTypeOf(ChapterKind kind) => TakingAFile(kind) switch
     {
         ChapterKind.Pdf => PdfContentType,
         ChapterKind.Video => VideoContentType,

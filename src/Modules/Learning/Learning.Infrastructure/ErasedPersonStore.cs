@@ -42,7 +42,7 @@ public sealed class ErasedPersonStore(LearningDbContext context) : IErasedPerson
     {
         Ensure.That(person).IsNotNull();
 
-        return context.Set<ErasedPersonCopy>().AnyAsync(erased => erased.PersonId == person.Value, cancellationToken);
+        return context.Set<ErasedPersonCopy>().AnyAsync(erased => erased.PersonId == person, cancellationToken);
     }
 
     public void Add(ErasedPersonCopy erased)

@@ -2,6 +2,7 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadModels;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions.Events;
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Infrastructure.EventStore;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Tests.LearningSessions;
 
@@ -44,6 +45,36 @@ public class LearningSessionViewProjectionTests
             ],
             ignoreOrder: true);
     }
+
+    [Fact]
+    public void The_modules_reads_answer_the_view_as_its_own_values()
+    {
+        var id = LearningSessionIdentifier.New();
+        var learner = PersonIdentifier.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        var version = CourseVersionIdentifier.From(Guid.CreateVersion7());
+        var session = LearningSession.Start(id, learner, course, version, [Intro], [Handbook], [Film], Now);
+        session.RecordProgress(Intro, ProgressPercent.Complete, null, Later);
+        session.RecordProgress(Handbook, ProgressPercent.From(40), null, Later);
+
+        var viewed = LearningSessionViews.Viewed(Pending(session));
+
+        (viewed.Id, viewed.Learner, viewed.Course, viewed.CourseVersion).ShouldBe((id, learner, course, version));
+        viewed.Status.ShouldBe(SessionStatus.InProgress);
+        viewed.StartedAt.ShouldBe(Now);
+        viewed.Chapters.ShouldBe(
+        [
+            new ViewedChapter(Intro, ChapterKind.Text, ProgressPercent.Complete, ChapterCompletion.Completed),
+            new ViewedChapter(Handbook, ChapterKind.Pdf, ProgressPercent.From(40), ChapterCompletion.Open),
+            new ViewedChapter(Film, ChapterKind.Video, ProgressPercent.None, ChapterCompletion.Open),
+        ],
+        ignoreOrder: true);
+    }
+
+    /// <summary>A stream older than the projection leaves a view with no learner; no read may answer it.</summary>
+    [Fact]
+    public void A_view_that_never_saw_its_session_start_is_no_session() =>
+        new LearningSessionView { Id = Guid.CreateVersion7(), Status = SessionStatus.Finished }.ToViewedSession().ShouldBeNull();
 
     [Fact]
     public void The_view_follows_progress_completion_reopening_and_finishing()

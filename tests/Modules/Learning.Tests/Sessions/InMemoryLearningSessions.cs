@@ -110,23 +110,23 @@ internal sealed class InMemoryLearningSessions : ILearningAggregateStore, ILearn
     /// <summary>Commits the markers with every commit of this unit of work, and drops them with a failed one.</summary>
     public void Enlist(InMemoryAnnouncedEvents markers) => enlisted.Add(markers);
 
-    public Task<IReadOnlyList<LearningSessionView>> ListAsync(
+    public Task<IReadOnlyList<ViewedSession>> ListAsync(
         PersonIdentifier learner,
         CourseVersionIdentifier version,
         CancellationToken cancellationToken)
     {
-        IReadOnlyList<LearningSessionView> views = [.. streams.Values
-            .Select(LearningSessionViews.Project)
-            .Where(view => view.LearnerId == learner.Value && view.CourseVersionId == version.Value)];
+        IReadOnlyList<ViewedSession> views = [.. streams.Values
+            .Select(LearningSessionViews.Viewed)
+            .Where(view => view.Learner == learner && view.CourseVersion == version)];
         return Task.FromResult(views);
     }
 
-    public Task<LearningSessionView?> FindAsync(
+    public Task<ViewedSession?> FindAsync(
         LearningSessionIdentifier id,
         CancellationToken cancellationToken) =>
         Task.FromResult(streams.TryGetValue(id.Value, out var stream)
-            ? (LearningSessionView?)LearningSessionViews.Project(stream)
-            : (LearningSessionView?)null);
+            ? (ViewedSession?)LearningSessionViews.Viewed(stream)
+            : (ViewedSession?)null);
 
     public Task PublishAsync(IntegrationEvent integrationEvent)
     {

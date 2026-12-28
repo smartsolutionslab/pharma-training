@@ -45,12 +45,17 @@ public class CourseVersionPublishedV3ConsumerTests
             TestContext.Current.CancellationToken);
 
         var copy = copies.Versions.ShouldHaveSingleItem();
-        copy.Id.ShouldBe(courseVersionId);
-        copy.CourseId.ShouldBe(courseId);
-        copy.VersionNumber.ShouldBe(3);
+        copy.Id.Value.ShouldBe(courseVersionId);
+        copy.CourseId.Value.ShouldBe(courseId);
+        copy.VersionNumber.Value.ShouldBe(3);
         copy.Chapters
-            .OrderBy(chapter => chapter.Position)
-            .Select(chapter => (chapter.CourseVersionId, chapter.ChapterId, chapter.Position, chapter.Kind, chapter.VideoDurationSeconds))
+            .OrderBy(chapter => chapter.Position.Value)
+            .Select(chapter => (
+                chapter.CourseVersionId.Value,
+                chapter.ChapterId.Value,
+                chapter.Position.Value,
+                chapter.Kind,
+                chapter.VideoDurationSeconds?.Value))
             .ShouldBe(
             [
                 (courseVersionId, text.ChapterId, 1, ChapterKind.Text, (int?)null),
@@ -88,7 +93,7 @@ public class CourseVersionPublishedV3ConsumerTests
             CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), courseVersionId, 1, content),
             TestContext.Current.CancellationToken);
 
-        copies.Versions.ShouldHaveSingleItem().Chapters.ShouldHaveSingleItem().ChapterId.ShouldBe(text.ChapterId);
+        copies.Versions.ShouldHaveSingleItem().Chapters.ShouldHaveSingleItem().ChapterId.Value.ShouldBe(text.ChapterId);
         copies.Published.ShouldBeEmpty();
         claimChecks.CopiesMade.ShouldBe(0);
     }
@@ -113,7 +118,7 @@ public class CourseVersionPublishedV3ConsumerTests
         again.Content.ReadUrl.ShouldNotBe(first.Content.ReadUrl);
         claimChecks.Reads.Select(read => read.Copy).Distinct().ShouldHaveSingleItem();
         claimChecks.CopiesMade.ShouldBe(1);
-        copies.Versions.ShouldHaveSingleItem().Id.ShouldBe(courseVersionId);
+        copies.Versions.ShouldHaveSingleItem().Id.Value.ShouldBe(courseVersionId);
     }
 
     [Fact]
@@ -207,6 +212,7 @@ public class CourseVersionPublishedV3ConsumerTests
     [Theory]
     [InlineData("empty course id", nameof(CourseVersionPublishedV3.CourseId))]
     [InlineData("empty course version id", nameof(CourseVersionPublishedV3.CourseVersionId))]
+    [InlineData("version number 0", nameof(CourseVersionPublishedV3.VersionNumber))]
     [InlineData("null chapters", nameof(CourseVersionContentV1.Chapters))]
     [InlineData("no chapters", nameof(CourseVersionContentV1.Chapters))]
     [InlineData("an empty chapter id", nameof(CourseChapterV1.ChapterId))]
@@ -229,7 +235,7 @@ public class CourseVersionPublishedV3ConsumerTests
 
     /// <summary>
     /// A regression pin: only a video chapter must carry its duration (#43). A text or PDF chapter with a stray one is
-    /// still accepted, as the tolerant reader ignores what it does not need, and stored as it arrived.
+    /// still accepted, as the tolerant reader ignores what it does not need, and stored without it.
     /// </summary>
     [Fact]
     public async Task A_text_or_pdf_chapter_with_a_duration_is_stored_without_one_being_asked_for()
@@ -241,9 +247,10 @@ public class CourseVersionPublishedV3ConsumerTests
             Publish(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, [text, pdf]),
             TestContext.Current.CancellationToken);
 
-        copies.Versions.ShouldHaveSingleItem().Chapters.Select(chapter => chapter.ChapterId).ShouldBe(
+        copies.Versions.ShouldHaveSingleItem().Chapters.Select(chapter => chapter.ChapterId.Value).ShouldBe(
             [text.ChapterId, pdf.ChapterId],
             ignoreOrder: true);
+        copies.Versions.ShouldHaveSingleItem().Chapters.ShouldAllBe(chapter => chapter.VideoDurationSeconds == null);
         copies.Commits.ShouldBe(1);
     }
 
@@ -272,6 +279,7 @@ public class CourseVersionPublishedV3ConsumerTests
         {
             "empty course id" => Publish(Guid.Empty, courseVersionId, 1, [text, video]),
             "empty course version id" => Publish(courseId, Guid.Empty, 1, [text, video]),
+            "version number 0" => Publish(courseId, courseVersionId, 0, [text, video]),
             "null chapters" => Publish(courseId, courseVersionId, 1, null!),
             "no chapters" => Publish(courseId, courseVersionId, 1, []),
             "an empty chapter id" => Publish(courseId, courseVersionId, 1, [text with { ChapterId = Guid.Empty }]),

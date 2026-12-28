@@ -206,9 +206,9 @@ public class ReportProgressTests
 
         (reported is Unit).ShouldBeTrue();
         var marker = announced.Added.ShouldHaveSingleItem();
-        marker.StreamId.ShouldBe(session.Value);
-        marker.StreamVersion.ShouldBe(StoredVersionOfContentCompleted(session));
-        marker.AnnouncedAt.ShouldBe(time.GetUtcNow());
+        marker.StreamId.ShouldBe(session);
+        marker.StreamVersion.Value.ShouldBe(StoredVersionOfContentCompleted(session));
+        marker.AnnouncedAt.Value.ShouldBe(time.GetUtcNow());
         sessions.Published.ShouldHaveSingleItem().ShouldBeOfType<ContentCompletedV1>();
         sessions.Commits.ShouldBe(1);
         sessions.Steps.ShouldBe([Saved, Queued, InMemoryAnnouncedEvents.Marked, Committed]);
@@ -342,7 +342,7 @@ public class ReportProgressTests
         var reported = await ReportAsync(session, Film, 60);
 
         (reported is ApiError).ShouldBeTrue("the lost append was answered as a success");
-        reported.Value.ShouldBeAssignableTo<ApiError>().ShouldBe(LearningSessionFailures.Changed(session.Value));
+        reported.Value.ShouldBeAssignableTo<ApiError>().ShouldBe(LearningSessionFailures.Changed(session));
         reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.session-changed");
         reported.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Conflict);
         sessions.Streams[session.Value].Count.ShouldBe(stored);

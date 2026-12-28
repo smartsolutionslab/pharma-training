@@ -19,8 +19,8 @@ public sealed class AnnouncedEvents([FromKeyedServices(typeof(ILearningEventStor
 
         staged.StageAnnounced(
             LearningDbContext.Schema,
-            announced.StreamId,
-            announced.StreamVersion,
-            announced.AnnouncedAt);
+            announced.StreamId.Value,
+            announced.StreamVersion.Value,
+            announced.AnnouncedAt.Value);
     }
 }

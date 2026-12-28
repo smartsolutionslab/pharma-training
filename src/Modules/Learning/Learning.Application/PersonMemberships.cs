@@ -1,5 +1,6 @@
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadModels;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.Memberships;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application;
 
@@ -20,7 +21,7 @@ public sealed record PersonMemberships(
     private readonly bool active = Resolve(Person, Started, Changed, Ended);
 
     /// <summary>Whether at least one of the person's memberships, in any pharmacy, has started and not ended.</summary>
-    public bool IsActive => active;
+    public bool IsActive() => active;
 
     private static bool Resolve(
         PersonIdentifier person,
@@ -33,7 +34,7 @@ public sealed record PersonMemberships(
         Ensure.That(changed).IsNotNull();
         Ensure.That(ended).IsNotNull();
 
-        HashSet<Guid> open = [];
+        HashSet<MembershipIdentifier> open = [];
         foreach (var member in started)
         {
             Ensure.That(member, nameof(started)).IsNotNull();
@@ -60,9 +61,9 @@ public sealed record PersonMemberships(
 
     private static void OfPerson(
         PersonIdentifier person,
-        Guid rowPerson,
+        PersonIdentifier rowPerson,
         string parameterName) =>
         Ensure.That(rowPerson.ToString(), parameterName).Satisfies(
-            _ => rowPerson == person.Value,
+            _ => rowPerson == person,
             $"is a membership of another person than {person}.");
 }

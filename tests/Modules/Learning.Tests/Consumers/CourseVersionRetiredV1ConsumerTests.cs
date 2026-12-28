@@ -19,8 +19,8 @@ public class CourseVersionRetiredV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         var retirement = copies.Retirements.ShouldHaveSingleItem();
-        retirement.CourseVersionId.ShouldBe(courseVersionId);
-        retirement.CourseId.ShouldBe(courseId);
+        retirement.CourseVersionId.Value.ShouldBe(courseVersionId);
+        retirement.CourseId.Value.ShouldBe(courseId);
         (await copies.IsRetiredAsync(
             CourseVersionIdentifier.From(courseVersionId),
             TestContext.Current.CancellationToken)).ShouldBeTrue();
@@ -55,8 +55,8 @@ public class CourseVersionRetiredV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         var retirement = copies.Retirements.ShouldHaveSingleItem();
-        retirement.CourseVersionId.ShouldBe(courseVersionId);
-        retirement.CourseId.ShouldBe(courseId);
+        retirement.CourseVersionId.Value.ShouldBe(courseVersionId);
+        retirement.CourseId.Value.ShouldBe(courseId);
         copies.Versions.ShouldBeEmpty();
         copies.Commits.ShouldBe(1);
     }
@@ -73,8 +73,8 @@ public class CourseVersionRetiredV1ConsumerTests
             TestContext.Current.CancellationToken);
         await PublishedVersions.PublishAsync(copies, courseId, courseVersionId, 1, [CourseVersionEvents.Text(1)]);
 
-        copies.Versions.ShouldHaveSingleItem().Id.ShouldBe(courseVersionId);
-        copies.Retirements.ShouldHaveSingleItem().CourseVersionId.ShouldBe(courseVersionId);
+        copies.Versions.ShouldHaveSingleItem().Id.Value.ShouldBe(courseVersionId);
+        copies.Retirements.ShouldHaveSingleItem().CourseVersionId.Value.ShouldBe(courseVersionId);
         (await copies.IsRetiredAsync(
             CourseVersionIdentifier.From(courseVersionId),
             TestContext.Current.CancellationToken)).ShouldBeTrue();

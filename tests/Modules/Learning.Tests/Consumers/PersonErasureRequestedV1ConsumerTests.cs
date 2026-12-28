@@ -114,8 +114,8 @@ public class PersonErasureRequestedV1ConsumerTests
         await Consumer().HandleAsync(Requested(), TestContext.Current.CancellationToken);
 
         var tombstone = copies.ErasedPersons.ShouldHaveSingleItem();
-        tombstone.PersonId.ShouldBe(person);
-        tombstone.ErasedAt.ShouldBe(Start.AddHours(2));
+        tombstone.PersonId.Value.ShouldBe(person);
+        tombstone.ErasedAt.Value.ShouldBe(Start.AddHours(2));
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public class PersonErasureRequestedV1ConsumerTests
 
         await Consumer().HandleAsync(requested, TestContext.Current.CancellationToken);
 
-        copies.ErasedPersons.ShouldHaveSingleItem().ErasedAt.ShouldBe(Start);
+        copies.ErasedPersons.ShouldHaveSingleItem().ErasedAt.Value.ShouldBe(Start);
     }
 
     private PersonErasureRequestedV1Consumer Consumer() => new(copies, purge, copies, time);

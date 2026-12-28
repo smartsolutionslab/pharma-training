@@ -45,7 +45,7 @@ public sealed class PersonErasureRequestedV1Consumer(
         await erased.HoldAsync(person, cancellationToken);
         if (!await erased.IsErasedAsync(person, cancellationToken))
         {
-            erased.Add(new ErasedPersonCopy { PersonId = message.PersonId, ErasedAt = time.GetUtcNow() });
+            erased.Add(message.ToErasedPersonCopy(time.ToTimestamp()));
         }
 
         await purge.PurgeAsync(message.PersonId, PersonalMessages.Types, cancellationToken);

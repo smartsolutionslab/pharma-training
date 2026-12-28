@@ -39,19 +39,12 @@ public sealed class AttemptsExhaustedV1Consumer(
             Ensure.That(chapter, nameof(message.FailedChapterIds)).IsNotEmpty();
         }
 
-        var session = await TestOutcomeSessions.LoadAsync(
-            sessions,
-            "AttemptsExhausted",
-            message.SessionId,
-            message.PersonId,
-            message.CourseId,
-            message.CourseVersionId,
-            cancellationToken);
+        var session = await TestOutcomeSessions.LoadAsync(sessions, message.ToTestOutcome(), cancellationToken);
 
         var notice = message.ToExhaustionNotice();
         var reopened = session.ReopenChapters(
             notice,
-            [.. message.FailedChapterIds.Select(chapter => chapter.ToChapterIdentifier())],
+            message.ToFailedChapters(),
             time.ToTimestamp());
         if (reopened is DomainError refusal)
         {

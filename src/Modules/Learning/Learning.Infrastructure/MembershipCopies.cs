@@ -21,7 +21,7 @@ public sealed class MembershipCopies(LearningDbContext context) : IMembershipCop
     {
         Ensure.That(membership).IsNotNull();
 
-        return context.Set<MemberCopy>().AnyAsync(member => member.Id == membership.Value, cancellationToken);
+        return context.Set<MemberCopy>().AnyAsync(member => member.Id == membership, cancellationToken);
     }
 
     public void Add(MemberCopy member)
@@ -37,7 +37,7 @@ public sealed class MembershipCopies(LearningDbContext context) : IMembershipCop
     {
         Ensure.That(membership).IsNotNull();
 
-        return context.Set<MembershipEndingCopy>().AnyAsync(ending => ending.Id == membership.Value, cancellationToken);
+        return context.Set<MembershipEndingCopy>().AnyAsync(ending => ending.Id == membership, cancellationToken);
     }
 
     public void Add(MembershipEndingCopy ending)
@@ -57,7 +57,7 @@ public sealed class MembershipCopies(LearningDbContext context) : IMembershipCop
 
         return context.Set<MembershipChangeCopy>()
             .AnyAsync(
-                change => change.MembershipId == membership.Value && change.Version == version.Value,
+                change => change.MembershipId == membership && change.Version == version,
                 cancellationToken);
     }
 
@@ -76,15 +76,15 @@ public sealed class MembershipCopies(LearningDbContext context) : IMembershipCop
 
         var started = await context.Set<MemberCopy>()
             .AsNoTracking()
-            .Where(member => member.PersonId == person.Value)
+            .Where(member => member.PersonId == person)
             .ToListAsync(cancellationToken);
         var changed = await context.Set<MembershipChangeCopy>()
             .AsNoTracking()
-            .Where(change => change.PersonId == person.Value)
+            .Where(change => change.PersonId == person)
             .ToListAsync(cancellationToken);
         var ended = await context.Set<MembershipEndingCopy>()
             .AsNoTracking()
-            .Where(ending => ending.PersonId == person.Value)
+            .Where(ending => ending.PersonId == person)
             .ToListAsync(cancellationToken);
         return new PersonMemberships(person, started, changed, ended);
     }
