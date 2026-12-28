@@ -11,6 +11,7 @@ using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Api.Endpoints;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Commands.RegisterPharmacy;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies;
 
@@ -96,9 +97,9 @@ public class RegisterPharmacyEndpointTests
     {
         var handler = new RegisterPharmacyHandler(store, store, store, new FakeTimeProvider(Start));
         var dispatcher = Substitute.For<IDispatcher>();
-        dispatcher.SendAsync(Arg.Any<ICommand<Result<Guid>>>(), Arg.Any<CancellationToken>())
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<PharmacyIdentifier>>>(), Arg.Any<CancellationToken>())
             .Returns(call => handler.HandleAsync(
-                (RegisterPharmacy)call.ArgAt<ICommand<Result<Guid>>>(0),
+                (RegisterPharmacy)call.ArgAt<ICommand<Result<PharmacyIdentifier>>>(0),
                 call.ArgAt<CancellationToken>(1)));
         return dispatcher;
     }

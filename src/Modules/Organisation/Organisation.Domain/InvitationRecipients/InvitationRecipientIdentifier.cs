@@ -11,16 +11,16 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Invitatio
 /// first 16 bytes of the hash, with the version nibble set to 8 and the variant bits to 10, read big-endian. The
 /// namespace and the layout never change: every stored recipient's id was derived with them.
 /// </summary>
-public sealed record InvitationRecipientId : IValueObject<Guid>
+public sealed record InvitationRecipientIdentifier : IValueObject<Guid>
 {
     private static readonly Guid Namespace = new("3f9c2a71-8d4e-4b06-a5e2-7c1d9b0f6e38");
 
-    private InvitationRecipientId(Guid value) => Value = value;
+    private InvitationRecipientIdentifier(Guid value) => Value = value;
 
     public Guid Value { get; }
 
     /// <summary>The recipient of the address: the same for every spelling of it.</summary>
-    public static InvitationRecipientId For(EmailAddress address)
+    public static InvitationRecipientIdentifier For(EmailAddress address)
     {
         Ensure.That(address).IsNotNull();
 
@@ -31,14 +31,14 @@ public sealed record InvitationRecipientId : IValueObject<Guid>
         var uuid = SHA256.HashData(input).AsSpan(0, 16).ToArray();
         uuid[6] = (byte)((uuid[6] & 0x0F) | 0x80);
         uuid[8] = (byte)((uuid[8] & 0x3F) | 0x80);
-        return new InvitationRecipientId(new Guid(uuid, bigEndian: true));
+        return new InvitationRecipientIdentifier(new Guid(uuid, bigEndian: true));
     }
 
     /// <summary>A stored id read back; an empty Guid is never one. There is no <c>New()</c>: an id is always derived.</summary>
-    public static InvitationRecipientId From(Guid value)
+    public static InvitationRecipientIdentifier From(Guid value)
     {
         Ensure.That(value).IsNotEmpty();
-        return new InvitationRecipientId(value);
+        return new InvitationRecipientIdentifier(value);
     }
 
     public override string ToString() => Value.ToString();

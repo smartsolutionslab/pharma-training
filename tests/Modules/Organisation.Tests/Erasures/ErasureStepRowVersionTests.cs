@@ -19,9 +19,9 @@ public sealed class ErasureStepRowVersionTests : IDisposable
 
     private readonly OrganisationDbContext context = new OrganisationDbContextFactory().CreateDbContext([]);
     private readonly Erasure erasure = Erasure.Request(
-        ErasureId.New(),
-        PersonId.From(Guid.CreateVersion7()),
-        PersonId.From(Guid.CreateVersion7()),
+        ErasureIdentifier.New(),
+        PersonIdentifier.From(Guid.CreateVersion7()),
+        PersonIdentifier.From(Guid.CreateVersion7()),
         Now);
 
     [Theory]

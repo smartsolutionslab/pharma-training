@@ -35,7 +35,7 @@ public sealed partial class AccountDeletionRequestedV1Consumer(
         Ensure.That(message.ErasureId).IsNotEmpty();
         Ensure.That(message.PersonId).IsNotEmpty();
 
-        if (await erasures.LoadAsync(message.ToErasureId(), cancellationToken) is not { } erasure)
+        if (await erasures.LoadAsync(message.ToErasureIdentifier(), cancellationToken) is not { } erasure)
         {
             ErasureGone(logger, message.ErasureId);
             return;
@@ -47,17 +47,17 @@ public sealed partial class AccountDeletionRequestedV1Consumer(
             return;
         }
 
-        var person = message.ToPersonId();
+        var person = message.ToPersonIdentifier();
         if (await accounts.FindAsync(person, cancellationToken) is { } account)
         {
-            if (account.IsServiceAccount)
+            if (account.Kind == AccountKind.Service)
             {
                 // A person's id never names a client's service account; one that does is a mistake support must see.
                 ServiceAccount(logger, message.ErasureId);
                 return;
             }
 
-            if (account.HoldsStaffRole)
+            if (account.Kind == AccountKind.Staff)
             {
                 // A staff account may be the one that requested the erasure or that runs the platform; only an
                 // administrator who checked it removes it (README runbook).

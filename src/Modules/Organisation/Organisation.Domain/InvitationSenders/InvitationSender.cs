@@ -4,14 +4,14 @@ using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.InvitationSenders;
 
 /// <summary>
-/// A person who requested invitation mails, by their <see cref="PersonId"/>, with the tally of their latest counted
+/// A person who requested invitation mails, by their <see cref="PersonIdentifier"/>, with the tally of their latest counted
 /// UTC day. A sender requests at most <see cref="DailyMailCap"/> mails per UTC day across every pharmacy they manage
 /// (docs/adr/0004), counted by the pharmacy's rule (<see cref="UtcDay.CountingDay"/>). It raises no domain event.
 /// </summary>
-public sealed class InvitationSender : AggregateRoot<PersonId>
+public sealed class InvitationSender : AggregateRoot<PersonIdentifier>
 {
     private InvitationSender(
-        PersonId id,
+        PersonIdentifier id,
         UtcDay mailDay,
         InvitationMailCount mailsThatDay)
         : base(id)
@@ -31,7 +31,7 @@ public sealed class InvitationSender : AggregateRoot<PersonId>
     /// creates when a sender has none, so a first mail is counted with <see cref="RequestMail"/> like every other (#369).
     /// </summary>
     public static InvitationSender NotYetMailed(
-        PersonId person,
+        PersonIdentifier person,
         Timestamp now)
     {
         Ensure.That(person).IsNotNull();
@@ -42,7 +42,7 @@ public sealed class InvitationSender : AggregateRoot<PersonId>
 
     /// <summary>The sender's first invitation mail, counted one on the UTC day of <paramref name="now"/>.</summary>
     public static InvitationSender FirstMailed(
-        PersonId person,
+        PersonIdentifier person,
         Timestamp now)
     {
         Ensure.That(person).IsNotNull();

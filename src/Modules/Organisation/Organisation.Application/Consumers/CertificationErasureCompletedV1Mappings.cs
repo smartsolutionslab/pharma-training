@@ -8,6 +8,6 @@ internal static class CertificationErasureCompletedV1Mappings
 {
     extension(CertificationErasureCompletedV1 message)
     {
-        public ErasureId ToErasureId() => ErasureId.From(message.ErasureId);
+        public ErasureIdentifier ToErasureIdentifier() => ErasureIdentifier.From(message.ErasureId);
     }
 }

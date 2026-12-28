@@ -8,9 +8,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 /// <summary>A manager withdraws an open invitation: its link stops working, and the address may be invited again.</summary>
 public class RevokeInvitationTests
 {
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Ben = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Ben = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task A_manager_revokes_an_open_invitation_and_the_address_is_free_again()
@@ -49,7 +49,7 @@ public class RevokeInvitationTests
             TestPharmacies.Register(Owner, "Markt-Apotheke").Stored(store),
             "elsewhere@example.org");
         var handler = Handler(store);
-        List<MembershipId> notOpenHere = [TestPharmacies.FounderOf(pharmacy), ended, revoked, MembershipId.New(), elsewhere];
+        List<MembershipIdentifier> notOpenHere = [TestPharmacies.FounderOf(pharmacy), ended, revoked, MembershipIdentifier.New(), elsewhere];
 
         foreach (var membership in notOpenHere)
         {

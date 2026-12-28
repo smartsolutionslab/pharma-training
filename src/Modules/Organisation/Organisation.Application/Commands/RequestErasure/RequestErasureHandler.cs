@@ -52,7 +52,7 @@ public sealed class RequestErasureHandler(
         if (await erasures.FindPendingForAsync(command.Person, cancellationToken) is { } pending)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return new RequestedErasure(pending.Id.Value, Created: false);
+            return new RequestedErasure(pending.Id, ErasureRequestOutcome.FoundPending);
         }
 
         var addresses = await pharmacies.AddressesOfAsync(command.Person, cancellationToken);
@@ -91,7 +91,7 @@ public sealed class RequestErasureHandler(
             await unitOfWork.PublishAsync(membershipEnded.ToIntegrationEvent());
         }
 
-        var erasure = Erasure.Request(ErasureId.New(), command.Person, command.By, now);
+        var erasure = Erasure.Request(ErasureIdentifier.New(), command.Person, command.By, now);
         erasures.Add(erasure);
         await unitOfWork.PublishAsync(new ErasureConfirmationMailRequestedV1(erasure.Id.Value, command.Person.Value));
 
@@ -105,17 +105,18 @@ public sealed class RequestErasureHandler(
             return ErasureFailures.LostRace(lostRequester);
         }
 
-        var count = await erasures.CountRequestedByAsync(
+        var earlier = await erasures.CountRequestedByAsync(
             command.By,
             Timestamp.From(now.Value - alerts.Window),
-            cancellationToken) + 1;
-        if (count > alerts.Threshold)
+            cancellationToken);
+        var count = earlier.Next();
+        if (count.Value > alerts.Threshold)
         {
             var erasureAlertMailRequested = new ErasureAlertMailRequestedV1(
                 erasure.Id.Value,
                 command.By.Value,
                 now.Value,
-                count,
+                count.Value,
                 alerts.Window);
             await unitOfWork.PublishAsync(erasureAlertMailRequested);
         }
@@ -128,6 +129,6 @@ public sealed class RequestErasureHandler(
             return ErasureFailures.LostRace(lostSave);
         }
 
-        return new RequestedErasure(erasure.Id.Value, Created: true);
+        return new RequestedErasure(erasure.Id, ErasureRequestOutcome.Logged);
     }
 }

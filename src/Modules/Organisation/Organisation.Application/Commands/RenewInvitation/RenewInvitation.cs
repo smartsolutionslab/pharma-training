@@ -5,6 +5,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 
 /// <summary>A manager of the pharmacy sends a fresh link for an invitation that is open or has run out.</summary>
 public sealed record RenewInvitation(
-    PharmacyId Pharmacy,
-    MembershipId Membership,
-    PersonId By) : ICommand<Result<Unit>>;
+    PharmacyIdentifier Pharmacy,
+    MembershipIdentifier Membership,
+    PersonIdentifier By) : ICommand<Result<Unit>>;

@@ -33,7 +33,7 @@ public sealed partial class LearningErasureCompletedV1Consumer(
             unitOfWork,
             time,
             ErasureModule.Learning,
-            message.ToErasureId(),
+            message.ToErasureIdentifier(),
             cancellationToken);
         if (!recorded)
         {

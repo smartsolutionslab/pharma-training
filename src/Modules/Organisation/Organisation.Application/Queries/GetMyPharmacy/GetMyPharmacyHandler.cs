@@ -13,9 +13,7 @@ public sealed class GetMyPharmacyHandler(IPharmacyStore pharmacies)
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Id == Guid.Empty) return PharmacyFailures.NotFound(query.Id);
-
-        if (await pharmacies.FindAsync(PharmacyId.From(query.Id), cancellationToken) is not { } pharmacy
+        if (await pharmacies.FindAsync(query.Id, cancellationToken) is not { } pharmacy
             || pharmacy.ActiveMembershipOf(query.Person) is not { } membership)
         {
             return PharmacyFailures.NotFound(query.Id);

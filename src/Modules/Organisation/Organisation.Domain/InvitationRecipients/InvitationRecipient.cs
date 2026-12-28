@@ -8,10 +8,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Invitatio
 /// its latest invitation mail. An address is mailed at most once per <see cref="RecipientCooldown"/>, whichever
 /// pharmacy, membership or invitation version the mail is for (docs/adr/0004). It raises no domain event.
 /// </summary>
-public sealed class InvitationRecipient : AggregateRoot<InvitationRecipientId>
+public sealed class InvitationRecipient : AggregateRoot<InvitationRecipientIdentifier>
 {
     private InvitationRecipient(
-        InvitationRecipientId id,
+        InvitationRecipientIdentifier id,
         Timestamp lastMailedAt)
         : base(id) => LastMailedAt = lastMailedAt;
 
@@ -27,7 +27,9 @@ public sealed class InvitationRecipient : AggregateRoot<InvitationRecipientId>
     {
         Ensure.That(address).IsNotNull();
 
-        return new InvitationRecipient(InvitationRecipientId.For(address), Timestamp.From(DateTimeOffset.UnixEpoch));
+        return new InvitationRecipient(
+            InvitationRecipientIdentifier.For(address),
+            Timestamp.From(DateTimeOffset.UnixEpoch));
     }
 
     /// <summary>
