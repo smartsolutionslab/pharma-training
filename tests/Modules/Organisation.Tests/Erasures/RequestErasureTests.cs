@@ -167,11 +167,13 @@ public class RequestErasureTests
         var erasure = store.StoredErasures.ShouldHaveSingleItem();
         erasure.Id.Value.ShouldBe(requested.ShouldSucceed().Id.Value);
         requested.ShouldSucceed().Outcome.ShouldBe(ErasureRequestOutcome.Logged);
-        erasure.Person.ShouldBe(person, "the pending erasure holds its person, so a second request finds it (#514)");
+        erasure.Pending().Person.ShouldBe(
+            person,
+            "the pending erasure holds its person, so a second request finds it (#514)");
         erasure.RequestedBy.ShouldBe(Support);
         erasure.RequestedAt.ShouldBe(Timestamp.From(Start));
-        erasure.Confirmation.ShouldBe(ErasureConfirmation.Pending);
-        erasure.ConfirmationHandledAt.ShouldBeNull();
+        erasure.Confirmation().ShouldBe(ErasureConfirmation.Pending);
+        erasure.ConfirmationHandledAt().ShouldBeNull();
         erasure.Steps.ShouldBeEmpty();
         store.Published.OfType<ErasureConfirmationMailRequestedV1>().ShouldHaveSingleItem()
             .ShouldBe(new ErasureConfirmationMailRequestedV1(requested.ShouldSucceed().Id.Value, person.Value));
@@ -298,7 +300,7 @@ public class RequestErasureTests
         requested.ShouldSucceed().Outcome.ShouldBe(ErasureRequestOutcome.Logged);
         requested.ShouldSucceed().Id.Value.ShouldNotBe(someoneElses.Id.Value);
         store.StoredErasures.Count.ShouldBe(2);
-        store.StoredErasures.Single(erasure => erasure.Id.Value == requested.ShouldSucceed().Id.Value).Person.ShouldBe(person);
+        store.StoredErasures.Single(erasure => erasure.Id.Value == requested.ShouldSucceed().Id.Value).Pending().Person.ShouldBe(person);
         store.Commits.ShouldBe(1);
     }
 
@@ -338,8 +340,8 @@ public class RequestErasureTests
         requested.ShouldSucceed().Outcome.ShouldBe(ErasureRequestOutcome.Logged);
         requested.ShouldSucceed().Id.Value.ShouldNotBe(handled.Id.Value);
         var created = store.StoredErasures.Single(erasure => erasure.Id.Value == requested.ShouldSucceed().Id.Value);
-        created.Person.ShouldBe(person, "the new erasure is pending, so it holds its person");
-        handled.Person.ShouldBeNull();
+        created.Pending().Person.ShouldBe(person, "the new erasure is pending, so it holds its person");
+        handled.Person().ShouldBeNull();
         store.Published.OfType<ErasureConfirmationMailRequestedV1>().ShouldHaveSingleItem()
             .ShouldBe(new ErasureConfirmationMailRequestedV1(requested.ShouldSucceed().Id.Value, person.Value));
         store.Commits.ShouldBe(1);

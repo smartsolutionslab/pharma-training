@@ -33,7 +33,7 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
         PersonIdentifier person,
         CancellationToken cancellationToken) =>
         context.Set<Erasure>().AsNoTracking().SingleOrDefaultAsync(
-            erasure => erasure.Person == person,
+            erasure => EF.Property<PersonIdentifier?>(erasure, ErasureConfiguration.Person) == person,
             cancellationToken);
 
     /// <summary>
@@ -81,12 +81,14 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
         Ensure.That(address).IsNotNull();
 
         return context.Set<Erasure>().AsNoTracking().AnyAsync(
-            erasure => erasure.Person != null
+            erasure => EF.Property<PersonIdentifier?>(erasure, ErasureConfiguration.Person) != null
                 && context.Set<Membership>().Any(membership =>
-                    EF.Property<PersonIdentifier?>(membership, MembershipConfiguration.Person) == erasure.Person
+                    EF.Property<PersonIdentifier?>(membership, MembershipConfiguration.Person)
+                        == EF.Property<PersonIdentifier?>(erasure, ErasureConfiguration.Person)
                     && EF.Property<EmailAddress?>(membership, MembershipConfiguration.Email) == address)
                 && context.Set<Membership>().Any(membership =>
-                    EF.Property<PersonIdentifier?>(membership, MembershipConfiguration.Person) == erasure.Person
+                    EF.Property<PersonIdentifier?>(membership, MembershipConfiguration.Person)
+                        == EF.Property<PersonIdentifier?>(erasure, ErasureConfiguration.Person)
                     && EF.Property<PharmacyIdentifier>(membership, MembershipConfiguration.PharmacyId) == pharmacy),
             cancellationToken);
     }
