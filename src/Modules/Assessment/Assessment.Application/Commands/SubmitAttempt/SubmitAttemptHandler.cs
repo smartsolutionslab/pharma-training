@@ -25,9 +25,9 @@ public sealed class SubmitAttemptHandler(
     IAssessmentUnitOfWork unitOfWork,
     IAnnouncedEvents announced,
     TimeProvider time)
-    : ICommandHandler<SubmitAttempt, Result<AttemptId>>
+    : ICommandHandler<SubmitAttempt, Result<AttemptIdentifier>>
 {
-    public async Task<Result<AttemptId>> HandleAsync(
+    public async Task<Result<AttemptIdentifier>> HandleAsync(
         SubmitAttempt command,
         CancellationToken cancellationToken)
     {

@@ -4,8 +4,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examination
 
 /// <summary>An attempt started with its questions in the order it shows them. Stored forever under its type name: never rename or edit it, add a new event instead.</summary>
 public sealed record AttemptStarted(
-    ExaminationId Examination,
-    AttemptId Attempt,
+    ExaminationIdentifier Examination,
+    AttemptIdentifier Attempt,
     AttemptNumber Number,
-    IReadOnlyList<QuestionVersionId> Questions,
+    IReadOnlyList<QuestionVersionIdentifier> Questions,
     Timestamp StartedAt) : IDomainEvent;

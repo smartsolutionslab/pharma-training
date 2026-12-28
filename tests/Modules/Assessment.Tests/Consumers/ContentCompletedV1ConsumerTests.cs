@@ -14,9 +14,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Consumers;
 public class ContentCompletedV1ConsumerTests
 {
     private static readonly DateTimeOffset Start = new(2027, 3, 1, 9, 0, 0, TimeSpan.Zero);
-    private static readonly AnswerOptionId Right = AnswerOptionId.From(Guid.CreateVersion7());
-    private static readonly AnswerOptionId Wrong = AnswerOptionId.From(Guid.CreateVersion7());
-    private static readonly QuestionVersionId Question = QuestionVersionId.From(Guid.CreateVersion7());
+    private static readonly AnswerOptionIdentifier Right = AnswerOptionIdentifier.From(Guid.CreateVersion7());
+    private static readonly AnswerOptionIdentifier Wrong = AnswerOptionIdentifier.From(Guid.CreateVersion7());
+    private static readonly QuestionVersionIdentifier Question = QuestionVersionIdentifier.From(Guid.CreateVersion7());
 
     private readonly InMemoryAssessmentAggregateStore examinations = new();
     private readonly InMemoryHandledContentCompletions handled;
@@ -37,10 +37,10 @@ public class ContentCompletedV1ConsumerTests
 
         var examination = await LoadAsync(completed);
         examination.Status.ShouldBe(ExaminationStatus.Unlocked);
-        examination.Session.ShouldBe(LearningSessionId.From(completed.SessionId));
-        examination.Learner.ShouldBe(PersonId.From(completed.PersonId));
-        examination.Course.ShouldBe(CourseId.From(completed.CourseId));
-        examination.CourseVersion.ShouldBe(CourseVersionId.From(completed.CourseVersionId));
+        examination.Session.ShouldBe(LearningSessionIdentifier.From(completed.SessionId));
+        examination.Learner.ShouldBe(PersonIdentifier.From(completed.PersonId));
+        examination.Course.ShouldBe(CourseIdentifier.From(completed.CourseId));
+        examination.CourseVersion.ShouldBe(CourseVersionIdentifier.From(completed.CourseVersionId));
         Stream(completed).ShouldHaveSingleItem().ShouldBeOfType<ExaminationOpened>().OpenedAt.ShouldBe(Timestamp.From(Start));
         handled.Handled.ShouldHaveSingleItem().EventIdentifier.ShouldBe(completed.Metadata.EventIdentifier);
     }
@@ -52,8 +52,8 @@ public class ContentCompletedV1ConsumerTests
 
         await HandleAsync(completed);
 
-        examinations.Streams.Keys.ShouldHaveSingleItem().ShouldBe(ExaminationId.For(LearningSessionId.From(completed.SessionId)).Value);
-        (await LoadAsync(completed)).Id.ShouldBe(ExaminationId.For(LearningSessionId.From(completed.SessionId)));
+        examinations.Streams.Keys.ShouldHaveSingleItem().ShouldBe(ExaminationIdentifier.For(LearningSessionIdentifier.From(completed.SessionId)).Value);
+        (await LoadAsync(completed)).Id.ShouldBe(ExaminationIdentifier.For(LearningSessionIdentifier.From(completed.SessionId)));
     }
 
     [Fact]
@@ -147,9 +147,9 @@ public class ContentCompletedV1ConsumerTests
         var examination = await LoadAsync(completed);
         examination.Status.ShouldBe(ExaminationStatus.Unlocked);
         (examination.StartAttempt(
-            AttemptId.New(),
+            AttemptIdentifier.New(),
             [Question],
-            Timestamp.From(time.GetUtcNow())) is AttemptId).ShouldBeTrue();
+            Timestamp.From(time.GetUtcNow())) is AttemptIdentifier).ShouldBeTrue();
         examination.Attempts[^1].Number.ShouldBe(AttemptNumber.First);
         handled.Handled.Count.ShouldBe(2);
     }
@@ -194,7 +194,7 @@ public class ContentCompletedV1ConsumerTests
         // If clock skew ever strands a learner after an exhaustion, it shows in the logs (docs/adr/0012): ids only.
         var warning = logger.Collector.GetSnapshot().Where(record => record.Level >= LogLevel.Warning).ShouldHaveSingleItem();
         warning.Level.ShouldBe(LogLevel.Warning);
-        warning.GetStructuredStateValue("Examination").ShouldBe(ExaminationId.For(LearningSessionId.From(completed.SessionId)).Value.ToString());
+        warning.GetStructuredStateValue("Examination").ShouldBe(ExaminationIdentifier.For(LearningSessionIdentifier.From(completed.SessionId)).Value.ToString());
         warning.GetStructuredStateValue("EventIdentifier").ShouldBe(stale.Metadata.EventIdentifier.ToString());
         warning.GetStructuredStateValue("Session").ShouldBe(completed.SessionId.ToString());
         warning.Message.ShouldNotContain(completed.PersonId.ToString(), Case.Insensitive);
@@ -311,7 +311,7 @@ public class ContentCompletedV1ConsumerTests
         var refused = await Should.ThrowAsync<GuardException>(() => HandleAsync(second));
 
         refused.ParamName.ShouldBe(nameof(EventMetadata.EventIdentifier));
-        examinations.Streams.ShouldNotContainKey(ExaminationId.For(LearningSessionId.From(second.SessionId)).Value);
+        examinations.Streams.ShouldNotContainKey(ExaminationIdentifier.For(LearningSessionIdentifier.From(second.SessionId)).Value);
     }
 
     [Fact]
@@ -351,11 +351,11 @@ public class ContentCompletedV1ConsumerTests
     {
         IReadOnlyList<DefinedQuestion> questions =
         [
-            new DefinedQuestion(Question, ChapterId.From(Guid.CreateVersion7()), [Right, Wrong], [Right]),
+            new DefinedQuestion(Question, ChapterIdentifier.From(Guid.CreateVersion7()), [Right, Wrong], [Right]),
         ];
 
         return new(
-            CourseVersionId.From(completed.CourseVersionId),
+            CourseVersionIdentifier.From(completed.CourseVersionId),
             questions,
             ScorePercent.From(100),
             AttemptNumber.From(3));
@@ -379,12 +379,12 @@ public class ContentCompletedV1ConsumerTests
     }
 
     private List<IDomainEvent> Stream(ContentCompletedV1 completed) =>
-        examinations.Streams[ExaminationId.For(LearningSessionId.From(completed.SessionId)).Value];
+        examinations.Streams[ExaminationIdentifier.For(LearningSessionIdentifier.From(completed.SessionId)).Value];
 
     private async Task<Examination> LoadAsync(ContentCompletedV1 completed)
     {
         var loaded = await examinations.LoadAsync<Examination>(
-            ExaminationId.For(LearningSessionId.From(completed.SessionId)),
+            ExaminationIdentifier.For(LearningSessionIdentifier.From(completed.SessionId)),
             TestContext.Current.CancellationToken);
         return loaded.ShouldNotBeNull("the session's examination is stored");
     }
@@ -412,10 +412,10 @@ public class ContentCompletedV1ConsumerTests
     private AttemptOutcome Submit(
         Examination examination,
         TestDefinition definition,
-        AnswerOptionId chosen)
+        AnswerOptionIdentifier chosen)
     {
         var now = Timestamp.From(time.GetUtcNow());
-        (examination.StartAttempt(AttemptId.New(), [Question], now) is AttemptId).ShouldBeTrue();
+        (examination.StartAttempt(AttemptIdentifier.New(), [Question], now) is AttemptIdentifier).ShouldBeTrue();
         (examination.Answer(Question, [chosen], Answerables.Of(definition), now) is Unit).ShouldBeTrue();
         return examination.Submit(definition, now) is AttemptOutcome outcome
             ? outcome

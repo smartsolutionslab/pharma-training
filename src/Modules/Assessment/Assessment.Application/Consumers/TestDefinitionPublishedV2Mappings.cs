@@ -8,6 +8,6 @@ internal static class TestDefinitionPublishedV2Mappings
 {
     extension(TestDefinitionPublishedV2 message)
     {
-        public CourseVersionId ToCourseVersionId() => CourseVersionId.From(message.CourseVersionId);
+        public CourseVersionIdentifier ToCourseVersionIdentifier() => CourseVersionIdentifier.From(message.CourseVersionId);
     }
 }

@@ -7,7 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examination
 /// The examination of one learning session, not the single attempt: "at most three attempts" spans every attempt, so
 /// they share one consistency boundary. Scoring is on the server, without partial credit.
 /// </summary>
-public sealed class Examination : EventSourcedAggregate<ExaminationId>
+public sealed class Examination : EventSourcedAggregate<ExaminationIdentifier>
 {
     private readonly List<TestAttempt> attempts = [];
     private readonly List<TestAttempt> attemptsSinceUnlock = [];
@@ -17,25 +17,25 @@ public sealed class Examination : EventSourcedAggregate<ExaminationId>
     {
     }
 
-    public LearningSessionId Session
+    public LearningSessionIdentifier Session
     {
         get => field ?? throw NotOpened();
         private set;
     }
 
-    public PersonId Learner
+    public PersonIdentifier Learner
     {
         get => field ?? throw NotOpened();
         private set;
     }
 
-    public CourseId Course
+    public CourseIdentifier Course
     {
         get => field ?? throw NotOpened();
         private set;
     }
 
-    public CourseVersionId CourseVersion
+    public CourseVersionIdentifier CourseVersion
     {
         get => field ?? throw NotOpened();
         private set;
@@ -55,15 +55,15 @@ public sealed class Examination : EventSourcedAggregate<ExaminationId>
     public IReadOnlyList<TestAttempt> AttemptsSinceUnlock => attemptsSinceUnlock;
 
     /// <summary>Every chapter failed since the last unlock, once the examination is exhausted; none otherwise.</summary>
-    public IReadOnlyList<ChapterId> ChaptersToRelearn { get; private set; } = [];
+    public IReadOnlyList<ChapterIdentifier> ChaptersToRelearn { get; private set; } = [];
 
     /// <summary>First ContentCompleted of a session: the examination exists and is unlocked.</summary>
     public static Examination Open(
-        ExaminationId id,
-        LearningSessionId session,
-        PersonId learner,
-        CourseId course,
-        CourseVersionId courseVersion,
+        ExaminationIdentifier id,
+        LearningSessionIdentifier session,
+        PersonIdentifier learner,
+        CourseIdentifier course,
+        CourseVersionIdentifier courseVersion,
         Timestamp now)
     {
         Ensure.That(id).IsNotNull();
@@ -109,9 +109,9 @@ public sealed class Examination : EventSourcedAggregate<ExaminationId>
     /// <param name="attempt">The new attempt's id.</param>
     /// <param name="shuffledQuestions">The definition's questions in this attempt's random order (shuffled by the Application), at least one.</param>
     /// <param name="now">When the attempt starts.</param>
-    public Result<AttemptId, ExaminationError> StartAttempt(
-        AttemptId attempt,
-        IReadOnlyList<QuestionVersionId> shuffledQuestions,
+    public Result<AttemptIdentifier, ExaminationError> StartAttempt(
+        AttemptIdentifier attempt,
+        IReadOnlyList<QuestionVersionIdentifier> shuffledQuestions,
         Timestamp now)
     {
         Ensure.That(attempt).IsNotNull();
@@ -135,8 +135,8 @@ public sealed class Examination : EventSourcedAggregate<ExaminationId>
     /// <param name="questions">The version's questions as an answer may choose from them; the attempt's are among them.</param>
     /// <param name="now">When the answer was given.</param>
     public Result<Unit, ExaminationError> Answer(
-        QuestionVersionId question,
-        IReadOnlyList<AnswerOptionId> chosen,
+        QuestionVersionIdentifier question,
+        IReadOnlyList<AnswerOptionIdentifier> chosen,
         IReadOnlyCollection<AnswerableQuestion> questions,
         Timestamp now)
     {

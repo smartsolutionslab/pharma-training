@@ -13,7 +13,7 @@ public static class TestDefinitionCopyMappings
             Ensure.That(copy).IsNotNull();
 
             return new TestDefinition(
-                CourseVersionId.From(copy.CourseVersionId),
+                CourseVersionIdentifier.From(copy.CourseVersionId),
                 [.. copy.Questions.OrderBy(question => question.Position).Select(ToDefinedQuestion)],
                 ScorePercent.From(copy.PassingScorePercent),
                 AttemptNumber.From(copy.MaxAttempts));
@@ -24,9 +24,9 @@ public static class TestDefinitionCopyMappings
     {
         List<TestOptionCopy> options = [.. question.Options.OrderBy(option => option.Position)];
         return new DefinedQuestion(
-            QuestionVersionId.From(question.QuestionId),
-            ChapterId.From(question.ChapterId),
-            [.. options.Select(option => AnswerOptionId.From(option.OptionId))],
-            [.. options.Where(option => option.IsCorrect).Select(option => AnswerOptionId.From(option.OptionId))]);
+            QuestionVersionIdentifier.From(question.QuestionId),
+            ChapterIdentifier.From(question.ChapterId),
+            [.. options.Select(option => AnswerOptionIdentifier.From(option.OptionId))],
+            [.. options.Where(option => option.IsCorrect).Select(option => AnswerOptionIdentifier.From(option.OptionId))]);
     }
 }

@@ -10,10 +10,10 @@ internal static class AssessmentIdMappings
 {
     extension(Guid id)
     {
-        public AnswerOptionId ToAnswerOptionId() => AnswerOptionId.From(id);
+        public AnswerOptionIdentifier ToAnswerOptionIdentifier() => AnswerOptionIdentifier.From(id);
 
-        public ExaminationId ToExaminationId() => ExaminationId.From(id);
+        public ExaminationIdentifier ToExaminationIdentifier() => ExaminationIdentifier.From(id);
 
-        public QuestionVersionId ToQuestionVersionId() => QuestionVersionId.From(id);
+        public QuestionVersionIdentifier ToQuestionVersionIdentifier() => QuestionVersionIdentifier.From(id);
     }
 }

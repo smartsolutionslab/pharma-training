@@ -7,6 +7,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application;
 public interface IExaminationViews
 {
     Task<ExaminationView?> FindAsync(
-        ExaminationId id,
+        ExaminationIdentifier id,
         CancellationToken cancellationToken);
 }

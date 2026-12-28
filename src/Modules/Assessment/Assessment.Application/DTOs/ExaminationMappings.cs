@@ -65,7 +65,7 @@ public static class ExaminationMappings
                 attempt.Id,
                 attempt.Number,
                 [.. attempt.QuestionIds.Select(question => ToQuestionDto(
-                    AttemptId.From(attempt.Id),
+                    AttemptIdentifier.From(attempt.Id),
                     answers.GetValueOrDefault(question) ?? [],
                     questions[question]))]);
         }
@@ -136,14 +136,14 @@ public static class ExaminationMappings
 
     /// <summary>A question of an attempt, replayed or viewed alike: its options in the order derived from the attempt's id (ADR 0022) and the learner's last answer.</summary>
     private static AssessmentAttemptQuestionDto ToQuestionDto(
-        AttemptId attempt,
+        AttemptIdentifier attempt,
         IEnumerable<Guid> chosen,
         TestQuestionCopy question)
     {
         var texts = question.Options.ToDictionary(option => option.OptionId, option => option.Text);
         var options = AttemptShuffle.Options(
             attempt,
-            question.Options.Select(option => AnswerOptionId.From(option.OptionId)));
+            question.Options.Select(option => AnswerOptionIdentifier.From(option.OptionId)));
         return new AssessmentAttemptQuestionDto(
             question.QuestionId,
             ToType(question.Type),

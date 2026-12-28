@@ -30,6 +30,6 @@ public class AssessmentCallerTests
             authenticationType: "Bearer"));
         var person = AssessmentCaller.PersonOf(claimsPrincipal);
 
-        person.ShouldBe(isPerson ? PersonId.From(Guid.Parse(Subject)) : null);
+        person.ShouldBe(isPerson ? PersonIdentifier.From(Guid.Parse(Subject)) : null);
     }
 }

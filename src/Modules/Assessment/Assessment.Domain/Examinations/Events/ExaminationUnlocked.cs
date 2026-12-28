@@ -4,5 +4,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examination
 
 /// <summary>The learner completed the content again after an exhausted examination: three new attempts. Stored forever under its type name: never rename or edit it, add a new event instead.</summary>
 public sealed record ExaminationUnlocked(
-    ExaminationId Examination,
+    ExaminationIdentifier Examination,
     Timestamp UnlockedAt) : IDomainEvent;

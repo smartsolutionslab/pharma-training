@@ -28,7 +28,7 @@ public sealed class GetStartedAttemptHandler(
             return ExaminationFailures.NotFound(query.ExaminationId);
         }
 
-        var id = ExaminationId.From(query.ExaminationId);
+        var id = ExaminationIdentifier.From(query.ExaminationId);
         var found = await views.FindAsync(id, cancellationToken);
         if (found is { Opened: true } view)
         {
@@ -38,7 +38,7 @@ public sealed class GetStartedAttemptHandler(
                 return ExaminationFailures.NotFound(query.ExaminationId);
             }
 
-            var copy = await CopyAsync(id, CourseVersionId.From(view.CourseVersionId), cancellationToken);
+            var copy = await CopyAsync(id, CourseVersionIdentifier.From(view.CourseVersionId), cancellationToken);
             return view.ToAssessmentStartedAttemptDto(viewed, copy);
         }
 
@@ -56,8 +56,8 @@ public sealed class GetStartedAttemptHandler(
     }
 
     private async Task<TestDefinitionCopy> CopyAsync(
-        ExaminationId examination,
-        CourseVersionId version,
+        ExaminationIdentifier examination,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken)
     {
         var copy = await copies.FindAsync(version, cancellationToken);

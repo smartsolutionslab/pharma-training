@@ -17,7 +17,7 @@ internal sealed class InMemoryExaminationViews(InMemoryAssessmentAggregateStore 
     private readonly Dictionary<Guid, int> forgotten = [];
 
     public Task<ExaminationView?> FindAsync(
-        ExaminationId id,
+        ExaminationIdentifier id,
         CancellationToken cancellationToken)
     {
         Ensure.That(id).IsNotNull();
@@ -36,5 +36,5 @@ internal sealed class InMemoryExaminationViews(InMemoryAssessmentAggregateStore 
     }
 
     /// <summary>The examination's events so far were stored before the projection existed.</summary>
-    public void Forget(ExaminationId id) => forgotten[id.Value] = store.Streams[id.Value].Count;
+    public void Forget(ExaminationIdentifier id) => forgotten[id.Value] = store.Streams[id.Value].Count;
 }

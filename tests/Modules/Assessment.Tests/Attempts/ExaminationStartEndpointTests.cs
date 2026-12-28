@@ -32,7 +32,7 @@ public class ExaminationStartEndpointTests
 
         var (status, answer, location) = await StartAsync(
             fixture,
-            afterStart: async () => ((await fixture.SubmitAsync()) is AttemptId).ShouldBeTrue());
+            afterStart: async () => ((await fixture.SubmitAsync()) is AttemptIdentifier).ShouldBeTrue());
 
         status.ShouldBe((int)HttpStatusCode.Created, answer);
         fixture.Stream().OfType<AttemptSubmitted>().ShouldHaveSingleItem("the submit never landed between the start and its read");

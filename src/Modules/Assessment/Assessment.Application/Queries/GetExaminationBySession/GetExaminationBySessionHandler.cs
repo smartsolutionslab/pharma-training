@@ -22,7 +22,7 @@ public sealed class GetExaminationBySessionHandler(
         if (query.SessionId == Guid.Empty) return ExaminationFailures.NotFound(query.SessionId);
 
         var loaded = await store.LoadAsync<Examination>(
-            ExaminationId.For(LearningSessionId.From(query.SessionId)),
+            ExaminationIdentifier.For(LearningSessionIdentifier.From(query.SessionId)),
             cancellationToken);
         if (loaded is not { } examination || examination.Learner.Value != query.Learner)
         {

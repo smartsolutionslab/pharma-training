@@ -32,7 +32,7 @@ public class ExaminationViewProjectionTests
     {
         var fixture = new AttemptFixture();
         await fixture.OpenAsync();
-        var attempt = AttemptId.New();
+        var attempt = AttemptIdentifier.New();
         await fixture.ChangeAsync(examination => examination.StartAttempt(
             attempt,
             [AttemptFixture.Q2, AttemptFixture.Q1],
@@ -54,7 +54,7 @@ public class ExaminationViewProjectionTests
         await fixture.OpenAsync();
         await fixture.ChangeAsync(examination =>
         {
-            examination.StartAttempt(AttemptId.New(), [AttemptFixture.Q1, AttemptFixture.Q2], Now);
+            examination.StartAttempt(AttemptIdentifier.New(), [AttemptFixture.Q1, AttemptFixture.Q2], Now);
             examination.Answer(AttemptFixture.Q2, [AttemptFixture.B], Answerables.Of(fixture.Definition), Now);
             examination.Answer(
                 AttemptFixture.Q2,
@@ -77,7 +77,7 @@ public class ExaminationViewProjectionTests
         await fixture.OpenAsync();
         await fixture.AttemptThroughTheDomainAsync([AttemptFixture.D], [AttemptFixture.E]);
         await fixture.ChangeAsync(examination => examination.StartAttempt(
-            AttemptId.New(),
+            AttemptIdentifier.New(),
             [AttemptFixture.Q1, AttemptFixture.Q2],
             Now));
 
@@ -114,7 +114,7 @@ public class ExaminationViewProjectionTests
     {
         var fixture = new AttemptFixture();
         await fixture.OpenAsync();
-        ((await fixture.StartAsync()) is AttemptId).ShouldBeTrue();
+        ((await fixture.StartAsync()) is AttemptIdentifier).ShouldBeTrue();
         ((await fixture.AnswerAsync(AttemptFixture.Q2, AttemptFixture.C, AttemptFixture.B)) is Unit).ShouldBeTrue();
         var examination = (await fixture.Store.LoadAsync<Examination>(
             fixture.Examination,
@@ -133,8 +133,8 @@ public class ExaminationViewProjectionTests
     [Fact]
     public void A_blank_view_takes_an_answer_and_a_submit_of_an_attempt_it_never_saw()
     {
-        var examination = ExaminationId.New();
-        var attempt = AttemptId.New();
+        var examination = ExaminationIdentifier.New();
+        var attempt = AttemptIdentifier.New();
 
         IEnumerable<BuildingBlocks.EventSourcing.IDomainEvent> events =
         [

@@ -8,14 +8,14 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Examinations
 public class ExaminationReplayTests
 {
     private static readonly Timestamp Now = Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
-    private static readonly CourseVersionId Version = CourseVersionId.From(Guid.CreateVersion7());
-    private static readonly AnswerOptionId Right = AnswerOptionId.From(Guid.CreateVersion7());
-    private static readonly AnswerOptionId Wrong = AnswerOptionId.From(Guid.CreateVersion7());
-    private static readonly QuestionVersionId Question = QuestionVersionId.From(Guid.CreateVersion7());
+    private static readonly CourseVersionIdentifier Version = CourseVersionIdentifier.From(Guid.CreateVersion7());
+    private static readonly AnswerOptionIdentifier Right = AnswerOptionIdentifier.From(Guid.CreateVersion7());
+    private static readonly AnswerOptionIdentifier Wrong = AnswerOptionIdentifier.From(Guid.CreateVersion7());
+    private static readonly QuestionVersionIdentifier Question = QuestionVersionIdentifier.From(Guid.CreateVersion7());
 
     private static readonly DefinedQuestion[] Questions =
     [
-        new DefinedQuestion(Question, ChapterId.From(Guid.CreateVersion7()), [Right, Wrong], [Right]),
+        new DefinedQuestion(Question, ChapterIdentifier.From(Guid.CreateVersion7()), [Right, Wrong], [Right]),
     ];
 
     private static readonly TestDefinition Definition = new(
@@ -25,10 +25,10 @@ public class ExaminationReplayTests
         AttemptNumber.From(3));
 
     // Two questions in two chapters, for replays that must keep which chapters failed.
-    private static readonly ChapterId Hygiene = ChapterId.From(Guid.CreateVersion7());
-    private static readonly ChapterId Gloves = ChapterId.From(Guid.CreateVersion7());
-    private static readonly QuestionVersionId HygieneQuestion = QuestionVersionId.From(Guid.CreateVersion7());
-    private static readonly QuestionVersionId GlovesQuestion = QuestionVersionId.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Hygiene = ChapterIdentifier.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Gloves = ChapterIdentifier.From(Guid.CreateVersion7());
+    private static readonly QuestionVersionIdentifier HygieneQuestion = QuestionVersionIdentifier.From(Guid.CreateVersion7());
+    private static readonly QuestionVersionIdentifier GlovesQuestion = QuestionVersionIdentifier.From(Guid.CreateVersion7());
 
     private static readonly DefinedQuestion[] TwoChapterQuestions =
     [
@@ -79,7 +79,7 @@ public class ExaminationReplayTests
         var replayed = Replay(examination);
 
         replayed.Status.ShouldBe(ExaminationStatus.Unlocked);
-        (replayed.StartAttempt(AttemptId.New(), [Question], Now) is AttemptId).ShouldBeTrue();
+        (replayed.StartAttempt(AttemptIdentifier.New(), [Question], Now) is AttemptIdentifier).ShouldBeTrue();
         replayed.Attempts[^1].Number.ShouldBe(AttemptNumber.First);
     }
 
@@ -87,7 +87,7 @@ public class ExaminationReplayTests
     public void Replaying_an_open_attempt_keeps_its_answers_for_the_submit()
     {
         var examination = Open();
-        (examination.StartAttempt(AttemptId.New(), [GlovesQuestion, HygieneQuestion], Now) is AttemptId).ShouldBeTrue();
+        (examination.StartAttempt(AttemptIdentifier.New(), [GlovesQuestion, HygieneQuestion], Now) is AttemptIdentifier).ShouldBeTrue();
         (examination.Answer(HygieneQuestion, [Right], Answerables.Of(TwoChapters), Now) is Unit).ShouldBeTrue();
         (examination.Answer(GlovesQuestion, [Right], Answerables.Of(TwoChapters), Now) is Unit).ShouldBeTrue();
 
@@ -117,8 +117,8 @@ public class ExaminationReplayTests
     public void Replaying_rebuilds_the_current_attempt_its_answers_and_the_chapters_to_relearn()
     {
         var open = Open();
-        var attempt = AttemptId.New();
-        (open.StartAttempt(attempt, [GlovesQuestion, HygieneQuestion], Now) is AttemptId).ShouldBeTrue();
+        var attempt = AttemptIdentifier.New();
+        (open.StartAttempt(attempt, [GlovesQuestion, HygieneQuestion], Now) is AttemptIdentifier).ShouldBeTrue();
         (open.Answer(HygieneQuestion, [Wrong], Answerables.Of(TwoChapters), Now) is Unit).ShouldBeTrue();
         (open.Answer(HygieneQuestion, [Right], Answerables.Of(TwoChapters), Now) is Unit).ShouldBeTrue();
         var exhausted = Open();
@@ -160,27 +160,27 @@ public class ExaminationReplayTests
 
     private static Examination Open() =>
         Examination.Open(
-            ExaminationId.New(),
-            LearningSessionId.From(Guid.CreateVersion7()),
-            PersonId.From(Guid.CreateVersion7()),
-            CourseId.From(Guid.CreateVersion7()),
+            ExaminationIdentifier.New(),
+            LearningSessionIdentifier.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
             Version,
             Now);
 
     private static void Attempt(
         Examination examination,
-        AnswerOptionId chosen)
+        AnswerOptionIdentifier chosen)
     {
-        (examination.StartAttempt(AttemptId.New(), [Question], Now) is AttemptId).ShouldBeTrue();
+        (examination.StartAttempt(AttemptIdentifier.New(), [Question], Now) is AttemptIdentifier).ShouldBeTrue();
         (examination.Answer(Question, [chosen], Answerables.Of(Definition), Now) is Unit).ShouldBeTrue();
         (examination.Submit(Definition, Now) is AttemptOutcome).ShouldBeTrue();
     }
 
     private static void Fail(
         Examination examination,
-        QuestionVersionId wrong)
+        QuestionVersionIdentifier wrong)
     {
-        (examination.StartAttempt(AttemptId.New(), [HygieneQuestion, GlovesQuestion], Now) is AttemptId).ShouldBeTrue();
+        (examination.StartAttempt(AttemptIdentifier.New(), [HygieneQuestion, GlovesQuestion], Now) is AttemptIdentifier).ShouldBeTrue();
         (examination.Answer(
             HygieneQuestion,
             [wrong == HygieneQuestion ? Wrong : Right],

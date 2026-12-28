@@ -45,11 +45,11 @@ public sealed partial class ContentCompletedV1Consumer(
         var eventIdentifier = message.Metadata.EventIdentifier;
         if (await handled.ContainsAsync(eventIdentifier, cancellationToken)) return;
 
-        var session = message.ToLearningSessionId();
-        var learner = message.ToPersonId();
-        var course = message.ToCourseId();
-        var version = message.ToCourseVersionId();
-        var id = ExaminationId.For(session);
+        var session = message.ToLearningSessionIdentifier();
+        var learner = message.ToPersonIdentifier();
+        var course = message.ToCourseIdentifier();
+        var version = message.ToCourseVersionIdentifier();
+        var id = ExaminationIdentifier.For(session);
         var now = time.ToTimestamp();
 
         var loaded = await examinations.LoadAsync<Examination>(id, cancellationToken);

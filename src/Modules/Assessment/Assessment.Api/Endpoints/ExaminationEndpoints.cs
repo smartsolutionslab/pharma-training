@@ -72,12 +72,12 @@ public sealed class ExaminationEndpoints : IEndpoint
         if (id == Guid.Empty) return ExaminationFailures.NotFound(id).ToProblem();
 
         var started = await dispatcher.SendAsync(
-            new StartAttempt(id.ToExaminationId(), learner),
+            new StartAttempt(id.ToExaminationIdentifier(), learner),
             cancellationToken);
         return started switch
         {
             ApiError error => error.ToProblem(),
-            AttemptId attempt => await CreatedAsync(id, attempt, learner, dispatcher, cancellationToken),
+            AttemptIdentifier attempt => await CreatedAsync(id, attempt, learner, dispatcher, cancellationToken),
         };
     }
 
@@ -87,8 +87,8 @@ public sealed class ExaminationEndpoints : IEndpoint
     /// </summary>
     private static async Task<Results<Created<AssessmentAttemptDto>, ProblemHttpResult>> CreatedAsync(
         Guid examination,
-        AttemptId attempt,
-        PersonId learner,
+        AttemptIdentifier attempt,
+        PersonIdentifier learner,
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
@@ -127,10 +127,10 @@ public sealed class ExaminationEndpoints : IEndpoint
             distinct => distinct == request.OptionIds.Count,
             "each option is chosen once.");
         var answer = new AnswerQuestion(
-            id.ToExaminationId(),
+            id.ToExaminationIdentifier(),
             learner,
-            questionId.ToQuestionVersionId(),
-            [.. request.OptionIds.Select(each => each.ToAnswerOptionId())]);
+            questionId.ToQuestionVersionIdentifier(),
+            [.. request.OptionIds.Select(each => each.ToAnswerOptionIdentifier())]);
         return (await dispatcher.SendAsync(answer, cancellationToken)).ToNoContentHttpResult();
     }
 
@@ -148,12 +148,12 @@ public sealed class ExaminationEndpoints : IEndpoint
         if (id == Guid.Empty) return ExaminationFailures.NotFound(id).ToProblem();
 
         var submitted = await dispatcher.SendAsync(
-            new SubmitAttempt(id.ToExaminationId(), learner),
+            new SubmitAttempt(id.ToExaminationIdentifier(), learner),
             cancellationToken);
         return submitted switch
         {
             ApiError error => error.ToProblem(),
-            AttemptId attempt => (await dispatcher.QueryAsync(
+            AttemptIdentifier attempt => (await dispatcher.QueryAsync(
                 new GetAttemptResult(id, attempt.Value, learner.Value),
                 cancellationToken)).ToHttpResult(),
         };

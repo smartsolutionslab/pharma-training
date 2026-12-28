@@ -9,7 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Infrastructure.Eve
 public sealed class ExaminationViews(IDocumentStore store) : IExaminationViews
 {
     public async Task<ExaminationView?> FindAsync(
-        ExaminationId id,
+        ExaminationIdentifier id,
         CancellationToken cancellationToken)
     {
         Ensure.That(id).IsNotNull();

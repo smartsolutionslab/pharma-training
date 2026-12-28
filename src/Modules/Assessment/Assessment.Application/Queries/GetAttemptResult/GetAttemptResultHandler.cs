@@ -21,7 +21,7 @@ public sealed class GetAttemptResultHandler(
 
         if (query.ExaminationId == Guid.Empty) return ExaminationFailures.NotFound(query.ExaminationId);
 
-        var loaded = await store.LoadAsync<Examination>(ExaminationId.From(query.ExaminationId), cancellationToken);
+        var loaded = await store.LoadAsync<Examination>(ExaminationIdentifier.From(query.ExaminationId), cancellationToken);
         if (loaded is not { } examination || examination.Learner.Value != query.Learner)
         {
             return ExaminationFailures.NotFound(query.ExaminationId);

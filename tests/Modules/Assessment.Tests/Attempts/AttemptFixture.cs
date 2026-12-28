@@ -30,15 +30,15 @@ internal sealed class AttemptFixture
 
     public static readonly DateTimeOffset Now = new(2027, 3, 1, 9, 0, 0, TimeSpan.Zero);
 
-    public static readonly ChapterId Hygiene = ChapterId.From(Guid.CreateVersion7());
-    public static readonly ChapterId Gloves = ChapterId.From(Guid.CreateVersion7());
-    public static readonly QuestionVersionId Q1 = QuestionVersionId.From(Guid.CreateVersion7());
-    public static readonly QuestionVersionId Q2 = QuestionVersionId.From(Guid.CreateVersion7());
-    public static readonly AnswerOptionId A = NewOption();
-    public static readonly AnswerOptionId D = NewOption();
-    public static readonly AnswerOptionId B = NewOption();
-    public static readonly AnswerOptionId C = NewOption();
-    public static readonly AnswerOptionId E = NewOption();
+    public static readonly ChapterIdentifier Hygiene = ChapterIdentifier.From(Guid.CreateVersion7());
+    public static readonly ChapterIdentifier Gloves = ChapterIdentifier.From(Guid.CreateVersion7());
+    public static readonly QuestionVersionIdentifier Q1 = QuestionVersionIdentifier.From(Guid.CreateVersion7());
+    public static readonly QuestionVersionIdentifier Q2 = QuestionVersionIdentifier.From(Guid.CreateVersion7());
+    public static readonly AnswerOptionIdentifier A = NewOption();
+    public static readonly AnswerOptionIdentifier D = NewOption();
+    public static readonly AnswerOptionIdentifier B = NewOption();
+    public static readonly AnswerOptionIdentifier C = NewOption();
+    public static readonly AnswerOptionIdentifier E = NewOption();
 
     public AttemptFixture()
     {
@@ -67,15 +67,15 @@ internal sealed class AttemptFixture
     /// <summary>The saves since the examination was opened or last changed outside the use cases.</summary>
     public int Saves => Steps.Count(step => step == InMemoryAssessmentAggregateStore.Saved);
 
-    public CourseId Course { get; } = CourseId.From(Guid.CreateVersion7());
+    public CourseIdentifier Course { get; } = CourseIdentifier.From(Guid.CreateVersion7());
 
-    public CourseVersionId Version { get; } = CourseVersionId.From(Guid.CreateVersion7());
+    public CourseVersionIdentifier Version { get; } = CourseVersionIdentifier.From(Guid.CreateVersion7());
 
-    public LearningSessionId Session { get; } = LearningSessionId.From(Guid.CreateVersion7());
+    public LearningSessionIdentifier Session { get; } = LearningSessionIdentifier.From(Guid.CreateVersion7());
 
-    public PersonId Learner { get; } = PersonId.From(Guid.CreateVersion7());
+    public PersonIdentifier Learner { get; } = PersonIdentifier.From(Guid.CreateVersion7());
 
-    public ExaminationId Examination => ExaminationId.For(Session);
+    public ExaminationIdentifier Examination => ExaminationIdentifier.For(Session);
 
     public static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -136,7 +136,7 @@ internal sealed class AttemptFixture
             ],
         };
 
-    public static string TextOf(AnswerOptionId option) =>
+    public static string TextOf(AnswerOptionIdentifier option) =>
         option == A ? "Ja" : option == D ? "Nein" : option == B ? "Handschuhe" : option == C ? "Kittel" : "Schmuck";
 
     /// <summary>The examination opened for the learner, as ContentCompletedV1 opens it, with V's copy stored unless it has not arrived yet; the steps start counting after it.</summary>
@@ -168,11 +168,11 @@ internal sealed class AttemptFixture
 
     /// <summary>A whole attempt through the domain: started in the copy's order, each question answered as given, submitted.</summary>
     public Task AttemptThroughTheDomainAsync(
-        IReadOnlyList<AnswerOptionId> q1,
-        IReadOnlyList<AnswerOptionId> q2) =>
+        IReadOnlyList<AnswerOptionIdentifier> q1,
+        IReadOnlyList<AnswerOptionIdentifier> q2) =>
         ChangeAsync(examination =>
         {
-            (examination.StartAttempt(AttemptId.New(), [Q1, Q2], Timestamp.From(Now)) is AttemptId).ShouldBeTrue();
+            (examination.StartAttempt(AttemptIdentifier.New(), [Q1, Q2], Timestamp.From(Now)) is AttemptIdentifier).ShouldBeTrue();
             (examination.Answer(Q1, q1, Answerables.Of(Definition), Timestamp.From(Now)) is Unit).ShouldBeTrue();
             (examination.Answer(Q2, q2, Answerables.Of(Definition), Timestamp.From(Now)) is Unit).ShouldBeTrue();
             (examination.Submit(Definition, Timestamp.From(Now)) is AttemptOutcome).ShouldBeTrue();
@@ -191,27 +191,27 @@ internal sealed class AttemptFixture
 
     public IReadOnlyList<IDomainEvent> Stream() => Store.Streams[Examination.Value];
 
-    public Task<Result<AttemptId>> StartAsync(
-        PersonId? by = null,
-        ExaminationId? examination = null) =>
+    public Task<Result<AttemptIdentifier>> StartAsync(
+        PersonIdentifier? by = null,
+        ExaminationIdentifier? examination = null) =>
         new StartAttemptHandler(Store, Copies, UnitOfWork, Time).HandleAsync(
             new StartAttempt(examination ?? Examination, by ?? Learner),
             Token);
 
     public Task<Result<Unit>> AnswerAsync(
-        QuestionVersionId question,
-        params AnswerOptionId[] chosen) =>
+        QuestionVersionIdentifier question,
+        params AnswerOptionIdentifier[] chosen) =>
         AnswerAsync(Learner, question, chosen);
 
     public Task<Result<Unit>> AnswerAsync(
-        PersonId by,
-        QuestionVersionId question,
-        params AnswerOptionId[] chosen) =>
+        PersonIdentifier by,
+        QuestionVersionIdentifier question,
+        params AnswerOptionIdentifier[] chosen) =>
         new AnswerQuestionHandler(Store, Copies, UnitOfWork, Time).HandleAsync(
             new AnswerQuestion(Examination, by, question, chosen),
             Token);
 
-    public Task<Result<AttemptId>> SubmitAsync(PersonId? by = null) =>
+    public Task<Result<AttemptIdentifier>> SubmitAsync(PersonIdentifier? by = null) =>
         new SubmitAttemptHandler(Store, Copies, UnitOfWork, Announced, Time).HandleAsync(
             new SubmitAttempt(Examination, by ?? Learner),
             Token);
@@ -229,35 +229,35 @@ internal sealed class AttemptFixture
             Token);
 
     public Task<Result<AssessmentStartedAttemptDto>> StartedAttemptAsync(
-        AttemptId attempt,
+        AttemptIdentifier attempt,
         Guid? by = null) =>
         new GetStartedAttemptHandler(Views, Store, Copies).HandleAsync(
             new GetStartedAttempt(Examination.Value, attempt.Value, by ?? Learner.Value),
             Token);
 
     public Task<Result<AssessmentAttemptResultDto>> ResultAsync(
-        AttemptId attempt,
+        AttemptIdentifier attempt,
         Guid? by = null) =>
         new GetAttemptResultHandler(Store, Copies).HandleAsync(
             new GetAttemptResult(Examination.Value, attempt.Value, by ?? Learner.Value),
             Token);
 
     /// <summary>Starts an attempt, answers Q1 and Q2 as given and submits it, all through the use cases; the submit's result.</summary>
-    public async Task<Result<AttemptId>> AttemptAsync(
-        AnswerOptionId[] q1,
-        AnswerOptionId[] q2)
+    public async Task<Result<AttemptIdentifier>> AttemptAsync(
+        AnswerOptionIdentifier[] q1,
+        AnswerOptionIdentifier[] q2)
     {
-        ((await StartAsync()) is AttemptId).ShouldBeTrue();
+        ((await StartAsync()) is AttemptIdentifier).ShouldBeTrue();
         ((await AnswerAsync(Q1, q1)) is Unit).ShouldBeTrue();
         ((await AnswerAsync(Q2, q2)) is Unit).ShouldBeTrue();
         return await SubmitAsync();
     }
 
-    private static AnswerOptionId NewOption() => AnswerOptionId.From(Guid.CreateVersion7());
+    private static AnswerOptionIdentifier NewOption() => AnswerOptionIdentifier.From(Guid.CreateVersion7());
 
     private TestOptionCopy OptionCopy(
-        QuestionVersionId question,
-        AnswerOptionId option,
+        QuestionVersionIdentifier question,
+        AnswerOptionIdentifier option,
         int position,
         string text,
         bool isCorrect) =>

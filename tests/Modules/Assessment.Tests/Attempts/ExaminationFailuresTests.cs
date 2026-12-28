@@ -8,7 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Attempts;
 /// <summary>How the examination's refusals reach the learner: every case of the domain's union mapped to its status, and the module's own.</summary>
 public class ExaminationFailuresTests
 {
-    private static readonly ExaminationId Examination = ExaminationId.New();
+    private static readonly ExaminationIdentifier Examination = ExaminationIdentifier.New();
 
     [Fact]
     public void An_examination_that_is_not_unlocked_answers_409_with_its_code()
@@ -33,7 +33,7 @@ public class ExaminationFailuresTests
     {
         var mapped = ExaminationFailures.From(new QuestionNotInAttempt(
             Examination,
-            QuestionVersionId.From(Guid.CreateVersion7())));
+            QuestionVersionIdentifier.From(Guid.CreateVersion7())));
 
         mapped.Code.ShouldBe("assessment.question-not-in-attempt");
         mapped.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -46,7 +46,7 @@ public class ExaminationFailuresTests
         Should.Throw<InvalidOperationException>(() =>
             ExaminationFailures.From(new DefinitionOfAnotherVersion(
                 Examination,
-                CourseVersionId.From(Guid.CreateVersion7()))));
+                CourseVersionIdentifier.From(Guid.CreateVersion7()))));
     }
 
     [Fact]

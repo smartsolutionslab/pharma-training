@@ -10,7 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Infrastructure;
 public sealed class TestDefinitionCopies(AssessmentDbContext context) : ITestDefinitionCopies
 {
     public Task<bool> ExistsAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken)
     {
         Ensure.That(version).IsNotNull();
@@ -21,7 +21,7 @@ public sealed class TestDefinitionCopies(AssessmentDbContext context) : ITestDef
     }
 
     public async Task<TestDefinitionCopy?> FindAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken)
     {
         Ensure.That(version).IsNotNull();

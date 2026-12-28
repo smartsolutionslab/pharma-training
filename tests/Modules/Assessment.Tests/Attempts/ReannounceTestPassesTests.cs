@@ -311,14 +311,14 @@ public class ReannounceTestPassesTests
         long streamVersion,
         DateTimeOffset storedAt)
     {
-        var session = LearningSessionId.From(Guid.CreateVersion7());
+        var session = LearningSessionIdentifier.From(Guid.CreateVersion7());
         var passed = new ExaminationPassed(
-            ExaminationId.For(session),
+            ExaminationIdentifier.For(session),
             session,
-            PersonId.From(Guid.CreateVersion7()),
-            CourseId.From(Guid.CreateVersion7()),
-            CourseVersionId.From(Guid.CreateVersion7()),
-            AttemptId.New(),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
+            AttemptIdentifier.New(),
             ScorePercent.From(90),
             Timestamp.From(storedAt));
         return new StoredTestPass(passed, streamVersion, storedAt);

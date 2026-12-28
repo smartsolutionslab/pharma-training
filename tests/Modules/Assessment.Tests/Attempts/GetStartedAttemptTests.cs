@@ -31,7 +31,7 @@ public class GetStartedAttemptTests
         await fixture.OpenAsync();
         var attempt = (await fixture.StartAsync()).ShouldSucceed();
         ((await fixture.AnswerAsync(AttemptFixture.Q1, AttemptFixture.A)) is Unit).ShouldBeTrue();
-        ((await fixture.SubmitAsync()) is AttemptId).ShouldBeTrue();
+        ((await fixture.SubmitAsync()) is AttemptIdentifier).ShouldBeTrue();
 
         var started = (await fixture.StartedAttemptAsync(attempt)).ShouldSucceed();
 
@@ -66,13 +66,13 @@ public class GetStartedAttemptTests
     {
         var fixture = new AttemptFixture();
         await fixture.OpenAsync();
-        ((await fixture.StartAsync()) is AttemptId).ShouldBeTrue();
+        ((await fixture.StartAsync()) is AttemptIdentifier).ShouldBeTrue();
         if (olderThanTheView)
         {
             fixture.Views.Forget(fixture.Examination);
         }
 
-        var result = await fixture.StartedAttemptAsync(AttemptId.New());
+        var result = await fixture.StartedAttemptAsync(AttemptIdentifier.New());
 
         var refusal = result.ShouldBeRefused();
         refusal.Code.ShouldBe("assessment.examination-not-found");
@@ -83,7 +83,7 @@ public class GetStartedAttemptTests
     {
         var fixture = new AttemptFixture();
 
-        var result = await fixture.StartedAttemptAsync(AttemptId.New());
+        var result = await fixture.StartedAttemptAsync(AttemptIdentifier.New());
 
         var refusal = result.ShouldBeRefused();
         refusal.Code.ShouldBe("assessment.examination-not-found");
@@ -110,9 +110,9 @@ public class GetStartedAttemptTests
     {
         var fixture = new AttemptFixture();
         await fixture.OpenAsync();
-        ((await fixture.StartAsync()) is AttemptId).ShouldBeTrue();
+        ((await fixture.StartAsync()) is AttemptIdentifier).ShouldBeTrue();
         fixture.Views.Forget(fixture.Examination);
-        ((await fixture.SubmitAsync()) is AttemptId).ShouldBeTrue();
+        ((await fixture.SubmitAsync()) is AttemptIdentifier).ShouldBeTrue();
         var attempt = (await fixture.StartAsync()).ShouldSucceed();
         var loads = fixture.Store.Loads;
 
@@ -125,7 +125,7 @@ public class GetStartedAttemptTests
     private static void ShouldBeTheStreams(
         AssessmentStartedAttemptDto started,
         AttemptFixture fixture,
-        AttemptId attempt,
+        AttemptIdentifier attempt,
         int number)
     {
         var stored = fixture.Stream().OfType<AttemptStarted>().Single(candidate => candidate.Attempt == attempt);

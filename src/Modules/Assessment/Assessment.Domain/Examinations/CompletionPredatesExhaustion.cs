@@ -2,7 +2,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examination
 
 /// <summary>A completion that did not occur after the exhaustion earns no new attempts (docs/adr/0012, #696).</summary>
 public sealed record CompletionPredatesExhaustion(
-    ExaminationId Examination,
+    ExaminationIdentifier Examination,
     Timestamp CompletedAt,
     Timestamp ExhaustedAt)
     : DomainError(

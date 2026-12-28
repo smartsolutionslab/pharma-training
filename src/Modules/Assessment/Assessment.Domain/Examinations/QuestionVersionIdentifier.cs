@@ -1,16 +1,16 @@
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 
 /// <summary>A question of a published test definition; Editorial's question id belongs to one version. An empty Guid is never one.</summary>
-public sealed record QuestionVersionId : IValueObject<Guid>
+public sealed record QuestionVersionIdentifier : IValueObject<Guid>
 {
-    private QuestionVersionId(Guid value) => Value = value;
+    private QuestionVersionIdentifier(Guid value) => Value = value;
 
     public Guid Value { get; }
 
-    public static QuestionVersionId From(Guid value)
+    public static QuestionVersionIdentifier From(Guid value)
     {
         Ensure.That(value).IsNotEmpty();
-        return new QuestionVersionId(value);
+        return new QuestionVersionIdentifier(value);
     }
 
     public override string ToString() => Value.ToString();

@@ -21,7 +21,7 @@ public class GetExaminationBySessionTests
         var read = (await fixture.BySessionAsync()).ShouldSucceed();
 
         var expected = new AssessmentExaminationDto(
-            ExaminationId.For(fixture.Session).Value,
+            ExaminationIdentifier.For(fixture.Session).Value,
             fixture.Session.Value,
             fixture.Course.Value,
             fixture.Version.Value,
