@@ -160,11 +160,9 @@ public class CertificationRetentionPeriodTests(AspireFixture aspire)
 
         using var response = await PutAsync(developer, Guid.Empty, body, cancellationToken);
 
-        await ShouldBeRefusedAsync(
-            response,
-            HttpStatusCode.BadRequest,
-            "invalid-argument",
-            cancellationToken);
+        // The host answers what does not bind, with a title of its own rather than a module error's message.
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await CodeOfAsync(response, cancellationToken)).ShouldBe("invalid-argument");
     }
 
     [Fact]
