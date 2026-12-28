@@ -32,10 +32,10 @@ public class PurgeErasedCertificatesHandlerTests
     private readonly ErasureUnitOfWork unitOfWork;
     private readonly FakeTimeProvider time = new(Issued);
     private readonly FakeLogger<PurgeErasedCertificatesHandler> logger = new();
-    private readonly PersonId person = PersonId.From(Guid.CreateVersion7());
-    private readonly PersonId otherPerson = PersonId.From(Guid.CreateVersion7());
-    private readonly PharmacyId pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private readonly PharmacyId otherPharmacy = PharmacyId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier person = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier otherPerson = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly PharmacyIdentifier pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private readonly PharmacyIdentifier otherPharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
 
     public PurgeErasedCertificatesHandlerTests()
     {
@@ -315,7 +315,7 @@ public class PurgeErasedCertificatesHandlerTests
     }
 
     private static Certificate Issue(
-        PersonId holder,
+        PersonIdentifier holder,
         DateTimeOffset issuedAt) => TestCertificates.Issued(holder, "Hygiene 2027", issuedAt);
 
     /// <summary>The journal after the read of the erased holders, cut into one list per person, each ending at its commit.</summary>
@@ -350,11 +350,11 @@ public class PurgeErasedCertificatesHandlerTests
 
     /// <summary>A membership of the person in the pharmacy from the instant on, stored as if committed earlier.</summary>
     private void Member(
-        PersonId of,
-        PharmacyId at,
+        PersonIdentifier of,
+        PharmacyIdentifier at,
         DateTimeOffset startedAt) =>
         memberships.Memberships.Add(Membership.Started(
-            MembershipId.From(Guid.CreateVersion7()),
+            MembershipIdentifier.From(Guid.CreateVersion7()),
             of,
             at,
             HolderName.From("Anna Berger"),

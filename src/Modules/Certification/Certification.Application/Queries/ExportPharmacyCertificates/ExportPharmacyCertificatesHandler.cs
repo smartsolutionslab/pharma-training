@@ -9,8 +9,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Que
 
 /// <summary>
 /// Chooses the certificates a manager exports for their pharmacy (#52, docs/adr/0032), checking in this order, the first
-/// that fails answering: the caller is a person (403); the caller has an active membership in the pharmacy (404); every
-/// such membership's current role grants the export (403); the period is valid (400); at most
+/// that fails answering: the caller has an active membership in the pharmacy (404); every such membership's current role
+/// grants the export (403); the period is valid (400); at most
 /// <see cref="CertificateExportArchive.MaxCertificates"/> certificates are chosen (400). A certificate is chosen when its
 /// holder was a member of the pharmacy at the instant it was issued, start inclusive and end exclusive, its issue day in
 /// Germany lies within the period, and the pharmacy still keeps it (#53, docs/adr/0034:
@@ -28,21 +28,20 @@ public sealed class ExportPharmacyCertificatesHandler(
     TimeProvider time)
     : IQueryHandler<ExportPharmacyCertificates, Result<CertificateExportArchive>>
 {
+    /// <summary>Enough to tell that an export is too large, and no more.</summary>
+    private static readonly CertificateLimit OneMoreThanAnExportHolds =
+        CertificateLimit.From(CertificateExportArchive.MaxCertificates + 1);
+
     public async Task<Result<CertificateExportArchive>> HandleAsync(
         ExportPharmacyCertificates query,
         CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Caller == Guid.Empty) return CertificateFailures.IdentityIncomplete();
-
-        // The empty Guid is no pharmacy; nobody is a member of it.
-        if (query.PharmacyId == Guid.Empty) return ExportFailures.PharmacyNotFound(query.PharmacyId);
-
-        var pharmacy = PharmacyId.From(query.PharmacyId);
+        var (pharmacy, caller, from, to) = query;
         var access = await CertificationAccess.RequireAsync(
             memberships,
-            PersonId.From(query.Caller),
+            caller,
             pharmacy,
             Capability.ExportCertificates,
             cancellationToken);
@@ -51,7 +50,7 @@ public sealed class ExportPharmacyCertificatesHandler(
         return access switch
         {
             ApiError error => error,
-            Unit => ExportPeriod.Of(query.From, query.To) switch
+            Unit => ExportPeriod.Of(from, to) switch
             {
                 ApiError error => error,
                 ExportPeriod period => await ExportAsync(pharmacy, period, cancellationToken),
@@ -60,7 +59,7 @@ public sealed class ExportPharmacyCertificatesHandler(
     }
 
     private async Task<Result<CertificateExportArchive>> ExportAsync(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         ExportPeriod period,
         CancellationToken cancellationToken)
     {
@@ -76,7 +75,7 @@ public sealed class ExportPharmacyCertificatesHandler(
             period.End,
             now,
             keptFor,
-            CertificateExportArchive.MaxCertificates + 1,
+            OneMoreThanAnExportHolds,
             cancellationToken);
         if (chosen.Count > CertificateExportArchive.MaxCertificates) return ExportFailures.TooLarge();
 

@@ -25,7 +25,7 @@ public class CertificateDocumentRequestedV1ConsumerTests
     private readonly FakeCertificateRenderer renderer = new();
     private readonly InMemoryBlobWrites blobs = new();
     private readonly InMemoryErasedPersonStore erased = new();
-    private readonly PersonId holder = PersonId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier holder = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task A_pending_certificate_is_rendered_once_stored_at_its_name_as_a_pdf_and_attached_in_one_commit()
@@ -48,7 +48,7 @@ public class CertificateDocumentRequestedV1ConsumerTests
     [Fact]
     public void A_certificates_document_is_named_after_its_id()
     {
-        var id = CertificateId.New();
+        var id = CertificateIdentifier.New();
 
         CertificateDocuments.NameFor(id).ShouldBe(BlobName.From($"certificates/{id.Value:D}.pdf"));
     }
@@ -141,15 +141,14 @@ public class CertificateDocumentRequestedV1ConsumerTests
         await HandleAsync(Requested(certificate));
 
         var content = renderer.Rendering.ShouldHaveSingleItem();
-        content.HolderName.ShouldBe("Anna Müller-Lüdenscheidt");
-        content.CourseTitle.ShouldBe("Kühlkette in der Apotheke");
-        content.CourseVersionNumber.ShouldBe(3);
-        content.Statement.ShouldBe("hat die Schulung „Kühlkette in der Apotheke“ (Version 3) erfolgreich abgeschlossen.");
-        content.IssuedOn.ShouldBe("02.03.2027", "23:30 UTC on 1 March is already 2 March in Germany");
-        content.Score.ShouldBe("85 %");
-        content.ValidUntil.ShouldBe("02.03.2028");
-        content.VerificationLink.ShouldBe(new Uri($"https://app.example/verify/{TestCertificates.Code}"));
-        content.IssuedAt.ShouldBe(TestCertificates.PassedAt);
+        content.HolderName.Value.ShouldBe("Anna Müller-Lüdenscheidt");
+        content.CourseTitle.Value.ShouldBe("Kühlkette in der Apotheke");
+        content.CourseVersionNumber.Value.ShouldBe(3);
+        content.IssuedOn.Value.ShouldBe(new DateOnly(2027, 3, 2), "23:30 UTC on 1 March is already 2 March in Germany");
+        content.Score.Value.ShouldBe(85);
+        content.ValidUntil.Value.ShouldBe(new DateOnly(2028, 3, 2));
+        content.VerificationLink.Value.ShouldBe(new Uri($"https://app.example/verify/{TestCertificates.Code}"));
+        content.IssuedAt.Value.ShouldBe(TestCertificates.PassedAt);
     }
 
     [Fact]

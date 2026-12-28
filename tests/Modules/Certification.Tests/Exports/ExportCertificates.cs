@@ -10,18 +10,18 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Tests.Exports;
 internal static class ExportCertificates
 {
     public static Certificate Pending(
-        PersonId holder,
+        PersonIdentifier holder,
         DateTimeOffset issuedAt,
         string holderName = "Anna Berger",
         string courseTitle = "Hygiene 2027")
     {
         var certificate = Certificate.Issue(
-            CertificateId.New(),
-            AttemptId.From(Guid.CreateVersion7()),
+            CertificateIdentifier.New(),
+            AttemptIdentifier.From(Guid.CreateVersion7()),
             holder,
             HolderName.From(holderName),
-            CourseId.From(Guid.CreateVersion7()),
-            CourseVersionId.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
             CourseTitle.From(courseTitle),
             CourseVersionNumber.From(3),
             RecurrenceInterval.Yearly,
@@ -33,7 +33,7 @@ internal static class ExportCertificates
     }
 
     public static Certificate Stored(
-        PersonId holder,
+        PersonIdentifier holder,
         DateTimeOffset issuedAt,
         string holderName = "Anna Berger",
         string courseTitle = "Hygiene 2027")
@@ -48,7 +48,7 @@ internal static class ExportCertificates
     /// domain never writes it, since attaching a document sets both.
     /// </summary>
     public static Certificate StoredWithoutLocation(
-        PersonId holder,
+        PersonIdentifier holder,
         DateTimeOffset issuedAt)
     {
         var certificate = Pending(holder, issuedAt);

@@ -1,4 +1,3 @@
-using System.Net;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Queries.ListMyCertificates;
@@ -10,7 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Tests.Queries;
 /// <summary>
 /// A person lists their own certificates (#295), a page at a time and newest first: each with its course title, the
 /// German day of issue, its last valid day, whether it is valid on today's German day and whether its PDF is stored.
-/// Only the caller's certificates are counted and listed; a caller who is no person is forbidden.
+/// Only the caller's certificates are counted and listed.
 /// </summary>
 public class ListMyCertificatesTests
 {
@@ -19,15 +18,15 @@ public class ListMyCertificatesTests
 
     private readonly InMemoryCertificateStore certificates = new();
     private readonly FakeTimeProvider time = new(LastValidMinute);
-    private readonly PersonId caller = PersonId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier caller = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task Only_the_callers_certificates_are_listed_and_counted()
     {
         var mine = Stored(caller, "Hygiene 2027", TestCertificates.PassedAt);
-        Stored(PersonId.From(Guid.CreateVersion7()), "Someone else's", TestCertificates.PassedAt);
+        Stored(PersonIdentifier.From(Guid.CreateVersion7()), "Someone else's", TestCertificates.PassedAt);
 
-        var listed = await ListAsync(caller.Value, Page.First, PageSize.Default);
+        var listed = await ListAsync(Page.First, PageSize.Default);
 
         (listed is PagedResult<HeldCertificateDto>).ShouldBeTrue(listed is ApiError failure ? failure.Code : string.Empty);
         Held(listed).Items.Select(item => item.CertificateId).ShouldBe([mine.Id.Value]);
@@ -43,7 +42,7 @@ public class ListMyCertificatesTests
         var newest = Stored(caller, "Hygiene 2027", new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
         var middle = Stored(caller, "Hygiene 2026", new DateTimeOffset(2026, 3, 1, 9, 0, 0, TimeSpan.Zero));
 
-        var listed = await ListAsync(caller.Value, Page.First, PageSize.Default);
+        var listed = await ListAsync(Page.First, PageSize.Default);
 
         Held(listed).Items.Select(item => item.CourseTitle).ShouldBe(["Hygiene 2027", "Hygiene 2026", "Hygiene 2025"]);
         Held(listed).Items.Select(item => item.CertificateId).ShouldBe([newest.Id.Value, middle.Id.Value, oldest.Id.Value]);
@@ -58,11 +57,11 @@ public class ListMyCertificatesTests
         }
 
         Stored(
-            PersonId.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             "Someone else's",
             new DateTimeOffset(2027, 2, 15, 9, 0, 0, TimeSpan.Zero));
 
-        var listed = await ListAsync(caller.Value, PageOf(2), PageSizeOf(2));
+        var listed = await ListAsync(PageOf(2), PageSizeOf(2));
 
         Held(listed).Items.Select(item => item.CourseTitle).ShouldBe(["Course 3", "Course 2"]);
         Held(listed).TotalCount.ShouldBe(5);
@@ -75,7 +74,7 @@ public class ListMyCertificatesTests
     {
         Stored(caller, "Hygiene 2027", TestCertificates.PassedAt);
 
-        var listed = await ListAsync(caller.Value, PageOf(3), PageSizeOf(2));
+        var listed = await ListAsync(PageOf(3), PageSizeOf(2));
 
         Held(listed).Items.ShouldBeEmpty();
         Held(listed).TotalCount.ShouldBe(1);
@@ -84,9 +83,9 @@ public class ListMyCertificatesTests
     [Fact]
     public async Task Someone_without_certificates_gets_an_empty_first_page()
     {
-        Stored(PersonId.From(Guid.CreateVersion7()), "Someone else's", TestCertificates.PassedAt);
+        Stored(PersonIdentifier.From(Guid.CreateVersion7()), "Someone else's", TestCertificates.PassedAt);
 
-        var listed = await ListAsync(caller.Value, Page.First, PageSize.Default);
+        var listed = await ListAsync(Page.First, PageSize.Default);
 
         (listed is PagedResult<HeldCertificateDto>).ShouldBeTrue();
         Held(listed).Items.ShouldBeEmpty();
@@ -98,7 +97,7 @@ public class ListMyCertificatesTests
     {
         var certificate = Stored(caller, "Hygiene 2027", TestCertificates.PassedAt);
 
-        var listed = await ListAsync(caller.Value, Page.First, PageSize.Default);
+        var listed = await ListAsync(Page.First, PageSize.Default);
 
         var expected = new HeldCertificateDto(
             certificate.Id.Value,
@@ -115,7 +114,7 @@ public class ListMyCertificatesTests
     {
         Stored(caller, "Hygiene 2027", TestCertificates.PassedAt);
 
-        var listed = await ListAsync(caller.Value, Page.First, PageSize.Default);
+        var listed = await ListAsync(Page.First, PageSize.Default);
 
         Held(listed).Items.ShouldHaveSingleItem().Validity.ShouldBe(CertificateValidity.Valid);
     }
@@ -126,7 +125,7 @@ public class ListMyCertificatesTests
         Stored(caller, "Hygiene 2027", TestCertificates.PassedAt);
         time.Advance(TimeSpan.FromMinutes(1)); // 23:00 UTC is 00:00 on 3 March 2028 in Germany
 
-        var listed = await ListAsync(caller.Value, Page.First, PageSize.Default);
+        var listed = await ListAsync(Page.First, PageSize.Default);
 
         Held(listed).Items.ShouldHaveSingleItem().Validity.ShouldBe(CertificateValidity.Expired);
     }
@@ -136,7 +135,7 @@ public class ListMyCertificatesTests
     {
         Stored(caller, "Hygiene 2027", TestCertificates.PassedAt);
 
-        var listed = await ListAsync(caller.Value, Page.First, PageSize.Default);
+        var listed = await ListAsync(Page.First, PageSize.Default);
 
         Held(listed).Items.ShouldHaveSingleItem().DocumentReady.ShouldBeFalse();
     }
@@ -147,22 +146,9 @@ public class ListMyCertificatesTests
         var certificate = Stored(caller, "Hygiene 2027", TestCertificates.PassedAt);
         certificate.AttachDocument(DocumentReference.From($"certificates/{certificate.Id.Value:D}.pdf"));
 
-        var listed = await ListAsync(caller.Value, Page.First, PageSize.Default);
+        var listed = await ListAsync(Page.First, PageSize.Default);
 
         Held(listed).Items.ShouldHaveSingleItem().DocumentReady.ShouldBeTrue();
-    }
-
-    [Fact]
-    public async Task A_caller_who_is_no_person_is_forbidden()
-    {
-        Stored(caller, "Hygiene 2027", TestCertificates.PassedAt);
-
-        var listed = await ListAsync(Guid.Empty, Page.First, PageSize.Default);
-
-        (listed is ApiError).ShouldBeTrue();
-        var error = listed.Value.ShouldBeAssignableTo<ApiError>();
-        error.Code.ShouldBe("certification.identity-incomplete");
-        error.Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -185,15 +171,14 @@ public class ListMyCertificatesTests
         listed.Value.ShouldBeOfType<PagedResult<HeldCertificateDto>>();
 
     private Task<Result<PagedResult<HeldCertificateDto>>> ListAsync(
-        Guid person,
         Page page,
         PageSize pageSize) =>
         new ListMyCertificatesHandler(certificates, time).HandleAsync(
-            new ListMyCertificates(person, page, pageSize),
+            new ListMyCertificates(caller, page, pageSize),
             TestContext.Current.CancellationToken);
 
     private Certificate Stored(
-        PersonId holder,
+        PersonIdentifier holder,
         string courseTitle,
         DateTimeOffset passedAt)
     {

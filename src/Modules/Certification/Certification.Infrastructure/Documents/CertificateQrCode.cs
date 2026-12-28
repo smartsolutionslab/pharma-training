@@ -1,4 +1,5 @@
 using Net.Codecrete.QrCodeGenerator;
+using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Documents;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure.Documents;
 
@@ -10,9 +11,9 @@ public static class CertificateQrCode
 {
     public const int QuietZoneModules = 4;
 
-    public static QrCode For(Uri link)
+    public static QrCode For(VerificationLink link)
     {
         Ensure.That(link).IsNotNull();
-        return QrCode.EncodeText(link.AbsoluteUri, QrCode.Ecc.Medium);
+        return QrCode.EncodeText(link.Value.AbsoluteUri, QrCode.Ecc.Medium);
     }
 }

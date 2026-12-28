@@ -36,10 +36,10 @@ public class PersonErasureRequestedV1ConsumerTests
     private readonly ErasureUnitOfWork unitOfWork;
     private readonly IPersonalMessagePurge purge = Substitute.For<IPersonalMessagePurge>();
     private readonly FakeTimeProvider time = new(AYearLater);
-    private readonly PersonId person = PersonId.From(Guid.CreateVersion7());
-    private readonly PersonId colleague = PersonId.From(Guid.CreateVersion7());
-    private readonly PharmacyId pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private readonly PharmacyId otherPharmacy = PharmacyId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier person = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier colleague = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly PharmacyIdentifier pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private readonly PharmacyIdentifier otherPharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
     private readonly Guid erasure = Guid.CreateVersion7();
 
     public PersonErasureRequestedV1ConsumerTests()
@@ -224,7 +224,7 @@ public class PersonErasureRequestedV1ConsumerTests
             Timestamp.From(MembershipStart.AddMonths(1))));
         Member(person, otherPharmacy, MembershipStart.AddMonths(2));
         var colleagues = Membership.Started(
-            MembershipId.From(Guid.CreateVersion7()),
+            MembershipIdentifier.From(Guid.CreateVersion7()),
             colleague,
             pharmacy,
             HolderName.From("Grace Hopper"),
@@ -299,7 +299,7 @@ public class PersonErasureRequestedV1ConsumerTests
     public async Task An_unknown_person_is_tombstoned_and_still_completes_and_changes_no_one_else()
     {
         var colleagues = Membership.Started(
-            MembershipId.From(Guid.CreateVersion7()),
+            MembershipIdentifier.From(Guid.CreateVersion7()),
             colleague,
             pharmacy,
             HolderName.From("Grace Hopper"),
@@ -374,7 +374,7 @@ public class PersonErasureRequestedV1ConsumerTests
     }
 
     private static Certificate Issue(
-        PersonId holder,
+        PersonIdentifier holder,
         DateTimeOffset issuedAt) => TestCertificates.Issued(holder, "Hygiene 2027", issuedAt);
 
     private PersonErasureRequestedV1Consumer Consumer() => new(
@@ -387,16 +387,16 @@ public class PersonErasureRequestedV1ConsumerTests
         unitOfWork,
         time);
 
-    private PersonErasureRequestedV1 Requested(PersonId erasedPerson) => new(erasure, erasedPerson.Value);
+    private PersonErasureRequestedV1 Requested(PersonIdentifier erasedPerson) => new(erasure, erasedPerson.Value);
 
     /// <summary>A membership of the person in the pharmacy from the instant on, stored as if committed earlier.</summary>
     private Membership Member(
-        PersonId of,
-        PharmacyId at,
+        PersonIdentifier of,
+        PharmacyIdentifier at,
         DateTimeOffset startedAt)
     {
         var membership = Membership.Started(
-            MembershipId.From(Guid.CreateVersion7()),
+            MembershipIdentifier.From(Guid.CreateVersion7()),
             of,
             at,
             HolderName.From("Anna Berger"),

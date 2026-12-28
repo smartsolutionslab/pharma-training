@@ -23,9 +23,9 @@ public class MembershipEndedV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         var ending = store.Endings.ShouldHaveSingleItem();
-        ending.Id.ShouldBe(MembershipId.From(membershipId));
-        ending.Person.ShouldBe(PersonId.From(personId));
-        ending.Pharmacy.ShouldBe(PharmacyId.From(pharmacyId));
+        ending.Id.ShouldBe(MembershipIdentifier.From(membershipId));
+        ending.Person.ShouldBe(PersonIdentifier.From(personId));
+        ending.Pharmacy.ShouldBe(PharmacyIdentifier.From(pharmacyId));
         ending.EndedAt.ShouldBe(Timestamp.From(MembershipEvents.EndedAt));
         store.Commits.ShouldBe(1);
     }
@@ -46,7 +46,7 @@ public class MembershipEndedV1ConsumerTests
             MembershipEvents.Ended(membershipId, personId, pharmacyId),
             TestContext.Current.CancellationToken);
 
-        store.Endings.ShouldHaveSingleItem().Id.ShouldBe(MembershipId.From(membershipId));
+        store.Endings.ShouldHaveSingleItem().Id.ShouldBe(MembershipIdentifier.From(membershipId));
         store.Commits.ShouldBe(1);
     }
 
@@ -69,8 +69,8 @@ public class MembershipEndedV1ConsumerTests
                 MembershipEvents.Started(membershipId, personId, pharmacyId, "Ada"),
                 TestContext.Current.CancellationToken);
 
-        store.Endings.ShouldHaveSingleItem().Id.ShouldBe(MembershipId.From(membershipId));
-        store.Memberships.ShouldHaveSingleItem().Id.ShouldBe(MembershipId.From(membershipId));
+        store.Endings.ShouldHaveSingleItem().Id.ShouldBe(MembershipIdentifier.From(membershipId));
+        store.Memberships.ShouldHaveSingleItem().Id.ShouldBe(MembershipIdentifier.From(membershipId));
     }
 
     [Fact]
@@ -94,8 +94,8 @@ public class MembershipEndedV1ConsumerTests
             MembershipEvents.Ended(started.MembershipId, started.PersonId, started.PharmacyId),
             TestContext.Current.CancellationToken);
 
-        store.Memberships.ShouldHaveSingleItem().Id.ShouldBe(MembershipId.From(started.MembershipId));
-        store.Endings.ShouldHaveSingleItem().Id.ShouldBe(MembershipId.From(started.MembershipId));
+        store.Memberships.ShouldHaveSingleItem().Id.ShouldBe(MembershipIdentifier.From(started.MembershipId));
+        store.Endings.ShouldHaveSingleItem().Id.ShouldBe(MembershipIdentifier.From(started.MembershipId));
     }
 
     [Theory]
