@@ -6,8 +6,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Quer
 
 /// <summary>One page of a pharmacy's invitations still Invited, open or run out, by expiry, for a member who may manage its members.</summary>
 public sealed record ListPharmacyInvitations(
-    PharmacyId Pharmacy,
-    PersonId By,
+    PharmacyIdentifier Pharmacy,
+    PersonIdentifier By,
     Page Page,
     PageSize PageSize)
     : IQuery<Result<PagedResult<PharmacyInvitationDto>>>;

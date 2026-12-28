@@ -1,6 +1,7 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Commands.AssignCourse;
 
@@ -12,16 +13,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Command
 /// fills it; the learners are people the caller chooses.
 /// </summary>
 public sealed record AssignCourse(
-    Guid Pharmacy,
-    string CourseTitle,
+    PharmacyIdentifier Pharmacy,
+    CourseTitle CourseTitle,
     [ChosenPerson("AssignCourseHandler resolves each name to exactly one active member through Compliance's member list, which requires the caller may assign courses in the pharmacy, and Compliance's assign endpoint checks that again")]
-    IReadOnlyList<string> Learners,
-    DateOnly DueDate,
-    int? RecurrenceMonths) : ICommand<Result<AssistantCourseAssignmentDto>>
+    IReadOnlyList<LearnerName> Learners,
+    DueDate DueDate,
+    RecurrenceInterval? RecurrenceMonths) : ICommand<Result<AssistantCourseAssignmentDto>>
 {
-    /// <summary>The longest course title, and the longest learner's name, the command takes.</summary>
-    public const int MaximumTextLength = 200;
-
     /// <summary>The most learners one assignment takes, as Compliance's.</summary>
     public const int MaximumLearners = 100;
 }

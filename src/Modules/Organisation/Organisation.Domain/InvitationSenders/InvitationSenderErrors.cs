@@ -10,7 +10,7 @@ public static class InvitationSenderErrors
 {
     /// <summary>Requesting an invitation mail beyond the sender's daily cap, before <paramref name="retryAt"/>, refused at <paramref name="refusedAt"/>.</summary>
     public static SenderMailError TooManyToday(
-        PersonId sender,
+        PersonIdentifier sender,
         Timestamp retryAt,
         Timestamp refusedAt) => new TooManyInvitationsSentToday(sender, retryAt, refusedAt);
 }

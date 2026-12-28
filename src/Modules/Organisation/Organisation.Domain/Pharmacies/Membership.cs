@@ -5,11 +5,11 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Domain;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 
 /// <summary>A person's place in one pharmacy, from the invitation to the day they leave.</summary>
-public sealed class Membership : Entity<MembershipId>
+public sealed class Membership : Entity<MembershipIdentifier>
 {
     private readonly List<InvitationLink> invitationLinks = [];
 
-    private Membership(MembershipId id)
+    private Membership(MembershipIdentifier id)
         : base(id)
     {
     }
@@ -81,7 +81,7 @@ public sealed class Membership : Entity<MembershipId>
 
     private InvitationVersion? InvitationMailedFor { get; set; }
 
-    private PersonId? Person { get; set; }
+    private PersonIdentifier? Person { get; set; }
 
     private DisplayName? Name { get; set; }
 
@@ -90,7 +90,7 @@ public sealed class Membership : Entity<MembershipId>
     private Timestamp? EndedAt { get; set; }
 
     internal static Membership Invited(
-        MembershipId id,
+        MembershipIdentifier id,
         EmailAddress email,
         JobFunction jobFunction,
         MembershipRole role,
@@ -104,9 +104,9 @@ public sealed class Membership : Entity<MembershipId>
         };
 
     internal static Membership Founder(
-        MembershipId id,
+        MembershipIdentifier id,
         EmailAddress email,
-        PersonId person,
+        PersonIdentifier person,
         DisplayName name,
         JobFunction jobFunction,
         Timestamp now) =>
@@ -118,7 +118,7 @@ public sealed class Membership : Entity<MembershipId>
         };
 
     /// <summary>Whether the membership is or was the person's.</summary>
-    internal bool IsOf(PersonId person) => Person == person;
+    internal bool IsOf(PersonIdentifier person) => Person == person;
 
     /// <summary>Whether the membership holds the address; one whose person was erased holds none.</summary>
     internal bool Holds(EmailAddress email) => Email == email;
@@ -129,7 +129,7 @@ public sealed class Membership : Entity<MembershipId>
 
     internal void Activate(
         InvitedMembership invited,
-        PersonId person,
+        PersonIdentifier person,
         DisplayName name,
         Timestamp now)
     {
@@ -150,7 +150,7 @@ public sealed class Membership : Entity<MembershipId>
 
     /// <summary>
     /// Forgets the person's name and address (#115), and answers whether it did: an invited or active membership keeps
-    /// them. The PersonId stays behind as the pseudonym.
+    /// them. The PersonIdentifier stays behind as the pseudonym.
     /// </summary>
     internal bool Forget()
     {

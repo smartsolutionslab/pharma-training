@@ -25,9 +25,9 @@ public static partial class InvitationMailCounting
         IInvitationSenderStore senders,
         RecipientAndSenderMailLimits limits,
         ILogger logger,
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         EmailAddress to,
-        PersonId by,
+        PersonIdentifier by,
         Timestamp now,
         CancellationToken cancellationToken)
     {
@@ -47,14 +47,14 @@ public static partial class InvitationMailCounting
         var countedOnRecipient = await recipients.LoadForMailAsync(to, cancellationToken) switch
         {
             InvitationRecipient recipient => CountOn(recipient, limits.RecipientCooldown, logger, now),
-            LostRace race => PharmacyFailures.LostRace(race, pharmacy.Value),
+            LostRace race => PharmacyFailures.LostRace(race, pharmacy),
         };
         if (countedOnRecipient is ApiError refused) return refused;
 
         return await senders.LoadForMailAsync(by, now, cancellationToken) switch
         {
             InvitationSender sender => CountOn(sender, limits.MailsPerSenderPerDay, logger, now),
-            LostRace race => PharmacyFailures.LostRace(race, pharmacy.Value),
+            LostRace race => PharmacyFailures.LostRace(race, pharmacy),
         };
     }
 

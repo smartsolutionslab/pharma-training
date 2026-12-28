@@ -32,7 +32,7 @@ public sealed class KeycloakAccounts(
     private readonly IOptions<KeycloakAccountsSettings> settings = settings;
 
     public async Task<Account?> FindAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();
@@ -49,11 +49,11 @@ public sealed class KeycloakAccounts(
         using var user = await JsonDocument.ParseAsync(body, cancellationToken: cancellationToken);
         if (await HoldsStaffRoleAsync(person, token, cancellationToken) is not { } staff) return null;
 
-        return new Account(VerifiedAddress(user.RootElement), IsServiceAccount(user.RootElement), staff);
+        return new Account(VerifiedAddress(user.RootElement), KindOf(user.RootElement, staff));
     }
 
     public async Task DeleteAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();
@@ -66,6 +66,16 @@ public sealed class KeycloakAccounts(
         {
             throw Unavailable("delete", response.StatusCode);
         }
+    }
+
+    /// <summary>A service account stays one whatever roles it holds.</summary>
+    private static AccountKind KindOf(
+        JsonElement user,
+        bool staff)
+    {
+        if (IsServiceAccount(user)) return AccountKind.Service;
+
+        return staff ? AccountKind.Staff : AccountKind.Personal;
     }
 
     /// <summary>Only an address Keycloak verified, and a valid one, is read (docs/adr/0014); anything else is none.</summary>
@@ -103,7 +113,7 @@ public sealed class KeycloakAccounts(
     /// cannot read the roles must not let the account be deleted.
     /// </summary>
     private async Task<bool?> HoldsStaffRoleAsync(
-        PersonId person,
+        PersonIdentifier person,
         string token,
         CancellationToken cancellationToken)
     {
@@ -121,7 +131,7 @@ public sealed class KeycloakAccounts(
         var staff = false;
         foreach (var name in RoleNames(roles.RootElement, "roles"))
         {
-            staff |= StaffRoles.Includes(name);
+            staff |= StaffRoles.Includes(RealmRole.From(name));
         }
 
         if (await HoldsRealmManagementRoleAsync(person, token, cancellationToken) is not { } admin) return null;
@@ -135,7 +145,7 @@ public sealed class KeycloakAccounts(
     /// closed like the realm read: any other status, or an answer of another shape, throws.
     /// </summary>
     private async Task<bool?> HoldsRealmManagementRoleAsync(
-        PersonId person,
+        PersonIdentifier person,
         string token,
         CancellationToken cancellationToken)
     {
@@ -300,7 +310,7 @@ public sealed class KeycloakAccounts(
         throw new AccountsUnavailableException("Keycloak answered the account token request without an access token.");
     }
 
-    private Uri UserUri(PersonId person)
+    private Uri UserUri(PersonIdentifier person)
     {
         var current = settings.Value;
         return new Uri($"{Address(current)}/admin/realms/{Uri.EscapeDataString(current.Realm)}/users/{person.Value.ToString("D", CultureInfo.InvariantCulture)}");

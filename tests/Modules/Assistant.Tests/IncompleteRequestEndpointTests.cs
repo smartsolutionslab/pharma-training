@@ -79,6 +79,8 @@ public sealed class IncompleteRequestEndpointTests : IAsyncDisposable
     [InlineData("""{"learners":["Anna Schmidt"],"dueDate":"2027-03-31"}""")]
     [InlineData("""{"courseTitle":"Hygiene","dueDate":"2027-03-31"}""")]
     [InlineData("""{"courseTitle":"Hygiene","learners":["Anna Schmidt"]}""")]
+    [InlineData("""{"courseTitle":" ","learners":["Anna Schmidt"],"dueDate":"2027-03-31"}""")]
+    [InlineData("""{"courseTitle":"Hygiene","learners":["Anna Schmidt",null],"dueDate":"2027-03-31"}""")]
     public async Task An_assignment_with_a_field_left_out_is_refused_without_asking_compliance(string body)
     {
         var answer = await SendAsync(HttpMethods.Post, Assignments, queryString: "", body);

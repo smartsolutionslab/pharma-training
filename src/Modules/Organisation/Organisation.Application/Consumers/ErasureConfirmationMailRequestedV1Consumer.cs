@@ -58,7 +58,7 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
         Ensure.That(message.ErasureId).IsNotEmpty();
         Ensure.That(message.PersonId).IsNotEmpty();
 
-        if (await erasures.LoadAsync(message.ToErasureId(), cancellationToken) is not { } erasure)
+        if (await erasures.LoadAsync(message.ToErasureIdentifier(), cancellationToken) is not { } erasure)
         {
             ErasureGone(logger, message.ErasureId);
             return;
@@ -70,7 +70,7 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
             return;
         }
 
-        var person = message.ToPersonId();
+        var person = message.ToPersonIdentifier();
         var addresses = await pharmacies.AddressesOfAsync(person, cancellationToken);
         var confirmTo = addresses.Count > 0 ? addresses : await AccountAddressAsync(
             erasure.Id,
@@ -104,7 +104,7 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
 
         foreach (var address in addresses)
         {
-            await recipients.RemoveAsync(InvitationRecipientId.For(address), cancellationToken);
+            await recipients.RemoveAsync(InvitationRecipientIdentifier.For(address), cancellationToken);
         }
 
         await senders.RemoveAsync(person, cancellationToken);
@@ -127,8 +127,8 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
     /// erasure's id alone and the erasure goes on, since the account's deletion retries Keycloak on its own.
     /// </summary>
     private async Task<IReadOnlyList<EmailAddress>> AccountAddressAsync(
-        ErasureId erasure,
-        PersonId person,
+        ErasureIdentifier erasure,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         Account? account;

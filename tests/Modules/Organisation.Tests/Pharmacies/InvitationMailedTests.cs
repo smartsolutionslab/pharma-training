@@ -17,7 +17,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 /// </summary>
 public class InvitationMailedTests
 {
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly EmailAddress Anna = EmailAddress.From("anna@example.org");
 
     private readonly InMemoryPharmacyStore store = new();
@@ -88,7 +88,7 @@ public class InvitationMailedTests
                 (pharmacy.RevokeInvitation(membership) is Unit).ShouldBeTrue();
                 break;
             default:
-                target = MembershipId.New();
+                target = MembershipIdentifier.New();
                 break;
         }
 

@@ -8,10 +8,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 /// <summary>A manager lists the pharmacy's active members by name, a page at a time; nobody else may.</summary>
 public class ListPharmacyMembersTests
 {
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Ben = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Cleo = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Ben = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Cleo = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task A_manager_lists_the_active_members_by_name_a_page_at_a_time_with_how_many_there_are()
@@ -133,7 +133,7 @@ public class ListPharmacyMembersTests
 
         var listPharmacyMembers = new ListPharmacyMembers(
             pharmacy.Id,
-            PersonId.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             Page.First,
             PageSize.Default);
         var stranger = await handler.HandleAsync(listPharmacyMembers, TestContext.Current.CancellationToken);
@@ -156,7 +156,7 @@ public class ListPharmacyMembersTests
     public async Task An_unknown_pharmacy_is_not_found()
     {
         var listPharmacyMembers = new ListPharmacyMembers(
-            PharmacyId.New(),
+            PharmacyIdentifier.New(),
             Owner,
             Page.First,
             PageSize.Default);

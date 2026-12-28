@@ -9,8 +9,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests;
 /// <summary>#700: every case of every Organisation operation's refusals, and the status a caller receives for it.</summary>
 public class PharmacyFailuresStatusTests
 {
-    private static readonly PharmacyId Pharmacy = PharmacyId.New();
-    private static readonly MembershipId Membership = MembershipId.New();
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.New();
+    private static readonly MembershipIdentifier Membership = MembershipIdentifier.New();
     private static readonly Timestamp RefusedAt = Timestamp.From(DateTimeOffset.Parse(
         "2027-04-01T08:00:00Z",
         System.Globalization.CultureInfo.InvariantCulture));
@@ -64,7 +64,7 @@ public class PharmacyFailuresStatusTests
     public void Mailing_a_recipient_within_its_cooldown_is_retried_later()
     {
         var recipientMailedRecently = new RecipientMailedRecently(
-            InvitationRecipientId.From(Guid.CreateVersion7()),
+            InvitationRecipientIdentifier.From(Guid.CreateVersion7()),
             RetryAt,
             RefusedAt);
 
@@ -75,7 +75,7 @@ public class PharmacyFailuresStatusTests
     public void Mailing_beyond_the_senders_daily_cap_is_retried_later()
     {
         var tooManyInvitationsSentToday = new TooManyInvitationsSentToday(
-            PersonId.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             RetryAt,
             RefusedAt);
 

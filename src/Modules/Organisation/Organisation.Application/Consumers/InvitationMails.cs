@@ -14,7 +14,7 @@ public static class InvitationMails
         PharmacyName name,
         EmailAddress email,
         Timestamp expiresAt,
-        Uri link)
+        InvitationPageLink link)
     {
         Ensure.That(name).IsNotNull();
         Ensure.That(email).IsNotNull();
@@ -29,7 +29,7 @@ public static class InvitationMails
             $"Sie wurden eingeladen, bei PharmaTraining der Apotheke „{name.Value}“ beizutreten.",
             "Öffnen Sie diesen Link, um die Einladung anzunehmen:",
             string.Empty,
-            link.AbsoluteUri,
+            link.Value.AbsoluteUri,
             string.Empty,
             $"Der Link ist gültig bis {until} Uhr (UTC). Wird die Einladung erneut gesendet, gilt nur noch der Link aus der neuesten E-Mail.",
             string.Empty,

@@ -27,9 +27,9 @@ public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAs
 
     private readonly CommandWatch watch = new();
     private readonly List<OrganisationDbContext> contexts = [];
-    private readonly PersonId founder = PersonId.From(Guid.CreateVersion7());
-    private readonly PersonId anna = PersonId.From(Guid.CreateVersion7());
-    private readonly PersonId berta = PersonId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier founder = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier anna = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier berta = PersonIdentifier.From(Guid.CreateVersion7());
 
     private static PageSize Two =>
         PageSize.TryFrom(2, out var size) ? size : throw new InvalidOperationException("2 is not a page size.");
@@ -46,7 +46,7 @@ public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAs
         var bertas = AddMember(pharmacy, berta, "Berta Braun");
         var annas = AddMember(pharmacy, anna, "Anna Arndt");
         (pharmacy.ChangeMembership(bertas, JobFunction.Pka, MembershipRole.Manager) is Unit).ShouldBeTrue();
-        Invite(pharmacy, AddressOf(PersonId.From(Guid.CreateVersion7())), Registered);
+        Invite(pharmacy, AddressOf(PersonIdentifier.From(Guid.CreateVersion7())), Registered);
         await SaveAsync(pharmacy);
 
         var first = await MembersAsync(pharmacy, Page.First);
@@ -62,7 +62,7 @@ public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAs
             ("Olaf Owner", founder.Value, Registered.Value),
         ]);
         var founders = pharmacy.ActiveMembershipOf(founder).ShouldNotBeNull().Id;
-        IReadOnlyList<MembershipId> byName = [annas, bertas, founders];
+        IReadOnlyList<MembershipIdentifier> byName = [annas, bertas, founders];
         members.ShouldBe(byName.Select(id => MembershipOf(pharmacy, id).ToPharmacyMemberDto()));
     }
 
@@ -87,7 +87,7 @@ public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAs
             ("second@example.org", Registered.PlusDays(16).Value),
             ("third@example.org", Registered.PlusDays(17).Value),
         ]);
-        IReadOnlyList<MembershipId> byExpiry = [earliest, middle, last];
+        IReadOnlyList<MembershipIdentifier> byExpiry = [earliest, middle, last];
         invitations.ShouldBe(byExpiry.Select(id => MembershipOf(pharmacy, id).ToPharmacyInvitationDto()));
     }
 
@@ -127,19 +127,19 @@ public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAs
         (pharmacy.ChangeMembership(ended, JobFunction.Pka, MembershipRole.Manager) is Unit).ShouldBeTrue();
         (pharmacy.EndMembership(ended, Registered.PlusDays(1)) is Unit).ShouldBeTrue();
         // Invited here and a manager elsewhere: an invitation holds no person, so here they are a stranger.
-        var invited = PersonId.From(Guid.CreateVersion7());
+        var invited = PersonIdentifier.From(Guid.CreateVersion7());
         Invite(pharmacy, AddressOf(invited), Registered);
         var elsewhere = NewPharmacy();
         var managing = AddMember(elsewhere, invited, "Ida Illmann");
         (elsewhere.ChangeMembership(managing, JobFunction.Pta, MembershipRole.Manager) is Unit).ShouldBeTrue();
         await SaveAsync(pharmacy, elsewhere);
-        var outsider = PersonId.From(Guid.CreateVersion7());
+        var outsider = PersonIdentifier.From(Guid.CreateVersion7());
 
         await ShouldBeRefusedAsync(pharmacy.Id, anna, "organisation.capability-missing");
         await ShouldBeRefusedAsync(pharmacy.Id, berta, "organisation.pharmacy-not-found");
         await ShouldBeRefusedAsync(pharmacy.Id, invited, "organisation.pharmacy-not-found");
         await ShouldBeRefusedAsync(pharmacy.Id, outsider, "organisation.pharmacy-not-found");
-        await ShouldBeRefusedAsync(PharmacyId.New(), founder, "organisation.pharmacy-not-found");
+        await ShouldBeRefusedAsync(PharmacyIdentifier.New(), founder, "organisation.pharmacy-not-found");
     }
 
     /// <summary>Rows the Domain never writes, as a hand edit leaves them: a list fails rather than showing a gap (#701).</summary>
@@ -251,7 +251,7 @@ public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAs
         var strange = NewPharmacy();
         await SaveAsync(pharmacy, strange);
         var context = NewContext();
-        context.Add(Erasure.Request(ErasureId.New(), anna, founder, Registered));
+        context.Add(Erasure.Request(ErasureIdentifier.New(), anna, founder, Registered));
         await context.SaveChangesAsync(CancellationToken);
         var erasures = new ErasureStore(NewContext());
 
@@ -290,27 +290,27 @@ public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAs
         }
     }
 
-    private static EmailAddress AddressOf(PersonId person) => EmailAddress.From($"{person.Value:N}@example.org");
+    private static EmailAddress AddressOf(PersonIdentifier person) => EmailAddress.From($"{person.Value:N}@example.org");
 
-    private static MembershipId Invite(
+    private static MembershipIdentifier Invite(
         Pharmacy pharmacy,
         EmailAddress email,
         Timestamp at)
     {
-        var membership = MembershipId.New();
+        var membership = MembershipIdentifier.New();
         (pharmacy.Invite(
             membership,
             email,
             JobFunction.Pta,
             MembershipRole.Employee,
             at,
-            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipIdentifier).ShouldBeTrue();
         return membership;
     }
 
-    private static MembershipId AddMember(
+    private static MembershipIdentifier AddMember(
         Pharmacy pharmacy,
-        PersonId person,
+        PersonIdentifier person,
         string name)
     {
         var membership = Invite(pharmacy, AddressOf(person), Registered);
@@ -327,7 +327,7 @@ public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAs
 
     private static Membership MembershipOf(
         Pharmacy pharmacy,
-        MembershipId id) =>
+        MembershipIdentifier id) =>
         pharmacy.Memberships.Single(membership => membership.Id == id);
 
     /// <summary>The commands that name the column, on its own and not as a part of another name.</summary>
@@ -343,8 +343,8 @@ public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAs
 
     /// <summary>Both lists refuse the person with the code.</summary>
     private async Task ShouldBeRefusedAsync(
-        PharmacyId pharmacy,
-        PersonId by,
+        PharmacyIdentifier pharmacy,
+        PersonIdentifier by,
         string code)
     {
         var members = new ListPharmacyMembers(pharmacy, by, Page.First, Two);
@@ -379,7 +379,7 @@ public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAs
     }
 
     private async Task<PagedResult<MyPharmacyDto>> PharmaciesOfAsync(
-        PersonId person,
+        PersonIdentifier person,
         Page page)
     {
         var query = new ListMyPharmacies(person, page, Two);
@@ -402,9 +402,9 @@ public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAs
 
     private Pharmacy NewPharmacy(string name = "Stadt-Apotheke") =>
         Pharmacy.Register(
-            PharmacyId.New(),
+            PharmacyIdentifier.New(),
             PharmacyName.From(name),
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             founder,
             DisplayName.From("Olaf Owner"),
             AddressOf(founder),
@@ -437,7 +437,7 @@ public sealed class OrganisationQueriesTests(ApplicationDatabase database) : IAs
     }
 
     /// <summary>The membership's lifecycle columns as they are stored, <c>-</c> for none.</summary>
-    private Task<string> RowOfAsync(MembershipId membership) =>
+    private Task<string> RowOfAsync(MembershipIdentifier membership) =>
         NewContext().Database.SqlQuery<string>(
             $"""
             SELECT status

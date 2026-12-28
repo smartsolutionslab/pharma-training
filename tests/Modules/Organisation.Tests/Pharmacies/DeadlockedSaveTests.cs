@@ -14,15 +14,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 /// </summary>
 public class DeadlockedSaveTests
 {
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Theory]
     [InlineData("40P01")]
     [InlineData("40001")]
     public void A_deadlocked_save_is_a_concurrent_save_to_try_again(string sqlState)
     {
-        var error = PharmacyFailures.LostRace(new SaveDeadlocked(sqlState), Guid.CreateVersion7());
+        var error = PharmacyFailures.LostRace(new SaveDeadlocked(sqlState), PharmacyIdentifier.New());
 
         error.Code.ShouldBe("organisation.concurrent-save");
         error.Status.ShouldBe(HttpStatusCode.Conflict);
@@ -38,7 +38,7 @@ public class DeadlockedSaveTests
     [InlineData("55P03")]
     public void A_concurrent_save_says_another_request_came_at_the_same_moment_and_nothing_was_saved(string sqlState)
     {
-        var error = PharmacyFailures.LostRace(new SaveDeadlocked(sqlState), Guid.CreateVersion7());
+        var error = PharmacyFailures.LostRace(new SaveDeadlocked(sqlState), PharmacyIdentifier.New());
 
         error.Message.ShouldBe("Another request was being saved at the same moment; nothing was saved. Try again.");
     }
@@ -46,7 +46,7 @@ public class DeadlockedSaveTests
     [Fact]
     public void A_version_that_moved_on_is_still_a_pharmacy_that_changed()
     {
-        var error = PharmacyFailures.LostRace(new VersionMovedOn(), Guid.CreateVersion7());
+        var error = PharmacyFailures.LostRace(new VersionMovedOn(), PharmacyIdentifier.New());
 
         error.Code.ShouldBe("organisation.pharmacy-changed");
         error.Status.ShouldBe(HttpStatusCode.Conflict);

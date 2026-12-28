@@ -29,27 +29,24 @@ public sealed class ErasureEndpoints : IEndpoint
         endpoints.MapPost("/erasures", RequestAsync).RequireAuthorization(OrganisationPolicyNames.ErasePersons);
 
         endpoints.MapGet(
-            "/erasures/{id:guid}",
-            async (Guid id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            "/erasures/{id}",
+            async (ErasureIdentifier id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 (await dispatcher.QueryAsync(new GetErasure(id), cancellationToken)).ToHttpResult())
             .RequireAuthorization(OrganisationPolicyNames.ErasePersons);
 
         // #559: once an administrator has removed the account by hand, support records the step keycloak; 200 with the
         // erasure, 409 while the account still exists.
         endpoints.MapPost(
-            "/erasures/{id:guid}/steps/keycloak",
+            "/erasures/{id}/steps/keycloak",
             RecordAccountDeletedAsync).RequireAuthorization(OrganisationPolicyNames.ErasePersons);
     }
 
     private static async Task<Results<Ok<OrganisationErasureDto>, ProblemHttpResult>> RecordAccountDeletedAsync(
-        Guid id,
+        ErasureIdentifier id,
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        // The empty Guid is no erasure's: ErasureId.From refuses it, which the host answers with 400 invalid-argument.
-        var recorded = await dispatcher.SendAsync(
-            new RecordErasureAccountDeleted(id.ToErasureId()),
-            cancellationToken);
+        var recorded = await dispatcher.SendAsync(new RecordErasureAccountDeleted(id), cancellationToken);
         if (recorded is ApiError error) return error.ToProblem();
 
         return (await dispatcher.QueryAsync(new GetErasure(id), cancellationToken)).ToHttpResult();
@@ -57,19 +54,16 @@ public sealed class ErasureEndpoints : IEndpoint
 
     private static async Task<Results<Created<OrganisationErasureDto>, Ok<OrganisationErasureDto>, ProblemHttpResult>> RequestAsync(
         RequestOrganisationErasureRequest request,
-        ClaimsPrincipal user,
+        OrganisationCaller caller,
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        if (CallerClaims.PersonOf(user) is not { } caller) return PharmacyFailures.IdentityIncomplete().ToProblem();
-
-        // The empty Guid is no person's: PersonId.From refuses it, which the host answers with 400 invalid-argument.
-        var command = new RequestErasure(request.ToPersonId(), caller);
+        var command = request.ToRequestErasure(caller);
         return await dispatcher.SendAsync(command, cancellationToken) switch
         {
             ApiError error => error.ToProblem(),
             RequestedErasure requested => (await dispatcher.QueryAsync(new GetErasure(requested.Id), cancellationToken))
-                .ToCreatedOrOkHttpResult(requested.Created, Location),
+                .ToCreatedOrOkHttpResult(requested.Outcome == ErasureRequestOutcome.Logged, Location),
         };
     }
 

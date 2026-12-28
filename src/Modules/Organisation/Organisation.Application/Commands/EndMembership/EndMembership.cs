@@ -5,6 +5,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 
 /// <summary>A manager of the pharmacy ends one of its active memberships, their own included while another manager remains.</summary>
 public sealed record EndMembership(
-    PharmacyId Pharmacy,
-    MembershipId Membership,
-    PersonId By) : ICommand<Result<Unit>>;
+    PharmacyIdentifier Pharmacy,
+    MembershipIdentifier Membership,
+    PersonIdentifier By) : ICommand<Result<Unit>>;

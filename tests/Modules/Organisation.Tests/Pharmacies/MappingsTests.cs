@@ -99,7 +99,7 @@ public class MappingsTests
     [Fact]
     public void A_registered_pharmacy_is_announced_with_its_id_and_name()
     {
-        var id = PharmacyId.New();
+        var id = PharmacyIdentifier.New();
 
         var announced = new PharmacyRegistered(id, PharmacyName.From("Stadt-Apotheke")).ToIntegrationEvent();
 
@@ -128,9 +128,9 @@ public class MappingsTests
     public void MembershipChanged_maps_to_MembershipChangedV1_field_by_field()
     {
         var changed = new MembershipChanged(
-            PharmacyId.New(),
-            MembershipId.New(),
-            PersonId.From(Guid.CreateVersion7()),
+            PharmacyIdentifier.New(),
+            MembershipIdentifier.New(),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             DisplayName.From("Anna Berger"),
             JobFunction.Pta,
             MembershipRole.Manager,
@@ -153,9 +153,9 @@ public class MappingsTests
     public void An_ended_membership_is_announced_with_every_field()
     {
         var ended = new MembershipEnded(
-            PharmacyId.New(),
-            MembershipId.New(),
-            PersonId.From(Guid.CreateVersion7()),
+            PharmacyIdentifier.New(),
+            MembershipIdentifier.New(),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             Now);
 
         var announced = ended.ToIntegrationEvent();
@@ -172,9 +172,9 @@ public class MappingsTests
         JobFunction jobFunction,
         MembershipRole role) =>
         new(
-            PharmacyId.New(),
-            MembershipId.New(),
-            PersonId.From(Guid.CreateVersion7()),
+            PharmacyIdentifier.New(),
+            MembershipIdentifier.New(),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             DisplayName.From("Olaf Owner"),
             jobFunction,
             role,
