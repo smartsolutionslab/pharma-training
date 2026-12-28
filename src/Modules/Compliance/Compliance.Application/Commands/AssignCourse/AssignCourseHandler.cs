@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.IntegrationEvents;
@@ -29,12 +30,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Comman
 /// only the command knows them.
 /// </para>
 /// </summary>
-public sealed class AssignCourseHandler(
+public sealed partial class AssignCourseHandler(
     IMemberStore members,
     ICourseVersionStore courses,
     IAssignmentStore assignments,
     IComplianceUnitOfWork unitOfWork,
-    TimeProvider time)
+    TimeProvider time,
+    ILogger<AssignCourseHandler> logger)
     : ICommandHandler<AssignCourse, Result<ComplianceCourseAssignmentDto>>
 {
     public async Task<Result<ComplianceCourseAssignmentDto>> HandleAsync(
@@ -149,8 +151,23 @@ public sealed class AssignCourseHandler(
 
             var saved = await unitOfWork.TryCommitAsync(cancellationToken);
             if (saved is LostRace lostSave) return AssignmentFailures.LostRace(lostSave);
+
+            LogAssigned(
+                logger,
+                command.Course.Value,
+                assigned.Count,
+                command.Pharmacy.Value,
+                refused.Count);
         }
 
         return new AssignmentBatch(assigned, refused).ToDto();
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Course {Course} is assigned to {Assigned} members of pharmacy {Pharmacy}; {Refused} are refused.")]
+    private static partial void LogAssigned(
+        ILogger logger,
+        Guid course,
+        int assigned,
+        Guid pharmacy,
+        int refused);
 }

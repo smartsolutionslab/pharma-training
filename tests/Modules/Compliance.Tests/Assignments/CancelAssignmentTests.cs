@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Commands.CancelAssignment;
@@ -245,7 +246,12 @@ public class CancelAssignmentTests
     private Task<Result<Unit>> CancelAsync(
         AssignmentIdentifier assignment,
         PersonIdentifier? by = null) =>
-        new CancelAssignmentHandler(members, assignments, assignments, time)
+        new CancelAssignmentHandler(
+            members,
+            assignments,
+            assignments,
+            time,
+            NullLogger<CancelAssignmentHandler>.Instance)
             .HandleAsync(
                 new CancelAssignment(Pharmacy, assignment, by ?? Manager),
                 TestContext.Current.CancellationToken);

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Globalization;
 using SmartSolutionsLab.PharmaTraining.Contracts;
 using SmartSolutionsLab.PharmaTraining.Contracts.Certification;
@@ -333,7 +334,11 @@ public class CertificateIssuedV1ConsumerTests
 
     private static CertificateIssuedV1Consumer Consumer(
         InMemoryAssignmentStore store,
-        InMemoryLearnerProgressStore progress) => new(store, progress, store);
+        InMemoryLearnerProgressStore progress) => new(
+        store,
+        progress,
+        store,
+        NullLogger<CertificateIssuedV1Consumer>.Instance);
 
     private static Assignment Stored(
         InMemoryAssignmentStore store,

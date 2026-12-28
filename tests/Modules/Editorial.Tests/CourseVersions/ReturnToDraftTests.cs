@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
@@ -159,7 +160,12 @@ public class ReturnToDraftTests
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
         lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(LostRaces.VersionMovedOn());
 
-        var returned = await new ReturnToDraftHandler(store, store, lostRace, time).HandleAsync(
+        var returned = await new ReturnToDraftHandler(
+            store,
+            store,
+            lostRace,
+            time,
+            NullLogger<ReturnToDraftHandler>.Instance).HandleAsync(
             new ReturnToDraft(version.Id, Reviewer, ReviewersName, Reason),
             TestContext.Current.CancellationToken);
 
@@ -169,5 +175,10 @@ public class ReturnToDraftTests
         store.Returns.ShouldBeEmpty();
     }
 
-    private ReturnToDraftHandler Handler() => new(store, store, store, time);
+    private ReturnToDraftHandler Handler() => new(
+        store,
+        store,
+        store,
+        time,
+        NullLogger<ReturnToDraftHandler>.Instance);
 }

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consumers;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments;
@@ -143,7 +144,11 @@ public class LearnerProgressCopyTests
         store,
         new FakeTimeProvider(Monday.AddDays(7)));
 
-    private CertificateIssuedV1Consumer CertificateConsumer() => new(store, progress, store);
+    private CertificateIssuedV1Consumer CertificateConsumer() => new(
+        store,
+        progress,
+        store,
+        NullLogger<CertificateIssuedV1Consumer>.Instance);
 
     /// <summary>A stored assignment of the learner and course, in a pharmacy of its own, assigned on Monday.</summary>
     private Assignment Assign(
