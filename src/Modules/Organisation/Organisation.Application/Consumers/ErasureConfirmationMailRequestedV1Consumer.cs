@@ -64,7 +64,7 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
             return;
         }
 
-        if (erasure.Confirmation != ErasureConfirmation.Pending)
+        if (erasure.ConfirmationState is HandledConfirmation)
         {
             AlreadyHandled(logger, message.ErasureId);
             return;
