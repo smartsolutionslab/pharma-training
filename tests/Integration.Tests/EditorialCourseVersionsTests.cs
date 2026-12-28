@@ -12,6 +12,12 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 [Trait("Module", "Editorial")]
 public class EditorialCourseVersionsTests(AspireFixture aspire)
 {
+    /// <summary>A well-formed id, of nothing: the malformed one beside it is what a request is refused for.</summary>
+    private const string Known = "019ab0c4-6f3e-7d21-9c4b-2e5f8a1d3b70";
+
+    /// <summary>A question's body, whole, so only the id is wrong.</summary>
+    private const string Question = """{"chapterId":"019ab0c4-6f3e-7d21-9c4b-2e5f8a1d3b70","text":"Wann?","type":"SingleChoice","options":[]}""";
+
     private static readonly Uri Courses = new("/editorial/courses", UriKind.Relative);
 
     [Fact]
@@ -257,6 +263,63 @@ public class EditorialCourseVersionsTests(AspireFixture aspire)
         }
 
         (await ReadAsync(client, id, cancellationToken)).Chapters.Select(read => read.Id).ShouldBe([chapter]);
+    }
+
+    /// <summary>
+    /// Every route that names a version, a chapter or a question, with one of its ids no Guid at all: the id is refused as
+    /// it is bound, like the empty Guid, before anything is loaded.
+    /// </summary>
+    public static TheoryData<string, string, string?> RoutesWithAMalformedId => new()
+    {
+        { "GET", "/editorial/course-versions/not-a-guid", null },
+        { "GET", "/editorial/course-versions/not-a-guid/returns", null },
+        { "POST", "/editorial/course-versions/not-a-guid/chapters", """{"title":"Neu","text":"Neu."}""" },
+        { "PUT", $"/editorial/course-versions/not-a-guid/chapters/{Known}", """{"title":"Neu","text":"Neu."}""" },
+        { "PUT", $"/editorial/course-versions/{Known}/chapters/not-a-guid", """{"title":"Neu","text":"Neu."}""" },
+        { "DELETE", $"/editorial/course-versions/not-a-guid/chapters/{Known}", null },
+        { "DELETE", $"/editorial/course-versions/{Known}/chapters/not-a-guid", null },
+        { "PUT", "/editorial/course-versions/not-a-guid/chapters/order", $$"""{"chapters":["{{Known}}"]}""" },
+        { "POST", "/editorial/course-versions/not-a-guid/questions", Question },
+        { "PUT", $"/editorial/course-versions/not-a-guid/questions/{Known}", Question },
+        { "PUT", $"/editorial/course-versions/{Known}/questions/not-a-guid", Question },
+        { "DELETE", $"/editorial/course-versions/not-a-guid/questions/{Known}", null },
+        { "DELETE", $"/editorial/course-versions/{Known}/questions/not-a-guid", null },
+        { "POST", $"/editorial/course-versions/not-a-guid/questions/{Known}/approve", null },
+        { "POST", $"/editorial/course-versions/{Known}/questions/not-a-guid/approve", null },
+        { "POST", "/editorial/course-versions/not-a-guid/submit", null },
+        { "POST", "/editorial/course-versions/not-a-guid/return", """{"reason":"Bitte prüfen."}""" },
+        { "POST", "/editorial/course-versions/not-a-guid/publish", null },
+        { "POST", "/editorial/course-versions/not-a-guid/retire", null },
+        { "POST", "/editorial/course-versions/not-a-guid/next", null },
+        { "PUT", "/editorial/course-versions/not-a-guid/blueprint", """{"questions":12,"passingScorePercent":75,"validityMonths":24}""" },
+        { "PUT", "/editorial/course-versions/not-a-guid/description", """{"description":"Hygiene."}""" },
+        { "POST", "/editorial/course-versions/not-a-guid/uploads", """{"kind":"Pdf"}""" },
+        { "POST", "/editorial/course-versions/not-a-guid/thumbnail-uploads", """{"type":"Png"}""" },
+        { "PUT", "/editorial/course-versions/not-a-guid/thumbnail", """{"file":"x.png"}""" },
+        { "DELETE", "/editorial/course-versions/not-a-guid/thumbnail", null },
+        { "POST", "/editorial/course-versions/not-a-guid/test-draft", null },
+        { "POST", "/editorial/course-versions/not-a-guid/content-review", null },
+    };
+
+    [Theory]
+    [MemberData(nameof(RoutesWithAMalformedId))]
+    public async Task An_id_that_is_no_guid_is_invalid_input(
+        string method,
+        string path,
+        string? body)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await aspire.CreateHostClientAsync("editor");
+        using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(path, UriKind.Relative));
+        if (body is not null)
+        {
+            request.Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+        }
+
+        using var response = await client.SendAsync(request, cancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, $"{method} {path}");
+        (await CodeOfAsync(response, cancellationToken)).ShouldBe("invalid-argument", $"{method} {path}");
     }
 
     [Fact]
