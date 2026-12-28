@@ -72,6 +72,20 @@ public class ErasureAlertMailRequestedV1ConsumerTests
     }
 
     [Fact]
+    public async Task The_missing_owner_address_is_logged_with_the_erasure_and_without_the_support_account()
+    {
+        await Consumer(null).HandleAsync(alert, TestContext.Current.CancellationToken);
+
+        var missing = logger.Collector.GetSnapshot()
+            .Where(record => record.Message.Contains("Mail:OwnerAddress", StringComparison.Ordinal))
+            .ShouldHaveSingleItem();
+        missing.GetStructuredStateValue("Erasure").ShouldBe(alert.ErasureId.ToString());
+        missing.Message.ShouldContain(alert.ErasureId.ToString());
+        missing.Message.ShouldNotContain(alert.RequestedBy.ToString());
+        missing.StructuredState.ShouldNotBeNull().ShouldAllBe(value => value.Value != alert.RequestedBy.ToString());
+    }
+
+    [Fact]
     public async Task An_owner_address_the_server_refuses_for_good_is_given_up_and_logged_as_an_error()
     {
         var mailNotSentException = new MailNotSentException(
