@@ -17,11 +17,9 @@ public sealed class GetCourseVersionHandler(
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Id == Guid.Empty) return CourseVersionFailures.NotFound(query.Id);
-
-        var id = CourseVersionIdentifier.From(query.Id);
+        var id = query.Id;
         var version = await versions.FindAsync(id, cancellationToken);
-        if (version is not { } versionValue) return CourseVersionFailures.NotFound(query.Id);
+        if (version is not { } versionValue) return CourseVersionFailures.NotFound(id);
 
         var isRetired = await versions.IsRetiredAsync(id, cancellationToken);
         var isSuperseded = await versions.HasNewerVersionAsync(
@@ -29,13 +27,13 @@ public sealed class GetCourseVersionHandler(
             versionValue.VersionNumber,
             cancellationToken);
         var thumbnail = await versions.FindThumbnailAsync(id, cancellationToken);
-        Uri? thumbnailUrl = null;
+        BlobUrl? thumbnailUrl = null;
         if (thumbnail is { } found)
         {
-            thumbnailUrl = await urls.SignReadUrlAsync(query.Id, found.Type, cancellationToken);
+            thumbnailUrl = await urls.SignReadUrlAsync(id, found.Type, cancellationToken);
         }
 
-        return versionValue.ToCatalogCourseVersionDto(StatusOf(isRetired, isSuperseded), thumbnailUrl);
+        return versionValue.ToCatalogCourseVersionDto(StatusOf(isRetired, isSuperseded), thumbnailUrl?.Url);
     }
 
     // Derived from what is stored on every read, as the list decides the current version: nothing stored changes.

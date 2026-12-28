@@ -13,7 +13,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Tests.Thumbnails;
 /// </summary>
 public class CourseThumbnailsTests
 {
-    private static readonly Guid Version = Guid.Parse("0193a1b2-1111-7000-8000-00000000000a");
+    private static readonly CourseVersionIdentifier Version =
+        CourseVersionIdentifier.From(Guid.Parse("0193a1b2-1111-7000-8000-00000000000a"));
 
     [Theory]
     [InlineData(ThumbnailType.Png, "course-versions/0193a1b2-1111-7000-8000-00000000000a/thumbnail.png")]
@@ -34,7 +35,6 @@ public class CourseThumbnailsTests
         ThumbnailType type,
         string contentType)
     {
-        CourseThumbnails.ContentTypeOf(type).ShouldBe(contentType);
         CourseThumbnails.ReadHeadersFor(type).ShouldBe(BlobReadHeaders.Attachment(contentType));
         CourseThumbnails.ReadHeadersFor(type).Disposition.ShouldBe(BlobDisposition.Attachment);
     }
@@ -42,9 +42,8 @@ public class CourseThumbnailsTests
     [Theory]
     [InlineData(0)]
     [InlineData(99)]
-    public void An_undefined_type_has_no_content_type_name_or_headers(int type)
+    public void An_undefined_type_has_no_name_or_headers(int type)
     {
-        Should.Throw<UnreachableException>(() => CourseThumbnails.ContentTypeOf((ThumbnailType)type));
         Should.Throw<UnreachableException>(() => CourseThumbnails.NameFor(Version, (ThumbnailType)type));
         Should.Throw<UnreachableException>(() => CourseThumbnails.ReadHeadersFor((ThumbnailType)type));
     }
@@ -57,13 +56,13 @@ public class CourseThumbnailsTests
         ThumbnailTypeV1 sent,
         ThumbnailType type)
     {
-        CourseThumbnails.From(sent).ShouldBe(type);
+        sent.ToThumbnailType().ShouldBe(type);
     }
 
     [Fact]
     public void An_undefined_type_from_editorial_is_unreachable_since_the_consumer_refused_it_first()
     {
-        Should.Throw<UnreachableException>(() => CourseThumbnails.From((ThumbnailTypeV1)0));
+        Should.Throw<UnreachableException>(() => ((ThumbnailTypeV1)0).ToThumbnailType());
     }
 
     [Theory]
@@ -76,7 +75,7 @@ public class CourseThumbnailsTests
     {
         var urls = Substitute.For<IBlobUrls>();
         var signed = new BlobUrl(
-            new Uri($"https://catalog.blob.example/catalog/course-versions/{Version:D}/thumbnail.{extension}?sp=r&sig=signed"),
+            new Uri($"https://catalog.blob.example/catalog/course-versions/{Version.Value:D}/thumbnail.{extension}?sp=r&sig=signed"),
             new DateTimeOffset(2026, 12, 1, 9, 15, 0, TimeSpan.Zero));
         urls.CreateReadUrlAsync(
             Arg.Any<BlobName>(),
@@ -86,9 +85,9 @@ public class CourseThumbnailsTests
 
         var url = await urls.SignReadUrlAsync(Version, type, TestContext.Current.CancellationToken);
 
-        url.ShouldBe(signed.Url);
+        url.ShouldBe(signed);
         await urls.Received(1).CreateReadUrlAsync(
-            BlobName.From($"course-versions/{Version:D}/thumbnail.{extension}"),
+            BlobName.From($"course-versions/{Version.Value:D}/thumbnail.{extension}"),
             BlobUrlLifetime.From(BlobUrlLifetime.Maximum),
             BlobReadHeaders.Attachment(contentType),
             Arg.Any<CancellationToken>());

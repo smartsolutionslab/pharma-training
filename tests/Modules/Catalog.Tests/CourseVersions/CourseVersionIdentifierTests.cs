@@ -24,4 +24,21 @@ public class CourseVersionIdentifierTests
     [Fact]
     public void An_empty_guid_is_not_an_identifier() =>
         Should.Throw<GuardException>(() => CourseVersionIdentifier.From(Guid.Empty));
+
+    [Fact]
+    public void An_identifier_is_read_from_the_text_of_its_guid()
+    {
+        var value = Guid.CreateVersion7();
+
+        CourseVersionIdentifier.TryParse(value.ToString(), null, out var identifier).ShouldBeTrue();
+
+        identifier.ShouldBe(CourseVersionIdentifier.From(value));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("not-a-guid")]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
+    public void A_text_that_is_no_guid_or_the_empty_one_is_no_identifier(string? text) =>
+        CourseVersionIdentifier.TryParse(text, null, out _).ShouldBeFalse();
 }
