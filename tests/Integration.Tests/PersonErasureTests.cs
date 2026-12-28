@@ -8,6 +8,7 @@ using Aspire.Hosting.Testing;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
+using static SmartSolutionsLab.PharmaTraining.Integration.Tests.SentEvents;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -722,7 +723,7 @@ public class PersonErasureTests(AspireFixture aspire)
         using var anonymous = aspire.CreateHostClient();
         var now = TimeProvider.System.GetUtcNow();
         var pharmacy = await CertificationIssuing.ManagedPharmacyAsync(aspire, developer, cancellationToken);
-        var membership = new CertificationIssuing.StartedEvent(
+        var membership = new StartedEvent(
             Guid.CreateVersion7(),
             probe.Person,
             pharmacy,
@@ -730,13 +731,13 @@ public class PersonErasureTests(AspireFixture aspire)
             "Pta",
             "Employee",
             now.AddYears(-12),
-            CertificationIssuing.NewMetadata());
+            NewMetadata());
         await CertificationDatabase.DeliverAsync(
             aspire,
             CertificationIssuing.StartedType,
             membership,
             cancellationToken);
-        var colleaguesMembership = new CertificationIssuing.StartedEvent(
+        var colleaguesMembership = new StartedEvent(
             Guid.CreateVersion7(),
             colleague.Person,
             pharmacy,
@@ -744,7 +745,7 @@ public class PersonErasureTests(AspireFixture aspire)
             "Pta",
             "Employee",
             now.AddYears(-12),
-            CertificationIssuing.NewMetadata());
+            NewMetadata());
         await CertificationDatabase.DeliverAsync(
             aspire,
             CertificationIssuing.StartedType,
@@ -853,7 +854,7 @@ public class PersonErasureTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         var probe = Probe.New();
         using var support = await aspire.CreateHostClientAsync("support");
-        var started = new CertificationIssuing.StartedEvent(
+        var started = new StartedEvent(
             Guid.CreateVersion7(),
             probe.Person,
             Guid.CreateVersion7(),
@@ -861,7 +862,7 @@ public class PersonErasureTests(AspireFixture aspire)
             "Pta",
             "Employee",
             TimeProvider.System.GetUtcNow().AddYears(-1),
-            CertificationIssuing.NewMetadata());
+            NewMetadata());
         await CertificationDatabase.DeliverAsync(aspire, CertificationIssuing.StartedType, started, cancellationToken);
         var published = CertificationIssuing.Published();
         await CertificationIssuing.DeliverPublishedAsync(aspire, published, cancellationToken);
@@ -871,9 +872,9 @@ public class PersonErasureTests(AspireFixture aspire)
         await CertificationDatabase.DeliverAsync(
             aspire,
             CertificationIssuing.StartedType,
-            started with { Metadata = CertificationIssuing.NewMetadata() },
+            started with { Metadata = NewMetadata() },
             cancellationToken);
-        var another = started with { MembershipId = Guid.CreateVersion7(), PharmacyId = Guid.CreateVersion7(), Metadata = CertificationIssuing.NewMetadata() };
+        var another = started with { MembershipId = Guid.CreateVersion7(), PharmacyId = Guid.CreateVersion7(), Metadata = NewMetadata() };
         await CertificationDatabase.DeliverAsync(aspire, CertificationIssuing.StartedType, another, cancellationToken);
         var passed = CertificationIssuing.Passed(started, published, TimeProvider.System.GetUtcNow());
         await CertificationDatabase.DeliverAsync(aspire, CertificationIssuing.PassedType, passed, cancellationToken);
@@ -1232,8 +1233,6 @@ public class PersonErasureTests(AspireFixture aspire)
             version,
             NewMetadata());
 
-    private static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
-
     /// <summary>
     /// Reads Wolverine's storage of each swept service until no column holds <paramref name="name"/> and none of the
     /// messages is dead-lettered or still waiting in the inbox, for at most <see cref="StepWait"/>; answers what was left
@@ -1401,7 +1400,7 @@ public class PersonErasureTests(AspireFixture aspire)
             CertificationIssuing.StartedType,
             CertificationIssuing.StartedIn(LearningSessions.SubjectOf(developer), pharmacy, "Manager", now),
             cancellationToken);
-        var membership = new CertificationIssuing.StartedEvent(
+        var membership = new StartedEvent(
             Guid.CreateVersion7(),
             probe.Person,
             pharmacy,
@@ -1409,7 +1408,7 @@ public class PersonErasureTests(AspireFixture aspire)
             "Pta",
             "Employee",
             now.AddYears(-6),
-            CertificationIssuing.NewMetadata());
+            NewMetadata());
         await CertificationDatabase.DeliverAsync(
             aspire,
             CertificationIssuing.StartedType,
@@ -1425,8 +1424,8 @@ public class PersonErasureTests(AspireFixture aspire)
     }
 
     private async Task<CertificationIssuing.CertificateRow> PassedAsync(
-        CertificationIssuing.StartedEvent membership,
-        CertificationIssuing.PublishedEvent published,
+        StartedEvent membership,
+        PublishedEvent published,
         DateTimeOffset passedAt,
         CancellationToken cancellationToken)
     {
@@ -1510,7 +1509,7 @@ public class PersonErasureTests(AspireFixture aspire)
     /// <summary>What <see cref="CertificationPlantedAsync"/> planted: the pharmacy, the probe's membership and their three certificates.</summary>
     private sealed record CertificationPlanted(
         Guid Pharmacy,
-        CertificationIssuing.StartedEvent Membership,
+        StartedEvent Membership,
         CertificationIssuing.CertificateRow Retained,
         CertificationIssuing.CertificateRow Old,
         CertificationIssuing.CertificateRow Outside)
@@ -1530,20 +1529,6 @@ public class PersonErasureTests(AspireFixture aspire)
     private sealed record ErasureStepRead(
         string Module,
         DateTimeOffset CompletedAt);
-
-    private sealed record EventMetadata(
-        Guid EventIdentifier,
-        DateTimeOffset OccurredAt);
-
-    private sealed record StartedEvent(
-        Guid MembershipId,
-        Guid PersonId,
-        Guid PharmacyId,
-        string DisplayName,
-        string JobFunction,
-        string Role,
-        DateTimeOffset StartedAt,
-        EventMetadata Metadata);
 
     private sealed record ChangedEvent(
         Guid MembershipId,

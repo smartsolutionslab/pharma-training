@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.EditorialWorkflow;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.LearningSessions;
+using static SmartSolutionsLab.PharmaTraining.Integration.Tests.SentEvents;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -113,8 +114,6 @@ public class CertificationCertificateDocumentTests(AspireFixture aspire)
         $"/certification/certificates/{certificateId:D}/pdf",
         UriKind.Relative);
 
-    private static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
-
     /// <summary>The person starts a membership, passes a published version's test, and Certification issues the certificate; answers its id.</summary>
     private async Task<Guid> IssueAsync(
         Guid personId,
@@ -132,7 +131,7 @@ public class CertificationCertificateDocumentTests(AspireFixture aspire)
             NewMetadata());
         IReadOnlyList<SentChapter> chapters =
         [
-            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+            TextChapter(),
         ];
         var published = new PublishedEvent(
             Guid.CreateVersion7(),
@@ -210,38 +209,6 @@ public class CertificationCertificateDocumentTests(AspireFixture aspire)
     private sealed record DocumentBody(
         Uri Url,
         DateTimeOffset ExpiresAt);
-
-    private sealed record EventMetadata(
-        Guid EventIdentifier,
-        DateTimeOffset OccurredAt);
-
-    private sealed record StartedEvent(
-        Guid MembershipId,
-        Guid PersonId,
-        Guid PharmacyId,
-        string DisplayName,
-        string JobFunction,
-        string Role,
-        DateTimeOffset StartedAt,
-        EventMetadata Metadata);
-
-    private sealed record SentChapter(
-        Guid ChapterId,
-        int Position,
-        string Title,
-        string Kind,
-        int? VideoDurationSeconds,
-        string? Text,
-        string? File);
-
-    private sealed record PublishedEvent(
-        Guid CourseId,
-        Guid CourseVersionId,
-        int VersionNumber,
-        string Title,
-        int ValidityMonths,
-        IReadOnlyList<SentChapter> Chapters,
-        EventMetadata Metadata);
 
     private sealed record PassedEvent(
         Guid AttemptId,

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Npgsql;
+using static SmartSolutionsLab.PharmaTraining.Integration.Tests.SentEvents;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -33,8 +34,6 @@ internal sealed class ComplianceFollowUps(AspireFixture aspire)
     /// <summary>The German calendar day of the instant, the day an interval counts from.</summary>
     public static DateOnly DayInGermany(DateTimeOffset instant) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, GermanTime).DateTime);
-
-    public static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
 
     /// <summary>A pharmacy and a course of their own, and the course assigned through the edge to employee-a every 12 months.</summary>
     public async Task<Recurring> AssignYearlyAsync(CancellationToken cancellationToken)
@@ -208,32 +207,6 @@ internal sealed class ComplianceFollowUps(AspireFixture aspire)
 
     private static DateOnly Today() => DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime);
 
-    private static StartedEvent Started(
-        Guid personId,
-        Guid pharmacyId,
-        string displayName,
-        string jobFunction,
-        string role) =>
-        new(
-            Guid.CreateVersion7(),
-            personId,
-            pharmacyId,
-            displayName,
-            jobFunction,
-            role,
-            TimeProvider.System.GetUtcNow(),
-            NewMetadata());
-
-    private static PublishedEvent Published(Guid courseId)
-    {
-        IReadOnlyList<SentChapter> chapters =
-        [
-            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
-        ];
-
-        return new(courseId, Guid.CreateVersion7(), 1, $"Hygiene {Guid.CreateVersion7()}", 24, chapters, NewMetadata());
-    }
-
     private async Task<DateTimeOffset> AssignedAtAsync(
         Guid assignment,
         CancellationToken cancellationToken)
@@ -283,10 +256,6 @@ internal sealed class ComplianceFollowUps(AspireFixture aspire)
         Guid AssignedBy,
         DateTimeOffset AssignedAt);
 
-    public sealed record EventMetadata(
-        Guid EventIdentifier,
-        DateTimeOffset OccurredAt);
-
     public sealed record IssuedEvent(
         Guid CertificateId,
         Guid PersonId,
@@ -301,32 +270,4 @@ internal sealed class ComplianceFollowUps(AspireFixture aspire)
     private sealed record AssignedLearner(
         Guid PersonId,
         Guid AssignmentId);
-
-    private sealed record StartedEvent(
-        Guid MembershipId,
-        Guid PersonId,
-        Guid PharmacyId,
-        string DisplayName,
-        string JobFunction,
-        string Role,
-        DateTimeOffset StartedAt,
-        EventMetadata Metadata);
-
-    private sealed record SentChapter(
-        Guid ChapterId,
-        int Position,
-        string Title,
-        string Kind,
-        int? VideoDurationSeconds,
-        string? Text,
-        string? File);
-
-    private sealed record PublishedEvent(
-        Guid CourseId,
-        Guid CourseVersionId,
-        int VersionNumber,
-        string Title,
-        int ValidityMonths,
-        IReadOnlyList<SentChapter> Chapters,
-        EventMetadata Metadata);
 }

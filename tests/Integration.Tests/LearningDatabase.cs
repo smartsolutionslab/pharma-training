@@ -2,6 +2,7 @@ using Aspire.Hosting.Testing;
 using JasperFx;
 using Marten;
 using Npgsql;
+using static SmartSolutionsLab.PharmaTraining.Integration.Tests.SentEvents;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -53,7 +54,7 @@ internal static class LearningDatabase
         IReadOnlyList<SentChapter> chapters =
         [
             new SentChapter(Guid.CreateVersion7(), 3, "Film", "Video", videoSeconds, null, "chapters/film.mp4"),
-            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+            TextChapter(),
             new SentChapter(Guid.CreateVersion7(), 2, "Handbuch", "Pdf", null, null, "chapters/handbuch.pdf"),
         ];
 
@@ -480,41 +481,9 @@ internal static class LearningDatabase
         return (long)(await command.ExecuteScalarAsync(cancellationToken) ?? throw new InvalidOperationException($"Learning's event store holds no event {eventId}."));
     }
 
-    public sealed record EventMetadata(
-        Guid EventIdentifier,
-        DateTimeOffset OccurredAt);
-
-    public sealed record SentChapter(
-        Guid ChapterId,
-        int Position,
-        string Title,
-        string Kind,
-        int? VideoDurationSeconds,
-        string? Text,
-        string? File);
-
     public sealed record RetiredEvent(
         Guid CourseId,
         Guid CourseVersionId,
-        EventMetadata Metadata);
-
-    public sealed record PublishedEvent(
-        Guid CourseId,
-        Guid CourseVersionId,
-        int VersionNumber,
-        string Title,
-        int ValidityMonths,
-        IReadOnlyList<SentChapter> Chapters,
-        EventMetadata Metadata);
-
-    public sealed record StartedEvent(
-        Guid MembershipId,
-        Guid PersonId,
-        Guid PharmacyId,
-        string DisplayName,
-        string JobFunction,
-        string Role,
-        DateTimeOffset StartedAt,
         EventMetadata Metadata);
 
     public sealed record ChangedEvent(
@@ -525,12 +494,5 @@ internal static class LearningDatabase
         string JobFunction,
         string Role,
         int Version,
-        EventMetadata Metadata);
-
-    public sealed record EndedEvent(
-        Guid MembershipId,
-        Guid PersonId,
-        Guid PharmacyId,
-        DateTimeOffset EndedAt,
         EventMetadata Metadata);
 }

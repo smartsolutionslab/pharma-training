@@ -99,7 +99,7 @@ public class AssessmentAnnouncementSweepTests(AspireFixture aspire)
 
     private static async Task<LearningSessions.SessionBody> StartedAsync(
         HttpClient client,
-        LearningDatabase.PublishedEvent published,
+        PublishedEvent published,
         CancellationToken cancellationToken)
     {
         using var started = await LearningSessions.StartAsync(client, published.CourseVersionId, cancellationToken);
