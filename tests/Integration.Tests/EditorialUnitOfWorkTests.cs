@@ -43,7 +43,7 @@ public class EditorialUnitOfWorkTests(AspireFixture aspire)
             NullLogger<EditorialUnitOfWork>.Instance,
             context);
 
-        await new ErasedPersonStore(context).HoldAsync(PersonId.From(Guid.CreateVersion7()), cancellationToken);
+        await new ErasedPersonStore(context).HoldAsync(PersonIdentifier.From(Guid.CreateVersion7()), cancellationToken);
         await context.Database.ExecuteSqlRawAsync(DuplicatesCheckedAtCommit, cancellationToken);
         var failed = await Should.ThrowAsync<PostgresException>(() => context.Database.CommitTransactionAsync(cancellationToken));
         failed.SqlState.ShouldBe(
@@ -53,7 +53,7 @@ public class EditorialUnitOfWorkTests(AspireFixture aspire)
         await Should.NotThrowAsync(() => unitOfWork.RollbackAsync(cancellationToken));
 
         context.Database.CurrentTransaction.ShouldBeNull("a failed COMMIT's transaction must not stay the context's");
-        await new ErasedPersonStore(context).HoldAsync(PersonId.From(Guid.CreateVersion7()), cancellationToken);
+        await new ErasedPersonStore(context).HoldAsync(PersonIdentifier.From(Guid.CreateVersion7()), cancellationToken);
         context.Database.CurrentTransaction.ShouldNotBeNull("the next hold begins a transaction of its own");
         await context.Database.RollbackTransactionAsync(cancellationToken);
     }

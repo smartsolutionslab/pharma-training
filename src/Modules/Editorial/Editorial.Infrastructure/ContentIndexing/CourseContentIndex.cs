@@ -25,7 +25,7 @@ public sealed partial class CourseContentIndex(
     private const char Separator = '/';
 
     public Task ReplaceCourseAsync(
-        CourseId course,
+        CourseIdentifier course,
         IReadOnlyList<CourseContentPassage> passages,
         CancellationToken cancellationToken)
     {
@@ -60,8 +60,8 @@ public sealed partial class CourseContentIndex(
 
         if (retrieved.Count == 0) return [];
 
-        List<CourseVersionId> versions = [.. retrieved.Select(found => found.Key.Version).Distinct()];
-        List<ChapterId> chapters = [.. retrieved.Select(found => found.Key.Chapter).Distinct()];
+        List<CourseVersionIdentifier> versions = [.. retrieved.Select(found => found.Key.Version).Distinct()];
+        List<ChapterIdentifier> chapters = [.. retrieved.Select(found => found.Key.Chapter).Distinct()];
         var published = await context.Set<CourseVersion>()
             .AsNoTracking()
             .Where(version => versions.Contains(version.Id) && version.Status == CourseVersionStatus.Published)
@@ -96,7 +96,7 @@ public sealed partial class CourseContentIndex(
         return found;
     }
 
-    private static string PrefixOf(CourseId course) =>
+    private static string PrefixOf(CourseIdentifier course) =>
         string.Create(CultureInfo.InvariantCulture, $"course/{course.Value:N}/");
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "An indexed course passage has a key that does not parse and is skipped: {Key}.")]
@@ -106,9 +106,9 @@ public sealed partial class CourseContentIndex(
 
     /// <summary>A published version's chapter a passage may come from, with the titles it has now.</summary>
     private sealed record PublishedChapter(
-        CourseId Course,
-        CourseVersionId Version,
-        ChapterId Chapter,
+        CourseIdentifier Course,
+        CourseVersionIdentifier Version,
+        ChapterIdentifier Chapter,
         CourseTitle CourseTitle,
         ChapterTitle ChapterTitle);
 
@@ -116,9 +116,9 @@ public sealed partial class CourseContentIndex(
     /// What a passage's key names (#616 D3): <c>course/{course:N}/version/{version:N}/chapter/{chapter:N}/{number}</c>.
     /// </summary>
     private sealed record PassageKey(
-        CourseId Course,
-        CourseVersionId Version,
-        ChapterId Chapter)
+        CourseIdentifier Course,
+        CourseVersionIdentifier Version,
+        ChapterIdentifier Chapter)
     {
         public static PassageKey? Parse(string key)
         {
@@ -134,9 +134,9 @@ public sealed partial class CourseContentIndex(
             }
 
             return new PassageKey(
-                CourseId.From(courseId),
-                CourseVersionId.From(versionId),
-                ChapterId.From(chapterId));
+                CourseIdentifier.From(courseId),
+                CourseVersionIdentifier.From(versionId),
+                ChapterIdentifier.From(chapterId));
         }
 
         private static bool TryParseId(

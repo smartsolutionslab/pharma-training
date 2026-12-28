@@ -18,8 +18,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.TestDra
 public sealed record TestDraftRequest(
     IReadOnlyList<TestDraftChapter> Chapters,
     QuestionCount Questions,
-    IReadOnlyList<ChapterId> LeftOutChapters,
-    IReadOnlyList<ChapterId> TruncatedChapters)
+    IReadOnlyList<ChapterIdentifier> LeftOutChapters,
+    IReadOnlyList<ChapterIdentifier> TruncatedChapters)
 {
     /// <summary>
     /// The most characters of chapter titles and texts one request sends, about 100k tokens, counted before JSON escaping,

@@ -3,15 +3,15 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Domain;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 /// <summary>A test question about one chapter, with its answer options and whether an editor has signed it off.</summary>
-public sealed class Question : Entity<QuestionId>
+public sealed class Question : Entity<QuestionIdentifier>
 {
     private readonly List<AnswerOption> options = [];
 
     private Question(
-        QuestionId id,
+        QuestionIdentifier id,
         QuestionText text,
         QuestionType type,
-        ChapterId chapter,
+        ChapterIdentifier chapter,
         Provenance provenance,
         QuestionOrigin origin)
         : base(id)
@@ -30,7 +30,7 @@ public sealed class Question : Entity<QuestionId>
 
     public QuestionType Type { get; private set; }
 
-    public ChapterId Chapter { get; private set; }
+    public ChapterIdentifier Chapter { get; private set; }
 
     public IReadOnlyList<AnswerOption> Options => options.AsReadOnly();
 
@@ -47,7 +47,7 @@ public sealed class Question : Entity<QuestionId>
     /// <summary>Whether an editor has ever approved the question (#245); a reset to unreviewed keeps it.</summary>
     public ApprovalHistory ApprovalHistory { get; private set; }
 
-    public PersonId? ReviewedBy { get; private set; }
+    public PersonIdentifier? ReviewedBy { get; private set; }
 
     public Timestamp? ReviewedAt { get; private set; }
 
@@ -56,16 +56,16 @@ public sealed class Question : Entity<QuestionId>
 
     /// <summary>A question an editor writes: a person's, by hand.</summary>
     internal static Question WrittenByHand(
-        QuestionId id,
+        QuestionIdentifier id,
         DraftedQuestion draft,
-        Func<AnswerOptionId> newOptionId) =>
+        Func<AnswerOptionIdentifier> newOptionId) =>
         From(id, draft, Provenance.Human, QuestionOrigin.HandWritten, newOptionId);
 
     /// <summary>A question the AI drafted: AI-drafted for good, and replaced by the next draft until an editor edits or approves it.</summary>
     internal static Question DraftedByAi(
-        QuestionId id,
+        QuestionIdentifier id,
         DraftedQuestion draft,
-        Func<AnswerOptionId> newOptionId) =>
+        Func<AnswerOptionIdentifier> newOptionId) =>
         From(id, draft, Provenance.AiDrafted, QuestionOrigin.AiDraft, newOptionId);
 
     /// <summary>
@@ -82,7 +82,7 @@ public sealed class Question : Entity<QuestionId>
 
     internal void Edit(
         DraftedQuestion draft,
-        Func<AnswerOptionId> newOptionId)
+        Func<AnswerOptionIdentifier> newOptionId)
     {
         Text = draft.Text;
         Type = draft.Type;
@@ -93,7 +93,7 @@ public sealed class Question : Entity<QuestionId>
     }
 
     internal void Approve(
-        PersonId editor,
+        PersonIdentifier editor,
         ReviewerName? name,
         Timestamp now)
     {
@@ -114,7 +114,7 @@ public sealed class Question : Entity<QuestionId>
     }
 
     /// <summary>Single choice: exactly one correct option. Multiple choice: at least one. Always at least two options.</summary>
-    internal CourseVersionWorkflowError? Defect(QuestionId id)
+    internal CourseVersionWorkflowError? Defect(QuestionIdentifier id)
     {
         var correct = options.Count(option => option.Correctness == Correctness.Correct);
         if (options.Count < 2) return CourseVersionErrors.Workflow.TooFewAnswers(id);
@@ -137,10 +137,10 @@ public sealed class Question : Entity<QuestionId>
     /// and approval history. The approver's name is left out when they are one of <paramref name="erasedReviewers"/> (#115).
     /// </summary>
     internal Question CopyFor(
-        QuestionId id,
-        ChapterId chapter,
-        Func<AnswerOptionId> newOptionId,
-        IReadOnlySet<PersonId> erasedReviewers)
+        QuestionIdentifier id,
+        ChapterIdentifier chapter,
+        Func<AnswerOptionIdentifier> newOptionId,
+        IReadOnlySet<PersonIdentifier> erasedReviewers)
     {
         var copy = new Question(id, Text, Type, chapter, Provenance, QuestionOrigin.Copied)
         {
@@ -156,11 +156,11 @@ public sealed class Question : Entity<QuestionId>
     }
 
     private static Question From(
-        QuestionId id,
+        QuestionIdentifier id,
         DraftedQuestion draft,
         Provenance provenance,
         QuestionOrigin origin,
-        Func<AnswerOptionId> newOptionId)
+        Func<AnswerOptionIdentifier> newOptionId)
     {
         var question = new Question(id, draft.Text, draft.Type, draft.Chapter, provenance, origin);
         question.ReplaceOptions(draft.Options, newOptionId);
@@ -169,7 +169,7 @@ public sealed class Question : Entity<QuestionId>
 
     private void ReplaceOptions(
         IReadOnlyList<(AnswerText Text, Correctness Correctness)> drafted,
-        Func<AnswerOptionId> newOptionId)
+        Func<AnswerOptionIdentifier> newOptionId)
     {
         options.Clear();
         options.AddRange(drafted.Select(option => new AnswerOption(newOptionId(), option.Text, option.Correctness)));

@@ -15,12 +15,15 @@ public class GetCourseVersionQuestionsTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = DraftWithApprovedQuestion(out var first, out var approved);
-        var second = ChapterId.New();
-        (version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
+        var second = ChapterIdentifier.New();
+        (version.AddChapter(TextChapter(
+            second,
+            "Flächendesinfektion",
+            "Wischen.")) is ChapterIdentifier).ShouldBeTrue();
         var unreviewed = version.AddQuestion(
-            QuestionId.New(),
+            QuestionIdentifier.New(),
             MultipleChoice(second),
-            AnswerOptionId.New).ShouldSucceed();
+            AnswerOptionIdentifier.New).ShouldSucceed();
         store.Stored.Add(version);
 
         var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
@@ -48,7 +51,10 @@ public class GetCourseVersionQuestionsTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = DraftWithApprovedQuestion(out var chapter, out _);
-        version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        version.AddQuestion(
+            QuestionIdentifier.New(),
+            MultipleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         store.Stored.Add(version);
 
         var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());

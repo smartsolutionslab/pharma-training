@@ -15,8 +15,11 @@ public class GetCourseVersionTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = DraftWithChapter(out var first);
-        var second = ChapterId.New();
-        (version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
+        var second = ChapterIdentifier.New();
+        (version.AddChapter(TextChapter(
+            second,
+            "Flächendesinfektion",
+            "Wischen.")) is ChapterIdentifier).ShouldBeTrue();
         (version.ReorderChapters([second, first]) is Unit).ShouldBeTrue();
         store.Stored.Add(version);
 

@@ -18,7 +18,10 @@ public class ApprovalResetEventTests
     public void Changing_the_test_settings_raises_one_reset_by_the_editor_for_TestSettingsChanged()
     {
         var version = DraftWithApprovedQuestion(out var chapter, out _);
-        var second = version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var second = version.AddQuestion(
+            QuestionIdentifier.New(),
+            MultipleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (version.ApproveQuestion(second, Approver, ApproversName, Now) is Unit).ShouldBeTrue();
 
         var set = version.SetBlueprint(Blueprint(10, 81, 12), Reviewer);
@@ -60,7 +63,7 @@ public class ApprovalResetEventTests
     {
         var version = DraftWithApprovedQuestion(out var chapter, out var question);
 
-        var edited = version.EditQuestion(question, MultipleChoice(chapter), Reviewer, AnswerOptionId.New);
+        var edited = version.EditQuestion(question, MultipleChoice(chapter), Reviewer, AnswerOptionIdentifier.New);
 
         (edited is Unit).ShouldBeTrue();
         version.Questions.ShouldHaveSingleItem().Review.ShouldBe(ReviewState.Unreviewed);
@@ -76,7 +79,7 @@ public class ApprovalResetEventTests
     {
         var version = DraftWithQuestion(out var chapter, out var question);
 
-        var edited = version.EditQuestion(question, MultipleChoice(chapter), Reviewer, AnswerOptionId.New);
+        var edited = version.EditQuestion(question, MultipleChoice(chapter), Reviewer, AnswerOptionIdentifier.New);
 
         (edited is Unit).ShouldBeTrue();
         Resets(version).ShouldBeEmpty();
@@ -103,9 +106,12 @@ public class ApprovalResetEventTests
     public void Replacing_a_chapter_without_approved_questions_raises_no_reset()
     {
         var version = DraftWithApprovedQuestion(out _, out var approved);
-        var other = ChapterId.New();
-        (version.AddChapter(TextChapter(other, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
-        (version.AddQuestion(QuestionId.New(), SingleChoice(other), AnswerOptionId.New) is QuestionId).ShouldBeTrue();
+        var other = ChapterIdentifier.New();
+        (version.AddChapter(TextChapter(other, "Flächendesinfektion", "Wischen.")) is ChapterIdentifier).ShouldBeTrue();
+        (version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(other),
+            AnswerOptionIdentifier.New) is QuestionIdentifier).ShouldBeTrue();
 
         var replaced = version.ReplaceChapter(TextChapter(other, "Flächendesinfektion", "Neu: wischen."), Reviewer);
 
@@ -130,7 +136,7 @@ public class ApprovalResetEventTests
                 question.Id,
                 MultipleChoice(chapter),
                 Reviewer,
-                AnswerOptionId.New),
+                AnswerOptionIdentifier.New),
             "replace a chapter" => version.ReplaceChapter(
                 TextChapter(chapter, "Händehygiene", "Neu: vor und nach …"),
                 Reviewer),

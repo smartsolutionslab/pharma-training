@@ -8,5 +8,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// submitted it or last changed its test blueprint. The course's published version is superseded in the same save.
 /// </summary>
 public sealed record PublishCourseVersion(
-    CourseVersionId Version,
-    PersonId Editor) : ICommand<Result<Unit>>;
+    CourseVersionIdentifier Version,
+    PersonIdentifier Editor) : ICommand<Result<Unit>>;

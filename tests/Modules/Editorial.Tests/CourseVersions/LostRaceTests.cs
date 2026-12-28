@@ -18,7 +18,7 @@ public class LostRaceTests
     private readonly InMemoryCourseVersionStore store = new();
     private readonly IEditorialUnitOfWork lostRace = Substitute.For<IEditorialUnitOfWork>();
     private readonly CourseVersion version;
-    private readonly ChapterId chapter;
+    private readonly ChapterIdentifier chapter;
 
     public LostRaceTests()
     {

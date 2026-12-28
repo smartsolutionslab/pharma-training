@@ -15,11 +15,11 @@ public class ContentReviewAnswerTests
     public void Each_hint_is_mapped_to_its_chapters_id_kind_and_trimmed_text()
     {
         var version = ContentReviewVersions.WithTextChapters("Händehygiene");
-        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterIdentifier).ShouldBeTrue();
         (version.AddChapter(Chapter.OfText(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Flächen"),
-            MarkdownText.From("Rezepturtisch und Waage täglich."))) is ChapterId).ShouldBeTrue();
+            MarkdownText.From("Rezepturtisch und Waage täglich."))) is ChapterIdentifier).ShouldBeTrue();
         var chapters = ContentReviewVersions.TextChapterIds(version);
         var request = ContentReviewRequest.For(version).ShouldSucceed();
         var answer = Answer(
@@ -64,12 +64,12 @@ public class ContentReviewAnswerTests
     public void The_review_lists_the_reviewed_chapters_and_not_pdf_or_video_ones()
     {
         var version = ContentReviewVersions.WithTextChapters("Händehygiene");
-        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterIdentifier).ShouldBeTrue();
         (version.AddChapter(Chapter.OfText(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Flächen"),
-            MarkdownText.From("Rezepturtisch und Waage täglich."))) is ChapterId).ShouldBeTrue();
-        (version.AddChapter(ContentReviewVersions.VideoChapter("Lehrvideo")) is ChapterId).ShouldBeTrue();
+            MarkdownText.From("Rezepturtisch und Waage täglich."))) is ChapterIdentifier).ShouldBeTrue();
+        (version.AddChapter(ContentReviewVersions.VideoChapter("Lehrvideo")) is ChapterIdentifier).ShouldBeTrue();
         var request = ContentReviewRequest.For(version).ShouldSucceed();
 
         var review = Answer(Hint(1, ContentReviewAnswerKind.Gap, "Schritt 3 fehlt.")).ToReview(request).ShouldSucceed();
@@ -98,7 +98,7 @@ public class ContentReviewAnswerTests
     {
         // Two text chapters and a PDF third: 3 is the PDF's position in the version, but only two chapters were sent.
         var version = ContentReviewVersions.WithTextChapters("Händehygiene", "Flächen");
-        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterIdentifier).ShouldBeTrue();
         var request = ContentReviewRequest.For(version).ShouldSucceed();
         var answer = Answer(
             Hint(1, ContentReviewAnswerKind.Gap, "Schritt 3 fehlt."),

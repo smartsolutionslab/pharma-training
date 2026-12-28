@@ -131,7 +131,7 @@ public static class EditorialIntegrationEventMappings
         /// A file chapter without a URL is a bug of the caller, which signs one per file chapter, and is refused rather than
         /// released without its file.
         /// </summary>
-        public IReadOnlyList<ChapterFilesReleasedV1> ToChapterFileReleasesV1(IReadOnlyDictionary<ChapterId, BlobUrl> readUrls)
+        public IReadOnlyList<ChapterFilesReleasedV1> ToChapterFileReleasesV1(IReadOnlyDictionary<ChapterIdentifier, BlobUrl> readUrls)
         {
             Ensure.That(version).IsNotNull();
             Ensure.That(readUrls).IsNotNull();

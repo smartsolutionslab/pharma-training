@@ -15,8 +15,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Content
 /// </summary>
 public sealed record ContentReviewRequest(
     IReadOnlyList<ContentReviewChapter> Chapters,
-    IReadOnlyList<ChapterId> LeftOutChapters,
-    IReadOnlyList<ChapterId> TruncatedChapters)
+    IReadOnlyList<ChapterIdentifier> LeftOutChapters,
+    IReadOnlyList<ChapterIdentifier> TruncatedChapters)
 {
     /// <summary>
     /// The most characters of chapter titles and texts one request sends, about 100k tokens, counted before JSON escaping,

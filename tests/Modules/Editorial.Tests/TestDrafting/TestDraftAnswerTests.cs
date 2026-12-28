@@ -15,16 +15,16 @@ public class TestDraftAnswerTests
     {
         var version = TestDraftVersions.WithTextChapters(3, "Händehygiene");
         (version.AddChapter(Chapter.OfPdf(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Merkblatt"),
             BlobReference.From("chapters/merkblatt.pdf"),
             PdfTextExtraction.NoText,
-            null)) is ChapterId).ShouldBeTrue();
-        var flaechen = ChapterId.New();
+            null)) is ChapterIdentifier).ShouldBeTrue();
+        var flaechen = ChapterIdentifier.New();
         (version.AddChapter(Chapter.OfText(
             flaechen,
             ChapterTitle.From("Flächen"),
-            MarkdownText.From("Rezepturtisch und Waage täglich."))) is ChapterId).ShouldBeTrue();
+            MarkdownText.From("Rezepturtisch und Waage täglich."))) is ChapterIdentifier).ShouldBeTrue();
         var haende = TestDraftVersions.TextChapterIds(version)[0];
         var request = TestDraftRequest.For(version).ShouldSucceed();
         var answer = Answer(

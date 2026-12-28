@@ -99,8 +99,8 @@ public class ContentReviewerReviewTests
     private static CourseVersion FileChaptersOnly()
     {
         var version = Draft();
-        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterId).ShouldBeTrue();
-        (version.AddChapter(ContentReviewVersions.VideoChapter("Lehrvideo")) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterIdentifier).ShouldBeTrue();
+        (version.AddChapter(ContentReviewVersions.VideoChapter("Lehrvideo")) is ChapterIdentifier).ShouldBeTrue();
         return version;
     }
 
@@ -108,13 +108,13 @@ public class ContentReviewerReviewTests
     {
         var version = Draft();
         (version.AddChapter(TextChapter(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             "A",
-            new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
+            new string('a', MarkdownText.MaxLength))) is ChapterIdentifier).ShouldBeTrue();
         (version.AddChapter(TextChapter(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             "B",
-            new string('b', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
+            new string('b', MarkdownText.MaxLength))) is ChapterIdentifier).ShouldBeTrue();
         return version;
     }
 }

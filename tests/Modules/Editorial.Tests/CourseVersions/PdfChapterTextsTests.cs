@@ -15,7 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersion
 /// </summary>
 public class PdfChapterTextsTests
 {
-    private static readonly CourseVersionId Version = CourseVersionId.New();
+    private static readonly CourseVersionIdentifier Version = CourseVersionIdentifier.New();
 
     private readonly InMemoryStoredBlobs blobs = new();
 

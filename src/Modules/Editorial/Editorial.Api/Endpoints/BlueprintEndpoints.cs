@@ -36,7 +36,7 @@ public sealed class BlueprintEndpoints : IEndpoint
                 {
                     ApiError error => error.ToProblem(),
                     TestBlueprint blueprint => (await dispatcher.SendAsync(
-                        new SetTestBlueprint(id.ToCourseVersionId(), blueprint, editor),
+                        new SetTestBlueprint(id.ToCourseVersionIdentifier(), blueprint, editor),
                         cancellationToken)).ToHttpResult(),
                 };
             }).RequireAuthorization(EditorialPolicyNames.Edit);

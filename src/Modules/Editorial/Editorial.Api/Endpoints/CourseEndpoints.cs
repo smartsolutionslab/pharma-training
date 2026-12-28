@@ -50,7 +50,7 @@ public sealed class CourseEndpoints : IEndpoint
                 }
 
                 return (await dispatcher.SendAsync(
-                    new DraftNextVersion(id.ToCourseVersionId(), editor),
+                    new DraftNextVersion(id.ToCourseVersionIdentifier(), editor),
                     cancellationToken)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
             }).RequireAuthorization(EditorialPolicyNames.Edit);
     }

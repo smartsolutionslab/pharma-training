@@ -167,24 +167,27 @@ public class TestDrafterDraftTests
     {
         var version = TestDraftVersions.WithTextChapters(5, "Händehygiene", "Flächen");
         var chapter = TestDraftVersions.TextChapterIds(version)[0];
-        var approved = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
-        var otherApproved = version.AddQuestion(
-            QuestionId.New(),
+        var approved = version.AddQuestion(
+            QuestionIdentifier.New(),
             SingleChoice(chapter),
-            AnswerOptionId.New).ShouldSucceed();
+            AnswerOptionIdentifier.New).ShouldSucceed();
+        var otherApproved = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (version.ApproveQuestion(approved, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.ApproveQuestion(otherApproved, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         var unreviewed = version.ApplyAiTestDraft(
             [SingleChoice(chapter)],
-            QuestionId.New,
-            AnswerOptionId.New).ShouldSucceed().ShouldHaveSingleItem();
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New).ShouldSucceed().ShouldHaveSingleItem();
         using var model = new FakeChatClient(DraftAnswers.Sound(1, 1, 2));
 
         var drafted = (await TestDrafter.DraftAsync(
             model,
             version,
             TestContext.Current.CancellationToken)).ShouldSucceed();
-        var applied = version.ApplyAiTestDraft(drafted.Questions, QuestionId.New, AnswerOptionId.New);
+        var applied = version.ApplyAiTestDraft(drafted.Questions, QuestionIdentifier.New, AnswerOptionIdentifier.New);
 
         applied.ShouldSucceed();
         version.Questions.Count.ShouldBe(version.Blueprint.Questions.Value);

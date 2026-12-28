@@ -33,21 +33,21 @@ public class ContentReviewRequestTests
     public void The_text_chapters_are_numbered_from_one_in_the_versions_order()
     {
         var version = Draft();
-        var first = ChapterId.New();
-        var second = ChapterId.New();
-        var third = ChapterId.New();
+        var first = ChapterIdentifier.New();
+        var second = ChapterIdentifier.New();
+        var third = ChapterIdentifier.New();
         (version.AddChapter(TextChapter(
             first,
             "Händehygiene",
-            "Hände vor und nach der Rezeptur desinfizieren.")) is ChapterId).ShouldBeTrue();
+            "Hände vor und nach der Rezeptur desinfizieren.")) is ChapterIdentifier).ShouldBeTrue();
         (version.AddChapter(TextChapter(
             second,
             "Flächen",
-            "Rezepturtisch und Waage täglich desinfizieren.")) is ChapterId).ShouldBeTrue();
+            "Rezepturtisch und Waage täglich desinfizieren.")) is ChapterIdentifier).ShouldBeTrue();
         (version.AddChapter(TextChapter(
             third,
             "Handschuhe",
-            "Handschuhe bei jeder Rezeptur wechseln.")) is ChapterId).ShouldBeTrue();
+            "Handschuhe bei jeder Rezeptur wechseln.")) is ChapterIdentifier).ShouldBeTrue();
         (version.ReorderChapters([third, first, second]) is Unit).ShouldBeTrue();
 
         var request = ContentReviewRequest.For(version).ShouldSucceed();
@@ -60,12 +60,12 @@ public class ContentReviewRequestTests
     public void Pdf_chapters_without_text_and_video_chapters_are_left_out_and_do_not_shift_the_numbers_of_later_chapters()
     {
         var version = Draft();
-        var text = ChapterId.New();
-        var otherText = ChapterId.New();
-        (version.AddChapter(PdfChapter("Merkblatt")) is ChapterId).ShouldBeTrue();
-        (version.AddChapter(TextChapter(text, "Händehygiene")) is ChapterId).ShouldBeTrue();
-        (version.AddChapter(VideoChapter("Lehrvideo")) is ChapterId).ShouldBeTrue();
-        (version.AddChapter(TextChapter(otherText, "Flächen")) is ChapterId).ShouldBeTrue();
+        var text = ChapterIdentifier.New();
+        var otherText = ChapterIdentifier.New();
+        (version.AddChapter(PdfChapter("Merkblatt")) is ChapterIdentifier).ShouldBeTrue();
+        (version.AddChapter(TextChapter(text, "Händehygiene")) is ChapterIdentifier).ShouldBeTrue();
+        (version.AddChapter(VideoChapter("Lehrvideo")) is ChapterIdentifier).ShouldBeTrue();
+        (version.AddChapter(TextChapter(otherText, "Flächen")) is ChapterIdentifier).ShouldBeTrue();
 
         var request = ContentReviewRequest.For(version).ShouldSucceed();
 
@@ -152,11 +152,11 @@ public class ContentReviewRequestTests
         // the limit leaves it: the titles and the text chapter are sent whole, and the PDF gives way.
         var version = Draft();
         (version.AddChapter(TextChapter(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             "A",
-            new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
+            new string('a', MarkdownText.MaxLength))) is ChapterIdentifier).ShouldBeTrue();
         var left = ContentReviewRequest.MaxCharacters - MarkdownText.MaxLength - 2;
-        var pdf = ChapterId.New();
+        var pdf = ChapterIdentifier.New();
         version.AddChapter(TestDraftVersions.PdfWithText(pdf, "B", new string('b', left + 1))).ShouldSucceed();
 
         var request = ContentReviewRequest.For(version).ShouldSucceed();
@@ -172,11 +172,11 @@ public class ContentReviewRequestTests
     {
         var version = Draft();
         (version.AddChapter(TextChapter(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             "A",
-            new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
+            new string('a', MarkdownText.MaxLength))) is ChapterIdentifier).ShouldBeTrue();
         var left = ContentReviewRequest.MaxCharacters - MarkdownText.MaxLength - 2;
-        var pdf = ChapterId.New();
+        var pdf = ChapterIdentifier.New();
         version.AddChapter(TestDraftVersions.PdfWithText(pdf, "B", new string('b', left))).ShouldSucceed();
 
         var request = ContentReviewRequest.For(version).ShouldSucceed();
@@ -190,21 +190,21 @@ public class ContentReviewRequestTests
     {
         // The issue's case: a version made of PDFs is reviewed on all of them, never refused for their length.
         var version = Draft();
-        var longFirst = ChapterId.New();
-        var shortOne = ChapterId.New();
-        var longSecond = ChapterId.New();
+        var longFirst = ChapterIdentifier.New();
+        var shortOne = ChapterIdentifier.New();
+        var longSecond = ChapterIdentifier.New();
         (version.AddChapter(TestDraftVersions.PdfWithText(
             longFirst,
             "A",
-            new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
+            new string('a', MarkdownText.MaxLength))) is ChapterIdentifier).ShouldBeTrue();
         (version.AddChapter(TestDraftVersions.PdfWithText(
             shortOne,
             "B",
-            new string('b', 1_000))) is ChapterId).ShouldBeTrue();
+            new string('b', 1_000))) is ChapterIdentifier).ShouldBeTrue();
         (version.AddChapter(TestDraftVersions.PdfWithText(
             longSecond,
             "C",
-            new string('c', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
+            new string('c', MarkdownText.MaxLength))) is ChapterIdentifier).ShouldBeTrue();
 
         var request = ContentReviewRequest.For(version).ShouldSucceed();
 
@@ -220,16 +220,19 @@ public class ContentReviewRequestTests
     {
         var version = Draft();
         (version.AddChapter(TextChapter(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             "A",
-            new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
-        (version.AddChapter(TextChapter(ChapterId.New(), "B", new string('b', 100))) is ChapterId).ShouldBeTrue();
+            new string('a', MarkdownText.MaxLength))) is ChapterIdentifier).ShouldBeTrue();
+        (version.AddChapter(TextChapter(
+            ChapterIdentifier.New(),
+            "B",
+            new string('b', 100))) is ChapterIdentifier).ShouldBeTrue();
         var left = ContentReviewRequest.MaxCharacters - MarkdownText.MaxLength - 100 - 3;
-        var pdf = ChapterId.New();
+        var pdf = ChapterIdentifier.New();
         (version.AddChapter(TestDraftVersions.PdfWithText(
             pdf,
             "C",
-            new string('c', left - 1) + "\U0001F600" + "cc")) is ChapterId).ShouldBeTrue();
+            new string('c', left - 1) + "\U0001F600" + "cc")) is ChapterIdentifier).ShouldBeTrue();
 
         var request = ContentReviewRequest.For(version).ShouldSucceed();
 
@@ -246,20 +249,20 @@ public class ContentReviewRequestTests
         // of the text chapters' part, so a long PDF title cannot turn a version reviewable before #302 into a 422.
         var version = Draft();
         (version.AddChapter(TextChapter(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             "A",
-            new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
+            new string('a', MarkdownText.MaxLength))) is ChapterIdentifier).ShouldBeTrue();
         (version.AddChapter(TextChapter(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             "B",
             new string(
                 'b',
-                ContentReviewRequest.MaxCharacters - MarkdownText.MaxLength - 3))) is ChapterId).ShouldBeTrue();
-        var pdf = ChapterId.New();
+                ContentReviewRequest.MaxCharacters - MarkdownText.MaxLength - 3))) is ChapterIdentifier).ShouldBeTrue();
+        var pdf = ChapterIdentifier.New();
         (version.AddChapter(TestDraftVersions.PdfWithText(
             pdf,
             pdfTitle,
-            new string('c', 1_000))) is ChapterId).ShouldBeTrue();
+            new string('c', 1_000))) is ChapterIdentifier).ShouldBeTrue();
 
         var result = ContentReviewRequest.For(version);
 
@@ -279,20 +282,20 @@ public class ContentReviewRequestTests
         // two line breaks. A blank text is no content to review, so the PDF is left out like one without text.
         var version = Draft();
         (version.AddChapter(TextChapter(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             "A",
-            new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
+            new string('a', MarkdownText.MaxLength))) is ChapterIdentifier).ShouldBeTrue();
         (version.AddChapter(TextChapter(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             "B",
             new string(
                 'b',
-                ContentReviewRequest.MaxCharacters - MarkdownText.MaxLength - 5))) is ChapterId).ShouldBeTrue();
-        var pdf = ChapterId.New();
+                ContentReviewRequest.MaxCharacters - MarkdownText.MaxLength - 5))) is ChapterIdentifier).ShouldBeTrue();
+        var pdf = ChapterIdentifier.New();
         (version.AddChapter(TestDraftVersions.PdfWithText(
             pdf,
             "C",
-            "\n\nApotheke am Markt · Arbeitsanweisung")) is ChapterId).ShouldBeTrue();
+            "\n\nApotheke am Markt · Arbeitsanweisung")) is ChapterIdentifier).ShouldBeTrue();
 
         var result = ContentReviewRequest.For(version);
 
@@ -307,11 +310,11 @@ public class ContentReviewRequestTests
     public void Each_chapter_keeps_its_id_title_and_text()
     {
         var version = Draft();
-        var id = ChapterId.New();
+        var id = ChapterIdentifier.New();
         (version.AddChapter(TextChapter(
             id,
             "Händehygiene",
-            "Hände vor und nach der Rezeptur desinfizieren.")) is ChapterId).ShouldBeTrue();
+            "Hände vor und nach der Rezeptur desinfizieren.")) is ChapterIdentifier).ShouldBeTrue();
 
         var chapter = ContentReviewRequest.For(version).ShouldSucceed().Chapters.ShouldHaveSingleItem();
 
@@ -343,8 +346,8 @@ public class ContentReviewRequestTests
         var version = Draft();
         if (withFileChapters)
         {
-            (version.AddChapter(PdfChapter("Merkblatt")) is ChapterId).ShouldBeTrue();
-            (version.AddChapter(VideoChapter("Lehrvideo")) is ChapterId).ShouldBeTrue();
+            (version.AddChapter(PdfChapter("Merkblatt")) is ChapterIdentifier).ShouldBeTrue();
+            (version.AddChapter(VideoChapter("Lehrvideo")) is ChapterIdentifier).ShouldBeTrue();
         }
 
         var result = ContentReviewRequest.For(version);
@@ -365,12 +368,15 @@ public class ContentReviewRequestTests
         // sent, so it does not count.
         var version = Draft();
         (version.AddChapter(TextChapter(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             "A",
-            new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
-        (version.AddChapter(PdfChapter("Ein Merkblatt mit einem langen Titel")) is ChapterId).ShouldBeTrue();
+            new string('a', MarkdownText.MaxLength))) is ChapterIdentifier).ShouldBeTrue();
+        (version.AddChapter(PdfChapter("Ein Merkblatt mit einem langen Titel")) is ChapterIdentifier).ShouldBeTrue();
         var rest = ContentReviewRequest.MaxCharacters - MarkdownText.MaxLength - 2 + beyondTheLimit;
-        (version.AddChapter(TextChapter(ChapterId.New(), "B", new string('b', rest))) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(TextChapter(
+            ChapterIdentifier.New(),
+            "B",
+            new string('b', rest))) is ChapterIdentifier).ShouldBeTrue();
 
         var result = ContentReviewRequest.For(version);
 
@@ -393,16 +399,16 @@ public class ContentReviewRequestTests
         // limit, so its cut is blank and it is left out. It costs nothing, so "B" has the whole limit and is sent whole,
         // not cut to the half that "A" did not use (#358's review).
         var version = Draft();
-        var blank = ChapterId.New();
-        var whole = ChapterId.New();
+        var blank = ChapterIdentifier.New();
+        var whole = ChapterIdentifier.New();
         (version.AddChapter(TestDraftVersions.PdfWithText(
             blank,
             "A",
-            new string(' ', PdfText.MaxLength - 1) + "a")) is ChapterId).ShouldBeTrue();
+            new string(' ', PdfText.MaxLength - 1) + "a")) is ChapterIdentifier).ShouldBeTrue();
         (version.AddChapter(TestDraftVersions.PdfWithText(
             whole,
             "B",
-            new string('b', PdfText.MaxLength))) is ChapterId).ShouldBeTrue();
+            new string('b', PdfText.MaxLength))) is ChapterIdentifier).ShouldBeTrue();
 
         var result = ContentReviewRequest.For(version);
 

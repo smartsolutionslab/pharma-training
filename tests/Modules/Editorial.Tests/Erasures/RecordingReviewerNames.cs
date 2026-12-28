@@ -14,10 +14,10 @@ internal sealed class RecordingReviewerNames(InMemoryCourseVersionStore unitOfWo
     private readonly InMemoryCourseVersionStore unitOfWork = unitOfWork;
 
     /// <summary>Each person forgotten, with the unit of work's commits at the time, in the order asked.</summary>
-    public List<(PersonId Person, int CommitsBefore)> Forgotten { get; } = [];
+    public List<(PersonIdentifier Person, int CommitsBefore)> Forgotten { get; } = [];
 
     public Task ForgetAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         Forgotten.Add((person, unitOfWork.Commits));

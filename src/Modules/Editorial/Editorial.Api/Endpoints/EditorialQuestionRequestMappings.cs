@@ -11,6 +11,6 @@ internal static class EditorialQuestionRequestMappings
         public bool TryToQuestionText([NotNullWhen(true)] out QuestionText? questionText) =>
             QuestionText.TryFrom(request.Text, out questionText);
 
-        public ChapterId ToChapterId() => ChapterId.From(request.ChapterId);
+        public ChapterIdentifier ToChapterIdentifier() => ChapterIdentifier.From(request.ChapterId);
     }
 }

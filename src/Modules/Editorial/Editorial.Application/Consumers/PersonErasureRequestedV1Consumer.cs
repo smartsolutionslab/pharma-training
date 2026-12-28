@@ -42,7 +42,7 @@ public sealed class PersonErasureRequestedV1Consumer(
         Ensure.That(message.ErasureId).IsNotEmpty();
         Ensure.That(message.PersonId).IsNotEmpty();
 
-        var person = message.ToPersonId();
+        var person = message.ToPersonIdentifier();
 
         // Held before anything of the person is read or forgotten, so no approval, return or copy writes the name between
         // the forgetting and the tombstone.

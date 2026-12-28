@@ -23,7 +23,7 @@ public sealed class ReviewContentHandler(
 
         if (query.Id == Guid.Empty) return CourseVersionFailures.NotFound(query.Id);
 
-        var version = await versions.FindAsync(CourseVersionId.From(query.Id), cancellationToken);
+        var version = await versions.FindAsync(CourseVersionIdentifier.From(query.Id), cancellationToken);
         if (version is null) return CourseVersionFailures.NotFound(query.Id);
 
         return await ContentReviewer.ReviewAsync(model, version, cancellationToken) switch

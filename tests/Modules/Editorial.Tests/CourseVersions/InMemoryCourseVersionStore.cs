@@ -33,7 +33,7 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
     public List<string> Journal { get; } = [];
 
     /// <summary>Each person held, in the order held.</summary>
-    public List<PersonId> Held { get; } = [];
+    public List<PersonIdentifier> Held { get; } = [];
 
     /// <summary>The commits made through <see cref="CommitOneOfSeveralAsync"/>, which <see cref="Commits"/> counts too.</summary>
     public int CommitsOfSeveral { get; private set; }
@@ -53,7 +53,7 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
 
     /// <summary>One page of the version's committed returns, newest first (then by id, newest first); none when no stored version has the id.</summary>
     public Task<PagedResult<EditorialCourseVersionReturnDto>?> ListReturnsAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken)
@@ -80,7 +80,7 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
     }
 
     public async Task<CourseVersionWithThumbnail?> FindDtoAsync(
-        CourseVersionId id,
+        CourseVersionIdentifier id,
         CancellationToken cancellationToken) =>
         await FindAsync(id, cancellationToken) is { } version
             ? new CourseVersionWithThumbnail(version.ToDto(), version.Thumbnail)
@@ -88,12 +88,12 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
 
     /// <summary>The stored version itself, its content included: a caller that reads it is caught against PostgreSQL only.</summary>
     public Task<CourseVersion?> FindWithoutContentAsync(
-        CourseVersionId id,
+        CourseVersionIdentifier id,
         CancellationToken cancellationToken) =>
         FindAsync(id, cancellationToken);
 
     public Task<CourseVersion?> FindAsync(
-        CourseVersionId id,
+        CourseVersionIdentifier id,
         CancellationToken cancellationToken)
     {
         Journal.Add("load");
@@ -101,7 +101,7 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
     }
 
     public Task<CourseVersion?> FindForUpdateAsync(
-        CourseVersionId id,
+        CourseVersionIdentifier id,
         CancellationToken cancellationToken)
     {
         Journal.Add("load");
@@ -109,8 +109,8 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
     }
 
     /// <summary>The committed version with that number for the course; what is added but not committed is not seen.</summary>
-    public Task<CourseVersionId?> FindByNumberAsync(
-        CourseId course,
+    public Task<CourseVersionIdentifier?> FindByNumberAsync(
+        CourseIdentifier course,
         VersionNumber number,
         CancellationToken cancellationToken) =>
         Task.FromResult(Stored.SingleOrDefault(version => version.Course == course && version.Number == number) is { } version
@@ -142,7 +142,7 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
 
     /// <summary>The course's published versions, as the stored ones themselves, for a command.</summary>
     public Task<IReadOnlyList<CourseVersion>> ListPublishedForUpdateAsync(
-        CourseId course,
+        CourseIdentifier course,
         CancellationToken cancellationToken)
     {
         List<CourseVersion> published = [.. Stored.Where(version => version.Course == course && version.Status == CourseVersionStatus.Published)];
@@ -151,7 +151,7 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
 
     /// <summary>The course's published version (the newest, as the store in Infrastructure takes it), the stored one itself; none while the course has none.</summary>
     public Task<CourseVersion?> FindPublishedOfCourseAsync(
-        CourseId course,
+        CourseIdentifier course,
         CancellationToken cancellationToken) =>
         Task.FromResult(Stored
             .Where(version => version.Course == course && version.Status == CourseVersionStatus.Published)
@@ -162,14 +162,14 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
     /// The committed versions whose publish or retirement was announced, by course and then by version number; what is
     /// added but not committed is not seen.
     /// </summary>
-    public Task<IReadOnlyList<CourseVersionId>> ListAnnouncedAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<CourseVersionIdentifier>> ListAnnouncedAsync(CancellationToken cancellationToken)
     {
-        List<CourseVersionId> announced = [.. Stored
+        List<CourseVersionIdentifier> announced = [.. Stored
             .Where(version => version.PublishedAt is not null || version.RetiredAt is not null)
             .OrderBy(version => version.Course.Value)
             .ThenBy(version => version.Number.Value)
             .Select(version => version.Id)];
-        return Task.FromResult<IReadOnlyList<CourseVersionId>>(announced);
+        return Task.FromResult<IReadOnlyList<CourseVersionIdentifier>>(announced);
     }
 
     public Task PublishAsync(IntegrationEvent integrationEvent)
@@ -179,7 +179,7 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
     }
 
     public Task HoldAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         PersonCalls.Add("hold");
@@ -189,7 +189,7 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
     }
 
     public Task<bool> IsErasedAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         PersonCalls.Add("is-erased");
@@ -230,6 +230,6 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
         return CommitAsync(cancellationToken);
     }
 
-    private Task<CourseVersion?> Find(CourseVersionId id) =>
+    private Task<CourseVersion?> Find(CourseVersionIdentifier id) =>
         Task.FromResult(Stored.SingleOrDefault(version => version.Id == id));
 }

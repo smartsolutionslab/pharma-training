@@ -51,7 +51,7 @@ public sealed class WorkflowEndpoints : IEndpoint
                     id,
                     user,
                     editor => dispatcher.SendAsync(
-                        new SubmitForReview(id.ToCourseVersionId(), editor),
+                        new SubmitForReview(id.ToCourseVersionIdentifier(), editor),
                         cancellationToken)))
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
@@ -84,7 +84,7 @@ public sealed class WorkflowEndpoints : IEndpoint
                     id,
                     user,
                     editor => dispatcher.SendAsync(
-                        new PublishCourseVersion(id.ToCourseVersionId(), editor),
+                        new PublishCourseVersion(id.ToCourseVersionIdentifier(), editor),
                         cancellationToken)))
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
@@ -95,7 +95,7 @@ public sealed class WorkflowEndpoints : IEndpoint
                     id,
                     user,
                     editor => dispatcher.SendAsync(
-                        new RetireCourseVersion(id.ToCourseVersionId(), editor),
+                        new RetireCourseVersion(id.ToCourseVersionIdentifier(), editor),
                         cancellationToken)))
             .RequireAuthorization(EditorialPolicyNames.Edit);
     }
@@ -109,7 +109,7 @@ public sealed class WorkflowEndpoints : IEndpoint
         HttpRequest http,
         JsonSerializerOptions options,
         ClaimsPrincipal user,
-        PersonId editor,
+        PersonIdentifier editor,
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
@@ -119,7 +119,7 @@ public sealed class WorkflowEndpoints : IEndpoint
         if (!request.TryToReturnReason(out var reason)) return CourseVersionFailures.InvalidReturnReason();
 
         return await dispatcher.SendAsync(
-            new ReturnToDraft(id.ToCourseVersionId(), editor, name, reason),
+            new ReturnToDraft(id.ToCourseVersionIdentifier(), editor, name, reason),
             cancellationToken);
     }
 
@@ -184,7 +184,7 @@ public sealed class WorkflowEndpoints : IEndpoint
     private static async Task<Results<Ok<Unit>, ProblemHttpResult>> ByEditorAsync(
         Guid id,
         ClaimsPrincipal user,
-        Func<PersonId, Task<Result<Unit>>> step)
+        Func<PersonIdentifier, Task<Result<Unit>>> step)
     {
         if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
 

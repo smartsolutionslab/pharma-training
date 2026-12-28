@@ -85,19 +85,19 @@ public class MappingsTests
     public void A_chapter_carries_its_text_or_its_file_and_a_videos_duration_in_the_dto()
     {
         var version = DraftWithChapter(out var first);
-        var pdf = ChapterId.New();
-        var video = ChapterId.New();
+        var pdf = ChapterIdentifier.New();
+        var video = ChapterIdentifier.New();
         (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Hygieneplan"),
             BlobReference.From("courses/plan.pdf"),
             PdfTextExtraction.NoText,
-            null)) is ChapterId).ShouldBeTrue();
+            null)) is ChapterIdentifier).ShouldBeTrue();
         (version.AddChapter(Chapter.OfVideo(
             video,
             ChapterTitle.From("Vorführung"),
             BlobReference.From("courses/demo.mp4"),
-            VideoDuration.From(90))) is ChapterId).ShouldBeTrue();
+            VideoDuration.From(90))) is ChapterIdentifier).ShouldBeTrue();
 
         var dto = version.ToDto();
 

@@ -10,10 +10,10 @@ internal static class EditorialIdMappings
 {
     extension(Guid id)
     {
-        public ChapterId ToChapterId() => ChapterId.From(id);
+        public ChapterIdentifier ToChapterIdentifier() => ChapterIdentifier.From(id);
 
-        public CourseVersionId ToCourseVersionId() => CourseVersionId.From(id);
+        public CourseVersionIdentifier ToCourseVersionIdentifier() => CourseVersionIdentifier.From(id);
 
-        public QuestionId ToQuestionId() => QuestionId.From(id);
+        public QuestionIdentifier ToQuestionIdentifier() => QuestionIdentifier.From(id);
     }
 }

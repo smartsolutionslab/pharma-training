@@ -82,7 +82,7 @@ public static class IssuedUploads
         ICourseVersionStore versions,
         IBlobUrls urls,
         Guid version,
-        Func<CourseVersionId, BlobName> nameFor,
+        Func<CourseVersionIdentifier, BlobName> nameFor,
         CancellationToken cancellationToken)
     {
         Ensure.That(versions).IsNotNull();
@@ -91,7 +91,7 @@ public static class IssuedUploads
 
         if (version == Guid.Empty) return CourseVersionFailures.NotFound(version);
 
-        var id = CourseVersionId.From(version);
+        var id = CourseVersionIdentifier.From(version);
         var draft = await versions.FindWithoutContentAsync(id, cancellationToken);
         if (draft is null) return CourseVersionFailures.NotFound(version);
 

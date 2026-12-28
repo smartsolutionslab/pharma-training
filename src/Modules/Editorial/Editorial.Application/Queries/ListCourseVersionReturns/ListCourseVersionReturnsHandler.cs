@@ -16,7 +16,7 @@ public sealed class ListCourseVersionReturnsHandler(ICourseVersionStore versions
         if (query.Version == Guid.Empty) return CourseVersionFailures.NotFound(query.Version);
 
         var page = await versions.ListReturnsAsync(
-            CourseVersionId.From(query.Version),
+            CourseVersionIdentifier.From(query.Version),
             query.Page,
             query.PageSize,
             cancellationToken);

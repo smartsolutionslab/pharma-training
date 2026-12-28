@@ -29,11 +29,11 @@ public sealed class DraftNextVersionHandler(
 
         var erasedReviewers = await ErasedReviewersAsync(source, cancellationToken);
         var drafted = source.DraftNext(
-            CourseVersionId.New(),
+            CourseVersionIdentifier.New(),
             command.Editor,
-            ChapterId.New,
-            QuestionId.New,
-            AnswerOptionId.New,
+            ChapterIdentifier.New,
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New,
             erasedReviewers);
         return drafted switch
         {
@@ -44,7 +44,7 @@ public sealed class DraftNextVersionHandler(
 
     private async Task<Result<Guid>> SaveAsync(
         CourseVersion next,
-        CourseVersionId source,
+        CourseVersionIdentifier source,
         CancellationToken cancellationToken)
     {
         var existing = await versions.FindByNumberAsync(next.Course, next.Number, cancellationToken);
@@ -66,7 +66,7 @@ public sealed class DraftNextVersionHandler(
     private async Task<ApiError> LostAsync(
         LostRace race,
         CourseVersion next,
-        CourseVersionId source,
+        CourseVersionIdentifier source,
         CancellationToken cancellationToken)
     {
         await unitOfWork.RollbackAsync(cancellationToken);
@@ -82,16 +82,16 @@ public sealed class DraftNextVersionHandler(
     /// copy leaves their names out, and one that comes later waits for this commit and forgets the copied names too. The
     /// reviewers are held in the order of their ids, so two drafts holding the same reviewers cannot deadlock.
     /// </summary>
-    private async Task<IReadOnlySet<PersonId>> ErasedReviewersAsync(
+    private async Task<IReadOnlySet<PersonIdentifier>> ErasedReviewersAsync(
         CourseVersion source,
         CancellationToken cancellationToken)
     {
         var reviewers = source.Questions
             .Select(question => question.ReviewedBy)
-            .OfType<PersonId>()
+            .OfType<PersonIdentifier>()
             .Distinct()
             .OrderBy(reviewer => reviewer.Value);
-        HashSet<PersonId> erasedReviewers = [];
+        HashSet<PersonIdentifier> erasedReviewers = [];
         foreach (var reviewer in reviewers)
         {
             await erased.HoldAsync(reviewer, cancellationToken);

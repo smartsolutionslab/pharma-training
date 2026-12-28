@@ -5,5 +5,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 
 /// <summary>Puts the chapters of a draft in this order; it names each of them exactly once.</summary>
 public sealed record ReorderChapters(
-    CourseVersionId Version,
-    IReadOnlyList<ChapterId> Order) : ICommand<Result<Unit>>;
+    CourseVersionIdentifier Version,
+    IReadOnlyList<ChapterIdentifier> Order) : ICommand<Result<Unit>>;

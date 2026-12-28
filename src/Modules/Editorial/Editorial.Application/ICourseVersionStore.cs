@@ -18,7 +18,7 @@ public interface ICourseVersionStore
     /// One page of the version's returns, newest first, then by id, newest first; none when no such version exists.
     /// </summary>
     Task<PagedResult<EditorialCourseVersionReturnDto>?> ListReturnsAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken);
@@ -28,17 +28,17 @@ public interface ICourseVersionStore
     /// Read in a transaction of its own, like the two finds below.
     /// </summary>
     Task<CourseVersionWithThumbnail?> FindDtoAsync(
-        CourseVersionId id,
+        CourseVersionIdentifier id,
         CancellationToken cancellationToken);
 
     /// <summary>The version alone, its chapters and questions not read, to ask it what depends on neither; nothing that changes it is saved.</summary>
     Task<CourseVersion?> FindWithoutContentAsync(
-        CourseVersionId id,
+        CourseVersionIdentifier id,
         CancellationToken cancellationToken);
 
     /// <summary>The version with its chapters in order, as it is stored: nothing that changes it is saved.</summary>
     Task<CourseVersion?> FindAsync(
-        CourseVersionId id,
+        CourseVersionIdentifier id,
         CancellationToken cancellationToken);
 
     /// <summary>
@@ -47,12 +47,12 @@ public interface ICourseVersionStore
     /// a transaction the caller opened.
     /// </summary>
     Task<CourseVersion?> FindForUpdateAsync(
-        CourseVersionId id,
+        CourseVersionIdentifier id,
         CancellationToken cancellationToken);
 
     /// <summary>The version stored with that number for the course, read afresh; none while there is none.</summary>
-    Task<CourseVersionId?> FindByNumberAsync(
-        CourseId course,
+    Task<CourseVersionIdentifier?> FindByNumberAsync(
+        CourseIdentifier course,
         VersionNumber number,
         CancellationToken cancellationToken);
 
@@ -68,18 +68,18 @@ public interface ICourseVersionStore
     /// course and then by version number. Never selected by status: a version marked published by any other way was never
     /// announced.
     /// </summary>
-    Task<IReadOnlyList<CourseVersionId>> ListAnnouncedAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<CourseVersionIdentifier>> ListAnnouncedAsync(CancellationToken cancellationToken);
 
     /// <summary>
     /// The course's published version with its chapters in order, read afresh and untracked; none while the course has
     /// no published version (#616).
     /// </summary>
     Task<CourseVersion?> FindPublishedOfCourseAsync(
-        CourseId course,
+        CourseIdentifier course,
         CancellationToken cancellationToken);
 
     /// <summary>The course's published versions, without their content, for a command: what changes on them is saved when the unit of work commits.</summary>
     Task<IReadOnlyList<CourseVersion>> ListPublishedForUpdateAsync(
-        CourseId course,
+        CourseIdentifier course,
         CancellationToken cancellationToken);
 }

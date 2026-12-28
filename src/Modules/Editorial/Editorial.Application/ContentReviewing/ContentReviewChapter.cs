@@ -9,7 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Content
 /// </summary>
 public sealed record ContentReviewChapter(
     int Number,
-    ChapterId Id,
+    ChapterIdentifier Id,
     ChapterTitle Title,
     ContentReviewSource Source,
     string Text);

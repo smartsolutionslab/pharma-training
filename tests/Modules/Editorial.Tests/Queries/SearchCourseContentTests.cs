@@ -109,9 +109,9 @@ public class SearchCourseContentTests
         string text,
         double distance) =>
         new(
-            CourseId.New(),
-            CourseVersionId.New(),
-            ChapterId.New(),
+            CourseIdentifier.New(),
+            CourseVersionIdentifier.New(),
+            ChapterIdentifier.New(),
             CourseTitle.From(courseTitle),
             ChapterTitle.From(chapterTitle),
             text,

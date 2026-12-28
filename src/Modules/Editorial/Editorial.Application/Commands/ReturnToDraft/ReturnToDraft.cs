@@ -8,7 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// stored as a record of its own, in the same save, with the name the editor's token carries (#220).
 /// </summary>
 public sealed record ReturnToDraft(
-    CourseVersionId Version,
-    PersonId Editor,
+    CourseVersionIdentifier Version,
+    PersonIdentifier Editor,
     ReviewerName EditorName,
     ReturnReason Reason) : ICommand<Result<Unit>>;

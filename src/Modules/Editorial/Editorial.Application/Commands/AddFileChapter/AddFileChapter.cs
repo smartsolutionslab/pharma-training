@@ -8,7 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// and answers the chapter's id; a video has its duration, a PDF none.
 /// </summary>
 public sealed record AddFileChapter(
-    CourseVersionId Version,
+    CourseVersionIdentifier Version,
     ChapterTitle Title,
     ChapterKind Kind,
     BlobReference File,

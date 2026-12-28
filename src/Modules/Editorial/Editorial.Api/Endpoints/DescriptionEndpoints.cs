@@ -32,7 +32,7 @@ public sealed class DescriptionEndpoints : IEndpoint
                 }
 
                 return (await dispatcher.SendAsync(
-                    new SetCourseDescription(id.ToCourseVersionId(), description),
+                    new SetCourseDescription(id.ToCourseVersionIdentifier(), description),
                     cancellationToken)).ToNoContentHttpResult();
             }).RequireAuthorization(EditorialPolicyNames.Edit);
     }

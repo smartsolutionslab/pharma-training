@@ -39,7 +39,7 @@ public sealed class QuestionEndpoints : IEndpoint
                 {
                     ApiError error => error.ToProblem(),
                     DraftedQuestion drafted => (await dispatcher.SendAsync(
-                        new AddQuestion(id.ToCourseVersionId(), drafted),
+                        new AddQuestion(id.ToCourseVersionIdentifier(), drafted),
                         cancellationToken)).ToCreatedHttpResult(Location),
                 };
             }).RequireAuthorization(EditorialPolicyNames.Edit);
@@ -55,11 +55,17 @@ public sealed class QuestionEndpoints : IEndpoint
                     return CourseVersionFailures.IdentityIncomplete().ToProblem();
                 }
 
+                EditQuestion Edit(DraftedQuestion drafted) => new(
+                    id.ToCourseVersionIdentifier(),
+                    questionId.ToQuestionIdentifier(),
+                    drafted,
+                    editor);
+
                 return Drafted(id, request) switch
                 {
                     ApiError error => error.ToProblem(),
                     DraftedQuestion drafted => (await dispatcher.SendAsync(
-                        new EditQuestion(id.ToCourseVersionId(), questionId.ToQuestionId(), drafted, editor),
+                        Edit(drafted),
                         cancellationToken)).ToHttpResult(),
                 };
             }).RequireAuthorization(EditorialPolicyNames.Edit);
@@ -71,7 +77,7 @@ public sealed class QuestionEndpoints : IEndpoint
                 if (Unknown(id, questionId) is { } unknown) return unknown.ToProblem();
 
                 return (await dispatcher.SendAsync(
-                    new RemoveQuestion(id.ToCourseVersionId(), questionId.ToQuestionId()),
+                    new RemoveQuestion(id.ToCourseVersionIdentifier(), questionId.ToQuestionIdentifier()),
                     cancellationToken)).ToHttpResult();
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
@@ -92,8 +98,8 @@ public sealed class QuestionEndpoints : IEndpoint
                 }
 
                 var command = new ApproveQuestion(
-                    id.ToCourseVersionId(),
-                    questionId.ToQuestionId(),
+                    id.ToCourseVersionIdentifier(),
+                    questionId.ToQuestionIdentifier(),
                     approver,
                     approverName);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
@@ -139,6 +145,6 @@ public sealed class QuestionEndpoints : IEndpoint
             drafted.Add((answer, option.Correct ? Correctness.Correct : Correctness.Incorrect));
         }
 
-        return new DraftedQuestion(text, request.Type.ToDomain(), request.ToChapterId(), drafted);
+        return new DraftedQuestion(text, request.Type.ToDomain(), request.ToChapterIdentifier(), drafted);
     }
 }

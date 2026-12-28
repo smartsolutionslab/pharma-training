@@ -13,5 +13,5 @@ public sealed record UnknownQuestion(
     : ApiError(Refusal.Code, Refusal.Message, HttpStatusCode.NotFound)
 {
     /// <summary>The domain's refusal, read for its code and message only.</summary>
-    private static readonly QuestionNotFound Refusal = new(CourseVersionId.New(), QuestionId.New());
+    private static readonly QuestionNotFound Refusal = new(CourseVersionIdentifier.New(), QuestionIdentifier.New());
 }

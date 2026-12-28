@@ -13,5 +13,5 @@ public sealed record UnknownChapter(
     : ApiError(Refusal.Code, Refusal.Message, HttpStatusCode.NotFound)
 {
     /// <summary>The domain's refusal, read for its code and message only.</summary>
-    private static readonly ChapterNotFound Refusal = new(CourseVersionId.New(), ChapterId.New());
+    private static readonly ChapterNotFound Refusal = new(CourseVersionIdentifier.New(), ChapterIdentifier.New());
 }

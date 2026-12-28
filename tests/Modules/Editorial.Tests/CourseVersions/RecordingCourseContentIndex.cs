@@ -11,14 +11,14 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersion
 /// </summary>
 internal sealed class RecordingCourseContentIndex : ICourseContentIndex
 {
-    public List<(CourseId Course, IReadOnlyList<CourseContentPassage> Passages)> Replacements { get; } = [];
+    public List<(CourseIdentifier Course, IReadOnlyList<CourseContentPassage> Passages)> Replacements { get; } = [];
 
     public Action? WhileReplacing { get; set; }
 
     public Exception? Failure { get; set; }
 
     public Task ReplaceCourseAsync(
-        CourseId course,
+        CourseIdentifier course,
         IReadOnlyList<CourseContentPassage> passages,
         CancellationToken cancellationToken)
     {

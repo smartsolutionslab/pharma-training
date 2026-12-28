@@ -29,7 +29,7 @@ public class AddTextChapterTests
     public async Task A_version_that_does_not_exist_is_not_found()
     {
         var store = new InMemoryCourseVersionStore();
-        var unknown = CourseVersionId.New();
+        var unknown = CourseVersionIdentifier.New();
 
         var added = await Handler(store).HandleAsync(Command(unknown), TestContext.Current.CancellationToken);
 
@@ -69,6 +69,6 @@ public class AddTextChapterTests
 
     private static AddTextChapterHandler Handler(InMemoryCourseVersionStore store) => new(store, store);
 
-    private static AddTextChapter Command(CourseVersionId version) =>
+    private static AddTextChapter Command(CourseVersionIdentifier version) =>
         new(version, ChapterTitle.From("Flächendesinfektion"), MarkdownText.From("# Wischen\n\nNicht sprühen."));
 }

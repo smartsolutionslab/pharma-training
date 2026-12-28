@@ -4,7 +4,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Content
 
 /// <summary>A checked hint on one chapter: its kind and its trimmed text, model output to be shown as plain text.</summary>
 public sealed record ContentHint(
-    ChapterId Chapter,
+    ChapterIdentifier Chapter,
     ContentHintKind Kind,
     string Text)
 {

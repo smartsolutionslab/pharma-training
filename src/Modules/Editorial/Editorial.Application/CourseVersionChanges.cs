@@ -16,7 +16,7 @@ public static class CourseVersionChanges
         /// <summary>Loads the version for update, runs <paramref name="change"/> on it and commits the change.</summary>
         public Task<Result<TValue>> ChangeAsync<TValue>(
             IEditorialUnitOfWork unitOfWork,
-            CourseVersionId id,
+            CourseVersionIdentifier id,
             Func<CourseVersion, Result<TValue>> change,
             CancellationToken cancellationToken)
             where TValue : notnull
@@ -36,7 +36,7 @@ public static class CourseVersionChanges
         /// </summary>
         public async Task<Result<TValue>> ChangeAsync<TValue>(
             IEditorialUnitOfWork unitOfWork,
-            CourseVersionId id,
+            CourseVersionIdentifier id,
             Func<CourseVersion, Task<Result<TValue>>> change,
             CancellationToken cancellationToken)
             where TValue : notnull

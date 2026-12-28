@@ -61,7 +61,7 @@ public sealed class ThumbnailEndpoints : IEndpoint
                 }
 
                 return (await dispatcher.SendAsync(
-                    new SetThumbnail(id.ToCourseVersionId(), file),
+                    new SetThumbnail(id.ToCourseVersionIdentifier(), file),
                     cancellationToken)).ToNoContentHttpResult();
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
@@ -72,7 +72,7 @@ public sealed class ThumbnailEndpoints : IEndpoint
                 if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
 
                 return (await dispatcher.SendAsync(
-                    new RemoveThumbnail(id.ToCourseVersionId()),
+                    new RemoveThumbnail(id.ToCourseVersionIdentifier()),
                     cancellationToken)).ToNoContentHttpResult();
             }).RequireAuthorization(EditorialPolicyNames.Edit);
     }

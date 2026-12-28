@@ -19,13 +19,13 @@ public sealed class AddQuestionHandler(
             unitOfWork,
             command.Version,
             version => version
-                .AddQuestion(QuestionId.New(), command.Draft, AnswerOptionId.New)
+                .AddQuestion(QuestionIdentifier.New(), command.Draft, AnswerOptionIdentifier.New)
                 .WithApiErrors(),
             cancellationToken);
         return added switch
         {
             ApiError error => error,
-            QuestionId question => question.Value,
+            QuestionIdentifier question => question.Value,
         };
     }
 }

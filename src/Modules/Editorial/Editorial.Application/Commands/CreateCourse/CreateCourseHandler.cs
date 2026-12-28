@@ -14,7 +14,11 @@ public sealed class CreateCourseHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        var version = CourseVersion.DraftFirst(CourseVersionId.New(), CourseId.New(), command.Title, command.Editor);
+        var version = CourseVersion.DraftFirst(
+            CourseVersionIdentifier.New(),
+            CourseIdentifier.New(),
+            command.Title,
+            command.Editor);
         versions.Add(version);
         await unitOfWork.CommitAsync(cancellationToken);
         return version.Id.Value;

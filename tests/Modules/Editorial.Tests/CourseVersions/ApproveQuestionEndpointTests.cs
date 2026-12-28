@@ -85,7 +85,7 @@ public class ApproveQuestionEndpointTests
         await dispatcher.Received(1).SendAsync(
             Arg.Is<ICommand<Result<Unit>>>(command =>
                 command is ApproveQuestion
-                && ((ApproveQuestion)command).Approver == PersonId.From(Subject)
+                && ((ApproveQuestion)command).Approver == PersonIdentifier.From(Subject)
                 && ((ApproveQuestion)command).ApproverName == ReviewerName.From("Emma Editor")),
             Arg.Any<CancellationToken>());
     }

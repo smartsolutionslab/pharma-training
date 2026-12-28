@@ -15,7 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersion
 /// </summary>
 public class DraftNextVersionTests
 {
-    private static readonly PersonId Editor = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Editor = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task The_next_version_of_a_published_one_is_stored_as_a_draft_numbered_one_higher_once_committed_and_its_id_answered()
@@ -54,7 +54,7 @@ public class DraftNextVersionTests
         var store = new InMemoryCourseVersionStore();
 
         var drafted = await Handler(store, store).HandleAsync(
-            new DraftNextVersion(CourseVersionId.New(), Editor),
+            new DraftNextVersion(CourseVersionIdentifier.New(), Editor),
             TestContext.Current.CancellationToken);
 
         (drafted is ApiError).ShouldBeTrue();
@@ -91,11 +91,11 @@ public class DraftNextVersionTests
         var store = new InMemoryCourseVersionStore();
         var source = Published();
         var existing = source.DraftNext(
-            CourseVersionId.New(),
+            CourseVersionIdentifier.New(),
             Author,
-            ChapterId.New,
-            QuestionId.New,
-            AnswerOptionId.New).ShouldSucceed();
+            ChapterIdentifier.New,
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New).ShouldSucceed();
         store.Stored.Add(source);
         store.Stored.Add(existing);
 
@@ -201,11 +201,11 @@ public class DraftNextVersionTests
         var source = Published();
         store.Stored.Add(source);
         var concurrent = source.DraftNext(
-            CourseVersionId.New(),
+            CourseVersionIdentifier.New(),
             Author,
-            ChapterId.New,
-            QuestionId.New,
-            AnswerOptionId.New).ShouldSucceed();
+            ChapterIdentifier.New,
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New).ShouldSucceed();
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
         lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(_ =>
         {
@@ -229,15 +229,21 @@ public class DraftNextVersionTests
 
     /// <summary>A published version of two questions, both approved by the given editor at the given time, submitted by the author and published by the reviewer.</summary>
     private static CourseVersion PublishedWithQuestionsApprovedBy(
-        PersonId approver,
+        PersonIdentifier approver,
         Timestamp approvedAt)
     {
         var version = DraftWithChapter(out var chapter);
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(2), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var first = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
-        var second = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var first = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
+        var second = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (version.ApproveQuestion(first, approver, ApproversName, approvedAt) is Unit).ShouldBeTrue();
         (version.ApproveQuestion(second, approver, ApproversName, approvedAt) is Unit).ShouldBeTrue();
         (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();

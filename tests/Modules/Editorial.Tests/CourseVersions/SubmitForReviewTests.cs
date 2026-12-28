@@ -33,7 +33,7 @@ public class SubmitForReviewTests
     public async Task A_version_that_does_not_exist_is_not_found()
     {
         var submitted = await Handler().HandleAsync(
-            new SubmitForReview(CourseVersionId.New(), Author),
+            new SubmitForReview(CourseVersionIdentifier.New(), Author),
             TestContext.Current.CancellationToken);
 
         submitted.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");

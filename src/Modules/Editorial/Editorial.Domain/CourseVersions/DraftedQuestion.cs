@@ -8,7 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersio
 public sealed record DraftedQuestion(
     QuestionText Text,
     QuestionType Type,
-    ChapterId Chapter,
+    ChapterIdentifier Chapter,
     IReadOnlyList<(AnswerText Text, Correctness Correctness)> Options)
 {
     public const int MaxOptions = 10;

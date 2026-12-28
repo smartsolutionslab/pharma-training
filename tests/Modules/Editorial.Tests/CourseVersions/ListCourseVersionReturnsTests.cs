@@ -120,7 +120,7 @@ public class ListCourseVersionReturnsTests
     /// <summary>Returns the version as the use case does, record added and committed, then submits it again for the next return.</summary>
     private async Task<CourseVersionReturn> ReturnAsync(
         CourseVersion version,
-        PersonId editor,
+        PersonIdentifier editor,
         ReturnReason reason,
         Timestamp at)
     {
@@ -132,7 +132,7 @@ public class ListCourseVersionReturnsTests
     }
 
     /// <summary>The builder's name for each of its people, as their tokens would carry it.</summary>
-    private static ReviewerName NameOf(PersonId person) =>
+    private static ReviewerName NameOf(PersonIdentifier person) =>
         person == Approver ? ApproversName : person == Author ? AuthorsName : ReviewersName;
 
     private Task<Result<PagedResult<EditorialCourseVersionReturnDto>>> ListAsync(

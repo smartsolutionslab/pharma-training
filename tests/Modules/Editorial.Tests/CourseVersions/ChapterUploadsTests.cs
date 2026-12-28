@@ -12,7 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersion
 /// </summary>
 public class ChapterUploadsTests
 {
-    private static readonly CourseVersionId Version = CourseVersionId.New();
+    private static readonly CourseVersionIdentifier Version = CourseVersionIdentifier.New();
 
     [Theory]
     [InlineData(ChapterKind.Pdf, ".pdf")]
@@ -78,7 +78,7 @@ public class ChapterUploadsTests
         var guid = Guid.CreateVersion7();
         var own = $"course-versions/{Version.Value:D}/{guid:D}.pdf";
         var name = pattern
-            .Replace("{other}", CourseVersionId.New().Value.ToString("D"), StringComparison.Ordinal)
+            .Replace("{other}", CourseVersionIdentifier.New().Value.ToString("D"), StringComparison.Ordinal)
             .Replace("{version}", Version.Value.ToString("D"), StringComparison.Ordinal)
             .Replace("{guid}", guid.ToString("D"), StringComparison.Ordinal)
             .Replace("{n}", guid.ToString("N"), StringComparison.Ordinal);

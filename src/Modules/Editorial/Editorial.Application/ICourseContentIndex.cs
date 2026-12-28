@@ -12,7 +12,7 @@ public interface ICourseContentIndex
 {
     /// <summary>Replaces every passage of the course with <paramref name="passages"/>; an empty list removes them.</summary>
     Task ReplaceCourseAsync(
-        CourseId course,
+        CourseIdentifier course,
         IReadOnlyList<CourseContentPassage> passages,
         CancellationToken cancellationToken);
 

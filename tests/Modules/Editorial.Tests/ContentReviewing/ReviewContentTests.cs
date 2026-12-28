@@ -23,7 +23,7 @@ public class ReviewContentTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = ContentReviewVersions.WithTextChapters("Händehygiene", "Flächen");
-        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterIdentifier).ShouldBeTrue();
         store.Stored.Add(version);
         var chapters = ContentReviewVersions.TextChapterIds(version);
         using var model = new FakeChatClient(Answer(
@@ -131,7 +131,7 @@ public class ReviewContentTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = Draft();
-        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterIdentifier).ShouldBeTrue();
         store.Stored.Add(version);
         using var model = new FakeChatClient(Sound(1));
 

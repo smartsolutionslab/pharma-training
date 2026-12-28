@@ -40,7 +40,7 @@ public static class ThumbnailUploads
 
     /// <summary>A new name for one upload of a thumbnail of the type for the version.</summary>
     public static BlobName NameFor(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         ThumbnailType type)
     {
         Ensure.That(version).IsNotNull();
@@ -50,7 +50,7 @@ public static class ThumbnailUploads
     /// <summary>The type of the thumbnail, when the file is a name <see cref="NameFor"/> issues for the version, exactly; none otherwise.</summary>
     public static ThumbnailType? IsIssuedFor(
         BlobReference file,
-        CourseVersionId version)
+        CourseVersionIdentifier version)
     {
         Ensure.That(file).IsNotNull();
         Ensure.That(version).IsNotNull();
@@ -106,7 +106,7 @@ public static class ThumbnailUploads
     public static async Task<Result<ThumbnailType>> AcceptAsync(
         IStoredBlobs blobs,
         BlobReference file,
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken)
     {
         Ensure.That(blobs).IsNotNull();
@@ -152,7 +152,7 @@ public static class ThumbnailUploads
         return type;
     }
 
-    private static string PrefixOf(CourseVersionId version) => $"{Prefix}/{version.Value:D}/{Folder}/";
+    private static string PrefixOf(CourseVersionIdentifier version) => $"{Prefix}/{version.Value:D}/{Folder}/";
 
     private static string ExtensionOf(ThumbnailType type) => type switch
     {

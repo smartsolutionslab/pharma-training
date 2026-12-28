@@ -41,7 +41,7 @@ public sealed class ChapterEndpoints : IEndpoint
                 {
                     ApiError error => error.ToProblem(),
                     ChapterContent content => (await AddAsync(
-                        id.ToCourseVersionId(),
+                        id.ToCourseVersionIdentifier(),
                         content,
                         dispatcher,
                         cancellationToken)).ToCreatedHttpResult(Location),
@@ -63,8 +63,8 @@ public sealed class ChapterEndpoints : IEndpoint
                 {
                     ApiError error => error.ToProblem(),
                     ChapterContent content => (await ReplaceAsync(
-                        id.ToCourseVersionId(),
-                        chapterId.ToChapterId(),
+                        id.ToCourseVersionIdentifier(),
+                        chapterId.ToChapterIdentifier(),
                         content,
                         editor,
                         dispatcher,
@@ -79,7 +79,7 @@ public sealed class ChapterEndpoints : IEndpoint
                 if (Unknown(id, chapterId) is { } unknown) return unknown.ToProblem();
 
                 return (await dispatcher.SendAsync(
-                    new RemoveChapter(id.ToCourseVersionId(), chapterId.ToChapterId()),
+                    new RemoveChapter(id.ToCourseVersionIdentifier(), chapterId.ToChapterIdentifier()),
                     cancellationToken)).ToHttpResult();
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
@@ -95,14 +95,14 @@ public sealed class ChapterEndpoints : IEndpoint
                     return CourseVersionFailures.InvalidChapterOrder().ToProblem();
                 }
 
-                var version = id.ToCourseVersionId();
-                var command = new ReorderChapters(version, [.. chapters.Select(each => each.ToChapterId())]);
+                var version = id.ToCourseVersionIdentifier();
+                var command = new ReorderChapters(version, [.. chapters.Select(each => each.ToChapterIdentifier())]);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
             }).RequireAuthorization(EditorialPolicyNames.Edit);
     }
 
     private static async Task<Result<Guid>> AddAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         ChapterContent content,
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
@@ -121,10 +121,10 @@ public sealed class ChapterEndpoints : IEndpoint
     }
 
     private static async Task<Result<Unit>> ReplaceAsync(
-        CourseVersionId version,
-        ChapterId chapter,
+        CourseVersionIdentifier version,
+        ChapterIdentifier chapter,
         ChapterContent content,
-        PersonId editor,
+        PersonIdentifier editor,
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {

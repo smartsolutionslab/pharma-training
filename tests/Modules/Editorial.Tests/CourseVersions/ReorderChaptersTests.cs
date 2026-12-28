@@ -12,8 +12,11 @@ public class ReorderChaptersTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = DraftWithChapter(out var first);
-        var second = ChapterId.New();
-        (version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
+        var second = ChapterIdentifier.New();
+        (version.AddChapter(TextChapter(
+            second,
+            "Flächendesinfektion",
+            "Wischen.")) is ChapterIdentifier).ShouldBeTrue();
         store.Stored.Add(version);
 
         var reordered = await Handler(store).HandleAsync(
@@ -30,8 +33,11 @@ public class ReorderChaptersTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = DraftWithChapter(out var first);
-        var second = ChapterId.New();
-        (version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
+        var second = ChapterIdentifier.New();
+        (version.AddChapter(TextChapter(
+            second,
+            "Flächendesinfektion",
+            "Wischen.")) is ChapterIdentifier).ShouldBeTrue();
         store.Stored.Add(version);
 
         var reordered = await Handler(store).HandleAsync(
@@ -50,7 +56,7 @@ public class ReorderChaptersTests
         var store = new InMemoryCourseVersionStore();
 
         var reordered = await Handler(store).HandleAsync(
-            new ReorderChapters(CourseVersionId.New(), [ChapterId.New()]),
+            new ReorderChapters(CourseVersionIdentifier.New(), [ChapterIdentifier.New()]),
             TestContext.Current.CancellationToken);
 
         reordered.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");

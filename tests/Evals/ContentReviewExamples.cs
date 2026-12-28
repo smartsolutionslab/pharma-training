@@ -139,7 +139,7 @@ public static class ContentReviewExamples
         /// <summary>The text the reviewer sends for the chapter, or null when it is left out.</summary>
         public abstract string? Sent { get; }
 
-        public abstract Chapter Build(ChapterId id);
+        public abstract Chapter Build(ChapterIdentifier id);
     }
 
     /// <summary>A text chapter: Markdown an editor wrote.</summary>
@@ -149,7 +149,7 @@ public static class ContentReviewExamples
     {
         public override string? Sent => Text;
 
-        public override Chapter Build(ChapterId id) => Chapter.OfText(
+        public override Chapter Build(ChapterIdentifier id) => Chapter.OfText(
             id,
             ChapterTitle.From(Title),
             MarkdownText.From(Text));
@@ -162,7 +162,7 @@ public static class ContentReviewExamples
     {
         public override string? Sent => Text;
 
-        public override Chapter Build(ChapterId id) =>
+        public override Chapter Build(ChapterIdentifier id) =>
             Chapter.OfPdf(
                 id,
                 ChapterTitle.From(Title),
@@ -179,7 +179,7 @@ public static class ContentReviewExamples
     {
         public override string? Sent => null;
 
-        public override Chapter Build(ChapterId id) => Kind == ChapterKind.Video
+        public override Chapter Build(ChapterIdentifier id) => Kind == ChapterKind.Video
             ? Chapter.OfVideo(id, ChapterTitle.From(Title), BlobReference.From(Blob), VideoDuration.From(180))
             : Chapter.OfPdf(id, ChapterTitle.From(Title), BlobReference.From(Blob), PdfTextExtraction.NoText, null);
     }
@@ -206,13 +206,13 @@ public static class ContentReviewExamples
         public CourseVersion Build()
         {
             var version = CourseVersion.DraftFirst(
-                CourseVersionId.New(),
-                CourseId.New(),
+                CourseVersionIdentifier.New(),
+                CourseIdentifier.New(),
                 CourseTitle.From(Title),
-                PersonId.From(Guid.CreateVersion7()));
+                PersonIdentifier.From(Guid.CreateVersion7()));
             foreach (var chapter in Chapters)
             {
-                Succeed(version.AddChapter(chapter.Build(ChapterId.New())));
+                Succeed(version.AddChapter(chapter.Build(ChapterIdentifier.New())));
             }
 
             return version;

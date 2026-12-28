@@ -31,7 +31,7 @@ public sealed class TestDraftEndpoints : IEndpoint
                 if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
 
                 return (await dispatcher.SendAsync(
-                    new ApplyAiTestDraft(id.ToCourseVersionId()),
+                    new ApplyAiTestDraft(id.ToCourseVersionIdentifier()),
                     cancellationToken)).ToHttpResult();
             })
         .RequireAuthorization(EditorialPolicyNames.Edit)

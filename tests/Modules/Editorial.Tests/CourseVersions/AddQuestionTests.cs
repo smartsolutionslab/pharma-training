@@ -74,7 +74,7 @@ public class AddQuestionTests
         var store = new InMemoryCourseVersionStore();
 
         var added = await Handler(store).HandleAsync(
-            new AddQuestion(CourseVersionId.New(), SingleChoice(ChapterId.New())),
+            new AddQuestion(CourseVersionIdentifier.New(), SingleChoice(ChapterIdentifier.New())),
             TestContext.Current.CancellationToken);
 
         added.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
@@ -90,7 +90,7 @@ public class AddQuestionTests
         store.Stored.Add(version);
 
         var added = await Handler(store).HandleAsync(
-            new AddQuestion(version.Id, SingleChoice(ChapterId.New())),
+            new AddQuestion(version.Id, SingleChoice(ChapterIdentifier.New())),
             TestContext.Current.CancellationToken);
 
         added.ShouldBeRefused().Code.ShouldBe("editorial.chapter-not-found");

@@ -7,7 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.ModelCa
 /// Markdown, <see cref="ChapterKind.Pdf"/> for a PDF's extracted text) and the text itself.
 /// </summary>
 public sealed record ChapterText(
-    ChapterId Id,
+    ChapterIdentifier Id,
     ChapterTitle Title,
     ChapterKind Kind,
     string Text);

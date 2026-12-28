@@ -40,7 +40,7 @@ public class SetCourseDescriptionTests
         var store = new InMemoryCourseVersionStore();
 
         var set = await Handler(store).HandleAsync(
-            new SetCourseDescription(CourseVersionId.New(), Teaser),
+            new SetCourseDescription(CourseVersionIdentifier.New(), Teaser),
             TestContext.Current.CancellationToken);
 
         set.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");

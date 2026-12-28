@@ -18,13 +18,13 @@ public sealed class AddTextChapterHandler(
             unitOfWork,
             command.Version,
             version => version
-                .AddChapter(Chapter.OfText(ChapterId.New(), command.Title, command.Text))
+                .AddChapter(Chapter.OfText(ChapterIdentifier.New(), command.Title, command.Text))
                 .WithApiErrors(),
             cancellationToken);
         return added switch
         {
             ApiError error => error,
-            ChapterId chapter => chapter.Value,
+            ChapterIdentifier chapter => chapter.Value,
         };
     }
 }

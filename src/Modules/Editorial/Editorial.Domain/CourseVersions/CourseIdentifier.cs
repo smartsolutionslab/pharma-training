@@ -1,18 +1,18 @@
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 /// <summary>A course's identity: the versions of one course share it. A course has no aggregate of its own. A new one is a time-ordered Guid v7; an empty Guid is never one.</summary>
-public sealed record CourseId : IValueObject<Guid>
+public sealed record CourseIdentifier : IValueObject<Guid>
 {
-    private CourseId(Guid value) => Value = value;
+    private CourseIdentifier(Guid value) => Value = value;
 
     public Guid Value { get; }
 
-    public static CourseId New() => new(Guid.CreateVersion7());
+    public static CourseIdentifier New() => new(Guid.CreateVersion7());
 
-    public static CourseId From(Guid value)
+    public static CourseIdentifier From(Guid value)
     {
         Ensure.That(value).IsNotEmpty();
-        return new CourseId(value);
+        return new CourseIdentifier(value);
     }
 
     public override string ToString() => Value.ToString();

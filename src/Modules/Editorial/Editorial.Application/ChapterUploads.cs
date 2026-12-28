@@ -58,7 +58,7 @@ public static class ChapterUploads
 
     /// <summary>A new name for one upload of a PDF or video for the version.</summary>
     public static BlobName NameFor(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         ChapterKind kind)
     {
         Ensure.That(version).IsNotNull();
@@ -68,7 +68,7 @@ public static class ChapterUploads
     /// <summary>Whether the file is a name <see cref="NameFor"/> issues for the version and kind, exactly.</summary>
     public static bool IsIssuedFor(
         BlobReference file,
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         ChapterKind kind)
     {
         Ensure.That(file).IsNotNull();
@@ -113,7 +113,7 @@ public static class ChapterUploads
     public static async Task<Result<StoredBlob>> AcceptAsync(
         IStoredBlobs blobs,
         BlobReference file,
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         ChapterKind kind,
         CancellationToken cancellationToken)
     {
@@ -158,7 +158,7 @@ public static class ChapterUploads
         return kind;
     }
 
-    private static string PrefixOf(CourseVersionId version) => $"{Prefix}/{version.Value:D}/";
+    private static string PrefixOf(CourseVersionIdentifier version) => $"{Prefix}/{version.Value:D}/";
 
     private static string ExtensionOf(ChapterKind kind) => kind switch
     {

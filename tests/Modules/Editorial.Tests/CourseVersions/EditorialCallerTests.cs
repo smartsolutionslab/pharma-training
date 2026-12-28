@@ -15,11 +15,11 @@ public class EditorialCallerTests
 
     [Fact]
     public void The_person_is_read_from_the_tokens_subject() =>
-        EditorialCaller.PersonOf(User(("sub", Subject.ToString()))).ShouldBe(PersonId.From(Subject));
+        EditorialCaller.PersonOf(User(("sub", Subject.ToString()))).ShouldBe(PersonIdentifier.From(Subject));
 
     [Fact]
     public void The_person_is_read_from_the_subject_the_handler_mapped() =>
-        EditorialCaller.PersonOf(User((ClaimTypes.NameIdentifier, Subject.ToString()))).ShouldBe(PersonId.From(Subject));
+        EditorialCaller.PersonOf(User((ClaimTypes.NameIdentifier, Subject.ToString()))).ShouldBe(PersonIdentifier.From(Subject));
 
     [Theory]
     [InlineData(null)]

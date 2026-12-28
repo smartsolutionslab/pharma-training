@@ -75,7 +75,7 @@ public sealed class EditorialQueriesTests(ApplicationDatabase database) : IAsync
         {
             var version = await new CourseVersionStore(context).FindForUpdateAsync(stored.Id, CancellationToken);
             version.ShouldNotBeNull();
-            List<ChapterId> reversed = [.. version.Chapters.Select(chapter => chapter.Id).Reverse()];
+            List<ChapterIdentifier> reversed = [.. version.Chapters.Select(chapter => chapter.Id).Reverse()];
             (version.ReorderChapters(reversed) is Unit).ShouldBeTrue();
             (version.RemoveChapter(reversed[1]) is Unit).ShouldBeTrue();
             (version.RemoveQuestion(version.Questions[0].Id) is Unit).ShouldBeTrue();
@@ -269,7 +269,7 @@ public sealed class EditorialQueriesTests(ApplicationDatabase database) : IAsync
     private HashSet<string> ColumnsRead() =>
         [.. watch.Commands.SelectMany(command => command.Split(' ', ',', '.', '(', ')', '\n', '\r'))];
 
-    private async Task<EditorialCourseVersionDto> ReadAsync(CourseVersionId id)
+    private async Task<EditorialCourseVersionDto> ReadAsync(CourseVersionIdentifier id)
     {
         var handler = new GetCourseVersionHandler(Store(), urls, NullLogger<GetCourseVersionHandler>.Instance);
         return (await handler.HandleAsync(new GetCourseVersion(id.Value), CancellationToken)).ShouldSucceed();
@@ -306,30 +306,36 @@ public sealed class EditorialQueriesTests(ApplicationDatabase database) : IAsync
     {
         var version = DraftWithChapter(out var text);
         var noText = Chapter.OfPdf(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Gescanntes Merkblatt"),
             BlobReference.From($"chapters/{Guid.CreateVersion7()}.pdf"),
             PdfTextExtraction.NoText,
             null);
         var pdf = Chapter.OfPdf(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Merkblatt"),
             BlobReference.From($"chapters/{Guid.CreateVersion7()}.pdf"),
             PdfTextExtraction.Truncated,
             PdfText.From("Lagerung getrennt."));
         var video = Chapter.OfVideo(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Einweisung"),
             BlobReference.From($"chapters/{Guid.CreateVersion7()}.mp4"),
             VideoDuration.From(90));
         foreach (var chapter in new[] { noText, video, pdf })
         {
-            (version.AddChapter(chapter) is ChapterId).ShouldBeTrue();
+            (version.AddChapter(chapter) is ChapterIdentifier).ShouldBeTrue();
         }
 
         (version.ReorderChapters([text, pdf.Id, noText.Id, video.Id]) is Unit).ShouldBeTrue();
-        (version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New) is QuestionId).ShouldBeTrue();
-        var approved = version.AddQuestion(QuestionId.New(), SingleChoice(pdf.Id), AnswerOptionId.New).ShouldSucceed();
+        (version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(text),
+            AnswerOptionIdentifier.New) is QuestionIdentifier).ShouldBeTrue();
+        var approved = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(pdf.Id),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (version.ApproveQuestion(approved, Approver, ApproversName, Now) is Unit).ShouldBeTrue();
         (version.Describe(DefaultDescription) is Unit).ShouldBeTrue();
         var thumbnail = ThumbnailUploads.NameFor(version.Id, ThumbnailType.Png);

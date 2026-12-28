@@ -5,5 +5,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 
 /// <summary>Sets or replaces a draft's description (#503).</summary>
 public sealed record SetCourseDescription(
-    CourseVersionId Version,
+    CourseVersionIdentifier Version,
     CourseDescription Description) : ICommand<Result<Unit>>;

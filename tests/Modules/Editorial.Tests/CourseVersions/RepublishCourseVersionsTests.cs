@@ -523,27 +523,30 @@ public class RepublishCourseVersionsTests
 
     /// <summary>A version with a text, a PDF and a video chapter, in that order, and one approved question, submitted by the author.</summary>
     private static CourseVersion InReviewWithFiles(
-        out ChapterId pdf,
-        out ChapterId video)
+        out ChapterIdentifier pdf,
+        out ChapterIdentifier video)
     {
         var version = DraftWithChapter(out var text);
-        pdf = ChapterId.New();
-        video = ChapterId.New();
+        pdf = ChapterIdentifier.New();
+        video = ChapterIdentifier.New();
         (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Merkblatt"),
             BlobReference.From(PdfFile(version)),
             PdfTextExtraction.NoText,
-            null)) is ChapterId).ShouldBeTrue();
+            null)) is ChapterIdentifier).ShouldBeTrue();
         (version.AddChapter(Chapter.OfVideo(
             video,
             ChapterTitle.From("Praxis"),
             BlobReference.From(VideoFile(version)),
-            VideoDuration.From(754))) is ChapterId).ShouldBeTrue();
+            VideoDuration.From(754))) is ChapterIdentifier).ShouldBeTrue();
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).ShouldSucceed();
+        var question = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(text),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
         (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
@@ -553,26 +556,29 @@ public class RepublishCourseVersionsTests
     /// <summary>A version with a text chapter, then the given number of PDF chapters, and one approved question, submitted by the author.</summary>
     private static CourseVersion InReviewWithPdfs(
         int count,
-        out List<ChapterId> pdfs)
+        out List<ChapterIdentifier> pdfs)
     {
         var version = DraftWithChapter(out var text);
         pdfs = [];
         for (var index = 0; index < count; index++)
         {
-            var pdf = ChapterId.New();
+            var pdf = ChapterIdentifier.New();
             pdfs.Add(pdf);
             (version.AddChapter(Chapter.OfPdf(
                 pdf,
                 ChapterTitle.From($"Merkblatt {index + 1}"),
                 BlobReference.From($"course-versions/{version.Id.Value:D}/{pdf.Value:D}.pdf"),
                 PdfTextExtraction.NoText,
-                null)) is ChapterId).ShouldBeTrue();
+                null)) is ChapterIdentifier).ShouldBeTrue();
         }
 
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).ShouldSucceed();
+        var question = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(text),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
         (version.SubmitForReview(Author) is Unit).ShouldBeTrue();

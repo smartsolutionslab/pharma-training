@@ -1,18 +1,18 @@
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 /// <summary>A chapter's identity within its course version. A new one is a time-ordered Guid v7; an empty Guid is never one.</summary>
-public sealed record ChapterId : IValueObject<Guid>
+public sealed record ChapterIdentifier : IValueObject<Guid>
 {
-    private ChapterId(Guid value) => Value = value;
+    private ChapterIdentifier(Guid value) => Value = value;
 
     public Guid Value { get; }
 
-    public static ChapterId New() => new(Guid.CreateVersion7());
+    public static ChapterIdentifier New() => new(Guid.CreateVersion7());
 
-    public static ChapterId From(Guid value)
+    public static ChapterIdentifier From(Guid value)
     {
         Ensure.That(value).IsNotEmpty();
-        return new ChapterId(value);
+        return new ChapterIdentifier(value);
     }
 
     public override string ToString() => Value.ToString();

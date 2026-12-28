@@ -22,8 +22,8 @@ public static class ChapterTexts
         Ensure.That(version).IsNotNull();
 
         List<ChapterText> texts = [];
-        List<ChapterId> leftOut = [];
-        List<ChapterId> truncated = [];
+        List<ChapterIdentifier> leftOut = [];
+        List<ChapterIdentifier> truncated = [];
         foreach (var chapter in version.Chapters)
         {
             if (chapter is { Kind: ChapterKind.Text, Text: { } markdown })
@@ -78,8 +78,8 @@ public static class ChapterTexts
 
         var allowances = PdfAllowances(selection.Texts, budget, titles);
         List<ChapterText> sent = [];
-        List<ChapterId> leftOut = [.. selection.LeftOutChapters];
-        List<ChapterId> truncated = [.. selection.TruncatedChapters];
+        List<ChapterIdentifier> leftOut = [.. selection.LeftOutChapters];
+        List<ChapterIdentifier> truncated = [.. selection.TruncatedChapters];
         foreach (var chapter in selection.Texts)
         {
             if (chapter.Kind == ChapterKind.Text)
@@ -114,7 +114,7 @@ public static class ChapterTexts
     /// evenly. A PDF whose share does not hold what it pays for besides its text, or whose cut to its share would be blank,
     /// gets nothing and costs nothing, so the PDFs after it share its characters (#680).
     /// </summary>
-    private static Dictionary<ChapterId, int> PdfAllowances(
+    private static Dictionary<ChapterIdentifier, int> PdfAllowances(
         IReadOnlyList<ChapterText> texts,
         long budget,
         PdfTitles titles)
@@ -123,7 +123,7 @@ public static class ChapterTexts
             .Where(chapter => chapter.Kind == ChapterKind.Pdf)
             .OrderBy(chapter => SharedTitleOf(chapter, titles) + chapter.Text.Length)
             .ToList();
-        Dictionary<ChapterId, int> allowances = [];
+        Dictionary<ChapterIdentifier, int> allowances = [];
         var left = budget;
         for (var index = 0; index < pdfs.Count; index++)
         {
@@ -159,8 +159,8 @@ public static class ChapterTexts
         ChapterText pdf,
         PdfTitles titles) => titles == PdfTitles.PaidFromTheirPdfsShare ? pdf.Title.Value.Length : 0;
 
-    private static List<ChapterId> InVersionOrder(
+    private static List<ChapterIdentifier> InVersionOrder(
         CourseVersion version,
-        List<ChapterId> chapters) =>
+        List<ChapterIdentifier> chapters) =>
         [.. version.Chapters.Select(chapter => chapter.Id).Where(chapters.Contains)];
 }

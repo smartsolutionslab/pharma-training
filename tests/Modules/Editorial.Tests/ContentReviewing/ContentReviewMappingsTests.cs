@@ -34,9 +34,9 @@ public class ContentReviewMappingsTests
     [Fact]
     public void A_review_maps_to_its_reviewed_chapter_ids_hints_and_left_out_and_truncated_chapter_ids()
     {
-        var first = ChapterId.New();
-        var second = ChapterId.New();
-        var video = ChapterId.New();
+        var first = ChapterIdentifier.New();
+        var second = ChapterIdentifier.New();
+        var video = ChapterIdentifier.New();
         IReadOnlyList<ContentHint> hints =
         [
             new ContentHint(first, ContentHintKind.Gap, "Schritt 3 fehlt."),

@@ -68,7 +68,7 @@ public class ReleaseCourseVersionContentTests
     [Fact]
     public async Task An_unknown_version_sends_nothing_and_is_logged_as_a_warning()
     {
-        var unknown = CourseVersionId.New();
+        var unknown = CourseVersionIdentifier.New();
 
         var released = await Handler().HandleAsync(
             new ReleaseCourseVersionContent(unknown),
@@ -138,7 +138,7 @@ public class ReleaseCourseVersionContentTests
 
     private void ShouldHaveSentNothing(
         Result<Unit> released,
-        CourseVersionId version)
+        CourseVersionIdentifier version)
     {
         (released is Unit).ShouldBeTrue("a retry cannot publish a version Editorial never published");
         writes.Writes.ShouldBeEmpty();

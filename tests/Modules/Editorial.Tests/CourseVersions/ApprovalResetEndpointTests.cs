@@ -95,7 +95,7 @@ public class ApprovalResetEndpointTests
             ReplaceFileChapter file => file.Editor,
             _ => throw new InvalidOperationException($"{route} dispatched {command}."),
         };
-        editor.ShouldBe(PersonId.From(Subject));
+        editor.ShouldBe(PersonIdentifier.From(Subject));
     }
 
     private static string ValidBody(string route) => route switch

@@ -24,7 +24,7 @@ public class ErasedReviewerTests
 
     private readonly InMemoryCourseVersionStore store = new();
     private readonly FakeTimeProvider time = new(Start);
-    private readonly PersonId erased = PersonId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier erased = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task An_approval_by_an_erased_person_is_recorded_under_their_id_without_their_name()
@@ -131,7 +131,7 @@ public class ErasedReviewerTests
         await new DraftNextVersionHandler(store, store, store)
             .HandleAsync(new DraftNextVersion(source.Id, Author), TestContext.Current.CancellationToken);
 
-        List<PersonId> expected = [.. new[] { Author, erased }.OrderBy(person => person.Value)];
+        List<PersonIdentifier> expected = [.. new[] { Author, erased }.OrderBy(person => person.Value)];
         store.Held.ShouldBe(
             expected,
             "the holds are taken in the order of the ids, so two drafts holding the same reviewers cannot deadlock");
@@ -170,7 +170,7 @@ public class ErasedReviewerTests
         store.Journal.ShouldBe(["load", "hold", "is-erased"]);
     }
 
-    private void Tombstone(PersonId person) => store.ErasedPersons.Add(ErasedPerson.Of(
+    private void Tombstone(PersonIdentifier person) => store.ErasedPersons.Add(ErasedPerson.Of(
         person,
         Timestamp.From(Start.AddDays(-1))));
 }

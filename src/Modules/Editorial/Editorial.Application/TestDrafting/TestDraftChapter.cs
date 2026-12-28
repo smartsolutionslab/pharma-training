@@ -9,7 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.TestDra
 /// </summary>
 public sealed record TestDraftChapter(
     int Number,
-    ChapterId Id,
+    ChapterIdentifier Id,
     ChapterTitle Title,
     TestDraftSource Source,
     string Text,

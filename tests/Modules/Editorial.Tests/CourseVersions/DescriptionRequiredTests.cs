@@ -106,11 +106,11 @@ public class DescriptionRequiredTests
         (published.SubmitForReview(Author) is Unit).ShouldBeTrue();
         (published.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
         var next = published.DraftNext(
-            CourseVersionId.New(),
+            CourseVersionIdentifier.New(),
             Author,
-            ChapterId.New,
-            QuestionId.New,
-            AnswerOptionId.New).ShouldSucceed();
+            ChapterIdentifier.New,
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New).ShouldSucceed();
 
         var submitted = next.SubmitForReview(Author);
 
@@ -121,7 +121,7 @@ public class DescriptionRequiredTests
     [Fact]
     public void A_missing_description_is_a_conflict_with_its_own_code_and_message()
     {
-        var error = CourseVersionFailures.From(CourseVersionErrors.Workflow.DescriptionMissing(CourseVersionId.New()));
+        var error = CourseVersionFailures.From(CourseVersionErrors.Workflow.DescriptionMissing(CourseVersionIdentifier.New()));
 
         error.Code.ShouldBe("editorial.description-missing");
         error.Message.ShouldBe("A course needs a description before it is submitted or published.");
@@ -131,7 +131,7 @@ public class DescriptionRequiredTests
     [Fact]
     public void A_missing_description_maps_to_the_same_code_and_status_as_a_domain_error()
     {
-        DomainError error = new DescriptionMissing(CourseVersionId.New());
+        DomainError error = new DescriptionMissing(CourseVersionIdentifier.New());
 
         var mapped = CourseVersionFailures.From(error);
 
@@ -142,7 +142,7 @@ public class DescriptionRequiredTests
     [Fact]
     public void A_missing_description_is_a_workflow_error()
     {
-        CourseVersionWorkflowError error = new DescriptionMissing(CourseVersionId.New());
+        CourseVersionWorkflowError error = new DescriptionMissing(CourseVersionIdentifier.New());
 
         error.Value.ShouldBeOfType<DescriptionMissing>().Code.ShouldBe("editorial.description-missing");
     }
@@ -157,7 +157,10 @@ public class DescriptionRequiredTests
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var question = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         version.Description.ShouldBeNull();
         return version;

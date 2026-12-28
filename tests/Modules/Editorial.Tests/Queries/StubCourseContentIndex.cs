@@ -15,7 +15,7 @@ internal sealed class StubCourseContentIndex(IReadOnlyList<FoundCourseContent> h
     public List<(string Question, int Count)> Searches { get; } = [];
 
     public Task ReplaceCourseAsync(
-        CourseId course,
+        CourseIdentifier course,
         IReadOnlyList<CourseContentPassage> passages,
         CancellationToken cancellationToken) =>
         throw new InvalidOperationException("A search replaces nothing.");

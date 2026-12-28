@@ -25,8 +25,11 @@ public class ReplaceFileChapterTests
     public async Task A_text_chapter_becomes_an_uploaded_pdf_in_its_place_once_committed()
     {
         var version = DraftWithChapter(out var first);
-        var second = ChapterId.New();
-        (version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
+        var second = ChapterIdentifier.New();
+        (version.AddChapter(TextChapter(
+            second,
+            "Flächendesinfektion",
+            "Wischen.")) is ChapterIdentifier).ShouldBeTrue();
         store.Stored.Add(version);
         var file = IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
@@ -97,13 +100,13 @@ public class ReplaceFileChapterTests
         store.Stored.Add(version);
         var file = IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
-        var pdf = ChapterId.New();
+        var pdf = ChapterIdentifier.New();
         (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Hygieneplan"),
             BlobReference.From(file),
             PdfTextExtraction.NoText,
-            null)) is ChapterId).ShouldBeTrue();
+            null)) is ChapterIdentifier).ShouldBeTrue();
 
         var replaced = await Handler().HandleAsync(
             Command(version.Id, text, ChapterKind.Pdf, file),
@@ -126,13 +129,13 @@ public class ReplaceFileChapterTests
         store.Stored.Add(version);
         var file = IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
-        var pdf = ChapterId.New();
+        var pdf = ChapterIdentifier.New();
         (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Hygieneplan"),
             BlobReference.From(file),
             PdfTextExtraction.NoText,
-            null)) is ChapterId).ShouldBeTrue();
+            null)) is ChapterIdentifier).ShouldBeTrue();
 
         var replaceFileChapter = new ReplaceFileChapter(
             version.Id,
@@ -240,7 +243,7 @@ public class ReplaceFileChapterTests
         blobs.Upload(file, "application/pdf", 1024);
 
         var replaced = await Handler().HandleAsync(
-            Command(version.Id, ChapterId.New(), ChapterKind.Pdf, file),
+            Command(version.Id, ChapterIdentifier.New(), ChapterKind.Pdf, file),
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
@@ -310,7 +313,7 @@ public class ReplaceFileChapterTests
         store.Stored.AddRange([version, other]);
 
         var replaced = await Handler().HandleAsync(
-            Command(version.Id, ChapterId.New(), ChapterKind.Pdf, IssuedName(other.Id, ".pdf")),
+            Command(version.Id, ChapterIdentifier.New(), ChapterKind.Pdf, IssuedName(other.Id, ".pdf")),
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
@@ -324,10 +327,10 @@ public class ReplaceFileChapterTests
     [Fact]
     public async Task A_version_that_does_not_exist_is_not_found()
     {
-        var unknown = CourseVersionId.New();
+        var unknown = CourseVersionIdentifier.New();
 
         var replaced = await Handler().HandleAsync(
-            Command(unknown, ChapterId.New(), ChapterKind.Pdf, IssuedName(unknown, ".pdf")),
+            Command(unknown, ChapterIdentifier.New(), ChapterKind.Pdf, IssuedName(unknown, ".pdf")),
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
@@ -341,8 +344,8 @@ public class ReplaceFileChapterTests
     public async Task A_file_a_chapter_copied_into_the_version_holds_is_in_use_without_asking_the_storage()
     {
         var (next, copied, file) = NextOfPublishedWithPdf();
-        var text = ChapterId.New();
-        (next.AddChapter(TextChapter(text, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
+        var text = ChapterIdentifier.New();
+        (next.AddChapter(TextChapter(text, "Flächendesinfektion", "Wischen.")) is ChapterIdentifier).ShouldBeTrue();
         store.Stored.Add(next);
 
         var replaced = await Handler().HandleAsync(
@@ -368,9 +371,9 @@ public class ReplaceFileChapterTests
         string extension)
     {
         var version = DraftWithChapter(out var text);
-        var holder = ChapterId.New();
+        var holder = ChapterIdentifier.New();
         var file = BlobReference.From(IssuedName(version.Id, extension));
-        (version.AddChapter(FileChapter(holder, kind, file)) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(FileChapter(holder, kind, file)) is ChapterIdentifier).ShouldBeTrue();
         store.Stored.Add(version);
 
         var replaced = await Handler().HandleAsync(
@@ -393,7 +396,10 @@ public class ReplaceFileChapterTests
     public async Task The_reset_names_the_commands_editor()
     {
         var version = DraftWithChapter(out var chapter);
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var question = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         store.Stored.Add(version);
         var file = IssuedName(version.Id, ".pdf");
@@ -444,13 +450,13 @@ public class ReplaceFileChapterTests
     {
         var version = Draft();
         store.Stored.Add(version);
-        var pdf = ChapterId.New();
+        var pdf = ChapterIdentifier.New();
         (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Hygieneplan"),
             BlobReference.From(IssuedName(version.Id, ".pdf")),
             PdfTextExtraction.Complete,
-            PdfText.From(Extracted))) is ChapterId).ShouldBeTrue();
+            PdfText.From(Extracted))) is ChapterIdentifier).ShouldBeTrue();
         var file = IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 2048);
         const string Cut = "Die neue Fassung des Hygieneplans, bis zur Grenze gelesen und dort abgeschnitten.";
@@ -473,13 +479,13 @@ public class ReplaceFileChapterTests
     {
         var version = Draft();
         store.Stored.Add(version);
-        var pdf = ChapterId.New();
+        var pdf = ChapterIdentifier.New();
         (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Hygieneplan"),
             BlobReference.From(IssuedName(version.Id, ".pdf")),
             PdfTextExtraction.Complete,
-            PdfText.From(Extracted))) is ChapterId).ShouldBeTrue();
+            PdfText.From(Extracted))) is ChapterIdentifier).ShouldBeTrue();
         var file = IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
 
@@ -499,14 +505,14 @@ public class ReplaceFileChapterTests
     {
         var version = Draft();
         store.Stored.Add(version);
-        var pdf = ChapterId.New();
+        var pdf = ChapterIdentifier.New();
         var held = BlobReference.From(IssuedName(version.Id, ".pdf"));
         (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Hygieneplan"),
             held,
             PdfTextExtraction.Complete,
-            PdfText.From(Extracted))) is ChapterId).ShouldBeTrue();
+            PdfText.From(Extracted))) is ChapterIdentifier).ShouldBeTrue();
         var file = IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
         var retryAt = new DateTimeOffset(2026, 11, 24, 9, 0, 5, TimeSpan.Zero);
@@ -536,13 +542,13 @@ public class ReplaceFileChapterTests
         store.Stored.Add(version);
         var file = IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
-        var pdf = ChapterId.New();
+        var pdf = ChapterIdentifier.New();
         (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Hygieneplan"),
             BlobReference.From(file),
             PdfTextExtraction.Truncated,
-            PdfText.From(Extracted))) is ChapterId).ShouldBeTrue();
+            PdfText.From(Extracted))) is ChapterIdentifier).ShouldBeTrue();
         var reads = new FakePdfTextExtractor(FakePdfTextExtractor.NoText);
 
         var replaceFileChapter = new ReplaceFileChapter(
@@ -593,13 +599,13 @@ public class ReplaceFileChapterTests
     {
         var version = Draft();
         store.Stored.Add(version);
-        var pdf = ChapterId.New();
+        var pdf = ChapterIdentifier.New();
         (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Hygieneplan"),
             BlobReference.From(IssuedName(version.Id, ".pdf")),
             PdfTextExtraction.Complete,
-            PdfText.From(Extracted))) is ChapterId).ShouldBeTrue();
+            PdfText.From(Extracted))) is ChapterIdentifier).ShouldBeTrue();
         var file = IssuedName(version.Id, ".mp4");
         blobs.Upload(file, "video/mp4", 10_000_000);
         var reads = new FakePdfTextExtractor(FakePdfTextExtractor.Complete(Extracted));
@@ -641,39 +647,42 @@ public class ReplaceFileChapterTests
     }
 
     /// <summary>The next draft of a published version whose one chapter is a PDF, named under the published version.</summary>
-    internal static (CourseVersion Next, ChapterId Chapter, BlobReference File) NextOfPublishedWithPdf(
+    internal static (CourseVersion Next, ChapterIdentifier Chapter, BlobReference File) NextOfPublishedWithPdf(
         PdfTextExtraction extraction = PdfTextExtraction.NoText,
         PdfText? text = null)
     {
         var first = Draft();
-        var chapter = ChapterId.New();
+        var chapter = ChapterIdentifier.New();
         var file = BlobReference.From(IssuedName(first.Id, ".pdf"));
         (first.AddChapter(Chapter.OfPdf(
             chapter,
             ChapterTitle.From("Hygieneplan"),
             file,
             extraction,
-            text)) is ChapterId).ShouldBeTrue();
+            text)) is ChapterIdentifier).ShouldBeTrue();
         (first.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var question = first.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var question = first.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (first.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (first.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
         (first.SubmitForReview(Author) is Unit).ShouldBeTrue();
         (first.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
         var next = first.DraftNext(
-            CourseVersionId.New(),
+            CourseVersionIdentifier.New(),
             Author,
-            ChapterId.New,
-            QuestionId.New,
-            AnswerOptionId.New).ShouldSucceed();
+            ChapterIdentifier.New,
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New).ShouldSucceed();
         return (next, next.Chapters.Single().Id, file);
     }
 
     private static ReplaceFileChapter Command(
-        CourseVersionId version,
-        ChapterId chapter,
+        CourseVersionIdentifier version,
+        ChapterIdentifier chapter,
         ChapterKind kind,
         string file,
         VideoDuration? duration = null) =>
