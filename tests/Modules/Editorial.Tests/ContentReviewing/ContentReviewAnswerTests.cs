@@ -31,12 +31,12 @@ public class ContentReviewAnswerTests
 
         IReadOnlyList<ContentHint> expected =
         [
-            new ContentHint(chapters[0], ContentHintKind.Gap, "Schritt 3 fehlt."),
+            new ContentHint(chapters[0], ContentHintKind.Gap, HintText.From("Schritt 3 fehlt.")),
             new ContentHint(
                 chapters[1],
                 ContentHintKind.Contradiction,
-                "„täglich“ widerspricht Kapitel „Händehygiene“."),
-            new ContentHint(chapters[1], ContentHintKind.Readability, "Der Satz ist zu lang."),
+                HintText.From("„täglich“ widerspricht Kapitel „Händehygiene“.")),
+            new ContentHint(chapters[1], ContentHintKind.Readability, HintText.From("Der Satz ist zu lang.")),
         ];
         review.Hints.ShouldBe(expected);
     }
@@ -56,7 +56,7 @@ public class ContentReviewAnswerTests
 
         var review = answer.ToReview(request).ShouldSucceed();
 
-        review.Hints.Select(hint => hint.Text).ShouldBe(["a1", "a2", "b1", "c1", "c2"]);
+        review.Hints.Select(hint => hint.Text.Value).ShouldBe(["a1", "a2", "b1", "c1", "c2"]);
         review.Hints.Select(hint => hint.Chapter).ShouldBe([chapters[0], chapters[0], chapters[1], chapters[2], chapters[2]]);
     }
 
@@ -153,7 +153,7 @@ public class ContentReviewAnswerTests
 
         var review = Answer(Hint(1, ContentReviewAnswerKind.Gap, Text)).ToReview(request).ShouldSucceed();
 
-        review.Hints.ShouldHaveSingleItem().Text.ShouldBe(Text);
+        review.Hints.ShouldHaveSingleItem().Text.Value.ShouldBe(Text);
     }
 
     [Fact]
@@ -168,7 +168,7 @@ public class ContentReviewAnswerTests
             ContentReviewAnswerKind.Readability,
             $"  {longest}\n")).ToReview(request).ShouldSucceed();
 
-        review.Hints.ShouldHaveSingleItem().Text.ShouldBe(longest);
+        review.Hints.ShouldHaveSingleItem().Text.Value.ShouldBe(longest);
     }
 
     [Fact]
@@ -217,14 +217,14 @@ public class ContentReviewAnswerTests
         review.Hints.Select(hint => hint.Kind.ToString()).ShouldBe(kinds.Select(kind => kind.ToString()));
     }
 
-    internal static ContentReviewAnswer Answer(params ContentReviewAnswerHint[] hints) => new(hints);
+    internal static ContentReviewAnswer Answer(params ContentReviewAnswerHintDto[] hints) => new(hints);
 
-    internal static ContentReviewAnswerHint Hint(
+    internal static ContentReviewAnswerHintDto Hint(
         int chapter,
         ContentReviewAnswerKind kind,
         string text) => new(chapter, kind, text);
 
-    private static ContentReviewAnswerHint[] Hints(
+    private static ContentReviewAnswerHintDto[] Hints(
         int chapter,
         int count) =>
         [.. Enumerable.Range(1, count).Select(index => Hint(

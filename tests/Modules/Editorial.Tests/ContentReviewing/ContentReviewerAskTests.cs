@@ -225,17 +225,17 @@ public partial class ContentReviewerAskTests
         var result = await AskAsync(model, version);
 
         (result is ContentReviewAnswer).ShouldBeTrue();
-        IReadOnlyList<ContentReviewAnswerHint> expected =
+        IReadOnlyList<ContentReviewAnswerHintDto> expected =
         [
-            new ContentReviewAnswerHint(
+            new ContentReviewAnswerHintDto(
                 2,
                 ContentReviewAnswerKind.Gap,
                 "Schritt 3 fehlt zwischen „Wischen“ und „Trocknen“."),
-            new ContentReviewAnswerHint(
+            new ContentReviewAnswerHintDto(
                 1,
                 ContentReviewAnswerKind.Contradiction,
                 "„2–8 °C“ widerspricht Kapitel „Flächen“."),
-            new ContentReviewAnswerHint(
+            new ContentReviewAnswerHintDto(
                 1,
                 ContentReviewAnswerKind.Readability,
                 "Der Satz „Hände vor und nach …“ ist zu lang."),

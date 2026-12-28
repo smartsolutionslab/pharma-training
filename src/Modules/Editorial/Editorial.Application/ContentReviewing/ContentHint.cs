@@ -6,8 +6,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Content
 public sealed record ContentHint(
     ChapterIdentifier Chapter,
     ContentHintKind Kind,
-    string Text)
+    HintText Text)
 {
     /// <summary>The longest hint text accepted, after trimming; the instruction asks for at most 300 characters.</summary>
-    public const int MaxTextLength = 1000;
+    public const int MaxTextLength = HintText.MaxLength;
 }

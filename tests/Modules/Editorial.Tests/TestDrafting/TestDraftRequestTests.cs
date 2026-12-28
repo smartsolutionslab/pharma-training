@@ -38,11 +38,11 @@ public class TestDraftRequestTests
 
         var request = TestDraftRequest.For(version).ShouldSucceed();
 
-        request.Chapters.Select(chapter => chapter.Number).ShouldBe([1, 2, 3]);
+        request.Chapters.Select(chapter => chapter.Number.Value).ShouldBe([1, 2, 3]);
         request.Chapters.Select(chapter => chapter.Id).ShouldBe([third, first, second]);
         request.Chapters[0].Title.ShouldBe(ChapterTitle.From("Handschuhe"));
         request.Chapters[0].Source.ShouldBe(TestDraftSource.Text);
-        request.Chapters[0].Text.ShouldBe("Handschuhe bei jeder Rezeptur wechseln.");
+        request.Chapters[0].Text.Value.ShouldBe("Handschuhe bei jeder Rezeptur wechseln.");
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public class TestDraftRequestTests
         var request = TestDraftRequest.For(version).ShouldSucceed();
 
         request.Chapters.Select(chapter => chapter.Id).ShouldBe([text, otherText]);
-        request.Chapters.Select(chapter => chapter.Number).ShouldBe([1, 2]);
+        request.Chapters.Select(chapter => chapter.Number.Value).ShouldBe([1, 2]);
     }
 
     [Fact]
@@ -69,10 +69,10 @@ public class TestDraftRequestTests
 
         var request = TestDraftRequest.For(version).ShouldSucceed();
 
-        request.Chapters.Select(chapter => chapter.Number).ShouldBe([1, 2, 3, 4]);
+        request.Chapters.Select(chapter => chapter.Number.Value).ShouldBe([1, 2, 3, 4]);
         request.Chapters.Select(chapter => chapter.Id).ShouldBe([ids[0], ids[1], ids[4], ids[5]]);
         request.Chapters.Select(chapter => chapter.Source).ShouldBe([TestDraftSource.Text, TestDraftSource.Pdf, TestDraftSource.Text, TestDraftSource.Pdf]);
-        request.Chapters.Select(chapter => chapter.Text).ShouldBe([TestDraftVersions.TextOf(
+        request.Chapters.Select(chapter => chapter.Text.Value).ShouldBe([TestDraftVersions.TextOf(
             'T',
             1), TestDraftVersions.TextOf('P', 2), TestDraftVersions.TextOf('T', 5), TestDraftVersions.TextOf('R', 6)]);
         request.Chapters[1].Title.ShouldBe(ChapterTitle.From("PDF-Kapitel 2"));
@@ -169,7 +169,7 @@ public class TestDraftRequestTests
 
         var request = TestDraftRequest.For(version).ShouldSucceed();
 
-        request.Chapters.Single(chapter => chapter.Id == pdf).Text.Length.ShouldBe(left);
+        request.Chapters.Single(chapter => chapter.Id == pdf).Text.Value.Length.ShouldBe(left);
         Characters(request).ShouldBe(TestDraftRequest.MaxCharacters);
         request.TruncatedChapters.ShouldBe([pdf]);
     }
@@ -188,7 +188,7 @@ public class TestDraftRequestTests
 
         var request = TestDraftRequest.For(version).ShouldSucceed();
 
-        request.Chapters.Single(chapter => chapter.Id == pdf).Text.Length.ShouldBe(left);
+        request.Chapters.Single(chapter => chapter.Id == pdf).Text.Value.Length.ShouldBe(left);
         request.TruncatedChapters.ShouldBeEmpty();
     }
 
@@ -211,7 +211,7 @@ public class TestDraftRequestTests
         var request = TestDraftRequest.For(version).ShouldSucceed();
 
         var share = (TestDraftRequest.MaxCharacters - 2) / 2;
-        request.Chapters.Select(chapter => chapter.Text.Length).ShouldBe([share, share]);
+        request.Chapters.Select(chapter => chapter.Text.Value.Length).ShouldBe([share, share]);
         Characters(request).ShouldBeLessThanOrEqualTo(TestDraftRequest.MaxCharacters);
         request.TruncatedChapters.ShouldBe([first, second]);
     }
@@ -238,7 +238,7 @@ public class TestDraftRequestTests
 
         var request = TestDraftRequest.For(version).ShouldSucceed();
 
-        var lengths = request.Chapters.Select(chapter => chapter.Text.Length).ToList();
+        var lengths = request.Chapters.Select(chapter => chapter.Text.Value.Length).ToList();
         lengths[1].ShouldBe(1_000);
         Math.Abs(lengths[0] - lengths[2]).ShouldBeLessThanOrEqualTo(1, "the long PDFs share what is left evenly");
         Characters(request).ShouldBe(TestDraftRequest.MaxCharacters);
@@ -265,7 +265,7 @@ public class TestDraftRequestTests
 
         var request = TestDraftRequest.For(version).ShouldSucceed();
 
-        var sent = request.Chapters.Single(chapter => chapter.Id == pdf).Text;
+        var sent = request.Chapters.Single(chapter => chapter.Id == pdf).Text.Value;
         sent.ShouldBe(new string('c', left - 1));
         request.TruncatedChapters.ShouldBe([pdf]);
     }
@@ -296,7 +296,7 @@ public class TestDraftRequestTests
 
         result.ShouldSucceed();
         result.ShouldSucceed().Chapters.ShouldNotContain(chapter => chapter.Id == pdf);
-        result.ShouldSucceed().Chapters.ShouldAllBe(chapter => !string.IsNullOrWhiteSpace(chapter.Text));
+        result.ShouldSucceed().Chapters.ShouldAllBe(chapter => !string.IsNullOrWhiteSpace(chapter.Text.Value));
         result.ShouldSucceed().LeftOutChapters.ShouldBe([pdf]);
         result.ShouldSucceed().TruncatedChapters.ShouldBeEmpty();
     }
@@ -358,17 +358,17 @@ public class TestDraftRequestTests
         var request = TestDraftRequest.For(version).ShouldSucceed();
 
         request.Questions.ShouldBe(QuestionCount.From(4));
-        request.Chapters.Select(chapter => chapter.Number).ShouldBe([1, 2]);
+        request.Chapters.Select(chapter => chapter.Number.Value).ShouldBe([1, 2]);
         request.Chapters.Select(chapter => chapter.Id).ShouldBe([text, pdf]);
         request.Chapters.Select(chapter => chapter.Quota.Value).ShouldBe([2, 2]);
-        request.Chapters[1].Text.Length.ShouldBe(left);
+        request.Chapters[1].Text.Value.Length.ShouldBe(left);
         Characters(request).ShouldBe(TestDraftRequest.MaxCharacters);
         request.LeftOutChapters.ShouldBe([withoutText]);
         request.TruncatedChapters.ShouldBe([pdf]);
     }
 
     private static long Characters(TestDraftRequest request) =>
-        request.Chapters.Sum(chapter => (long)chapter.Title.Value.Length + chapter.Text.Length);
+        request.Chapters.Sum(chapter => (long)chapter.Title.Value.Length + chapter.Text.Value.Length);
 
     [Theory]
     [InlineData(10, 4, new[] { 3, 3, 2, 2 })]

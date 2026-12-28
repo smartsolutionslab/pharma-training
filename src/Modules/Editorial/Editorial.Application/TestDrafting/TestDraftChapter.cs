@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.ModelCalls;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.TestDrafting;
@@ -8,9 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.TestDra
 /// chapter's Markdown, a PDF's extracted text), and how many questions the model is asked for on it.
 /// </summary>
 public sealed record TestDraftChapter(
-    int Number,
+    ChapterNumber Number,
     ChapterIdentifier Id,
     ChapterTitle Title,
     TestDraftSource Source,
-    string Text,
+    ChapterBody Text,
     QuestionCount Quota);

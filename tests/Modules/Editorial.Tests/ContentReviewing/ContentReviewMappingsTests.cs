@@ -39,11 +39,8 @@ public class ContentReviewMappingsTests
         var video = ChapterIdentifier.New();
         IReadOnlyList<ContentHint> hints =
         [
-            new ContentHint(first, ContentHintKind.Gap, "Schritt 3 fehlt."),
-            new ContentHint(
-                second,
-                ContentHintKind.Readability,
-                "Der Satz ist zu lang."),
+            new ContentHint(first, ContentHintKind.Gap, HintText.From("Schritt 3 fehlt.")),
+            new ContentHint(second, ContentHintKind.Readability, HintText.From("Der Satz ist zu lang.")),
         ];
         var review = new ContentReview([first, second], hints, [video], [second]);
 

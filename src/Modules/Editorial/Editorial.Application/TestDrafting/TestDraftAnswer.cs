@@ -3,7 +3,7 @@ using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.TestDrafting;
 
 /// <summary>The model's answer to an AI test draft, in the shape its JSON schema asks for: untrusted until checked.</summary>
-public sealed record TestDraftAnswer(IReadOnlyList<TestDraftAnswerQuestion> Questions)
+public sealed record TestDraftAnswer(IReadOnlyList<TestDraftAnswerQuestionDto> Questions)
 {
     /// <summary>
     /// Checks the answer against the request and maps it onto drafted questions (ADR 0008): the count asked for, chapter

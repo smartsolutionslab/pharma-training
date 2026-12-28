@@ -64,7 +64,7 @@ public sealed record TestDraftRequest(
             var (id, title, kind, text) = sent.Texts[index];
             var source = kind == ChapterKind.Pdf ? TestDraftSource.Pdf : TestDraftSource.Text;
             var quota = QuestionCount.From(share + (index < remainder ? 1 : 0));
-            chapters.Add(new TestDraftChapter(index + 1, id, title, source, text, quota));
+            chapters.Add(new TestDraftChapter(ChapterNumber.From(index + 1), id, title, source, text, quota));
         }
 
         var testDraftRequest = new TestDraftRequest(

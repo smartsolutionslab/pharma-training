@@ -46,7 +46,7 @@ public sealed record ContentReviewRequest(
         foreach (var (id, title, kind, text) in sent.Texts)
         {
             var source = kind == ChapterKind.Pdf ? ContentReviewSource.Pdf : ContentReviewSource.Text;
-            chapters.Add(new ContentReviewChapter(chapters.Count + 1, id, title, source, text));
+            chapters.Add(new ContentReviewChapter(ChapterNumber.From(chapters.Count + 1), id, title, source, text));
         }
 
         return new ContentReviewRequest(chapters, sent.LeftOutChapters, sent.TruncatedChapters);

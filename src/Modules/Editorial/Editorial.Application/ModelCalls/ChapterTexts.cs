@@ -28,11 +28,21 @@ public static class ChapterTexts
         {
             if (chapter is { Kind: ChapterKind.Text, Text: { } markdown })
             {
-                texts.Add(new ChapterText(chapter.Id, chapter.Title, ChapterKind.Text, markdown.Value));
+                var text = new ChapterText(
+                    chapter.Id,
+                    chapter.Title,
+                    ChapterKind.Text,
+                    ChapterBody.From(markdown.Value));
+                texts.Add(text);
             }
             else if (chapter is { Kind: ChapterKind.Pdf, Extraction: PdfTextExtraction.Complete or PdfTextExtraction.Truncated, ExtractedText: { } extracted })
             {
-                texts.Add(new ChapterText(chapter.Id, chapter.Title, ChapterKind.Pdf, extracted.Value));
+                var text = new ChapterText(
+                    chapter.Id,
+                    chapter.Title,
+                    ChapterKind.Pdf,
+                    ChapterBody.From(extracted.Value));
+                texts.Add(text);
                 if (chapter.Extraction == PdfTextExtraction.Truncated)
                 {
                     truncated.Add(chapter.Id);
@@ -51,14 +61,14 @@ public static class ChapterTexts
     /// The characters every request sends whatever the PDFs get: the text chapters' titles and Markdown, and the PDFs'
     /// titles when <paramref name="titles"/> counts them with the text chapters.
     /// </summary>
-    public static long FixedCharacters(
+    internal static long FixedCharacters(
         ChapterTextSelection selection,
         PdfTitles titles)
     {
         Ensure.That(selection).IsNotNull();
 
         return selection.Texts.Sum(chapter => chapter.Kind == ChapterKind.Text
-            ? (long)chapter.Title.Value.Length + chapter.Text.Length
+            ? (long)chapter.Title.Value.Length + chapter.Text.Value.Length
             : FixedTitleOf(chapter, titles));
     }
 
@@ -67,7 +77,7 @@ public static class ChapterTexts
     /// PDF cut to its allowance, a PDF whose cut is blank left out (and no longer named as cut), a PDF cut shorter named as
     /// cut; the chapters left out and cut in the version's order.
     /// </summary>
-    public static ChapterTextSelection Excerpt(
+    internal static ChapterTextSelection Excerpt(
         CourseVersion version,
         ChapterTextSelection selection,
         long budget,
@@ -88,7 +98,7 @@ public static class ChapterTexts
                 continue;
             }
 
-            var allowed = PdfExcerpt.Cut(chapter.Text, allowances[chapter.Id]);
+            var allowed = PdfExcerpt.Cut(chapter.Text.Value, allowances[chapter.Id]);
             if (PdfExcerpt.IsBlank(allowed))
             {
                 leftOut.Add(chapter.Id);
@@ -96,12 +106,12 @@ public static class ChapterTexts
                 continue;
             }
 
-            if (allowed.Length < chapter.Text.Length && !truncated.Contains(chapter.Id))
+            if (allowed.Length < chapter.Text.Value.Length && !truncated.Contains(chapter.Id))
             {
                 truncated.Add(chapter.Id);
             }
 
-            sent.Add(chapter with { Text = allowed });
+            sent.Add(chapter with { Text = ChapterBody.From(allowed) });
         }
 
         return new ChapterTextSelection(sent, InVersionOrder(version, leftOut), InVersionOrder(version, truncated));
@@ -121,7 +131,7 @@ public static class ChapterTexts
     {
         var pdfs = texts
             .Where(chapter => chapter.Kind == ChapterKind.Pdf)
-            .OrderBy(chapter => SharedTitleOf(chapter, titles) + chapter.Text.Length)
+            .OrderBy(chapter => SharedTitleOf(chapter, titles) + chapter.Text.Value.Length)
             .ToList();
         Dictionary<ChapterIdentifier, int> allowances = [];
         var left = budget;
@@ -135,8 +145,8 @@ public static class ChapterTexts
                 continue;
             }
 
-            var allowance = (int)Math.Min(pdfs[index].Text.Length, share - title);
-            if (PdfExcerpt.IsBlank(PdfExcerpt.Cut(pdfs[index].Text, allowance)))
+            var allowance = (int)Math.Min(pdfs[index].Text.Value.Length, share - title);
+            if (PdfExcerpt.IsBlank(PdfExcerpt.Cut(pdfs[index].Text.Value, allowance)))
             {
                 allowances[pdfs[index].Id] = 0;
                 continue;

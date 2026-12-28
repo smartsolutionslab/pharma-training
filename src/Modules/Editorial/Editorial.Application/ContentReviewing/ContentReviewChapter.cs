@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.ModelCalls;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.ContentReviewing;
@@ -8,8 +9,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Content
 /// chapter's Markdown, a PDF's extracted text, possibly cut at a limit).
 /// </summary>
 public sealed record ContentReviewChapter(
-    int Number,
+    ChapterNumber Number,
     ChapterIdentifier Id,
     ChapterTitle Title,
     ContentReviewSource Source,
-    string Text);
+    ChapterBody Text);

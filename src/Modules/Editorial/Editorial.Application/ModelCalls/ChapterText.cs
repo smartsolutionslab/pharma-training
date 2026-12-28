@@ -10,4 +10,4 @@ public sealed record ChapterText(
     ChapterIdentifier Id,
     ChapterTitle Title,
     ChapterKind Kind,
-    string Text);
+    ChapterBody Text);
