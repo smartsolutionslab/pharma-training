@@ -8,9 +8,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersion
 public class CourseVersionTests
 {
     private static readonly Timestamp Now = Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
-    private static readonly PersonId Author = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Author = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly ReviewerName AuthorsName = ReviewerName.From("Erika Editor");
-    private static readonly PersonId Reviewer = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Reviewer = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public void A_first_draft_starts_with_the_default_blueprint()
@@ -151,7 +151,7 @@ public class CourseVersionTests
         published.Publish(Author, ReviewPolicy.SingleEditor, Now);
 
         var next = published.DraftNext(
-            CourseVersionId.New(),
+            CourseVersionIdentifier.New(),
             Author,
             NewChapter,
             NewQuestion,
@@ -193,12 +193,12 @@ public class CourseVersionTests
             ChapterTitle.From("Hygieneplan"),
             BlobReference.From("course-versions/a/plan.pdf"),
             PdfTextExtraction.NoText,
-            null)) is ChapterId).ShouldBeTrue();
+            null)) is ChapterIdentifier).ShouldBeTrue();
         (version.AddChapter(Chapter.OfVideo(
             video,
             ChapterTitle.From("Vorführung"),
             BlobReference.From("course-versions/a/demo.mp4"),
-            VideoDuration.From(90))) is ChapterId).ShouldBeTrue();
+            VideoDuration.From(90))) is ChapterIdentifier).ShouldBeTrue();
 
         version.Chapters[0].Kind.ShouldBe(ChapterKind.Pdf);
         version.Chapters[0].File.ShouldBe(BlobReference.From("course-versions/a/plan.pdf"));
@@ -238,12 +238,12 @@ public class CourseVersionTests
 
     private static CourseVersion Draft() =>
         CourseVersion.DraftFirst(
-            CourseVersionId.New(),
-            CourseId.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.New(),
+            CourseIdentifier.From(Guid.CreateVersion7()),
             CourseTitle.From("Hygiene 2027"),
             Author);
 
-    private static CourseVersion DraftWithChapter(out ChapterId chapter)
+    private static CourseVersion DraftWithChapter(out ChapterIdentifier chapter)
     {
         var version = Draft();
         chapter = NewChapter();
@@ -272,16 +272,16 @@ public class CourseVersionTests
     private static TestBlueprint Blueprint(int questions) =>
         new(QuestionCount.From(questions), ScorePercent.From(80), RecurrenceInterval.Yearly);
 
-    private static DraftedQuestion Single(ChapterId chapter) =>
+    private static DraftedQuestion Single(ChapterIdentifier chapter) =>
         new(
             QuestionText.From("Wann desinfizieren Sie die Hände?"),
             QuestionType.SingleChoice,
             chapter,
             [(AnswerText.From("Vor jedem Kundenkontakt mit Rezeptur"), Correctness.Correct), (AnswerText.From("Einmal am Tag"), Correctness.Incorrect)]);
 
-    private static ChapterId NewChapter() => ChapterId.From(Guid.CreateVersion7());
+    private static ChapterIdentifier NewChapter() => ChapterIdentifier.From(Guid.CreateVersion7());
 
-    private static QuestionId NewQuestion() => QuestionId.From(Guid.CreateVersion7());
+    private static QuestionIdentifier NewQuestion() => QuestionIdentifier.From(Guid.CreateVersion7());
 
-    private static AnswerOptionId NewOption() => AnswerOptionId.From(Guid.CreateVersion7());
+    private static AnswerOptionIdentifier NewOption() => AnswerOptionIdentifier.From(Guid.CreateVersion7());
 }

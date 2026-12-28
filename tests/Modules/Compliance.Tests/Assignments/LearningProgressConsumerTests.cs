@@ -19,7 +19,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Assignments;
 public class LearningProgressConsumerTests
 {
     private static readonly DateTimeOffset Monday = new(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1));
-    private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Manager = PersonIdentifier.From(Guid.CreateVersion7());
 
     private readonly InMemoryAssignmentStore store = new();
     private readonly InMemoryLearnerProgressStore progress = new();
@@ -37,7 +37,9 @@ public class LearningProgressConsumerTests
         var otherCourse = Assign(anna, Guid.CreateVersion7());
         var otherPerson = Assign(Guid.CreateVersion7(), hygiene);
         var completed = Assign(anna, hygiene);
-        (completed.Complete(CertificateId.From(Guid.CreateVersion7()), Timestamp.From(At(1))) is Unit).ShouldBeTrue();
+        (completed.Complete(
+            CertificateIdentifier.From(Guid.CreateVersion7()),
+            Timestamp.From(At(1))) is Unit).ShouldBeTrue();
         var cancelled = Assign(anna, hygiene);
         (cancelled.Cancel(Manager, ChangeReason.MembershipEnded, Timestamp.From(At(1))) is Unit).ShouldBeTrue();
 
@@ -171,10 +173,14 @@ public class LearningProgressConsumerTests
         var recurring = Assign(anna, hygiene, RecurrenceInterval.Yearly);
         var started = LearningEvents.Started(anna, hygiene, At(1));
         await DeliverAsync(started);
-        (recurring.Complete(CertificateId.From(Guid.CreateVersion7()), Timestamp.From(At(2))) is Unit).ShouldBeTrue();
+        (recurring.Complete(
+            CertificateIdentifier.From(Guid.CreateVersion7()),
+            Timestamp.From(At(2))) is Unit).ShouldBeTrue();
         var openedSince = opened switch
         {
-            "follow-up" => Store(recurring.FollowUp(AssignmentId.New(), Timestamp.From(At(3))).ShouldNotBeNull()),
+            "follow-up" => Store(recurring.FollowUp(
+                AssignmentIdentifier.New(),
+                Timestamp.From(At(3))).ShouldNotBeNull()),
             "assigned again" => Assign(anna, hygiene, assignedAt: At(3)),
             _ => throw new InvalidOperationException($"No assignment opens by {opened}."),
         };
@@ -185,7 +191,7 @@ public class LearningProgressConsumerTests
         openedSince.Status.ShouldBe(AssignmentStatus.Open);
         openedSince.StartedAt.ShouldBeNull();
         var kept = progress.Starts.ShouldHaveSingleItem();
-        kept.Id.ShouldBe(LearningSessionId.From(started.SessionId));
+        kept.Id.ShouldBe(LearningSessionIdentifier.From(started.SessionId));
         kept.StartedAt.ShouldBe(Timestamp.From(At(1)));
         store.Commits.ShouldBe(commits, "a start whose copy Compliance already holds commits nothing");
     }
@@ -360,10 +366,10 @@ public class LearningProgressConsumerTests
         RecurrenceInterval? recurrence = null,
         DateTimeOffset? assignedAt = null) =>
         Store(Assignment.Assign(
-            AssignmentId.New(),
-            PersonId.From(learner),
-            PharmacyId.From(Guid.CreateVersion7()),
-            CourseId.From(course),
+            AssignmentIdentifier.New(),
+            PersonIdentifier.From(learner),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(course),
             DueDate.On(CalendarDate.From(new DateOnly(2027, 3, 31))),
             recurrence,
             Manager,

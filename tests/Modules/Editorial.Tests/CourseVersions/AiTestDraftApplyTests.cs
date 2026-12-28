@@ -19,14 +19,14 @@ public class AiTestDraftApplyTests
             new TestBlueprint(QuestionCount.From(3), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
         (version.ApproveQuestion(approved, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
-        var first = QuestionId.New();
-        var second = QuestionId.New();
-        var handedOut = new Queue<QuestionId>([first, second]);
+        var first = QuestionIdentifier.New();
+        var second = QuestionIdentifier.New();
+        var handedOut = new Queue<QuestionIdentifier>([first, second]);
 
         var applied = version.ApplyAiTestDraft(
             [SingleChoice(chapter), SingleChoice(chapter)],
             handedOut.Dequeue,
-            AnswerOptionId.New);
+            AnswerOptionIdentifier.New);
 
         applied.ShouldSucceed();
         applied.ShouldSucceed().ShouldBe([first, second]);
@@ -38,9 +38,12 @@ public class AiTestDraftApplyTests
     public void A_refused_draft_returns_no_ids_and_changes_nothing()
     {
         var version = InReview(out var chapter);
-        List<QuestionId> before = [.. version.Questions.Select(question => question.Id)];
+        List<QuestionIdentifier> before = [.. version.Questions.Select(question => question.Id)];
 
-        var applied = version.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New);
+        var applied = version.ApplyAiTestDraft(
+            [SingleChoice(chapter)],
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New);
 
         applied.ShouldBeRefused();
         applied.ShouldBeRefused().ShouldBeOfType<NotADraft>();
@@ -54,13 +57,13 @@ public class AiTestDraftApplyTests
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(2), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var first = QuestionId.New();
-        var second = QuestionId.New();
-        var handedOut = new Queue<QuestionId>([first, second]);
+        var first = QuestionIdentifier.New();
+        var second = QuestionIdentifier.New();
+        var handedOut = new Queue<QuestionIdentifier>([first, second]);
         version.ApplyAiTestDraft(
             [SingleChoice(chapter), SingleChoice(chapter)],
             handedOut.Dequeue,
-            AnswerOptionId.New).ShouldSucceed();
+            AnswerOptionIdentifier.New).ShouldSucceed();
 
         (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
         (version.SubmitForReview(Author) is Unit).ShouldBeTrue("submitting does not ask for approval");

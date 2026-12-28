@@ -27,10 +27,10 @@ public class ListMyAssignmentsTests
     private static readonly DateTimeOffset Now = new(2026, 11, 23, 9, 0, 0, TimeSpan.Zero);
     private static readonly Timestamp Earlier = Timestamp.From(new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero));
     private static readonly DateOnly InThreeWeeks = new(2026, 12, 15);
-    private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Berta = PersonId.From(Guid.CreateVersion7());
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Manager = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Berta = PersonIdentifier.From(Guid.CreateVersion7());
 
     private readonly InMemoryMemberStore members = new();
     private readonly InMemoryAssignmentStore assignments = new();
@@ -42,7 +42,7 @@ public class ListMyAssignmentsTests
     [Fact]
     public async Task The_caller_sees_only_their_own_active_assignments_in_that_pharmacy()
     {
-        var otherPharmacy = PharmacyId.From(Guid.CreateVersion7());
+        var otherPharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
         await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
         await ComplianceMembers.StartAsync(members, Berta, Pharmacy, MembershipRole.Employee);
         await ComplianceMembers.StartAsync(members, Anna, otherPharmacy, MembershipRole.Employee);
@@ -53,7 +53,7 @@ public class ListMyAssignmentsTests
         Assigned(Berta, hygiene.Course, InThreeWeeks);
         Assigned(Anna, firstAid.Course, InThreeWeeks, otherPharmacy);
         var completed = Assigned(Anna, firstAid.Course, InThreeWeeks);
-        (completed.Complete(CertificateId.From(Guid.CreateVersion7()), Earlier) is Unit).ShouldBeTrue();
+        (completed.Complete(CertificateIdentifier.From(Guid.CreateVersion7()), Earlier) is Unit).ShouldBeTrue();
         var cancelled = Assigned(Anna, privacy.Course, InThreeWeeks);
         (cancelled.Cancel(Manager, ChangeReason.From("Versehentlich zugewiesen"), Earlier) is Unit).ShouldBeTrue();
 
@@ -225,7 +225,7 @@ public class ListMyAssignmentsTests
         var current = Version(hygiene.Course, 2, "Hygiene");
         Started(Anna, hygiene.Course, hygiene.Version, Earlier.Value.AddDays(-10));
         progress.Certificates.Add(IssuedCertificate.Of(
-            CertificateId.From(Guid.CreateVersion7()),
+            CertificateIdentifier.From(Guid.CreateVersion7()),
             Anna,
             hygiene.Course,
             hygiene.Version,
@@ -303,7 +303,7 @@ public class ListMyAssignmentsTests
         await ComplianceMembers.StartAsync(
             members,
             Anna,
-            PharmacyId.From(Guid.CreateVersion7()),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             MembershipRole.Employee);
         Assigned(Anna, Course("Hygiene").Course, InThreeWeeks);
 
@@ -347,7 +347,7 @@ public class ListMyAssignmentsTests
     public async Task An_active_assignment_whose_course_Compliance_does_not_hold_is_a_bug()
     {
         await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
-        var unknown = CourseId.From(Guid.CreateVersion7());
+        var unknown = CourseIdentifier.From(Guid.CreateVersion7());
         var assignment = Assigned(Anna, unknown, InThreeWeeks);
 
         var thrown = await Should.ThrowAsync<InvalidOperationException>(() => ListAsync(Anna));
@@ -360,7 +360,7 @@ public class ListMyAssignmentsTests
     public async Task A_row_carries_the_description_of_its_courses_latest_version_not_the_first()
     {
         await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
-        var course = CourseId.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
         Version(course, 1, "Hygiene", "Text A");
         Version(course, 2, "Hygiene", "Text B");
         Assigned(Anna, course, InThreeWeeks);
@@ -374,7 +374,7 @@ public class ListMyAssignmentsTests
     public async Task A_row_has_no_description_when_its_courses_latest_version_has_none()
     {
         await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
-        var course = CourseId.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
         Version(course, 1, "Hygiene", "Text A");
         Version(course, 2, "Hygiene");
         Assigned(Anna, course, InThreeWeeks);
@@ -388,7 +388,7 @@ public class ListMyAssignmentsTests
     public async Task A_row_carries_a_url_signed_for_the_thumbnail_of_its_courses_latest_version_for_fifteen_minutes_as_an_attachment()
     {
         await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
-        var course = CourseId.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
         var first = Version(course, 1, "Hygiene");
         var latest = Version(course, 2, "Hygiene");
         Thumbnail(first, ThumbnailType.Png);
@@ -411,7 +411,7 @@ public class ListMyAssignmentsTests
     public async Task A_row_whose_only_thumbnail_is_an_older_versions_has_no_url_and_nothing_is_signed()
     {
         await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
-        var course = CourseId.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
         Thumbnail(Version(course, 1, "Hygiene"), ThumbnailType.Png);
         Version(course, 2, "Hygiene");
         Assigned(Anna, course, InThreeWeeks);
@@ -477,7 +477,7 @@ public class ListMyAssignmentsTests
         await ComplianceMembers.StartAsync(
             members,
             Anna,
-            PharmacyId.From(Guid.CreateVersion7()),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             MembershipRole.Employee);
         var hygiene = Course("Hygiene");
         Thumbnail(hygiene.Version, ThumbnailType.Png);
@@ -519,20 +519,20 @@ public class ListMyAssignmentsTests
             out var pageSize) ? pageSize : throw new InvalidOperationException($"{value} is not a page size.");
 
     /// <summary>A course Compliance holds version 1 of, under the title; answers the course and that version.</summary>
-    private (CourseId Course, CourseVersionId Version) Course(string title)
+    private (CourseIdentifier Course, CourseVersionIdentifier Version) Course(string title)
     {
-        var course = CourseId.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
         return (course, Version(course, 1, title));
     }
 
     /// <summary>A further version of the course Compliance holds, with its number, title and description, if any.</summary>
-    private CourseVersionId Version(
-        CourseId course,
+    private CourseVersionIdentifier Version(
+        CourseIdentifier course,
         int number,
         string title,
         string? description = null)
     {
-        var version = CourseVersionId.From(Guid.CreateVersion7());
+        var version = CourseVersionIdentifier.From(Guid.CreateVersion7());
         courses.Versions.Add(CourseVersion.Published(
             version,
             course,
@@ -545,7 +545,7 @@ public class ListMyAssignmentsTests
 
     /// <summary>A thumbnail Compliance copied and recorded for the version.</summary>
     private void Thumbnail(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         ThumbnailType type) =>
         courses.Thumbnails.Add(CourseVersionThumbnail.Of(version, type));
 
@@ -566,13 +566,13 @@ public class ListMyAssignmentsTests
 
     /// <summary>An assignment of the course to the learner, assigned earlier and stored; the caller moves it on.</summary>
     private Assignment Assigned(
-        PersonId learner,
-        CourseId course,
+        PersonIdentifier learner,
+        CourseIdentifier course,
         DateOnly dueDate,
-        PharmacyId? pharmacy = null)
+        PharmacyIdentifier? pharmacy = null)
     {
         var assignment = Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             learner,
             pharmacy ?? Pharmacy,
             course,
@@ -586,19 +586,19 @@ public class ListMyAssignmentsTests
 
     /// <summary>Compliance's copy of a session Learning started for the learner on that version of the course.</summary>
     private void Started(
-        PersonId learner,
-        CourseId course,
-        CourseVersionId version,
+        PersonIdentifier learner,
+        CourseIdentifier course,
+        CourseVersionIdentifier version,
         DateTimeOffset at) =>
         progress.Starts.Add(LearningSessionStart.Of(
-            LearningSessionId.From(Guid.CreateVersion7()),
+            LearningSessionIdentifier.From(Guid.CreateVersion7()),
             learner,
             course,
             version,
             Timestamp.From(at)));
 
     private Task<Result<PagedResult<ComplianceMyAssignmentDto>>> ListAsync(
-        PersonId learner,
+        PersonIdentifier learner,
         Page? page = null,
         PageSize? pageSize = null,
         TimeProvider? clock = null) =>

@@ -55,7 +55,7 @@ public class ReapprovalTests
     public void An_approved_question_that_an_edit_sent_back_to_review_is_approved_again()
     {
         var version = DraftWithApprovedQuestion(out var chapter, out var id);
-        (version.EditQuestion(id, MultipleChoice(chapter), Author, AnswerOptionId.New) is Unit).ShouldBeTrue();
+        (version.EditQuestion(id, MultipleChoice(chapter), Author, AnswerOptionIdentifier.New) is Unit).ShouldBeTrue();
 
         var approved = version.ApproveQuestion(id, Reviewer, ReviewersName, Later);
 

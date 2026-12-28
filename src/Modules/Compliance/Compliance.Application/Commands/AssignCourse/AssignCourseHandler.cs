@@ -44,7 +44,7 @@ public sealed class AssignCourseHandler(
         Ensure.That(command).IsNotNull();
         Ensure.That(command.Learners).IsNotNull();
 
-        List<PersonId> learners = [.. command.Learners.Distinct()];
+        List<PersonIdentifier> learners = [.. command.Learners.Distinct()];
         if (learners.Count == 0) return AssignmentFailures.NoLearners();
 
         if (learners.Count > AssignCourse.MaximumLearners) return AssignmentFailures.TooManyLearners();
@@ -65,7 +65,7 @@ public sealed class AssignCourseHandler(
     /// <summary>What the caller may do: assigns the course to the learners who can take it.</summary>
     private async Task<Result<ComplianceCourseAssignmentDto>> AssignAsync(
         AssignCourse command,
-        List<PersonId> learners,
+        List<PersonIdentifier> learners,
         CancellationToken cancellationToken)
     {
         var now = Timestamp.From(time.GetUtcNow());
@@ -82,10 +82,10 @@ public sealed class AssignCourseHandler(
 
         if (await courses.FindCourseAsync(command.Course, cancellationToken) is not { } course)
         {
-            return AssignmentFailures.CourseNotFound(command.Course.Value);
+            return AssignmentFailures.CourseNotFound(command.Course);
         }
 
-        if (course.CurrentVersion() is null) return AssignmentFailures.CourseRetired(command.Course.Value);
+        if (course.CurrentVersion() is null) return AssignmentFailures.CourseRetired(command.Course);
 
         var held = await members.HoldMembershipsAsync(command.Pharmacy, learners, cancellationToken);
         if (held is LostRace lostHold) return AssignmentFailures.LostRace(lostHold);
@@ -104,7 +104,7 @@ public sealed class AssignCourseHandler(
         {
             if (!activeMembers.Contains(learner))
             {
-                refused.Add(new LearnerRefused(learner, AssignmentFailures.LearnerNotAMember(learner.Value)));
+                refused.Add(new LearnerRefused(learner, AssignmentFailures.LearnerNotAMember(learner)));
                 continue;
             }
 
@@ -117,7 +117,7 @@ public sealed class AssignCourseHandler(
             }
 
             var assigning = Assignment.Assign(
-                AssignmentId.New(),
+                AssignmentIdentifier.New(),
                 learner,
                 command.Pharmacy,
                 command.Course,

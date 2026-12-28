@@ -10,15 +10,15 @@ public class AssignmentCoverageTests
 {
     private static readonly Timestamp Monday =
         Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1)));
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
-    private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private static readonly CourseId Hygiene = CourseId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Manager = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private static readonly CourseIdentifier Hygiene = CourseIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public void Assigning_keeps_who_assigned_when_and_what()
     {
-        var id = AssignmentId.New();
+        var id = AssignmentIdentifier.New();
 
         var assignment = Assignment.Assign(
             id,
@@ -205,7 +205,7 @@ public class AssignmentCoverageTests
     {
         var assignment = Assign(DueInDays(30), RecurrenceInterval.Yearly);
 
-        assignment.FollowUp(AssignmentId.New(), Later(10)).ShouldBeNull();
+        assignment.FollowUp(AssignmentIdentifier.New(), Later(10)).ShouldBeNull();
     }
 
     [Fact]
@@ -213,7 +213,7 @@ public class AssignmentCoverageTests
     {
         var assignment = Assign(DueInDays(30), RecurrenceInterval.Yearly);
         assignment.Complete(Certificate(), Later(10));
-        var id = AssignmentId.New();
+        var id = AssignmentIdentifier.New();
 
         var next = assignment.FollowUp(id, Later(10)).ShouldNotBeNull();
 
@@ -274,10 +274,10 @@ public class AssignmentCoverageTests
         {
             "DueDateInThePast" => AssignmentErrors.DueDateInThePast(DueInDays(-1)).Value.ShouldBeAssignableTo<DomainError>().ShouldNotBeNull(),
             "AssignmentNotActive" => AssignmentErrors.NotActive(
-                AssignmentId.New(),
+                AssignmentIdentifier.New(),
                 AssignmentStatus.Completed).Value.ShouldBeAssignableTo<DomainError>().ShouldNotBeNull(),
             "CertificatePredatesAssignment" => AssignmentErrors.CertificatePredatesAssignment(
-                AssignmentId.New(),
+                AssignmentIdentifier.New(),
                 Certificate()).Value.ShouldBeAssignableTo<DomainError>().ShouldNotBeNull(),
             "AssignmentAlreadyActive" => AssignmentErrors.AlreadyActive(Anna, Hygiene),
             _ => throw new InvalidOperationException($"No assignment error is named {name}."),
@@ -304,7 +304,7 @@ public class AssignmentCoverageTests
         DueDate dueDate,
         RecurrenceInterval? recurrence = null) =>
         Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             Anna,
             Pharmacy,
             Hygiene,
@@ -322,5 +322,5 @@ public class AssignmentCoverageTests
 
     private static Timestamp Later(int days) => Timestamp.From(Monday.Value.AddDays(days));
 
-    private static CertificateId Certificate() => CertificateId.From(Guid.CreateVersion7());
+    private static CertificateIdentifier Certificate() => CertificateIdentifier.From(Guid.CreateVersion7());
 }

@@ -5,7 +5,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 
 /// <summary>Gives a question of a draft new content in its place; an approved one needs a review again.</summary>
 public sealed record EditQuestion(
-    CourseVersionId Version,
-    QuestionId Question,
+    CourseVersionIdentifier Version,
+    QuestionIdentifier Question,
     DraftedQuestion Draft,
-    PersonId Editor) : ICommand<Result<Unit>>;
+    PersonIdentifier Editor) : ICommand<Result<Unit>>;

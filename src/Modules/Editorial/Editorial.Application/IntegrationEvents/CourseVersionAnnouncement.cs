@@ -17,14 +17,14 @@ public sealed class CourseVersionAnnouncement
     private readonly CourseVersion version;
     private readonly ContentReleaseV1 content;
     private readonly ContentReleaseV1 questions;
-    private readonly Dictionary<ChapterId, BlobUrl> readUrls;
+    private readonly Dictionary<ChapterIdentifier, BlobUrl> readUrls;
     private readonly BlobUrl? thumbnailUrl;
 
     private CourseVersionAnnouncement(
         CourseVersion version,
         ContentReleaseV1 content,
         ContentReleaseV1 questions,
-        Dictionary<ChapterId, BlobUrl> readUrls,
+        Dictionary<ChapterIdentifier, BlobUrl> readUrls,
         BlobUrl? thumbnailUrl)
     {
         this.version = version;

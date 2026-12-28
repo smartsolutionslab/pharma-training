@@ -8,11 +8,11 @@ internal static class CourseVersionDrafts
     extension(CourseVersion version)
     {
         public Result<CourseVersion, DomainError> DraftNext(
-            CourseVersionId id,
-            PersonId editor,
-            Func<ChapterId> newChapterId,
-            Func<QuestionId> newQuestionId,
-            Func<AnswerOptionId> newOptionId) =>
-            version.DraftNext(id, editor, newChapterId, newQuestionId, newOptionId, new HashSet<PersonId>());
+            CourseVersionIdentifier id,
+            PersonIdentifier editor,
+            Func<ChapterIdentifier> newChapterId,
+            Func<QuestionIdentifier> newQuestionId,
+            Func<AnswerOptionIdentifier> newOptionId) =>
+            version.DraftNext(id, editor, newChapterId, newQuestionId, newOptionId, new HashSet<PersonIdentifier>());
     }
 }

@@ -1,6 +1,7 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventStore;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application;
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions.Events;
 using Marten;
 
@@ -21,20 +22,27 @@ public sealed class UnannouncedContentCompletions(IDocumentStore store) : IUnann
     public const string SweptEventType = "content_completed";
 
     public Task<IReadOnlyList<UnannouncedEvent>> FindAsync(
-        DateTimeOffset storedFrom,
-        DateTimeOffset storedUntil,
-        long after,
-        int limit,
-        CancellationToken cancellationToken) =>
-        UnannouncedEvents.FindAsync(
+        Timestamp storedFrom,
+        Timestamp storedUntil,
+        EventSequence after,
+        EventLimit limit,
+        CancellationToken cancellationToken)
+    {
+        Ensure.That(storedFrom).IsNotNull();
+        Ensure.That(storedUntil).IsNotNull();
+        Ensure.That(after).IsNotNull();
+        Ensure.That(limit).IsNotNull();
+
+        return UnannouncedEvents.FindAsync(
             store,
             Schema,
             SweptEventType,
-            storedFrom,
-            storedUntil,
-            after,
-            limit,
+            storedFrom.Value,
+            storedUntil.Value,
+            after.Value,
+            limit.Value,
             cancellationToken);
+    }
 
     /// <summary>
     /// A database failure Marten wraps once its command runs arrives as the <see cref="System.Data.Common.DbException"/>

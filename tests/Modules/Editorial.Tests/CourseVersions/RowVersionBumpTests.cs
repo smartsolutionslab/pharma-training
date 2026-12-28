@@ -43,7 +43,7 @@ public sealed class RowVersionBumpTests : IDisposable
     {
         var version = DraftWithChapter(out _);
         context.Attach(version);
-        (version.AddChapter(TextChapter(ChapterId.New())) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(TextChapter(ChapterIdentifier.New())) is ChapterIdentifier).ShouldBeTrue();
 
         await BumpAsync();
 
@@ -64,7 +64,7 @@ public sealed class RowVersionBumpTests : IDisposable
     [Fact]
     public async Task An_entity_without_a_row_version_is_left_as_it_is()
     {
-        var tombstone = ErasedPerson.Of(PersonId.From(Guid.CreateVersion7()), Now);
+        var tombstone = ErasedPerson.Of(PersonIdentifier.From(Guid.CreateVersion7()), Now);
         context.Attach(tombstone);
 
         await BumpAsync();
@@ -95,7 +95,10 @@ public sealed class RowVersionBumpTests : IDisposable
     {
         var version = DraftWithChapter(out var chapter);
         context.Attach(version);
-        (version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New) is QuestionId).ShouldBeTrue();
+        (version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New) is QuestionIdentifier).ShouldBeTrue();
 
         await BumpAsync();
 
@@ -107,7 +110,11 @@ public sealed class RowVersionBumpTests : IDisposable
     {
         var version = DraftWithApprovedQuestion(out var chapter, out var question);
         context.Attach(version);
-        (version.EditQuestion(question, MultipleChoice(chapter), Author, AnswerOptionId.New) is Unit).ShouldBeTrue();
+        (version.EditQuestion(
+            question,
+            MultipleChoice(chapter),
+            Author,
+            AnswerOptionIdentifier.New) is Unit).ShouldBeTrue();
 
         await BumpAsync();
 

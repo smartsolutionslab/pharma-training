@@ -75,7 +75,7 @@ public class AnswerQuestionTests
     public async Task An_option_of_another_question_is_refused(bool ofTheOtherQuestion)
     {
         await StartedAsync();
-        var option = ofTheOtherQuestion ? B : AnswerOptionId.From(Guid.CreateVersion7());
+        var option = ofTheOtherQuestion ? B : AnswerOptionIdentifier.From(Guid.CreateVersion7());
 
         var answered = await fixture.AnswerAsync(Q1, option);
 
@@ -91,7 +91,7 @@ public class AnswerQuestionTests
         await StartedAsync();
 
         // An option of another question too: the domain's refusal comes before the check of the options.
-        var answered = await fixture.AnswerAsync(QuestionVersionId.From(Guid.CreateVersion7()), B);
+        var answered = await fixture.AnswerAsync(QuestionVersionIdentifier.From(Guid.CreateVersion7()), B);
 
         var refusal = answered.ShouldBeRefused();
         refusal.Code.ShouldBe("assessment.question-not-in-attempt");
@@ -117,7 +117,7 @@ public class AnswerQuestionTests
     public async Task Answering_after_the_submit_is_refused()
     {
         await StartedAsync();
-        ((await fixture.SubmitAsync()) is AttemptId).ShouldBeTrue();
+        ((await fixture.SubmitAsync()) is AttemptIdentifier).ShouldBeTrue();
         var stored = fixture.Stream().Count;
 
         var answered = await fixture.AnswerAsync(Q1, A);
@@ -133,7 +133,7 @@ public class AnswerQuestionTests
     {
         await StartedAsync();
 
-        var answered = await fixture.AnswerAsync(PersonId.From(Guid.CreateVersion7()), Q1, A);
+        var answered = await fixture.AnswerAsync(PersonIdentifier.From(Guid.CreateVersion7()), Q1, A);
 
         var refusal = answered.ShouldBeRefused();
         refusal.Code.ShouldBe("assessment.examination-not-found");
@@ -177,7 +177,7 @@ public class AnswerQuestionTests
     private async Task StartedAsync()
     {
         await fixture.OpenAsync();
-        ((await fixture.StartAsync()) is AttemptId).ShouldBeTrue();
+        ((await fixture.StartAsync()) is AttemptIdentifier).ShouldBeTrue();
         fixture.Steps.Clear();
     }
 

@@ -37,7 +37,7 @@ public sealed class GetAssignmentHandler(
         CancellationToken cancellationToken)
     {
         var found = await assignments.ReadInPharmacyAsync(query.Pharmacy, query.Assignment, cancellationToken);
-        if (found is not { } assignment) return AssignmentFailures.AssignmentNotFound(query.Assignment.Value);
+        if (found is not { } assignment) return AssignmentFailures.AssignmentNotFound(query.Assignment);
 
         return assignment.ToDto();
     }

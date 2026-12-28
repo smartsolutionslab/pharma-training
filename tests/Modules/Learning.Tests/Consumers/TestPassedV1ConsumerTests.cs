@@ -50,7 +50,7 @@ public class TestPassedV1ConsumerTests
     [Fact]
     public async Task An_unknown_session_throws_naming_it()
     {
-        var unknown = LearningSessionId.New();
+        var unknown = LearningSessionIdentifier.New();
         var saves = sessions.Store.Saves;
 
         var refused = await Should.ThrowAsync<InvalidOperationException>(() => HandleAsync(sessions.Passed(unknown)));

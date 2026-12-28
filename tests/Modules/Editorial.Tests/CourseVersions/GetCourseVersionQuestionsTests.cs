@@ -15,18 +15,21 @@ public class GetCourseVersionQuestionsTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = DraftWithApprovedQuestion(out var first, out var approved);
-        var second = ChapterId.New();
-        (version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
+        var second = ChapterIdentifier.New();
+        (version.AddChapter(TextChapter(
+            second,
+            "Flächendesinfektion",
+            "Wischen.")) is ChapterIdentifier).ShouldBeTrue();
         var unreviewed = version.AddQuestion(
-            QuestionId.New(),
+            QuestionIdentifier.New(),
             MultipleChoice(second),
-            AnswerOptionId.New).ShouldSucceed();
+            AnswerOptionIdentifier.New).ShouldSucceed();
         store.Stored.Add(version);
 
         var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
         var handler = new GetCourseVersionHandler(store, fakeBlobUrls, NullLogger<GetCourseVersionHandler>.Instance);
         var read = await handler.HandleAsync(
-            new GetCourseVersion(version.Id.Value),
+            new GetCourseVersion(version.Id),
             TestContext.Current.CancellationToken);
 
         var questions = read.ShouldSucceed().Questions;
@@ -48,13 +51,16 @@ public class GetCourseVersionQuestionsTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = DraftWithApprovedQuestion(out var chapter, out _);
-        version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        version.AddQuestion(
+            QuestionIdentifier.New(),
+            MultipleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         store.Stored.Add(version);
 
         var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
         var handler = new GetCourseVersionHandler(store, fakeBlobUrls, NullLogger<GetCourseVersionHandler>.Instance);
         var read = await handler.HandleAsync(
-            new GetCourseVersion(version.Id.Value),
+            new GetCourseVersion(version.Id),
             TestContext.Current.CancellationToken);
 
         read.ShouldSucceed().Questions.Select(question => (question.ApprovedByName, question.ApprovedAt)).ShouldBe(

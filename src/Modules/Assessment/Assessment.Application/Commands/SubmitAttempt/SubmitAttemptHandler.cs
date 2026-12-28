@@ -25,9 +25,9 @@ public sealed class SubmitAttemptHandler(
     IAssessmentUnitOfWork unitOfWork,
     IAnnouncedEvents announced,
     TimeProvider time)
-    : ICommandHandler<SubmitAttempt, Result<AttemptId>>
+    : ICommandHandler<SubmitAttempt, Result<AttemptIdentifier>>
 {
-    public async Task<Result<AttemptId>> HandleAsync(
+    public async Task<Result<AttemptIdentifier>> HandleAsync(
         SubmitAttempt command,
         CancellationToken cancellationToken)
     {
@@ -36,7 +36,7 @@ public sealed class SubmitAttemptHandler(
         var loaded = await store.LoadAsync<Examination>(command.Examination, cancellationToken);
         if (loaded is not { } examination || examination.Learner != command.Learner)
         {
-            return ExaminationFailures.NotFound(command.Examination.Value);
+            return ExaminationFailures.NotFound(command.Examination);
         }
 
         if (examination.CurrentAttempt is not { } current)
@@ -53,8 +53,8 @@ public sealed class SubmitAttemptHandler(
             throw new InvalidOperationException($"The test definition of course version {examination.CourseVersion} is gone, although examination {examination.Id} started an attempt on it.");
         }
 
-        var now = time.GetUtcNow();
-        var submitted = examination.Submit(copy.ToDefinition(), Timestamp.From(now));
+        var now = time.ToTimestamp();
+        var submitted = examination.Submit(copy.ToDefinition(), now);
         if (submitted is ExaminationError refusal) return ExaminationFailures.From(refusal);
 
         // Saving clears the pending events, so what is announced is taken before, and with it the version Marten stores
@@ -74,12 +74,18 @@ public sealed class SubmitAttemptHandler(
 
             foreach (var streamVersion in stored)
             {
-                announced.Add(new AnnouncedEvent { StreamId = command.Examination.Value, StreamVersion = streamVersion, AnnouncedAt = now });
+                var announcedEvent = new AnnouncedEvent
+                {
+                    StreamId = command.Examination,
+                    StreamVersion = streamVersion,
+                    AnnouncedAt = now,
+                };
+                announced.Add(announcedEvent);
             }
         }
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved is LostRace race) return ExaminationFailures.LostRace(race, command.Examination.Value);
+        if (saved is LostRace race) return ExaminationFailures.LostRace(race, command.Examination);
 
         return attempt;
     }
@@ -111,9 +117,9 @@ public sealed class SubmitAttemptHandler(
     /// The stream version each pending event will be stored at: a submit stores an AttemptSubmitted and, when it ends the
     /// examination or locks it, an ExaminationPassed or ExaminationExhausted, and its commit announces each of them.
     /// </summary>
-    private static List<long> StreamVersionsOf(Examination examination)
+    private static List<StreamVersion> StreamVersionsOf(Examination examination)
     {
         var sourced = (IEventSourced)examination;
-        return [.. sourced.PendingEvents.Select((_, index) => sourced.Version + index + 1)];
+        return [.. sourced.PendingEvents.Select((_, index) => StreamVersion.From(sourced.Version + index + 1))];
     }
 }

@@ -1,6 +1,8 @@
 using System.Security.Claims;
+using System.Text.Json;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Api;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
+using Microsoft.AspNetCore.Http;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests;
 
@@ -14,7 +16,7 @@ public class AssessmentCallerTests
     [InlineData(null, null, false)]
     [InlineData("sub", "not-a-guid", false)]
     [InlineData("sub", "00000000-0000-0000-0000-000000000000", false)]
-    public void The_caller_is_the_subject_when_it_is_a_guid(
+    public async Task The_caller_is_the_subject_when_it_is_a_guid(
         string? type,
         string? subject,
         bool isPerson)
@@ -28,8 +30,17 @@ public class AssessmentCallerTests
         var claimsPrincipal = new ClaimsPrincipal(new ClaimsIdentity(
             claims,
             authenticationType: "Bearer"));
-        var person = AssessmentCaller.PersonOf(claimsPrincipal);
+        var context = new DefaultHttpContext { User = claimsPrincipal };
+        var caller = await AssessmentCaller.BindAsync(context);
 
-        person.ShouldBe(isPerson ? PersonId.From(Guid.Parse(Subject)) : null);
+        (caller?.ToPersonIdentifier()).ShouldBe(isPerson ? PersonIdentifier.From(Guid.Parse(Subject)) : null);
+    }
+
+    [Fact]
+    public void A_request_body_never_says_who_calls()
+    {
+        var body = $$"""{ "Person": "{{Subject}}" }""";
+
+        Should.Throw<JsonException>(() => JsonSerializer.Deserialize<AssessmentCaller>(body));
     }
 }

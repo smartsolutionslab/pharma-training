@@ -8,6 +8,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.TestDra
 /// version's order.
 /// </summary>
 public sealed record AppliedTestDraft(
-    IReadOnlyList<QuestionId> Questions,
-    IReadOnlyList<ChapterId> LeftOutChapters,
-    IReadOnlyList<ChapterId> TruncatedChapters);
+    IReadOnlyList<QuestionIdentifier> Questions,
+    IReadOnlyList<ChapterIdentifier> LeftOutChapters,
+    IReadOnlyList<ChapterIdentifier> TruncatedChapters);

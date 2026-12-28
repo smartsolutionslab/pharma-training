@@ -79,11 +79,11 @@ public class CourseVersionDescriptionTests
         (published.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
 
         var next = published.DraftNext(
-            CourseVersionId.New(),
+            CourseVersionIdentifier.New(),
             Author,
-            ChapterId.New,
-            QuestionId.New,
-            AnswerOptionId.New).ShouldSucceed();
+            ChapterIdentifier.New,
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New).ShouldSucceed();
 
         next.Description.ShouldBe(Teaser);
     }

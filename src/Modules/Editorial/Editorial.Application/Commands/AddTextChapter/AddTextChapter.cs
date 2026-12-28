@@ -5,6 +5,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 
 /// <summary>Adds a Markdown chapter at the end of a draft and answers the chapter's id.</summary>
 public sealed record AddTextChapter(
-    CourseVersionId Version,
+    CourseVersionIdentifier Version,
     ChapterTitle Title,
-    MarkdownText Text) : ICommand<Result<Guid>>;
+    MarkdownText Text) : ICommand<Result<ChapterIdentifier>>;

@@ -48,7 +48,7 @@ public class ReannounceExhaustionsTests
             .ShouldBe((examination.Session.Value, examination.Learner.Value, examination.Course.Value, examination.Version.Value));
         announcedLock.FailedChapterIds.ShouldBe([Gloves.Value, Hygiene.Value], ignoreOrder: true);
         var marker = announced.Added.ShouldHaveSingleItem();
-        (marker.StreamId, marker.StreamVersion, marker.AnnouncedAt).ShouldBe((examination.Examination.Value, lost.StreamVersion, Now));
+        (marker.StreamId.Value, marker.StreamVersion.Value, marker.AnnouncedAt.Value).ShouldBe((examination.Examination.Value, lost.StreamVersion, Now));
         steps.ShouldBe([RecordingAssessmentUnitOfWork.Queued, InMemoryAnnouncedEvents.Marked, RecordingAssessmentUnitOfWork.Committed]);
         var warning = logger.Collector.GetSnapshot().Where(record => record.Level >= LogLevel.Warning).ShouldHaveSingleItem();
         warning.Message.ShouldContain(nameof(ExaminationExhausted), Case.Sensitive);

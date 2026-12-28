@@ -353,12 +353,13 @@ public class ComplianceAssignmentChangesTests(AspireFixture aspire)
                 cancellationToken);
         }
 
+        // An id that cannot be one does not bind: invalid input, never a pharmacy or an assignment not found.
         using (var response = await SendAsync(manager, method, Guid.Empty, assignment, cancellationToken))
         {
             await ShouldBeRefusedAsync(
                 response,
-                HttpStatusCode.NotFound,
-                "compliance.pharmacy-not-found",
+                HttpStatusCode.BadRequest,
+                "invalid-argument",
                 cancellationToken);
         }
 
@@ -366,8 +367,8 @@ public class ComplianceAssignmentChangesTests(AspireFixture aspire)
         {
             await ShouldBeRefusedAsync(
                 response,
-                HttpStatusCode.NotFound,
-                "compliance.assignment-not-found",
+                HttpStatusCode.BadRequest,
+                "invalid-argument",
                 cancellationToken);
         }
 
@@ -386,6 +387,45 @@ public class ComplianceAssignmentChangesTests(AspireFixture aspire)
             (await StatusAsync(untouched, cancellationToken)).ShouldBe("Open");
             (await DueDateAsync(untouched, cancellationToken)).ShouldBe(InAMonth());
             (await HistoryLengthAsync(untouched, cancellationToken)).ShouldBe(0);
+        }
+    }
+
+    /// <summary>
+    /// An id that is no Guid at all binds like the empty one (D11): 400 <c>invalid-argument</c>, not routing's 404,
+    /// for the pharmacy and for the assignment. Who asks is still checked first: without a token it is 401.
+    /// </summary>
+    [Theory]
+    [InlineData("GET")]
+    [InlineData("PATCH")]
+    [InlineData("DELETE")]
+    public async Task A_malformed_pharmacy_or_assignment_id_is_invalid_input(string method)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var manager = await aspire.CreateHostClientAsync("developer");
+        using var anonymous = aspire.CreateHostClient();
+        string[] paths =
+        [
+            $"/compliance/pharmacies/not-a-guid/assignments/{Guid.CreateVersion7()}",
+            $"/compliance/pharmacies/{Guid.CreateVersion7()}/assignments/not-a-guid",
+        ];
+
+        foreach (var path in paths)
+        {
+            using (var response = await SendAsync(manager, method, path, cancellationToken))
+            {
+                await ShouldBeRefusedAsync(
+                    response,
+                    HttpStatusCode.BadRequest,
+                    "invalid-argument",
+                    cancellationToken);
+            }
+
+            using (var response = await SendAsync(anonymous, method, path, cancellationToken))
+            {
+                response.StatusCode.ShouldBe(
+                    HttpStatusCode.Unauthorized,
+                    await response.Content.ReadAsStringAsync(cancellationToken));
+            }
         }
     }
 
@@ -677,6 +717,22 @@ public class ComplianceAssignmentChangesTests(AspireFixture aspire)
             "DELETE" => client.DeleteAsync(AssignmentUri(pharmacy, assignment), cancellationToken),
             _ => throw new InvalidOperationException($"No request is sent with {method}."),
         };
+
+    private static Task<HttpResponseMessage> SendAsync(
+        HttpClient client,
+        string method,
+        string path,
+        CancellationToken cancellationToken)
+    {
+        var change = new { dueDate = InTwoMonths(), reason = "Urlaub" };
+        return method switch
+        {
+            "GET" => client.GetAsync(path, cancellationToken),
+            "PATCH" => client.PatchAsJsonAsync(path, change, cancellationToken),
+            "DELETE" => client.DeleteAsync(path, cancellationToken),
+            _ => throw new InvalidOperationException($"No request is sent with {method}."),
+        };
+    }
 
     /// <summary>Assigns the course to the learner through the endpoint, due in a month, and answers the assignment's id.</summary>
     private static async Task<Guid> AssignAsync(

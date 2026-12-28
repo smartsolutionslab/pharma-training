@@ -13,8 +13,14 @@ public class RemoveQuestionTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = DraftWithQuestion(out var chapter, out var first);
-        var second = version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
-        var third = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var second = version.AddQuestion(
+            QuestionIdentifier.New(),
+            MultipleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
+        var third = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         store.Stored.Add(version);
 
         var removed = await Handler(store).HandleAsync(
@@ -32,7 +38,7 @@ public class RemoveQuestionTests
         var store = new InMemoryCourseVersionStore();
 
         var removed = await Handler(store).HandleAsync(
-            new RemoveQuestion(CourseVersionId.New(), QuestionId.New()),
+            new RemoveQuestion(CourseVersionIdentifier.New(), QuestionIdentifier.New()),
             TestContext.Current.CancellationToken);
 
         removed.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
@@ -48,7 +54,7 @@ public class RemoveQuestionTests
         store.Stored.Add(version);
 
         var removed = await Handler(store).HandleAsync(
-            new RemoveQuestion(version.Id, QuestionId.New()),
+            new RemoveQuestion(version.Id, QuestionIdentifier.New()),
             TestContext.Current.CancellationToken);
 
         removed.ShouldBeRefused().Code.ShouldBe("editorial.question-not-found");

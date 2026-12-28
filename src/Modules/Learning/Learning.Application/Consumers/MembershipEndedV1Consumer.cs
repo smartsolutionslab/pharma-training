@@ -28,9 +28,9 @@ public sealed class MembershipEndedV1Consumer(
         Ensure.That(message.PersonId).IsNotEmpty();
         Ensure.That(message.PharmacyId).IsNotEmpty();
 
-        if (await memberships.IsEndedAsync(message.ToMembershipId(), cancellationToken)) return;
+        if (await memberships.IsEndedAsync(message.ToMembershipIdentifier(), cancellationToken)) return;
 
-        memberships.Add(new MembershipEndingCopy { Id = message.MembershipId, PersonId = message.PersonId, PharmacyId = message.PharmacyId });
+        memberships.Add(message.ToMembershipEndingCopy());
         await unitOfWork.CommitAsync(cancellationToken);
     }
 }

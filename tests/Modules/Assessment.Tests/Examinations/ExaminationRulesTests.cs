@@ -10,12 +10,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Examinations
 public class ExaminationRulesTests
 {
     private static readonly Timestamp Now = Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
-    private static readonly CourseVersionId Version = CourseVersionId.From(Guid.CreateVersion7());
-    private static readonly ChapterId Hygiene = ChapterId.From(Guid.CreateVersion7());
+    private static readonly CourseVersionIdentifier Version = CourseVersionIdentifier.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Hygiene = ChapterIdentifier.From(Guid.CreateVersion7());
 
     // Q1 single choice: A right, D wrong.
-    private static readonly AnswerOptionId A = NewOption(), D = NewOption();
-    private static readonly QuestionVersionId Q1 = QuestionVersionId.From(Guid.CreateVersion7());
+    private static readonly AnswerOptionIdentifier A = NewOption(), D = NewOption();
+    private static readonly QuestionVersionIdentifier Q1 = QuestionVersionIdentifier.From(Guid.CreateVersion7());
 
     private static readonly DefinedQuestion[] Questions = [new DefinedQuestion(Q1, Hygiene, [A, D], [A])];
 
@@ -29,7 +29,7 @@ public class ExaminationRulesTests
     public void An_answer_with_an_option_of_another_question_is_refused()
     {
         var examination = Open();
-        examination.StartAttempt(AttemptId.New(), [Q1], Now);
+        examination.StartAttempt(AttemptIdentifier.New(), [Q1], Now);
 
         var answered = examination.Answer(Q1, [NewOption()], Answerables.Of(Definition), Now);
 
@@ -41,7 +41,7 @@ public class ExaminationRulesTests
     public void A_second_option_to_a_single_choice_question_is_refused()
     {
         var examination = Open();
-        examination.StartAttempt(AttemptId.New(), [Q1], Now);
+        examination.StartAttempt(AttemptIdentifier.New(), [Q1], Now);
 
         var answered = examination.Answer(Q1, [A, D], Answerables.Of(Definition), Now);
 
@@ -92,7 +92,7 @@ public class ExaminationRulesTests
     public void One_option_of_the_question_is_a_single_choice_answer()
     {
         var examination = Open();
-        examination.StartAttempt(AttemptId.New(), [Q1], Now);
+        examination.StartAttempt(AttemptIdentifier.New(), [Q1], Now);
 
         (examination.Answer(Q1, [A], Answerables.Of(Definition), Now) is Unit).ShouldBeTrue();
     }
@@ -101,7 +101,7 @@ public class ExaminationRulesTests
     public void A_question_of_the_attempt_missing_from_the_versions_questions_is_a_bug()
     {
         var examination = Open();
-        examination.StartAttempt(AttemptId.New(), [Q1], Now);
+        examination.StartAttempt(AttemptIdentifier.New(), [Q1], Now);
 
         Should.Throw<InvalidOperationException>(() => examination.Answer(Q1, [A], [], Now));
     }
@@ -111,7 +111,7 @@ public class ExaminationRulesTests
         var examination = Open();
         for (var attempt = 0; attempt < 3; attempt++)
         {
-            examination.StartAttempt(AttemptId.New(), [Q1], Now);
+            examination.StartAttempt(AttemptIdentifier.New(), [Q1], Now);
             examination.Answer(Q1, [D], Answerables.Of(Definition), Now);
             examination.Submit(Definition, Now);
         }
@@ -122,12 +122,12 @@ public class ExaminationRulesTests
 
     private static Examination Open() =>
         Examination.Open(
-            ExaminationId.New(),
-            LearningSessionId.From(Guid.CreateVersion7()),
-            PersonId.From(Guid.CreateVersion7()),
-            CourseId.From(Guid.CreateVersion7()),
+            ExaminationIdentifier.New(),
+            LearningSessionIdentifier.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
             Version,
             Now);
 
-    private static AnswerOptionId NewOption() => AnswerOptionId.From(Guid.CreateVersion7());
+    private static AnswerOptionIdentifier NewOption() => AnswerOptionIdentifier.From(Guid.CreateVersion7());
 }

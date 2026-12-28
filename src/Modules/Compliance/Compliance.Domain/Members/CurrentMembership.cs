@@ -8,9 +8,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
 public sealed class CurrentMembership
 {
     private CurrentMembership(
-        MembershipId membership,
-        PersonId person,
-        PharmacyId pharmacy,
+        MembershipIdentifier membership,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy,
         MemberName? name,
         JobFunction jobFunction,
         MembershipRole role,
@@ -25,11 +25,11 @@ public sealed class CurrentMembership
         Version = version;
     }
 
-    public MembershipId Membership { get; }
+    public MembershipIdentifier Membership { get; }
 
-    public PersonId Person { get; }
+    public PersonIdentifier Person { get; }
 
-    public PharmacyId Pharmacy { get; }
+    public PharmacyIdentifier Pharmacy { get; }
 
     /// <summary>The current name; null once the person is erased (#115).</summary>
     public MemberName? Name { get; }

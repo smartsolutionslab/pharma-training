@@ -40,7 +40,7 @@ public sealed partial class AssignmentFollowUpRequestedV1Consumer(
         Ensure.That(message).IsNotNull();
         Ensure.That(message.AssignmentId).IsNotEmpty();
 
-        var id = message.ToAssignmentId();
+        var id = message.ToAssignmentIdentifier();
         var found = await assignments.ReadAsync(id, cancellationToken);
         if (found is not { } completed)
         {
@@ -79,7 +79,7 @@ public sealed partial class AssignmentFollowUpRequestedV1Consumer(
             return;
         }
 
-        if (completed.FollowUp(AssignmentId.New(), time.ToTimestamp()) is not { } next)
+        if (completed.FollowUp(AssignmentIdentifier.New(), time.ToTimestamp()) is not { } next)
         {
             throw new InvalidOperationException($"Assignment {id} was requested a follow-up but is {completed.Status}, recurring: {completed.Recurrence is not null}.");
         }

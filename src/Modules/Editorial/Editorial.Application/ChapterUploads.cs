@@ -58,7 +58,7 @@ public static class ChapterUploads
 
     /// <summary>A new name for one upload of a PDF or video for the version.</summary>
     public static BlobName NameFor(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         ChapterKind kind)
     {
         Ensure.That(version).IsNotNull();
@@ -68,7 +68,7 @@ public static class ChapterUploads
     /// <summary>Whether the file is a name <see cref="NameFor"/> issues for the version and kind, exactly.</summary>
     public static bool IsIssuedFor(
         BlobReference file,
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         ChapterKind kind)
     {
         Ensure.That(file).IsNotNull();
@@ -80,10 +80,10 @@ public static class ChapterUploads
     }
 
     /// <summary>The content type the browser uploads a file of the kind with.</summary>
-    public static string ContentTypeOf(ChapterKind kind) => TakingAFile(kind) switch
+    public static UploadContentType ContentTypeOf(ChapterKind kind) => TakingAFile(kind) switch
     {
-        ChapterKind.Pdf => PdfContentType,
-        ChapterKind.Video => VideoContentType,
+        ChapterKind.Pdf => UploadContentType.From(PdfContentType),
+        ChapterKind.Video => UploadContentType.From(VideoContentType),
         _ => throw new UnreachableException($"A {kind} chapter has no file."),
     };
 
@@ -91,13 +91,13 @@ public static class ChapterUploads
     /// The headers a read URL on a file of the kind is signed with: the kind's content type, shown inline (#41). The
     /// type comes from the kind, never from the stored blob, as an upload is accepted only with the kind's type.
     /// </summary>
-    public static BlobReadHeaders ReadHeadersFor(ChapterKind kind) => BlobReadHeaders.Inline(ContentTypeOf(kind));
+    public static BlobReadHeaders ReadHeadersFor(ChapterKind kind) => BlobReadHeaders.Inline(ContentTypeOf(kind).Value);
 
     /// <summary>The most bytes a file of the kind may have.</summary>
-    public static long MaxBytesOf(ChapterKind kind) => TakingAFile(kind) switch
+    public static UploadSize MaxBytesOf(ChapterKind kind) => TakingAFile(kind) switch
     {
-        ChapterKind.Pdf => MaxPdfBytes,
-        ChapterKind.Video => MaxVideoBytes,
+        ChapterKind.Pdf => UploadSize.From(MaxPdfBytes),
+        ChapterKind.Video => UploadSize.From(MaxVideoBytes),
         _ => throw new UnreachableException($"A {kind} chapter has no file."),
     };
 
@@ -113,7 +113,7 @@ public static class ChapterUploads
     public static async Task<Result<StoredBlob>> AcceptAsync(
         IStoredBlobs blobs,
         BlobReference file,
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         ChapterKind kind,
         CancellationToken cancellationToken)
     {
@@ -121,11 +121,10 @@ public static class ChapterUploads
 
         if (!IsIssuedFor(file, version, kind)) return CourseVersionFailures.InvalidChapterFile();
 
-        var expected = new ExpectedUpload(
-            ContentTypeOf(kind),
-            MaxBytesOf(kind),
-            SignatureLength,
+        var signature = new UploadSignature(
+            UploadSignatureLength.From(SignatureLength),
             start => StartsAsTheKindDoes(start.Span, kind));
+        var expected = new ExpectedUpload(ContentTypeOf(kind), MaxBytesOf(kind), signature);
         return await IssuedUploads.AcceptAsync(
             blobs,
             file,
@@ -158,7 +157,7 @@ public static class ChapterUploads
         return kind;
     }
 
-    private static string PrefixOf(CourseVersionId version) => $"{Prefix}/{version.Value:D}/";
+    private static string PrefixOf(CourseVersionIdentifier version) => $"{Prefix}/{version.Value:D}/";
 
     private static string ExtensionOf(ChapterKind kind) => kind switch
     {

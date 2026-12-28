@@ -7,10 +7,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Content
 /// are now. Its text is untrusted: an author wrote it, so it reaches a model only as delimited data.
 /// </summary>
 public sealed record FoundCourseContent(
-    CourseId Course,
-    CourseVersionId Version,
-    ChapterId Chapter,
+    CourseIdentifier Course,
+    CourseVersionIdentifier Version,
+    ChapterIdentifier Chapter,
     CourseTitle CourseTitle,
     ChapterTitle ChapterTitle,
-    string Text,
-    double Distance);
+    PassageText Text,
+    PassageDistance Distance);

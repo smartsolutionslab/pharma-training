@@ -203,7 +203,7 @@ public class EditorialBlueprintTests(AspireFixture aspire)
     }
 
     [Fact]
-    public async Task An_unknown_or_empty_version_is_not_found()
+    public async Task An_unknown_version_is_not_found_and_an_empty_one_is_invalid_input()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
@@ -212,11 +212,10 @@ public class EditorialBlueprintTests(AspireFixture aspire)
         using var unknown = await client.PutAsJsonAsync(Blueprint(Guid.CreateVersion7()), body, cancellationToken);
         using var empty = await client.PutAsJsonAsync(Blueprint(Guid.Empty), body, cancellationToken);
 
-        foreach (var response in new[] { unknown, empty })
-        {
-            response.StatusCode.ShouldBe(HttpStatusCode.NotFound, $"{response.RequestMessage?.RequestUri}");
-            (await CodeOfAsync(response, cancellationToken)).ShouldBe("editorial.course-version-not-found");
-        }
+        unknown.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await CodeOfAsync(unknown, cancellationToken)).ShouldBe("editorial.course-version-not-found");
+        empty.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await CodeOfAsync(empty, cancellationToken)).ShouldBe("invalid-argument");
     }
 
     [Fact]

@@ -13,11 +13,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Progress;
 public class CourseStartTests
 {
     private static readonly DateTimeOffset Monday = new(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1));
-    private static readonly PersonId Learner = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Learner = PersonIdentifier.From(Guid.CreateVersion7());
 
-    private readonly CourseId course = CourseId.From(Guid.CreateVersion7());
-    private readonly CourseVersionId first = CourseVersionId.From(Guid.CreateVersion7());
-    private readonly CourseVersionId second = CourseVersionId.From(Guid.CreateVersion7());
+    private readonly CourseIdentifier course = CourseIdentifier.From(Guid.CreateVersion7());
+    private readonly CourseVersionIdentifier first = CourseVersionIdentifier.From(Guid.CreateVersion7());
+    private readonly CourseVersionIdentifier second = CourseVersionIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public void A_running_session_resumes_its_own_version_although_a_newer_one_is_current()
@@ -52,7 +52,7 @@ public class CourseStartTests
     [Fact]
     public void A_running_session_resumes_its_version_also_when_Compliance_never_received_that_version()
     {
-        var unknown = CourseVersionId.From(Guid.CreateVersion7());
+        var unknown = CourseVersionIdentifier.From(Guid.CreateVersion7());
 
         var start = CourseStart.For(Running(unknown), Published([first]));
 
@@ -83,9 +83,9 @@ public class CourseStartTests
     public void A_running_start_of_another_course_is_refused()
     {
         var elsewhere = LearningSessionStart.Of(
-            LearningSessionId.From(Guid.CreateVersion7()),
+            LearningSessionIdentifier.From(Guid.CreateVersion7()),
             Learner,
-            CourseId.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
             first,
             Timestamp.From(Monday));
 
@@ -94,9 +94,9 @@ public class CourseStartTests
             Published([first])));
     }
 
-    private LearningSessionStart? Running(CourseVersionId version) =>
+    private LearningSessionStart? Running(CourseVersionIdentifier version) =>
         LearningSessionStart.Of(
-            LearningSessionId.From(Guid.CreateVersion7()),
+            LearningSessionIdentifier.From(Guid.CreateVersion7()),
             Learner,
             course,
             version,
@@ -104,8 +104,8 @@ public class CourseStartTests
 
     /// <summary>The course with the versions numbered in the order given, the retired ones among them retired.</summary>
     private PublishedCourse Published(
-        IReadOnlyList<CourseVersionId> versions,
-        IReadOnlyList<CourseVersionId>? retired = null)
+        IReadOnlyList<CourseVersionIdentifier> versions,
+        IReadOnlyList<CourseVersionIdentifier>? retired = null)
     {
         List<CourseVersion> published =
         [

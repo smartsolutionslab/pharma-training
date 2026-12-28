@@ -4,30 +4,30 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examination
 public static class ExaminationErrors
 {
     public static ExaminationError NotUnlocked(
-        ExaminationId examination,
+        ExaminationIdentifier examination,
         ExaminationStatus status) => new ExaminationNotUnlocked(examination, status);
 
-    public static ExaminationError NoOpenAttempt(ExaminationId examination) => new NoOpenAttempt(examination);
+    public static ExaminationError NoOpenAttempt(ExaminationIdentifier examination) => new NoOpenAttempt(examination);
 
     public static ExaminationError QuestionNotInAttempt(
-        ExaminationId examination,
-        QuestionVersionId question) => new QuestionNotInAttempt(examination, question);
+        ExaminationIdentifier examination,
+        QuestionVersionIdentifier question) => new QuestionNotInAttempt(examination, question);
 
     public static ExaminationError OptionNotInQuestion(
-        ExaminationId examination,
-        QuestionVersionId question,
-        AnswerOptionId option) => new OptionNotInQuestion(examination, question, option);
+        ExaminationIdentifier examination,
+        QuestionVersionIdentifier question,
+        AnswerOptionIdentifier option) => new OptionNotInQuestion(examination, question, option);
 
     public static ExaminationError SingleChoiceTakesOneOption(
-        ExaminationId examination,
-        QuestionVersionId question) => new SingleChoiceTakesOneOption(examination, question);
+        ExaminationIdentifier examination,
+        QuestionVersionIdentifier question) => new SingleChoiceTakesOneOption(examination, question);
 
     public static ExaminationError CompletionPredatesExhaustion(
-        ExaminationId examination,
+        ExaminationIdentifier examination,
         Timestamp completedAt,
         Timestamp exhaustedAt) => new CompletionPredatesExhaustion(examination, completedAt, exhaustedAt);
 
     public static ExaminationError DefinitionOfAnotherVersion(
-        ExaminationId examination,
-        CourseVersionId courseVersion) => new DefinitionOfAnotherVersion(examination, courseVersion);
+        ExaminationIdentifier examination,
+        CourseVersionIdentifier courseVersion) => new DefinitionOfAnotherVersion(examination, courseVersion);
 }

@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Contracts.Learning;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.IntegrationEvents;
-using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadModels;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Commands.ReannounceContentCompletions;
 
@@ -42,7 +41,7 @@ public sealed partial class ReannounceContentCompletionsHandler(
         var storedFrom = now - settings.Lookback;
         var storedUntil = now - settings.GracePeriod;
         var pages = UnannouncedEventPages.ReadAsync(
-            (after, limit, token) => unannounced.FindAsync(storedFrom, storedUntil, after, limit, token),
+            (after, limit, token) => FindAsync(storedFrom, storedUntil, after, limit, token),
             settings.BatchSize,
             cancellationToken);
         var reannounced = 0;
@@ -55,7 +54,7 @@ public sealed partial class ReannounceContentCompletionsHandler(
                 if (announcement is not { } announcementValue) continue;
 
                 await unitOfWork.PublishAsync(announcementValue);
-                announced.Add(new AnnouncedEvent { StreamId = stored.StreamId, StreamVersion = stored.StreamVersion, AnnouncedAt = now });
+                announced.Add(stored.ToAnnouncedEvent(now));
                 LogReannounced(logger, EventType, stored.StreamId, stored.StreamVersion, stored.StoredAt);
                 await unitOfWork.CommitAsync(cancellationToken);
                 reannounced++;
@@ -93,6 +92,19 @@ public sealed partial class ReannounceContentCompletionsHandler(
             return null;
         }
     }
+
+    private Task<IReadOnlyList<UnannouncedEvent>> FindAsync(
+        DateTimeOffset storedFrom,
+        DateTimeOffset storedUntil,
+        long after,
+        int limit,
+        CancellationToken cancellationToken) =>
+        unannounced.FindAsync(
+            storedFrom.ToTimestamp(),
+            storedUntil.ToTimestamp(),
+            after.ToEventSequence(),
+            limit.ToEventLimit(),
+            cancellationToken);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Re-announced {EventType} of stream {StreamId} at version {StreamVersion}, stored at {StoredAt} without its announcement.")]
     private static partial void LogReannounced(

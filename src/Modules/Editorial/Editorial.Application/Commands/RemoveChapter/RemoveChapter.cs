@@ -5,5 +5,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 
 /// <summary>Removes a chapter from a draft, with the questions that ask about it.</summary>
 public sealed record RemoveChapter(
-    CourseVersionId Version,
-    ChapterId Chapter) : ICommand<Result<Unit>>;
+    CourseVersionIdentifier Version,
+    ChapterIdentifier Chapter) : ICommand<Result<Unit>>;

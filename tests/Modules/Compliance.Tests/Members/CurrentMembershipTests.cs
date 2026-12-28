@@ -4,9 +4,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Members;
 
 public class CurrentMembershipTests
 {
-    private static readonly MembershipId Membership = MembershipId.From(Guid.CreateVersion7());
-    private static readonly PersonId Person = PersonId.From(Guid.CreateVersion7());
-    private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
+    private static readonly MembershipIdentifier Membership = MembershipIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Person = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public void A_member_without_changes_is_as_it_started_at_version_one()
@@ -58,8 +58,8 @@ public class CurrentMembershipTests
     {
         var change = MembershipChange.Of(
             Membership,
-            PersonId.From(Guid.CreateVersion7()),
-            PharmacyId.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             MembershipVersion.From(2),
             MemberName.From("Ada Byron"),
             JobFunction.Pka,
@@ -80,7 +80,7 @@ public class CurrentMembershipTests
     public void A_change_of_another_membership_is_refused()
     {
         var other = MembershipChange.Of(
-            MembershipId.From(Guid.CreateVersion7()),
+            MembershipIdentifier.From(Guid.CreateVersion7()),
             Person,
             Pharmacy,
             MembershipVersion.From(2),

@@ -1,4 +1,3 @@
-using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadModels;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions.Events;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Infrastructure.EventStore;

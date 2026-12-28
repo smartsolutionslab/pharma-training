@@ -3,10 +3,10 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Domain;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 /// <summary>One chapter of a course version: Markdown text, a PDF or a video.</summary>
-public sealed class Chapter : Entity<ChapterId>
+public sealed class Chapter : Entity<ChapterIdentifier>
 {
     private Chapter(
-        ChapterId id,
+        ChapterIdentifier id,
         ChapterTitle title,
         ChapterKind kind)
         : base(id)
@@ -35,13 +35,13 @@ public sealed class Chapter : Entity<ChapterId>
     public PdfText? ExtractedText { get; private set; }
 
     public static Chapter OfText(
-        ChapterId id,
+        ChapterIdentifier id,
         ChapterTitle title,
         MarkdownText text) => new(id, title, ChapterKind.Text) { Text = text };
 
     /// <summary>A PDF chapter with what was extracted from its pages: a text exactly when the extraction found one.</summary>
     public static Chapter OfPdf(
-        ChapterId id,
+        ChapterIdentifier id,
         ChapterTitle title,
         BlobReference pdf,
         PdfTextExtraction extraction,
@@ -54,13 +54,13 @@ public sealed class Chapter : Entity<ChapterId>
     }
 
     public static Chapter OfVideo(
-        ChapterId id,
+        ChapterIdentifier id,
         ChapterTitle title,
         BlobReference video,
         VideoDuration duration) =>
         new(id, title, ChapterKind.Video) { File = video, Duration = duration };
 
-    internal Chapter CopyFor(ChapterId id) => new(
+    internal Chapter CopyFor(ChapterIdentifier id) => new(
         id,
         Title,
         Kind)

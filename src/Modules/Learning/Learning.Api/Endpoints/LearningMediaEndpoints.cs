@@ -1,13 +1,11 @@
-using System.Security.Claims;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
-using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.DTOs;
-using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Queries.GetChapterMedia;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Api.Endpoints;
 
@@ -22,22 +20,15 @@ public sealed class LearningMediaEndpoints : IEndpoint
     {
         Ensure.That(endpoints).IsNotNull();
 
-        endpoints.MapGet("/media/{chapterId:guid}", ReadAsync).RequireAuthorization();
+        endpoints.MapGet("/media/{chapterId}", ReadAsync).RequireAuthorization();
     }
 
     private static async Task<Results<Ok<LearningMediaUrlDto>, ProblemHttpResult>> ReadAsync(
-        Guid chapterId,
-        ClaimsPrincipal user,
+        ChapterIdentifier chapterId,
+        LearningCaller caller,
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        if (LearningCaller.PersonOf(user) is not { } learner)
-        {
-            return LearningSessionFailures.IdentityIncomplete().ToProblem();
-        }
-
-        return (await dispatcher.QueryAsync(
-            new GetChapterMedia(chapterId, learner.Value),
-            cancellationToken)).ToHttpResult();
+        return (await dispatcher.QueryAsync(caller.ToGetChapterMedia(chapterId), cancellationToken)).ToHttpResult();
     }
 }

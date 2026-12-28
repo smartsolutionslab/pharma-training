@@ -19,21 +19,21 @@ internal sealed class InMemoryLearnerProgressStore : ILearnerProgressStore
     public List<IssuedCertificate> Certificates { get; } = [];
 
     public Task<bool> HasSessionStartAsync(
-        LearningSessionId session,
+        LearningSessionIdentifier session,
         CancellationToken cancellationToken) =>
         Task.FromResult(Starts.Any(start => start.Id == session));
 
     public void Add(LearningSessionStart start) => Starts.Add(start);
 
     public Task<bool> HasCertificateAsync(
-        CertificateId certificate,
+        CertificateIdentifier certificate,
         CancellationToken cancellationToken) =>
         Task.FromResult(Certificates.Any(issued => issued.Id == certificate));
 
     public void Add(IssuedCertificate certificate) => Certificates.Add(certificate);
 
     public Task<IReadOnlyList<IssuedCertificate>> FindCertificatesAsync(
-        IReadOnlyCollection<CertificateId> certificates,
+        IReadOnlyCollection<CertificateIdentifier> certificates,
         CancellationToken cancellationToken)
     {
         IReadOnlyList<IssuedCertificate> found = [.. Certificates.Where(issued => certificates.Contains(issued.Id))];
@@ -41,8 +41,8 @@ internal sealed class InMemoryLearnerProgressStore : ILearnerProgressStore
     }
 
     public Task<IReadOnlyList<LearnerProgress>> OfLearnerAsync(
-        PersonId learner,
-        IReadOnlyCollection<CourseId> courses,
+        PersonIdentifier learner,
+        IReadOnlyCollection<CourseIdentifier> courses,
         CancellationToken cancellationToken)
     {
         IReadOnlyList<LearnerProgress> progress =

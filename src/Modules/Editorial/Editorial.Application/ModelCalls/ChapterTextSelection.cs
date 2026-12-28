@@ -8,5 +8,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.ModelCa
 /// </summary>
 public sealed record ChapterTextSelection(
     IReadOnlyList<ChapterText> Texts,
-    IReadOnlyList<ChapterId> LeftOutChapters,
-    IReadOnlyList<ChapterId> TruncatedChapters);
+    IReadOnlyList<ChapterIdentifier> LeftOutChapters,
+    IReadOnlyList<ChapterIdentifier> TruncatedChapters);

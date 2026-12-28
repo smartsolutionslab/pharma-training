@@ -15,9 +15,9 @@ internal static class TestDraftVersions
         foreach (var title in titles)
         {
             (version.AddChapter(TextChapter(
-                ChapterId.New(),
+                ChapterIdentifier.New(),
                 title,
-                $"Inhalt von {title}: was in der Apotheke dazu gilt.")) is ChapterId).ShouldBeTrue();
+                $"Inhalt von {title}: was in der Apotheke dazu gilt.")) is ChapterIdentifier).ShouldBeTrue();
         }
 
         (version.SetBlueprint(
@@ -37,25 +37,27 @@ internal static class TestDraftVersions
     /// <param name="leftOutInOrder">The PDF and video chapters' ids in the version's order, written down as they were added.</param>
     public static CourseVersion WithTextPdfAndVideoChapters(
         int questions,
-        out IReadOnlyList<ChapterId> leftOutInOrder)
+        out IReadOnlyList<ChapterIdentifier> leftOutInOrder)
     {
-        ChapterId[] created = [ChapterId.New(), ChapterId.New(), ChapterId.New()];
-        List<ChapterId> fileIds = [.. created.OrderBy(id => id.Value)];
+        ChapterIdentifier[] created = [ChapterIdentifier.New(), ChapterIdentifier.New(), ChapterIdentifier.New()];
+        List<ChapterIdentifier> fileIds = [.. created.OrderBy(id => id.Value)];
         var video = fileIds[2];
         var firstPdf = fileIds[1];
         var secondPdf = fileIds[0];
         var version = Draft("Kurs-Unikat 4711");
         (version.AddChapter(TextChapter(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             "Händehygiene",
-            "Hände vor und nach der Rezeptur desinfizieren.")) is ChapterId).ShouldBeTrue();
-        (version.AddChapter(VideoChapter(video, "Lehrvideo Händedesinfektion")) is ChapterId).ShouldBeTrue();
-        (version.AddChapter(PdfChapter(firstPdf, "Merkblatt Hautschutz")) is ChapterId).ShouldBeTrue();
+            "Hände vor und nach der Rezeptur desinfizieren.")) is ChapterIdentifier).ShouldBeTrue();
+        (version.AddChapter(VideoChapter(video, "Lehrvideo Händedesinfektion")) is ChapterIdentifier).ShouldBeTrue();
+        (version.AddChapter(PdfChapter(firstPdf, "Merkblatt Hautschutz")) is ChapterIdentifier).ShouldBeTrue();
         (version.AddChapter(TextChapter(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             "Flächen",
-            "Rezepturtisch und Waage täglich desinfizieren.")) is ChapterId).ShouldBeTrue();
-        (version.AddChapter(PdfChapter(secondPdf, "Merkblatt Flächendesinfektion")) is ChapterId).ShouldBeTrue();
+            "Rezepturtisch und Waage täglich desinfizieren.")) is ChapterIdentifier).ShouldBeTrue();
+        (version.AddChapter(PdfChapter(
+            secondPdf,
+            "Merkblatt Flächendesinfektion")) is ChapterIdentifier).ShouldBeTrue();
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(questions), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
@@ -63,15 +65,15 @@ internal static class TestDraftVersions
         return version;
     }
 
-    /// <inheritdoc cref="WithTextPdfAndVideoChapters(int, out IReadOnlyList{ChapterId})"/>
+    /// <inheritdoc cref="WithTextPdfAndVideoChapters(int, out IReadOnlyList{ChapterIdentifier})"/>
     public static CourseVersion WithTextPdfAndVideoChapters(int questions) => WithTextPdfAndVideoChapters(
         questions,
         out _);
 
-    public static Chapter PdfChapter(string title) => PdfChapter(ChapterId.New(), title);
+    public static Chapter PdfChapter(string title) => PdfChapter(ChapterIdentifier.New(), title);
 
     public static Chapter PdfChapter(
-        ChapterId id,
+        ChapterIdentifier id,
         string title) =>
         Chapter.OfPdf(
             id,
@@ -82,7 +84,7 @@ internal static class TestDraftVersions
 
     /// <summary>A PDF chapter whose text was extracted when it was recorded: whole, or cut at a limit.</summary>
     public static Chapter PdfWithText(
-        ChapterId id,
+        ChapterIdentifier id,
         string title,
         string text,
         PdfTextExtraction extraction = PdfTextExtraction.Complete) =>
@@ -95,7 +97,7 @@ internal static class TestDraftVersions
 
     /// <summary>A PDF chapter whose pages held no text, a scan.</summary>
     public static Chapter PdfWithoutText(
-        ChapterId id,
+        ChapterIdentifier id,
         string title) => PdfChapter(id, title);
 
     /// <summary>
@@ -103,7 +105,7 @@ internal static class TestDraftVersions
     /// method of the domain makes one, so the test clears the property the way the materializer leaves it.
     /// </summary>
     public static Chapter LegacyPdf(
-        ChapterId id,
+        ChapterIdentifier id,
         string title)
     {
         var chapter = PdfChapter(id, title);
@@ -124,13 +126,13 @@ internal static class TestDraftVersions
     public static CourseVersion WithChapters(
         int questions,
         string layout,
-        out IReadOnlyList<ChapterId> ids)
+        out IReadOnlyList<ChapterIdentifier> ids)
     {
         var version = Draft("Kurs-Unikat 4711");
-        List<ChapterId> added = [];
+        List<ChapterIdentifier> added = [];
         for (var index = 0; index < layout.Length; index++)
         {
-            var id = ChapterId.New();
+            var id = ChapterIdentifier.New();
             var position = index + 1;
             var chapter = layout[index] switch
             {
@@ -146,7 +148,7 @@ internal static class TestDraftVersions
                 'V' => VideoChapter(id, $"Video {position}"),
                 _ => throw new System.Diagnostics.UnreachableException(layout),
             };
-            (version.AddChapter(chapter) is ChapterId).ShouldBeTrue();
+            (version.AddChapter(chapter) is ChapterIdentifier).ShouldBeTrue();
             added.Add(id);
         }
 
@@ -166,10 +168,10 @@ internal static class TestDraftVersions
             _ => $"PDF {position}: Apotheke am Markt · Arbeitsanweisung\nZytostatika werden ge-\nkennzeichnet.\n\nSeite {position}",
         };
 
-    public static Chapter VideoChapter(string title) => VideoChapter(ChapterId.New(), title);
+    public static Chapter VideoChapter(string title) => VideoChapter(ChapterIdentifier.New(), title);
 
     public static Chapter VideoChapter(
-        ChapterId id,
+        ChapterIdentifier id,
         string title) =>
         Chapter.OfVideo(
             id,
@@ -177,7 +179,7 @@ internal static class TestDraftVersions
             BlobReference.From($"chapters/{Guid.CreateVersion7()}.mp4"),
             VideoDuration.From(90));
 
-    public static IReadOnlyList<ChapterId> TextChapterIds(CourseVersion version) =>
+    public static IReadOnlyList<ChapterIdentifier> TextChapterIds(CourseVersion version) =>
         [.. version.Chapters.Where(chapter => chapter.Kind == ChapterKind.Text).Select(chapter => chapter.Id)];
 
     /// <summary>
@@ -197,7 +199,10 @@ internal static class TestDraftVersions
     {
         var version = WithTextChapters(1, "Händehygiene");
         var chapter = TextChapterIds(version)[0];
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var question = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         return version;
     }
@@ -206,13 +211,13 @@ internal static class TestDraftVersions
     {
         var version = Draft();
         (version.AddChapter(TextChapter(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             "A",
-            new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
+            new string('a', MarkdownText.MaxLength))) is ChapterIdentifier).ShouldBeTrue();
         (version.AddChapter(TextChapter(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             "B",
-            new string('b', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
+            new string('b', MarkdownText.MaxLength))) is ChapterIdentifier).ShouldBeTrue();
         return version;
     }
 }

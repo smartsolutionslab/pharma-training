@@ -16,12 +16,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Infrastructure;
 public sealed class MembershipCopies(LearningDbContext context) : IMembershipCopies
 {
     public Task<bool> ExistsAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         CancellationToken cancellationToken)
     {
         Ensure.That(membership).IsNotNull();
 
-        return context.Set<MemberCopy>().AnyAsync(member => member.Id == membership.Value, cancellationToken);
+        return context.Set<MemberCopy>().AnyAsync(member => member.Id == membership, cancellationToken);
     }
 
     public void Add(MemberCopy member)
@@ -32,12 +32,12 @@ public sealed class MembershipCopies(LearningDbContext context) : IMembershipCop
     }
 
     public Task<bool> IsEndedAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         CancellationToken cancellationToken)
     {
         Ensure.That(membership).IsNotNull();
 
-        return context.Set<MembershipEndingCopy>().AnyAsync(ending => ending.Id == membership.Value, cancellationToken);
+        return context.Set<MembershipEndingCopy>().AnyAsync(ending => ending.Id == membership, cancellationToken);
     }
 
     public void Add(MembershipEndingCopy ending)
@@ -48,7 +48,7 @@ public sealed class MembershipCopies(LearningDbContext context) : IMembershipCop
     }
 
     public Task<bool> HasChangeAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         MembershipVersion version,
         CancellationToken cancellationToken)
     {
@@ -57,7 +57,7 @@ public sealed class MembershipCopies(LearningDbContext context) : IMembershipCop
 
         return context.Set<MembershipChangeCopy>()
             .AnyAsync(
-                change => change.MembershipId == membership.Value && change.Version == version.Value,
+                change => change.MembershipId == membership && change.Version == version,
                 cancellationToken);
     }
 
@@ -69,22 +69,22 @@ public sealed class MembershipCopies(LearningDbContext context) : IMembershipCop
     }
 
     public async Task<PersonMemberships> OfPersonAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();
 
         var started = await context.Set<MemberCopy>()
             .AsNoTracking()
-            .Where(member => member.PersonId == person.Value)
+            .Where(member => member.PersonId == person)
             .ToListAsync(cancellationToken);
         var changed = await context.Set<MembershipChangeCopy>()
             .AsNoTracking()
-            .Where(change => change.PersonId == person.Value)
+            .Where(change => change.PersonId == person)
             .ToListAsync(cancellationToken);
         var ended = await context.Set<MembershipEndingCopy>()
             .AsNoTracking()
-            .Where(ending => ending.PersonId == person.Value)
+            .Where(ending => ending.PersonId == person)
             .ToListAsync(cancellationToken);
         return new PersonMemberships(person, started, changed, ended);
     }

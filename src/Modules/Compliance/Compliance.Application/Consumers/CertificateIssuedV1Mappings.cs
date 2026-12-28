@@ -10,15 +10,15 @@ internal static class CertificateIssuedV1Mappings
 {
     extension(CertificateIssuedV1 message)
     {
-        public CertificateId ToCertificateId() => CertificateId.From(message.CertificateId);
+        public CertificateIdentifier ToCertificateIdentifier() => CertificateIdentifier.From(message.CertificateId);
 
-        public PersonId ToPersonId() => PersonId.From(message.PersonId);
+        public PersonIdentifier ToPersonIdentifier() => PersonIdentifier.From(message.PersonId);
 
-        public CourseId ToCourseId() => CourseId.From(message.CourseId);
+        public CourseIdentifier ToCourseIdentifier() => CourseIdentifier.From(message.CourseId);
 
         /// <summary>When the certificate was issued.</summary>
         public Timestamp ToTimestamp() => Timestamp.From(message.IssuedAt);
 
-        public CourseVersionId ToCourseVersionId() => CourseVersionId.From(message.CourseVersionId);
+        public CourseVersionIdentifier ToCourseVersionIdentifier() => CourseVersionIdentifier.From(message.CourseVersionId);
     }
 }

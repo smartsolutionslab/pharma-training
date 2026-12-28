@@ -48,7 +48,7 @@ public class ApprovalReviewerNameTests
         var version = DraftWithApprovedQuestion(out var chapter, out var id);
         version.Questions.ShouldHaveSingleItem().ReviewedByName.ShouldBe(AuthorsName);
 
-        (version.EditQuestion(id, MultipleChoice(chapter), Author, AnswerOptionId.New) is Unit).ShouldBeTrue();
+        (version.EditQuestion(id, MultipleChoice(chapter), Author, AnswerOptionIdentifier.New) is Unit).ShouldBeTrue();
 
         var question = version.Questions.ShouldHaveSingleItem();
         question.Review.ShouldBe(ReviewState.Unreviewed);
@@ -61,9 +61,12 @@ public class ApprovalReviewerNameTests
     public void Replacing_a_chapter_clears_the_reviewers_name_of_its_questions_and_keeps_the_others()
     {
         var version = DraftWithApprovedQuestion(out var changed, out var aboutChanged);
-        var kept = ChapterId.New();
-        (version.AddChapter(TextChapter(kept, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
-        var aboutKept = version.AddQuestion(QuestionId.New(), MultipleChoice(kept), AnswerOptionId.New).ShouldSucceed();
+        var kept = ChapterIdentifier.New();
+        (version.AddChapter(TextChapter(kept, "Flächendesinfektion", "Wischen.")) is ChapterIdentifier).ShouldBeTrue();
+        var aboutKept = version.AddQuestion(
+            QuestionIdentifier.New(),
+            MultipleChoice(kept),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (version.ApproveQuestion(aboutKept, Reviewer, ReviewersName, Later) is Unit).ShouldBeTrue();
 
         (version.ReplaceChapter(
@@ -87,11 +90,11 @@ public class ApprovalReviewerNameTests
         (published.Publish(Reviewer, ReviewPolicy.FourEyes, Later) is Unit).ShouldBeTrue();
 
         var next = published.DraftNext(
-            CourseVersionId.New(),
+            CourseVersionIdentifier.New(),
             Reviewer,
-            ChapterId.New,
-            QuestionId.New,
-            AnswerOptionId.New).ShouldSucceed();
+            ChapterIdentifier.New,
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New).ShouldSucceed();
 
         published.Questions.Select(question => question.ReviewedByName).ShouldBe([AuthorsName, ApproversName]);
         next.Questions.Select(question => (question.ReviewedBy, question.ReviewedByName, question.ReviewedAt))
@@ -109,8 +112,8 @@ public class ApprovalReviewerNameTests
 
         version.ApplyAiTestDraft(
             [SingleChoice(chapter), SingleChoice(chapter)],
-            QuestionId.New,
-            AnswerOptionId.New).ShouldSucceed();
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New).ShouldSucceed();
 
         var kept = version.Questions.Single(question => question.Id == approved);
         kept.Review.ShouldBe(ReviewState.Approved);

@@ -48,7 +48,7 @@ public class ReannounceSessionStartsTests
         copies.Hold(version);
     }
 
-    private CourseVersionId Version => CourseVersionId.From(version.Id);
+    private CourseVersionIdentifier Version => version.Id;
 
     /// <summary>
     /// The case of #679 cannot arise any more: the start and its announcement are one commit, so a start whose commit
@@ -65,11 +65,11 @@ public class ReannounceSessionStartsTests
         await Should.ThrowAsync<DatabaseUnavailable>(() => StartAsync(lostLearner));
 
         sessions.Streams.Keys.ShouldBe(
-            [delivered.Value.ShouldBeOfType<LearningSessionStart>().Id],
+            [delivered.Value.ShouldBeOfType<LearningSessionStart>().Id.Value],
             "the start whose commit failed stored its session");
-        sessions.Published.ShouldHaveSingleItem().ShouldBeOfType<LearningSessionStartedV1>().SessionId.ShouldBe(delivered.Value.ShouldBeOfType<LearningSessionStart>().Id);
-        announced.Committed.Select(marker => (marker.StreamId, marker.StreamVersion, marker.AnnouncedAt))
-            .ShouldBe([(delivered.Value.ShouldBeOfType<LearningSessionStart>().Id, 1L, Now)]);
+        sessions.Published.ShouldHaveSingleItem().ShouldBeOfType<LearningSessionStartedV1>().SessionId.ShouldBe(delivered.Value.ShouldBeOfType<LearningSessionStart>().Id.Value);
+        announced.Committed.Select(marker => (marker.StreamId.Value, marker.StreamVersion.Value, marker.AnnouncedAt.Value))
+            .ShouldBe([(delivered.Value.ShouldBeOfType<LearningSessionStart>().Id.Value, 1L, Now)]);
         time.Advance(TimeSpan.FromMinutes(3));
         var commits = sessions.Commits;
 
@@ -94,7 +94,7 @@ public class ReannounceSessionStartsTests
 
         // The in-memory unit of work leaves the metadata to the real one, so the payloads compare as the mapping builds them.
         sessions.Published.ShouldBe([older.ToIntegrationEvent(), newer.ToIntegrationEvent()]);
-        announced.Committed.Select(marker => (marker.StreamId, marker.StreamVersion, marker.AnnouncedAt))
+        announced.Committed.Select(marker => (marker.StreamId.Value, marker.StreamVersion.Value, marker.AnnouncedAt.Value))
             .ShouldBe([(older.Session.Value, 1L, now), (newer.Session.Value, 1L, now)]);
         sessions.Commits.ShouldBe(2);
         sessions.Steps.ShouldBe(
@@ -149,7 +149,7 @@ public class ReannounceSessionStartsTests
 
         (passed is Unit).ShouldBeTrue();
         sessions.Published.ShouldBe([readable.ToIntegrationEvent()]);
-        announced.Committed.ShouldHaveSingleItem().StreamId.ShouldBe(readable.Session.Value);
+        announced.Committed.ShouldHaveSingleItem().StreamId.Value.ShouldBe(readable.Session.Value);
         var skipped = logger.Collector.GetSnapshot()
             .Where(record => record.Level == LogLevel.Warning && record.GetStructuredStateValue("Count") != null)
             .ShouldHaveSingleItem();
@@ -213,9 +213,9 @@ public class ReannounceSessionStartsTests
     }
 
     /// <summary>An active member of any pharmacy, who may start a session.</summary>
-    private PersonId Member()
+    private PersonIdentifier Member()
     {
-        var person = PersonId.From(Guid.CreateVersion7());
+        var person = PersonIdentifier.From(Guid.CreateVersion7());
         memberships.Hold(MembershipCopyRows.Started(person));
         return person;
     }
@@ -223,13 +223,13 @@ public class ReannounceSessionStartsTests
     /// <summary>A new learner's session stored now, as a start whose commit never happened leaves it: its stream, no announcement, no marker.</summary>
     private async Task<SessionStarted> StoredAsync()
     {
-        var learner = PersonId.From(Guid.CreateVersion7());
+        var learner = PersonIdentifier.From(Guid.CreateVersion7());
         var session = LearningSession.Start(
-            LearningSessionId.For(learner, Version, SessionRun.First),
+            LearningSessionIdentifier.For(learner, Version, SessionRun.First),
             learner,
-            CourseId.From(version.CourseId),
+            version.CourseId,
             Version,
-            [ChapterId.From(Intro)],
+            [ChapterIdentifier.From(Intro)],
             [],
             [],
             Timestamp.From(time.GetUtcNow()));
@@ -237,7 +237,7 @@ public class ReannounceSessionStartsTests
         return sessions.Streams[session.Id.Value].ShouldHaveSingleItem().ShouldBeOfType<SessionStarted>();
     }
 
-    private Task<Result<LearningSessionStart>> StartAsync(PersonId learner) =>
+    private Task<Result<LearningSessionStart>> StartAsync(PersonIdentifier learner) =>
         new StartLearningSessionHandler(copies, memberships, sessions, sessions, sessions, announced, time)
             .HandleAsync(new StartLearningSession(learner, Version), TestContext.Current.CancellationToken);
 

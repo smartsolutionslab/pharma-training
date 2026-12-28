@@ -1,11 +1,9 @@
-using System.Security.Claims;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Commands.AssignCourse;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments;
-using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Courses;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -18,7 +16,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Api.Endpoints;
 /// A manager assigns a course to several members of their pharmacy at once. Open to every signed-in person: whether the
 /// caller may assign in that pharmacy is decided by the handler from Compliance's copy of their membership
 /// (docs/adr/0003). One request creates none to many assignments, so it answers 200 with each learner assigned or
-/// refused, never 201.
+/// refused, never 201. A pharmacy or course id that cannot be one, the empty Guid among them, is refused with 400
+/// <c>invalid-argument</c> before any use case runs.
 /// </summary>
 public sealed class AssignmentEndpoints : IEndpoint
 {
@@ -40,45 +39,32 @@ public sealed class AssignmentEndpoints : IEndpoint
     {
         Ensure.That(endpoints).IsNotNull();
 
-        endpoints.MapPost("/pharmacies/{id:guid}/assignments", AssignAsync)
+        endpoints.MapPost("/pharmacies/{id}/assignments", AssignAsync)
             .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(AssignRequestLimit))
             .RequireAuthorization();
     }
 
     private static async Task<Results<Ok<ComplianceCourseAssignmentDto>, ProblemHttpResult>> AssignAsync(
-        Guid id,
+        PharmacyIdentifier id,
         AssignComplianceCourseRequest request,
-        ClaimsPrincipal user,
+        ComplianceCaller caller,
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        if (ComplianceCaller.PersonOf(user) is not { } caller)
-        {
-            return AssignmentFailures.IdentityIncomplete().ToProblem();
-        }
-
         // A body far beyond the cap is refused before anything maps its ids one by one. Repeats count here, as they
         // are bound; the handler's own cap counts distinct people.
         if (request.PersonIds is { Count: > MaximumPersonIds }) return AssignmentFailures.TooManyLearners().ToProblem();
 
-        // The empty Guid is no pharmacy and no course Compliance holds; each is not found like any other.
-        if (id == Guid.Empty) return AssignmentFailures.PharmacyNotFound(id).ToProblem();
-
         // A body without a course is not read as the empty id and told that course does not exist.
-        if (request.CourseId is not { } courseId) return AssignmentFailures.CourseMissing().ToProblem();
-
-        if (courseId == Guid.Empty) return AssignmentFailures.CourseNotFound(courseId).ToProblem();
+        if (request.CourseId is null) return AssignmentFailures.CourseMissing().ToProblem();
 
         // What the caller got wrong is refused before it becomes a value object, whose factory would throw on it.
         if (request.PersonIds is null) return AssignmentFailures.NoLearners().ToProblem();
 
-        if (request.PersonIds.Any(person => person == Guid.Empty))
-        {
-            return AssignmentFailures.InvalidPerson().ToProblem();
-        }
+        if (!request.TryToLearners(out var learners)) return AssignmentFailures.InvalidPerson().ToProblem();
 
         // A body without a due date is not read as 0001-01-01 and then told the date is past.
-        if (request.DueDate is not { } dueDate) return AssignmentFailures.DueDateMissing().ToProblem();
+        if (request.DueDate is null) return AssignmentFailures.DueDateMissing().ToProblem();
 
         RecurrenceInterval? recurrence = null;
         if (request.RecurrenceMonths is { } months && !months.TryToRecurrenceInterval(out recurrence))
@@ -86,13 +72,7 @@ public sealed class AssignmentEndpoints : IEndpoint
             return AssignmentFailures.InvalidRecurrence().ToProblem();
         }
 
-        var command = new AssignCourse(
-            id.ToPharmacyId(),
-            courseId.ToCourseId(),
-            [.. request.PersonIds.Select(each => each.ToPersonId())],
-            dueDate.ToDueDate(),
-            recurrence,
-            caller);
+        var command = request.ToAssignCourse(id, learners, recurrence, caller);
         return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
     }
 }

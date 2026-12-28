@@ -6,8 +6,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments
 
 [DeliberatelyUnhandled("The command that assigns and the follow-up consumer announce it to other modules as CourseAssignedV1; nothing in Compliance reacts.")]
 public sealed record CourseAssigned(
-    AssignmentId Assignment,
-    PersonId Learner,
-    PharmacyId Pharmacy,
-    CourseId Course,
+    AssignmentIdentifier Assignment,
+    PersonIdentifier Learner,
+    PharmacyIdentifier Pharmacy,
+    CourseIdentifier Course,
     DueDate DueDate) : IDomainEvent;

@@ -16,8 +16,8 @@ public class AddTextChapterTests
 
         var added = await Handler(store).HandleAsync(Command(version.Id), TestContext.Current.CancellationToken);
 
-        added.ShouldSucceed().Version.ShouldBe(7);
-        version.Chapters.Select(chapter => chapter.Id.Value).ShouldBe([first.Value, added.ShouldSucceed()]);
+        added.ShouldSucceed().Value.Version.ShouldBe(7);
+        version.Chapters.Select(chapter => chapter.Id.Value).ShouldBe([first.Value, added.ShouldSucceed().Value]);
         var chapter = version.Chapters[1];
         chapter.Kind.ShouldBe(ChapterKind.Text);
         chapter.Title.ShouldBe(ChapterTitle.From("Flächendesinfektion"));
@@ -29,7 +29,7 @@ public class AddTextChapterTests
     public async Task A_version_that_does_not_exist_is_not_found()
     {
         var store = new InMemoryCourseVersionStore();
-        var unknown = CourseVersionId.New();
+        var unknown = CourseVersionIdentifier.New();
 
         var added = await Handler(store).HandleAsync(Command(unknown), TestContext.Current.CancellationToken);
 
@@ -69,6 +69,6 @@ public class AddTextChapterTests
 
     private static AddTextChapterHandler Handler(InMemoryCourseVersionStore store) => new(store, store);
 
-    private static AddTextChapter Command(CourseVersionId version) =>
+    private static AddTextChapter Command(CourseVersionIdentifier version) =>
         new(version, ChapterTitle.From("Flächendesinfektion"), MarkdownText.From("# Wischen\n\nNicht sprühen."));
 }

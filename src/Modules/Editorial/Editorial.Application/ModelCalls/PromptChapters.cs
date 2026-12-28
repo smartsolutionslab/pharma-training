@@ -21,7 +21,7 @@ public static class PromptChapters
     };
 
     /// <summary>The chapters between their tags, followed by a blank line for what the prompt asks next.</summary>
-    public static string Block(IEnumerable<PromptChapter> chapters)
+    internal static string Block(IEnumerable<PromptChapterDto> chapters)
     {
         Ensure.That(chapters).IsNotNull();
 

@@ -13,6 +13,7 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Api;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Api.Endpoints;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.ApplyAiTestDraft;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.ReviewContent;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersions;
@@ -28,10 +29,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.ContentReview
 /// </summary>
 public sealed class ModelLimitEndpointTests : IAsyncDisposable
 {
-    private const string ContentReviewRoute = "/course-versions/{id:guid}/content-review";
-    private const string TestDraftRoute = "/course-versions/{id:guid}/test-draft";
+    private const string ContentReviewRoute = "/course-versions/{id}/content-review";
+    private const string TestDraftRoute = "/course-versions/{id}/test-draft";
 
     private static readonly string Editor = Guid.CreateVersion7().ToString();
+
+    /// <summary>A version the store does not hold: the test draft answers 404 for it without asking the model.</summary>
+    private static readonly Guid Unknown = Guid.CreateVersion7();
 
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2026, 11, 23, 9, 0, 0, TimeSpan.Zero));
     private readonly FakeChatClient model = new(ReviewAnswers.Sound(1));
@@ -62,6 +66,7 @@ public sealed class ModelLimitEndpointTests : IAsyncDisposable
 
         builder.Services.AddDispatcher();
         builder.Services.AddScoped<IQueryHandler<ReviewContent, Result<EditorialContentReviewDto>>, ReviewContentHandler>();
+        builder.Services.AddScoped<ICommandHandler<ApplyAiTestDraft, Result<EditorialTestDraftDto>>, NoTestDraft>();
         builder.Services.AddSingleton<ICourseVersionStore>(store);
         builder.Services.AddSingleton<IChatClient>(model);
         app = builder.Build();
@@ -88,10 +93,10 @@ public sealed class ModelLimitEndpointTests : IAsyncDisposable
     [Fact]
     public async Task A_third_test_draft_in_a_minute_answers_429()
     {
-        var first = await PostAsync(TestDraftRoute, Guid.Empty, Editor);
-        var second = await PostAsync(TestDraftRoute, Guid.Empty, Editor);
+        var first = await PostAsync(TestDraftRoute, Unknown, Editor);
+        var second = await PostAsync(TestDraftRoute, Unknown, Editor);
 
-        var third = await PostAsync(TestDraftRoute, Guid.Empty, Editor);
+        var third = await PostAsync(TestDraftRoute, Unknown, Editor);
 
         first.Status.ShouldBe((int)HttpStatusCode.NotFound);
         second.Status.ShouldBe((int)HttpStatusCode.NotFound);
@@ -107,7 +112,7 @@ public sealed class ModelLimitEndpointTests : IAsyncDisposable
         await PostAsync(ContentReviewRoute, version, Editor);
         (await PostAsync(ContentReviewRoute, version, Editor)).Status.ShouldBe((int)HttpStatusCode.TooManyRequests);
 
-        var draft = await PostAsync(TestDraftRoute, Guid.Empty, Editor);
+        var draft = await PostAsync(TestDraftRoute, Unknown, Editor);
 
         draft.Status.ShouldBe((int)HttpStatusCode.NotFound, "the test draft has a budget of its own");
     }
@@ -175,4 +180,17 @@ public sealed class ModelLimitEndpointTests : IAsyncDisposable
         int Status,
         string? RetryAfter,
         string? Code);
+
+    /// <summary>A test draft that finds no version, as the real one does for an id the store does not hold.</summary>
+    private sealed class NoTestDraft : ICommandHandler<ApplyAiTestDraft, Result<EditorialTestDraftDto>>
+    {
+        public Task<Result<EditorialTestDraftDto>> HandleAsync(
+            ApplyAiTestDraft command,
+            CancellationToken cancellationToken)
+        {
+            Ensure.That(command).IsNotNull();
+
+            return Task.FromResult<Result<EditorialTestDraftDto>>(CourseVersionFailures.NotFound(command.Version));
+        }
+    }
 }

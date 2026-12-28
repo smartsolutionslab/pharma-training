@@ -8,10 +8,10 @@ internal static class MembershipEndedV1Mappings
 {
     extension(MembershipEndedV1 message)
     {
-        public MembershipId ToMembershipId() => MembershipId.From(message.MembershipId);
+        public MembershipIdentifier ToMembershipIdentifier() => MembershipIdentifier.From(message.MembershipId);
 
-        public PersonId ToPersonId() => PersonId.From(message.PersonId);
+        public PersonIdentifier ToPersonIdentifier() => PersonIdentifier.From(message.PersonId);
 
-        public PharmacyId ToPharmacyId() => PharmacyId.From(message.PharmacyId);
+        public PharmacyIdentifier ToPharmacyIdentifier() => PharmacyIdentifier.From(message.PharmacyId);
     }
 }

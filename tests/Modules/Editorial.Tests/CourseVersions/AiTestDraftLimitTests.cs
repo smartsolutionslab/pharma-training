@@ -19,8 +19,8 @@ public class AiTestDraftLimitTests
 
         var applied = version.ApplyAiTestDraft(
             Drafts(chapter, QuestionCount.Maximum),
-            QuestionId.New,
-            AnswerOptionId.New);
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New);
 
         applied.ShouldBeRefused();
         applied.ShouldBeRefused().Code.ShouldBe("editorial.too-many-questions");
@@ -35,8 +35,8 @@ public class AiTestDraftLimitTests
 
         var applied = Should.NotThrow(() => version.ApplyAiTestDraft(
             Drafts(chapter, QuestionCount.Maximum + 1),
-            QuestionId.New,
-            AnswerOptionId.New));
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New));
 
         applied.ShouldBeRefused();
         applied.ShouldBeRefused().Code.ShouldBe("editorial.too-many-questions");
@@ -50,8 +50,8 @@ public class AiTestDraftLimitTests
 
         var applied = version.ApplyAiTestDraft(
             Drafts(chapter, QuestionCount.Maximum - 1),
-            QuestionId.New,
-            AnswerOptionId.New);
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New);
 
         applied.ShouldSucceed();
         version.Questions.Count.ShouldBe(QuestionCount.Maximum);
@@ -59,17 +59,20 @@ public class AiTestDraftLimitTests
     }
 
     /// <summary>A draft with one chapter, one approved question and one unreviewed AI-drafted question about it, which a draft replaces.</summary>
-    private static CourseVersion WithApprovedAndUnreviewed(out ChapterId chapter)
+    private static CourseVersion WithApprovedAndUnreviewed(out ChapterIdentifier chapter)
     {
         var version = DraftWithApprovedQuestion(out chapter, out _);
-        version.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).ShouldSucceed();
+        version.ApplyAiTestDraft(
+            [SingleChoice(chapter)],
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New).ShouldSucceed();
         return version;
     }
 
     private static DraftedQuestion[] Drafts(
-        ChapterId chapter,
+        ChapterIdentifier chapter,
         int count) => [.. Enumerable.Range(0, count).Select(_ => SingleChoice(chapter))];
 
-    private static List<(QuestionId Id, ReviewState Review, Provenance Provenance)> Snapshot(CourseVersion version) =>
+    private static List<(QuestionIdentifier Id, ReviewState Review, Provenance Provenance)> Snapshot(CourseVersion version) =>
         [.. version.Questions.Select(question => (question.Id, question.Review, question.Provenance))];
 }

@@ -23,7 +23,7 @@ public class ReviewContentTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = ContentReviewVersions.WithTextChapters("Händehygiene", "Flächen");
-        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterIdentifier).ShouldBeTrue();
         store.Stored.Add(version);
         var chapters = ContentReviewVersions.TextChapterIds(version);
         using var model = new FakeChatClient(Answer(
@@ -32,7 +32,7 @@ public class ReviewContentTests
             Hint(1, "Readability", "Der Satz ist zu lang.")));
 
         var result = await new ReviewContentHandler(store, model).HandleAsync(
-            new ReviewContent(version.Id.Value),
+            new ReviewContent(version.Id),
             TestContext.Current.CancellationToken);
 
         (result is EditorialContentReviewDto).ShouldBeTrue();
@@ -64,7 +64,7 @@ public class ReviewContentTests
         using var model = new FakeChatClient(Answer(Hint(2, "Gap", "Seite 2 fehlt.")));
 
         var result = await new ReviewContentHandler(store, model).HandleAsync(
-            new ReviewContent(version.Id.Value),
+            new ReviewContent(version.Id),
             TestContext.Current.CancellationToken);
 
         result.ShouldSucceed();
@@ -90,7 +90,7 @@ public class ReviewContentTests
         using var model = new FakeChatClient(Sound(1));
 
         var result = await new ReviewContentHandler(store, model).HandleAsync(
-            new ReviewContent(version.Id.Value),
+            new ReviewContent(version.Id),
             TestContext.Current.CancellationToken);
 
         (result is EditorialContentReviewDto).ShouldBeTrue();
@@ -106,22 +106,17 @@ public class ReviewContentTests
     }
 
     [Fact]
-    public async Task An_empty_or_unknown_id_is_not_found_and_the_model_is_not_asked()
+    public async Task An_unknown_id_is_not_found_and_the_model_is_not_asked()
     {
         using var model = new FakeChatClient(Sound(1));
         var handler = new ReviewContentHandler(new InMemoryCourseVersionStore(), model);
 
         var unknown = await handler.HandleAsync(
-            new ReviewContent(Guid.CreateVersion7()),
+            new ReviewContent(CourseVersionIdentifier.New()),
             TestContext.Current.CancellationToken);
-        var empty = await handler.HandleAsync(new ReviewContent(Guid.Empty), TestContext.Current.CancellationToken);
 
-        foreach (var result in new[] { unknown, empty })
-        {
-            result.ShouldBeRefused();
-            result.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
-            result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
-        }
+        unknown.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        unknown.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
 
         model.Requests.ShouldBeEmpty();
     }
@@ -131,12 +126,12 @@ public class ReviewContentTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = Draft();
-        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterIdentifier).ShouldBeTrue();
         store.Stored.Add(version);
         using var model = new FakeChatClient(Sound(1));
 
         var result = await new ReviewContentHandler(store, model).HandleAsync(
-            new ReviewContent(version.Id.Value),
+            new ReviewContent(version.Id),
             TestContext.Current.CancellationToken);
 
         (result is ApiError).ShouldBeTrue();
@@ -154,7 +149,7 @@ public class ReviewContentTests
         using var model = new FakeChatClient(Sound(2));
 
         var result = await new ReviewContentHandler(store, model).HandleAsync(
-            new ReviewContent(version.Id.Value),
+            new ReviewContent(version.Id),
             TestContext.Current.CancellationToken);
 
         (result is ApiError).ShouldBeTrue();
@@ -173,7 +168,7 @@ public class ReviewContentTests
         using var model = new FakeChatClient(Answer(Hint(1, kind, "Schritt 3 fehlt.")));
 
         var result = await new ReviewContentHandler(store, model).HandleAsync(
-            new ReviewContent(version.Id.Value),
+            new ReviewContent(version.Id),
             TestContext.Current.CancellationToken);
 
         (result is ApiError).ShouldBeTrue();
@@ -196,7 +191,7 @@ public class ReviewContentTests
         var handler = new ReviewContentHandler(store, model);
 
         await Should.ThrowAsync<HttpRequestException>(() => handler.HandleAsync(
-            new ReviewContent(version.Id.Value),
+            new ReviewContent(version.Id),
             TestContext.Current.CancellationToken));
     }
 

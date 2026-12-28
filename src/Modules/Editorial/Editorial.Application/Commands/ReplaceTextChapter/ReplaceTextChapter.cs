@@ -5,8 +5,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 
 /// <summary>Gives a chapter of a draft a new title and Markdown text, in its place.</summary>
 public sealed record ReplaceTextChapter(
-    CourseVersionId Version,
-    ChapterId Chapter,
+    CourseVersionIdentifier Version,
+    ChapterIdentifier Chapter,
     ChapterTitle Title,
     MarkdownText Text,
-    PersonId Editor) : ICommand<Result<Unit>>;
+    PersonIdentifier Editor) : ICommand<Result<Unit>>;

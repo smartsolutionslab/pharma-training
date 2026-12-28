@@ -36,8 +36,8 @@ public class AssignmentFailuresTests
     public void An_active_assignment_is_a_conflict()
     {
         var error = AssignmentErrors.AlreadyActive(
-            PersonId.From(Guid.CreateVersion7()),
-            CourseId.From(Guid.CreateVersion7()));
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()));
 
         var mapped = AssignmentFailures.AlreadyActive(error);
 
@@ -58,14 +58,14 @@ public class AssignmentFailuresTests
     [Fact]
     public void An_assignment_the_pharmacy_does_not_have_is_not_found()
     {
-        var id = Guid.CreateVersion7();
+        var id = AssignmentIdentifier.New();
 
         var error = AssignmentFailures.AssignmentNotFound(id);
 
         error.Code.ShouldBe("compliance.assignment-not-found");
         error.Status.ShouldBe(HttpStatusCode.NotFound);
         error.Message.ShouldBe("This pharmacy has no such assignment.");
-        error.Message.ShouldNotContain(id.ToString());
+        error.Message.ShouldNotContain(id.Value.ToString());
     }
 
     [Fact]
@@ -81,10 +81,10 @@ public class AssignmentFailuresTests
     private static AssignmentError Case(string name) => name switch
     {
         "DueDateInThePast" => AssignmentErrors.DueDateInThePast(DueDate.From(new DateOnly(2027, 2, 28))),
-        "AssignmentNotActive" => AssignmentErrors.NotActive(AssignmentId.New(), AssignmentStatus.Completed),
+        "AssignmentNotActive" => AssignmentErrors.NotActive(AssignmentIdentifier.New(), AssignmentStatus.Completed),
         "CertificatePredatesAssignment" => AssignmentErrors.CertificatePredatesAssignment(
-            AssignmentId.New(),
-            CertificateId.From(Guid.CreateVersion7())),
+            AssignmentIdentifier.New(),
+            CertificateIdentifier.From(Guid.CreateVersion7())),
         _ => throw new InvalidOperationException($"No assignment error is named {name}."),
     };
 

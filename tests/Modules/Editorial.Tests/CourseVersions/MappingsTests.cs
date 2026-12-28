@@ -85,19 +85,19 @@ public class MappingsTests
     public void A_chapter_carries_its_text_or_its_file_and_a_videos_duration_in_the_dto()
     {
         var version = DraftWithChapter(out var first);
-        var pdf = ChapterId.New();
-        var video = ChapterId.New();
+        var pdf = ChapterIdentifier.New();
+        var video = ChapterIdentifier.New();
         (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Hygieneplan"),
             BlobReference.From("courses/plan.pdf"),
             PdfTextExtraction.NoText,
-            null)) is ChapterId).ShouldBeTrue();
+            null)) is ChapterIdentifier).ShouldBeTrue();
         (version.AddChapter(Chapter.OfVideo(
             video,
             ChapterTitle.From("Vorführung"),
             BlobReference.From("courses/demo.mp4"),
-            VideoDuration.From(90))) is ChapterId).ShouldBeTrue();
+            VideoDuration.From(90))) is ChapterIdentifier).ShouldBeTrue();
 
         var dto = version.ToDto();
 
@@ -156,7 +156,14 @@ public class MappingsTests
     [Fact]
     public void Republished_events_map_to_a_dto_with_their_five_counts()
     {
-        var dto = new RepublishedEvents(5, 4, 3, 2, 1).ToDto();
+        var sent = new RepublishedEvents(
+            EventCount.From(5),
+            EventCount.From(4),
+            EventCount.From(3),
+            EventCount.From(2),
+            EventCount.From(1));
+
+        var dto = sent.ToDto();
 
         dto.ShouldBe(new EditorialRepublishedEventsDto(5, 4, 3, 2, 1));
         dto.CourseVersions.ShouldBe(5);

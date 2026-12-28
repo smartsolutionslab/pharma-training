@@ -7,35 +7,35 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessi
 /// One learner working through one course version, from the first chapter until the test is passed.
 /// A new year's repetition is a new session; a finished one never changes again.
 /// </summary>
-public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
+public sealed class LearningSession : EventSourcedAggregate<LearningSessionIdentifier>
 {
-    private readonly Dictionary<ChapterId, ChapterKind> chapters = [];
-    private readonly Dictionary<ChapterId, ProgressPercent> progress = [];
-    private readonly HashSet<ChapterId> completed = [];
+    private readonly Dictionary<ChapterIdentifier, ChapterKind> chapters = [];
+    private readonly Dictionary<ChapterIdentifier, ProgressPercent> progress = [];
+    private readonly HashSet<ChapterIdentifier> completed = [];
     private readonly HashSet<ExhaustionNotice> notices = [];
 
     // The session's clock for the video pace (ADR 0024): its last recorded activity, moved only by what is stored.
     private Timestamp? lastRecordedAt;
 
     // Set by SessionStarted, the first event of every session's stream; an empty session holds none until it is applied.
-    private PersonId? learner;
-    private CourseId? course;
-    private CourseVersionId? courseVersion;
+    private PersonIdentifier? learner;
+    private CourseIdentifier? course;
+    private CourseVersionIdentifier? courseVersion;
 
     // Only loading creates an empty session, which its first event fills.
     private LearningSession()
     {
     }
 
-    public PersonId Learner => learner ?? throw NotStarted();
+    public PersonIdentifier Learner => learner ?? throw NotStarted();
 
-    public CourseId Course => course ?? throw NotStarted();
+    public CourseIdentifier Course => course ?? throw NotStarted();
 
-    public CourseVersionId CourseVersion => courseVersion ?? throw NotStarted();
+    public CourseVersionIdentifier CourseVersion => courseVersion ?? throw NotStarted();
 
     public SessionStatus Status { get; private set; }
 
-    public IReadOnlyCollection<ChapterId> CompletedChapters => completed;
+    public IReadOnlyCollection<ChapterIdentifier> CompletedChapters => completed;
 
     private Timestamp LastRecordedAt => lastRecordedAt ?? throw NotStarted();
 
@@ -44,13 +44,13 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
     /// the Application looks it up first (a Marten projection keyed by learner and version).
     /// </summary>
     public static LearningSession Start(
-        LearningSessionId id,
-        PersonId learner,
-        CourseId course,
-        CourseVersionId courseVersion,
-        IReadOnlyList<ChapterId> textChapters,
-        IReadOnlyList<ChapterId> pdfChapters,
-        IReadOnlyList<ChapterId> videoChapters,
+        LearningSessionIdentifier id,
+        PersonIdentifier learner,
+        CourseIdentifier course,
+        CourseVersionIdentifier courseVersion,
+        IReadOnlyList<ChapterIdentifier> textChapters,
+        IReadOnlyList<ChapterIdentifier> pdfChapters,
+        IReadOnlyList<ChapterIdentifier> videoChapters,
         Timestamp now)
     {
         Ensure.That(id).IsNotNull();
@@ -83,7 +83,7 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
     /// last recorded progress in any chapter (ADR 0024); the duration comes from the caller, none for text and PDF.
     /// </summary>
     public Result<Unit, RecordProgressError> RecordProgress(
-        ChapterId chapter,
+        ChapterIdentifier chapter,
         ProgressPercent reported,
         VideoDuration? duration,
         Timestamp now)
@@ -136,7 +136,7 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
     /// </summary>
     public Result<Unit, DomainError> ReopenChapters(
         ExhaustionNotice notice,
-        IReadOnlyList<ChapterId> failedChapters,
+        IReadOnlyList<ChapterIdentifier> failedChapters,
         Timestamp now)
     {
         Ensure.That(notice).IsNotNull();

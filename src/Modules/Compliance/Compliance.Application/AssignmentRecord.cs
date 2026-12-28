@@ -9,9 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application;
 /// without its history (#704).
 /// </summary>
 public sealed record AssignmentRecord(
-    AssignmentId Id,
-    PersonId Learner,
-    CourseId Course,
+    AssignmentIdentifier Id,
+    PersonIdentifier Learner,
+    CourseIdentifier Course,
     Timestamp AssignedAt,
     DueDate DueDate,
     AssignmentStatus Status,

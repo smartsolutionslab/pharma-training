@@ -11,22 +11,22 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Tests.Memberships;
 /// </summary>
 public class PersonMembershipsTests
 {
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public void A_person_without_memberships_is_not_an_active_member() =>
-        new PersonMemberships(Anna, [], [], []).IsActive.ShouldBeFalse();
+        new PersonMemberships(Anna, [], [], []).IsActive().ShouldBeFalse();
 
     [Fact]
     public void A_started_membership_without_an_ending_is_active() =>
-        new PersonMemberships(Anna, [MembershipCopyRows.Started(Anna)], [], []).IsActive.ShouldBeTrue();
+        new PersonMemberships(Anna, [MembershipCopyRows.Started(Anna)], [], []).IsActive().ShouldBeTrue();
 
     [Fact]
     public void A_change_whose_start_has_not_arrived_makes_the_membership_active()
     {
         var notArrived = MembershipCopyRows.Started(Anna);
 
-        new PersonMemberships(Anna, [], [MembershipCopyRows.ChangeOf(notArrived, 2)], []).IsActive.ShouldBeTrue();
+        new PersonMemberships(Anna, [], [MembershipCopyRows.ChangeOf(notArrived, 2)], []).IsActive().ShouldBeTrue();
     }
 
     [Theory]
@@ -42,7 +42,7 @@ public class PersonMembershipsTests
             [],
             [MembershipCopyRows.EndingOf(member)]);
 
-        memberships.IsActive.ShouldBeFalse();
+        memberships.IsActive().ShouldBeFalse();
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public class PersonMembershipsTests
             [MembershipCopyRows.ChangeOf(member, 2)],
             [MembershipCopyRows.EndingOf(member)]);
 
-        memberships.IsActive.ShouldBeFalse();
+        memberships.IsActive().ShouldBeFalse();
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public class PersonMembershipsTests
 
         var memberships = new PersonMemberships(Anna, [ended, open], [], [MembershipCopyRows.EndingOf(ended)]);
 
-        memberships.IsActive.ShouldBeTrue();
+        memberships.IsActive().ShouldBeTrue();
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public class PersonMembershipsTests
             [MembershipCopyRows.ChangeOf(member, 2), MembershipCopyRows.ChangeOf(member, 3)],
             [MembershipCopyRows.EndingOf(member)]);
 
-        memberships.IsActive.ShouldBeFalse();
+        memberships.IsActive().ShouldBeFalse();
     }
 
     [Theory]
@@ -90,7 +90,7 @@ public class PersonMembershipsTests
     [InlineData("ending")]
     public void A_row_of_another_person_is_refused(string row)
     {
-        var someoneElse = MembershipCopyRows.Started(PersonId.From(Guid.CreateVersion7()));
+        var someoneElse = MembershipCopyRows.Started(PersonIdentifier.From(Guid.CreateVersion7()));
         var own = MembershipCopyRows.Started(Anna);
 
         // Refused when the rows are put together or, at the latest, when they are asked.
@@ -98,6 +98,6 @@ public class PersonMembershipsTests
             Anna,
             row == "start" ? [own, someoneElse] : [own],
             row == "change" ? [MembershipCopyRows.ChangeOf(someoneElse, 2)] : [],
-            row == "ending" ? [MembershipCopyRows.EndingOf(someoneElse)] : []).IsActive);
+            row == "ending" ? [MembershipCopyRows.EndingOf(someoneElse)] : []).IsActive());
     }
 }

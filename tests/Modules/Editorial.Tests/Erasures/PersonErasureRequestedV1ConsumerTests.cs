@@ -22,7 +22,7 @@ public class PersonErasureRequestedV1ConsumerTests
     private readonly InMemoryCourseVersionStore store = new();
     private readonly FakeTimeProvider time = new(Monday);
     private readonly RecordingReviewerNames names;
-    private readonly PersonId person = PersonId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier person = PersonIdentifier.From(Guid.CreateVersion7());
     private readonly Guid erasure = Guid.CreateVersion7();
 
     public PersonErasureRequestedV1ConsumerTests() => names = new RecordingReviewerNames(store);

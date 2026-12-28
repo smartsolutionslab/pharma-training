@@ -19,11 +19,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Assignments;
 public class AssignCourseTests
 {
     private static readonly DateTimeOffset Monday = new(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1));
-    private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private static readonly CourseId Hygiene = CourseId.From(Guid.CreateVersion7());
-    private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Ben = PersonId.From(Guid.CreateVersion7());
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private static readonly CourseIdentifier Hygiene = CourseIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Manager = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Ben = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly DueDate EndOfMarch = DueDate.From(new DateOnly(2027, 3, 31));
 
     private readonly FakeTimeProvider time = new(Monday);
@@ -106,7 +106,7 @@ public class AssignCourseTests
     public async Task An_assignment_of_another_course_or_in_another_pharmacy_does_not_stop_a_new_one()
     {
         await SeedAsync();
-        var otherCourse = CourseId.From(Guid.CreateVersion7());
+        var otherCourse = CourseIdentifier.From(Guid.CreateVersion7());
         await SeedCourseAsync(otherCourse, 1);
         await AssignAsync([Anna], course: otherCourse);
 
@@ -124,7 +124,7 @@ public class AssignCourseTests
         var anna = assignments.Stored.Single(stored => stored.Learner == Anna);
         var ben = assignments.Stored.Single(stored => stored.Learner == Ben);
         (anna.Complete(
-            CertificateId.From(Guid.CreateVersion7()),
+            CertificateIdentifier.From(Guid.CreateVersion7()),
             Timestamp.From(Monday.AddDays(1))) is Unit).ShouldBeTrue();
         (ben.Cancel(Manager, ChangeReason.From("Versehen"), Timestamp.From(Monday.AddDays(1))) is Unit).ShouldBeTrue();
 
@@ -139,15 +139,15 @@ public class AssignCourseTests
     public async Task A_person_who_is_no_active_member_of_the_pharmacy_is_refused_by_name()
     {
         await SeedAsync();
-        var stranger = PersonId.From(Guid.CreateVersion7());
-        var leaver = PersonId.From(Guid.CreateVersion7());
+        var stranger = PersonIdentifier.From(Guid.CreateVersion7());
+        var leaver = PersonIdentifier.From(Guid.CreateVersion7());
         var ended = await ComplianceMembers.StartAsync(members, leaver, Pharmacy, MembershipRole.Employee);
         await ComplianceMembers.EndAsync(members, ended, leaver, Pharmacy);
-        var elsewhere = PersonId.From(Guid.CreateVersion7());
+        var elsewhere = PersonIdentifier.From(Guid.CreateVersion7());
         await ComplianceMembers.StartAsync(
             members,
             elsewhere,
-            PharmacyId.From(Guid.CreateVersion7()),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             MembershipRole.Employee);
 
         var result = await AssignAsync([stranger, Anna, leaver, elsewhere]);
@@ -177,7 +177,7 @@ public class AssignCourseTests
     {
         await SeedAsync();
         await AssignAsync([Anna]);
-        var stranger = PersonId.From(Guid.CreateVersion7());
+        var stranger = PersonIdentifier.From(Guid.CreateVersion7());
 
         var result = await AssignAsync([Anna, stranger]);
 
@@ -197,7 +197,7 @@ public class AssignCourseTests
     public async Task A_due_date_in_the_past_is_refused_whoever_is_in_the_list()
     {
         await SeedAsync();
-        var stranger = PersonId.From(Guid.CreateVersion7());
+        var stranger = PersonIdentifier.From(Guid.CreateVersion7());
 
         var result = await AssignAsync([stranger], dueDate: DueDate.From(new DateOnly(2027, 2, 28)));
 
@@ -278,7 +278,7 @@ public class AssignCourseTests
     {
         await SeedAsync();
 
-        var result = await AssignAsync([Anna], by: PersonId.From(Guid.CreateVersion7()));
+        var result = await AssignAsync([Anna], by: PersonIdentifier.From(Guid.CreateVersion7()));
 
         result.ShouldBeRefused().Code.ShouldBe("compliance.pharmacy-not-found");
         result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
@@ -289,11 +289,11 @@ public class AssignCourseTests
     public async Task A_manager_of_another_pharmacy_is_told_the_pharmacy_does_not_exist()
     {
         await SeedAsync();
-        var otherManager = PersonId.From(Guid.CreateVersion7());
+        var otherManager = PersonIdentifier.From(Guid.CreateVersion7());
         await ComplianceMembers.StartAsync(
             members,
             otherManager,
-            PharmacyId.From(Guid.CreateVersion7()),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             MembershipRole.Manager);
 
         var result = await AssignAsync([Anna], by: otherManager);
@@ -308,7 +308,7 @@ public class AssignCourseTests
     {
         await SeedAsync();
 
-        var result = await AssignAsync([Anna], course: CourseId.From(Guid.CreateVersion7()));
+        var result = await AssignAsync([Anna], course: CourseIdentifier.From(Guid.CreateVersion7()));
 
         result.ShouldBeRefused().Code.ShouldBe("compliance.course-not-found");
         result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
@@ -393,9 +393,9 @@ public class AssignCourseTests
     public async Task More_than_a_hundred_learners_are_refused()
     {
         await SeedAsync();
-        List<PersonId> learners = [.. Enumerable.Range(
+        List<PersonIdentifier> learners = [.. Enumerable.Range(
             0,
-            AssignCourse.MaximumLearners + 1).Select(_ => PersonId.From(Guid.CreateVersion7()))];
+            AssignCourse.MaximumLearners + 1).Select(_ => PersonIdentifier.From(Guid.CreateVersion7()))];
 
         var result = await AssignAsync(learners);
 
@@ -408,9 +408,9 @@ public class AssignCourseTests
     public async Task A_hundred_distinct_learners_are_not_too_many_even_when_one_is_named_twice()
     {
         await SeedAsync();
-        List<PersonId> learners = [.. Enumerable.Range(
+        List<PersonIdentifier> learners = [.. Enumerable.Range(
             0,
-            AssignCourse.MaximumLearners - 1).Select(_ => PersonId.From(Guid.CreateVersion7())), Anna, Anna];
+            AssignCourse.MaximumLearners - 1).Select(_ => PersonIdentifier.From(Guid.CreateVersion7())), Anna, Anna];
 
         var result = await AssignAsync(learners);
 
@@ -511,14 +511,14 @@ public class AssignCourseTests
     }
 
     /// <summary>The manager, Anna and Ben as members of the pharmacy, and the course at version 1; answers the manager's membership.</summary>
-    private async Task<MembershipId> SeedAsync()
+    private async Task<MembershipIdentifier> SeedAsync()
     {
         var manager = await SeedMembersAsync();
         await SeedCourseAsync(Hygiene, 1);
         return manager;
     }
 
-    private async Task<MembershipId> SeedMembersAsync()
+    private async Task<MembershipIdentifier> SeedMembersAsync()
     {
         var manager = await ComplianceMembers.StartAsync(members, Manager, Pharmacy, MembershipRole.Manager);
         await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
@@ -526,11 +526,11 @@ public class AssignCourseTests
         return manager;
     }
 
-    private async Task<CourseVersionId> SeedCourseAsync(
-        CourseId course,
+    private async Task<CourseVersionIdentifier> SeedCourseAsync(
+        CourseIdentifier course,
         int number)
     {
-        var version = CourseVersionId.From(Guid.CreateVersion7());
+        var version = CourseVersionIdentifier.From(Guid.CreateVersion7());
         courses.Add(CourseVersion.Published(
             version,
             course,
@@ -542,20 +542,20 @@ public class AssignCourseTests
     }
 
     private async Task RetireAsync(
-        CourseVersionId version,
-        CourseId course)
+        CourseVersionIdentifier version,
+        CourseIdentifier course)
     {
         courses.Add(CourseVersionRetirement.Of(version, course));
         await courses.CommitAsync(TestContext.Current.CancellationToken);
     }
 
-    private MembershipId MembershipOf(PersonId person) =>
+    private MembershipIdentifier MembershipOf(PersonIdentifier person) =>
         members.Members.Single(member => member.Person == person && member.Pharmacy == Pharmacy).Id;
 
     private Task<Result<ComplianceCourseAssignmentDto>> AssignAsync(
-        IReadOnlyList<PersonId> learners,
-        PersonId? by = null,
-        CourseId? course = null,
+        IReadOnlyList<PersonIdentifier> learners,
+        PersonIdentifier? by = null,
+        CourseIdentifier? course = null,
         DueDate? dueDate = null,
         RecurrenceInterval? recurrence = null) =>
         new AssignCourseHandler(members, courses, assignments, assignments, time).HandleAsync(

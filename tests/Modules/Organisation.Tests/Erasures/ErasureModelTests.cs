@@ -16,7 +16,7 @@ public sealed class ErasureModelTests : IDisposable
     [Fact]
     public void The_pending_person_is_a_nullable_person_id_column()
     {
-        var person = Erasures().FindProperty(nameof(Erasure.Person));
+        var person = Erasures().FindProperty("Person");
         person.ShouldNotBeNull("Erasure.Person is not mapped");
 
         person.GetColumnName().ShouldBe("person_id");
@@ -27,7 +27,7 @@ public sealed class ErasureModelTests : IDisposable
     public void At_most_one_erasure_is_pending_per_person()
     {
         var index = Erasures().GetIndexes()
-            .SingleOrDefault(candidate => candidate.Properties.Select(property => property.Name).SequenceEqual([nameof(Erasure.Person)]));
+            .SingleOrDefault(candidate => candidate.Properties.Select(property => property.Name).SequenceEqual(["Person"]));
         index.ShouldNotBeNull("no index on erasures.person_id");
 
         index.IsUnique.ShouldBeTrue();

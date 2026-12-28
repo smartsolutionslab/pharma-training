@@ -301,15 +301,15 @@ public sealed partial class TestDraftEvalTests : IDisposable
         foreach (var pdf in request.Chapters.Where(chapter => chapter.Source == TestDraftSource.Pdf))
         {
             Regex.Count(
-                pdf.Text,
+                pdf.Text.Value,
                 Regex.Escape("Apotheke am Markt · Arbeitsanweisung")).ShouldBeGreaterThan(
                     1,
                     "a header repeated on every page");
-            pdf.Text.ShouldContain(
+            pdf.Text.Value.ShouldContain(
                 "\nSeite 1\n\n",
                 Case.Sensitive,
                 "a page number, then the pages joined by a blank line");
-            pdf.Text.ShouldMatch("[a-zäöü]-\n[a-zäöü]", "a word hyphenated across a line break");
+            pdf.Text.Value.ShouldMatch("[a-zäöü]-\n[a-zäöü]", "a word hyphenated across a line break");
         }
     }
 

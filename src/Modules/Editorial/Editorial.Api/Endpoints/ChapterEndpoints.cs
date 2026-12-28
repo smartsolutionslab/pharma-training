@@ -1,14 +1,6 @@
-using System.Diagnostics;
-using System.Security.Claims;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.AddFileChapter;
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.AddTextChapter;
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.RemoveChapter;
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.ReorderChapters;
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.ReplaceFileChapter;
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.ReplaceTextChapter;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -18,9 +10,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Api.Endpoints;
 
 /// <summary>
 /// An editor adds, replaces, removes and reorders the chapters of a draft: Markdown text, or a PDF or video uploaded
-/// through a URL the uploads endpoint issued. A replacement resets its questions' approvals in the caller's name, so a
-/// caller whose token names no person is refused (403 <c>editorial.identity-incomplete</c>) before the body is checked.
-/// What the caller got wrong is refused before it becomes a value object, whose factory would throw on it; the empty Guid is no version or chapter.
+/// through a URL the uploads endpoint issued. A replacement resets its questions' approvals in the caller's name. The
+/// version and the chapter bind from the route, so an empty or malformed id answers 400 before the body is checked.
+/// What the caller got wrong in the body is refused before it becomes a value object, whose factory would throw on it.
 /// </summary>
 public sealed class ChapterEndpoints : IEndpoint
 {
@@ -29,126 +21,76 @@ public sealed class ChapterEndpoints : IEndpoint
         Ensure.That(endpoints).IsNotNull();
 
         endpoints.MapPost(
-            "/course-versions/{id:guid}/chapters",
-            async (Guid id, EditorialChapterRequest request, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            "/course-versions/{id}/chapters",
+            async (CourseVersionIdentifier id, EditorialChapterRequest request, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
                 // A chapter has no resource of its own: its location is the version that holds it.
-                string Location(Guid chapter) => CourseVersionEndpoints.Location(id);
-
-                if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
+                string Location(Guid chapter) => CourseVersionEndpoints.Location(id.Value);
 
                 return Content(request) switch
                 {
                     ApiError error => error.ToProblem(),
                     ChapterContent content => (await AddAsync(
-                        id.ToCourseVersionId(),
+                        id,
                         content,
                         dispatcher,
-                        cancellationToken)).ToCreatedHttpResult(Location),
+                        cancellationToken)).ToCreatedHttpResult(chapter => chapter.Value, Location),
                 };
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapPut(
-            "/course-versions/{id:guid}/chapters/{chapterId:guid}",
-            async (Guid id, Guid chapterId, EditorialChapterRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            {
-                if (Unknown(id, chapterId) is { } unknown) return unknown.ToProblem();
-
-                if (EditorialCaller.PersonOf(user) is not { } editor)
-                {
-                    return CourseVersionFailures.IdentityIncomplete().ToProblem();
-                }
-
-                return Content(request) switch
+            "/course-versions/{id}/chapters/{chapterId}",
+            async (CourseVersionIdentifier id, ChapterIdentifier chapterId, EditorialChapterRequest request, EditorialCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                Content(request) switch
                 {
                     ApiError error => error.ToProblem(),
                     ChapterContent content => (await ReplaceAsync(
-                        id.ToCourseVersionId(),
-                        chapterId.ToChapterId(),
+                        id,
+                        chapterId,
                         content,
-                        editor,
+                        caller,
                         dispatcher,
                         cancellationToken)).ToHttpResult(),
-                };
-            }).RequireAuthorization(EditorialPolicyNames.Edit);
+                }).RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapDelete(
-            "/course-versions/{id:guid}/chapters/{chapterId:guid}",
-            async (Guid id, Guid chapterId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            {
-                if (Unknown(id, chapterId) is { } unknown) return unknown.ToProblem();
-
-                return (await dispatcher.SendAsync(
-                    new RemoveChapter(id.ToCourseVersionId(), chapterId.ToChapterId()),
-                    cancellationToken)).ToHttpResult();
-            }).RequireAuthorization(EditorialPolicyNames.Edit);
+            "/course-versions/{id}/chapters/{chapterId}",
+            async (CourseVersionIdentifier id, ChapterIdentifier chapterId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.SendAsync(id.ToRemoveChapter(chapterId), cancellationToken)).ToHttpResult())
+            .RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapPut(
-            "/course-versions/{id:guid}/chapters/order",
-            async (Guid id, ReorderEditorialChaptersRequest request, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            "/course-versions/{id}/chapters/order",
+            async (CourseVersionIdentifier id, ReorderEditorialChaptersRequest request, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
+                if (!request.TryToOrder(out var order)) return CourseVersionFailures.InvalidChapterOrder().ToProblem();
 
-                // The binder leaves a property the body lacks null, whatever the record says; that is no order either.
-                if (request.Chapters is not { } chapters || chapters.Any(chapter => chapter == Guid.Empty))
-                {
-                    return CourseVersionFailures.InvalidChapterOrder().ToProblem();
-                }
-
-                var version = id.ToCourseVersionId();
-                var command = new ReorderChapters(version, [.. chapters.Select(each => each.ToChapterId())]);
+                var command = id.ToReorderChapters(order);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
             }).RequireAuthorization(EditorialPolicyNames.Edit);
     }
 
-    private static async Task<Result<Guid>> AddAsync(
-        CourseVersionId version,
+    private static async Task<Result<ChapterIdentifier>> AddAsync(
+        CourseVersionIdentifier version,
         ChapterContent content,
         IDispatcher dispatcher,
-        CancellationToken cancellationToken)
-    {
-        if (content.File is { } file)
-        {
-            var addFile = new AddFileChapter(version, content.Title, content.Kind, file, content.Duration);
-            return await dispatcher.SendAsync(addFile, cancellationToken);
-        }
-
-        var addText = new AddTextChapter(
-            version,
-            content.Title,
-            content.Text ?? throw new UnreachableException("A text chapter has its text."));
-        return await dispatcher.SendAsync(addText, cancellationToken);
-    }
+        CancellationToken cancellationToken) =>
+        content.File is { } file
+            ? await dispatcher.SendAsync(content.ToAddFileChapter(version, file), cancellationToken)
+            : await dispatcher.SendAsync(content.ToAddTextChapter(version), cancellationToken);
 
     private static async Task<Result<Unit>> ReplaceAsync(
-        CourseVersionId version,
-        ChapterId chapter,
+        CourseVersionIdentifier version,
+        ChapterIdentifier chapter,
         ChapterContent content,
-        PersonId editor,
+        EditorialCaller caller,
         IDispatcher dispatcher,
-        CancellationToken cancellationToken)
-    {
-        if (content.File is { } file)
-        {
-            var replaceFile = new ReplaceFileChapter(
-                version,
-                chapter,
-                content.Title,
-                content.Kind,
-                file,
-                content.Duration,
-                editor);
-            return await dispatcher.SendAsync(replaceFile, cancellationToken);
-        }
-
-        var replaceText = new ReplaceTextChapter(
-            version,
-            chapter,
-            content.Title,
-            content.Text ?? throw new UnreachableException("A text chapter has its text."),
-            editor);
-        return await dispatcher.SendAsync(replaceText, cancellationToken);
-    }
+        CancellationToken cancellationToken) =>
+        content.File is { } file
+            ? await dispatcher.SendAsync(
+                content.ToReplaceFileChapter(version, chapter, file, caller),
+                cancellationToken)
+            : await dispatcher.SendAsync(content.ToReplaceTextChapter(version, chapter, caller), cancellationToken);
 
     /// <summary>
     /// The chapter the body describes, checked in order, the first failure answered: its title, its kind (Text when it
@@ -197,24 +139,4 @@ public sealed class ChapterEndpoints : IEndpoint
         !name.Contains(
             '\\',
             StringComparison.Ordinal) && name.Split('/').All(segment => segment.Length > 0 && segment != "." && segment != "..");
-
-    /// <summary>The empty Guid is no version's and no chapter's id: not found, before anything is loaded.</summary>
-    private static ApiError? Unknown(
-        Guid id,
-        Guid chapterId)
-    {
-        if (id == Guid.Empty) return CourseVersionFailures.NotFound(id);
-
-        if (chapterId == Guid.Empty) return CourseVersionFailures.UnknownChapter(id, chapterId);
-
-        return null;
-    }
-
-    /// <summary>A chapter as the body describes it: its text for a text chapter, its file and a video's duration otherwise.</summary>
-    private sealed record ChapterContent(
-        ChapterTitle Title,
-        ChapterKind Kind,
-        MarkdownText? Text,
-        BlobReference? File,
-        VideoDuration? Duration);
 }

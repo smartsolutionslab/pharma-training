@@ -19,17 +19,17 @@ public class CourseContentPassagesTests
     public void A_text_chapter_packs_its_paragraphs_into_passages_of_at_most_1500_characters()
     {
         string[] paragraphs = [.. Enumerable.Range(1, 5).Select(number => Paragraph(number, 400))];
-        var chapter = TextChapter(ChapterId.New(), "Händehygiene", string.Join(Separator, paragraphs));
+        var chapter = TextChapter(ChapterIdentifier.New(), "Händehygiene", string.Join(Separator, paragraphs));
         var version = PublishedWith("Hygiene 2027", chapter);
 
         var passages = CourseContentPassages.Of(version);
 
-        passages.Select(passage => Body(passage.Text)).ShouldBe(
+        passages.Select(passage => Body(passage.Text.Value)).ShouldBe(
         [
             string.Join(Separator, paragraphs[..3]),
             string.Join(Separator, paragraphs[3..]),
         ]);
-        passages.ShouldAllBe(passage => Body(passage.Text).Length <= Limit);
+        passages.ShouldAllBe(passage => Body(passage.Text.Value).Length <= Limit);
     }
 
     [Fact]
@@ -38,18 +38,20 @@ public class CourseContentPassagesTests
         const string word = "Abklatsch";
         const int words = 400;
         var paragraph = string.Join(' ', Enumerable.Repeat(word, words));
-        var version = PublishedWith("Hygiene 2027", TextChapter(ChapterId.New(), "Flächendesinfektion", paragraph));
+        var version = PublishedWith(
+            "Hygiene 2027",
+            TextChapter(ChapterIdentifier.New(), "Flächendesinfektion", paragraph));
 
         var passages = CourseContentPassages.Of(version);
 
         passages.Count.ShouldBeGreaterThan(1);
-        passages.ShouldAllBe(passage => Body(passage.Text).Length <= Limit);
-        var first = Body(passages[0].Text).Trim();
+        passages.ShouldAllBe(passage => Body(passage.Text.Value).Length <= Limit);
+        var first = Body(passages[0].Text.Value).Trim();
         first.Length.ShouldBeGreaterThan(
             Limit - 100,
             "cut at the last whitespace before the limit");
         var pieces = passages
-            .Select(passage => Body(passage.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Select(passage => Body(passage.Text.Value).Split(' ', StringSplitOptions.RemoveEmptyEntries))
             .ToList();
         pieces.ShouldAllBe(piece => piece.All(part => part == word), "no word is cut in two");
         pieces.Sum(piece => piece.Length).ShouldBe(words, "nothing is lost and nothing overlaps");
@@ -59,14 +61,14 @@ public class CourseContentPassagesTests
     public void A_cut_without_whitespace_never_splits_a_character_in_two()
     {
         var paragraph = new string('a', Limit - 1) + "\U0001F9EAb";
-        var version = PublishedWith("Hygiene 2027", TextChapter(ChapterId.New(), "Laborsicherheit", paragraph));
+        var version = PublishedWith("Hygiene 2027", TextChapter(ChapterIdentifier.New(), "Laborsicherheit", paragraph));
         var strict = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
         var passages = CourseContentPassages.Of(version);
 
-        passages.ShouldAllBe(passage => Body(passage.Text).Length <= Limit);
-        passages.ShouldAllBe(passage => strict.GetByteCount(passage.Text) > 0, "every passage is valid UTF-8");
-        string.Concat(passages.Select(passage => Body(passage.Text))).ShouldBe(paragraph, "nothing is lost");
+        passages.ShouldAllBe(passage => Body(passage.Text.Value).Length <= Limit);
+        passages.ShouldAllBe(passage => strict.GetByteCount(passage.Text.Value) > 0, "every passage is valid UTF-8");
+        string.Concat(passages.Select(passage => Body(passage.Text.Value))).ShouldBe(paragraph, "nothing is lost");
     }
 
     [Fact]
@@ -75,17 +77,17 @@ public class CourseContentPassagesTests
         const string complete = "Zytostatika werden getrennt von anderen Arzneimitteln gelagert.";
         const string truncated = "Der Schrank trägt das Warnzeichen für giftige Stoffe.";
         var text = TextChapter(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             "Händehygiene",
             "Hände vor und nach jedem Kundenkontakt desinfizieren.");
         var whole = Chapter.OfPdf(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Merkblatt"),
             BlobReference.From($"chapters/{Guid.CreateVersion7()}.pdf"),
             PdfTextExtraction.Complete,
             PdfText.From(complete));
         var cut = Chapter.OfPdf(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Sicherheitsdatenblatt"),
             BlobReference.From($"chapters/{Guid.CreateVersion7()}.pdf"),
             PdfTextExtraction.Truncated,
@@ -94,14 +96,14 @@ public class CourseContentPassagesTests
 
         var passages = CourseContentPassages.Of(version);
 
-        passages.Select(passage => passage.Key).ShouldBe(
+        passages.Select(passage => passage.Key.Value).ShouldBe(
             [KeyOf(version, text, 1)],
             "only the text chapter gives passages, one for its one paragraph");
         passages.ShouldAllBe(
-            passage => !passage.Text.Contains(complete, StringComparison.Ordinal),
+            passage => !passage.Text.Value.Contains(complete, StringComparison.Ordinal),
             "a PDF's text extracted whole is never indexed");
         passages.ShouldAllBe(
-            passage => !passage.Text.Contains(truncated, StringComparison.Ordinal),
+            passage => !passage.Text.Value.Contains(truncated, StringComparison.Ordinal),
             "a PDF's text extracted in part is never indexed");
     }
 
@@ -109,12 +111,12 @@ public class CourseContentPassagesTests
     public void A_video_chapter_and_a_pdf_chapter_without_text_give_none()
     {
         var video = Chapter.OfVideo(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Einweisung"),
             BlobReference.From($"chapters/{Guid.CreateVersion7()}.mp4"),
             VideoDuration.From(90));
         var scan = Chapter.OfPdf(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Scan"),
             BlobReference.From($"chapters/{Guid.CreateVersion7()}.pdf"),
             PdfTextExtraction.NoText,
@@ -128,7 +130,7 @@ public class CourseContentPassagesTests
     public void No_question_or_answer_text_ever_appears()
     {
         var chapter = TextChapter(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             "Händehygiene",
             "Hände vor und nach jedem Kundenkontakt desinfizieren.");
         var version = PublishedWith("Hygiene 2027", chapter);
@@ -137,10 +139,10 @@ public class CourseContentPassagesTests
         var passages = CourseContentPassages.Of(version);
 
         passages.ShouldNotBeEmpty();
-        passages.ShouldAllBe(passage => !passage.Text.Contains(question.Text.Value, StringComparison.Ordinal));
+        passages.ShouldAllBe(passage => !passage.Text.Value.Contains(question.Text.Value, StringComparison.Ordinal));
         foreach (var option in question.Options)
         {
-            passages.ShouldAllBe(passage => !passage.Text.Contains(option.Text.Value, StringComparison.Ordinal));
+            passages.ShouldAllBe(passage => !passage.Text.Value.Contains(option.Text.Value, StringComparison.Ordinal));
         }
     }
 
@@ -148,21 +150,24 @@ public class CourseContentPassagesTests
     public void Keys_and_headers_name_the_course_the_version_the_chapter_and_the_passage_in_chapter_order()
     {
         string[] paragraphs = [Paragraph(1, 1_000), Paragraph(2, 1_000)];
-        var first = TextChapter(ChapterId.New(), "Händehygiene", string.Join(Separator, paragraphs));
-        var second = TextChapter(ChapterId.New(), "Flächendesinfektion", "Flächen nach jeder Herstellung wischen.");
+        var first = TextChapter(ChapterIdentifier.New(), "Händehygiene", string.Join(Separator, paragraphs));
+        var second = TextChapter(
+            ChapterIdentifier.New(),
+            "Flächendesinfektion",
+            "Flächen nach jeder Herstellung wischen.");
         var version = PublishedWith("Hygiene 2027", first, second);
 
         var passages = CourseContentPassages.Of(version);
 
-        passages.Select(passage => passage.Key).ShouldBe(
+        passages.Select(passage => passage.Key.Value).ShouldBe(
         [
             KeyOf(version, first, 1),
             KeyOf(version, first, 2),
             KeyOf(version, second, 1),
         ]);
         var prefix = $"course/{version.Course.Value:N}/";
-        passages.ShouldAllBe(passage => passage.Key.StartsWith(prefix, StringComparison.Ordinal));
-        passages.Select(passage => passage.Text).ShouldBe(
+        passages.ShouldAllBe(passage => passage.Key.Value.StartsWith(prefix, StringComparison.Ordinal));
+        passages.Select(passage => passage.Text.Value).ShouldBe(
         [
             $"Hygiene 2027 — Händehygiene{Separator}{paragraphs[0]}",
             $"Hygiene 2027 — Händehygiene{Separator}{paragraphs[1]}",
@@ -174,9 +179,9 @@ public class CourseContentPassagesTests
     public void The_same_version_gives_equal_passages_twice()
     {
         var paragraphs = Enumerable.Range(1, 6).Select(number => Paragraph(number, 700));
-        var text = TextChapter(ChapterId.New(), "Händehygiene", string.Join(Separator, paragraphs));
+        var text = TextChapter(ChapterIdentifier.New(), "Händehygiene", string.Join(Separator, paragraphs));
         var pdf = Chapter.OfPdf(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Merkblatt"),
             BlobReference.From($"chapters/{Guid.CreateVersion7()}.pdf"),
             PdfTextExtraction.Truncated,

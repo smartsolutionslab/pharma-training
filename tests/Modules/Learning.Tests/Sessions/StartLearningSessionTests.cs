@@ -22,7 +22,7 @@ public class StartLearningSessionTests
     private readonly InMemoryLearningSessions sessions = new();
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
     private readonly InMemoryAnnouncedEvents announced;
-    private readonly PersonId learner = PersonId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier learner = PersonIdentifier.From(Guid.CreateVersion7());
     private readonly CourseVersionCopy version;
     private readonly MemberCopy membership;
 
@@ -40,29 +40,29 @@ public class StartLearningSessionTests
         announced = new InMemoryAnnouncedEvents(sessions);
     }
 
-    private CourseVersionId Version => CourseVersionId.From(version.Id);
+    private CourseVersionIdentifier Version => version.Id;
 
     [Fact]
     public async Task Starting_a_version_creates_a_session_with_its_chapters_by_kind()
     {
         var started = await StartAsync(learner);
 
-        started.Value.ShouldBeOfType<LearningSessionStart>().Created.ShouldBeTrue();
+        started.Value.ShouldBeOfType<LearningSessionStart>().Outcome.ShouldBe(SessionStartOutcome.Started);
         var session = await LoadAsync(started.Value.ShouldBeOfType<LearningSessionStart>().Id);
         session.Status.ShouldBe(SessionStatus.InProgress);
         session.Learner.ShouldBe(learner);
         session.CourseVersion.ShouldBe(Version);
-        session.Course.ShouldBe(CourseId.From(version.CourseId));
+        session.Course.ShouldBe(version.CourseId);
         // The film is reported once its whole length has passed, so the pace allows it (ADR 0024).
         var watched = Timestamp.From(time.GetUtcNow().AddSeconds(CourseVersionCopies.VideoSeconds));
         session.RecordProgress(
-            ChapterId.From(Film),
+            ChapterIdentifier.From(Film),
             ProgressPercent.From(95),
             VideoDuration.From(CourseVersionCopies.VideoSeconds),
             watched);
-        session.RecordProgress(ChapterId.From(Intro), ProgressPercent.From(99), null, watched);
-        session.CompletedChapters.ShouldBe([ChapterId.From(Film)]);
-        sessions.Streams[started.Value.ShouldBeOfType<LearningSessionStart>().Id].OfType<SessionStarted>().ShouldHaveSingleItem().StartedAt.ShouldBe(Timestamp.From(time.GetUtcNow()));
+        session.RecordProgress(ChapterIdentifier.From(Intro), ProgressPercent.From(99), null, watched);
+        session.CompletedChapters.ShouldBe([ChapterIdentifier.From(Film)]);
+        sessions.Streams[started.Value.ShouldBeOfType<LearningSessionStart>().Id.Value].OfType<SessionStarted>().ShouldHaveSingleItem().StartedAt.ShouldBe(Timestamp.From(time.GetUtcNow()));
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public class StartLearningSessionTests
         var again = await StartAsync(learner);
 
         again.Value.ShouldBeOfType<LearningSessionStart>().Id.ShouldBe(first.Value.ShouldBeOfType<LearningSessionStart>().Id);
-        again.Value.ShouldBeOfType<LearningSessionStart>().Created.ShouldBeFalse();
+        again.Value.ShouldBeOfType<LearningSessionStart>().Outcome.ShouldBe(SessionStartOutcome.Resumed);
         sessions.Saves.ShouldBe(saves);
     }
 
@@ -85,7 +85,7 @@ public class StartLearningSessionTests
         var started = await StartAsync(learner);
 
         started.Value.ShouldBeOfType<LearningSessionStart>().Id.ShouldBe(
-            LearningSessionId.For(learner, Version, SessionRun.First).Value);
+            LearningSessionIdentifier.For(learner, Version, SessionRun.First));
     }
 
     [Fact]
@@ -93,13 +93,13 @@ public class StartLearningSessionTests
     {
         var now = Timestamp.From(time.GetUtcNow());
         var finished = LearningSession.Start(
-            LearningSessionId.For(learner, Version, SessionRun.First),
+            LearningSessionIdentifier.For(learner, Version, SessionRun.First),
             learner,
-            CourseId.From(version.CourseId),
+            version.CourseId,
             Version,
-            [ChapterId.From(Intro)],
-            [ChapterId.From(Handbook)],
-            [ChapterId.From(Film)],
+            [ChapterIdentifier.From(Intro)],
+            [ChapterIdentifier.From(Handbook)],
+            [ChapterIdentifier.From(Film)],
             now);
         finished.Finish(now);
         await sessions.StoreAsync(finished);
@@ -108,20 +108,20 @@ public class StartLearningSessionTests
         var started = await StartAsync(learner);
 
         started.Value.ShouldBeOfType<LearningSessionStart>().Id.ShouldBe(
-            LearningSessionId.For(learner, Version, SessionRun.From(2)).Value);
-        started.Value.ShouldBeOfType<LearningSessionStart>().Created.ShouldBeTrue();
+            LearningSessionIdentifier.For(learner, Version, SessionRun.From(2)));
+        started.Value.ShouldBeOfType<LearningSessionStart>().Outcome.ShouldBe(SessionStartOutcome.Started);
     }
 
     [Fact]
     public async Task Another_learner_on_the_same_version_gets_a_session_of_their_own()
     {
         var mine = await StartAsync(learner);
-        var other = PersonId.From(Guid.CreateVersion7());
+        var other = PersonIdentifier.From(Guid.CreateVersion7());
         memberships.Hold(MembershipCopyRows.Started(other));
 
         var theirs = await StartAsync(other);
 
-        theirs.Value.ShouldBeOfType<LearningSessionStart>().Created.ShouldBeTrue();
+        theirs.Value.ShouldBeOfType<LearningSessionStart>().Outcome.ShouldBe(SessionStartOutcome.Started);
         theirs.Value.ShouldBeOfType<LearningSessionStart>().Id.ShouldNotBe(mine.Value.ShouldBeOfType<LearningSessionStart>().Id);
     }
 
@@ -129,7 +129,7 @@ public class StartLearningSessionTests
     public async Task A_version_Learning_does_not_hold_is_not_found()
     {
         var started = await Handler().HandleAsync(
-            new StartLearningSession(learner, CourseVersionId.From(Guid.CreateVersion7())),
+            new StartLearningSession(learner, CourseVersionIdentifier.From(Guid.CreateVersion7())),
             TestContext.Current.CancellationToken);
 
         started.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.course-version-not-found");
@@ -140,7 +140,7 @@ public class StartLearningSessionTests
     [Fact]
     public async Task A_person_without_a_membership_may_not_start_and_nothing_is_stored()
     {
-        var started = await StartAsync(PersonId.From(Guid.CreateVersion7()));
+        var started = await StartAsync(PersonIdentifier.From(Guid.CreateVersion7()));
 
         ShouldBeRefusedAsNonMember(started);
         sessions.Saves.ShouldBe(0);
@@ -173,7 +173,7 @@ public class StartLearningSessionTests
     public async Task A_person_whose_membership_ended_may_not_resume_their_unfinished_session()
     {
         var first = await StartAsync(learner);
-        first.Value.ShouldBeOfType<LearningSessionStart>().Created.ShouldBeTrue();
+        first.Value.ShouldBeOfType<LearningSessionStart>().Outcome.ShouldBe(SessionStartOutcome.Started);
         var saves = sessions.Saves;
         memberships.Hold(MembershipCopyRows.EndingOf(membership));
 
@@ -192,7 +192,7 @@ public class StartLearningSessionTests
 
         var again = await StartAsync(learner);
 
-        again.Value.ShouldBeOfType<LearningSessionStart>().Created.ShouldBeFalse();
+        again.Value.ShouldBeOfType<LearningSessionStart>().Outcome.ShouldBe(SessionStartOutcome.Resumed);
         again.Value.ShouldBeOfType<LearningSessionStart>().Id.ShouldBe(first.Value.ShouldBeOfType<LearningSessionStart>().Id);
         sessions.Saves.ShouldBe(1);
     }
@@ -202,13 +202,13 @@ public class StartLearningSessionTests
     {
         var now = Timestamp.From(time.GetUtcNow());
         var finished = LearningSession.Start(
-            LearningSessionId.For(learner, Version, SessionRun.First),
+            LearningSessionIdentifier.For(learner, Version, SessionRun.First),
             learner,
-            CourseId.From(version.CourseId),
+            version.CourseId,
             Version,
-            [ChapterId.From(Intro)],
-            [ChapterId.From(Handbook)],
-            [ChapterId.From(Film)],
+            [ChapterIdentifier.From(Intro)],
+            [ChapterIdentifier.From(Handbook)],
+            [ChapterIdentifier.From(Film)],
             now);
         finished.Finish(now);
         await sessions.StoreAsync(finished);
@@ -227,7 +227,9 @@ public class StartLearningSessionTests
     public async Task A_non_member_starting_a_version_learning_does_not_hold_is_refused_as_a_non_member()
     {
         var started = await Handler().HandleAsync(
-            new StartLearningSession(PersonId.From(Guid.CreateVersion7()), CourseVersionId.From(Guid.CreateVersion7())),
+            new StartLearningSession(
+                PersonIdentifier.From(Guid.CreateVersion7()),
+                CourseVersionIdentifier.From(Guid.CreateVersion7())),
             TestContext.Current.CancellationToken);
 
         ShouldBeRefusedAsNonMember(started);
@@ -242,7 +244,7 @@ public class StartLearningSessionTests
         copies.Hold(later);
 
         var started = await Handler().HandleAsync(
-            new StartLearningSession(learner, CourseVersionId.From(later.Id)),
+            new StartLearningSession(learner, later.Id),
             TestContext.Current.CancellationToken);
 
         started.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.course-version-retired");
@@ -253,7 +255,7 @@ public class StartLearningSessionTests
     [Fact]
     public async Task A_member_of_any_pharmacy_may_start_although_another_membership_ended()
     {
-        var moved = PersonId.From(Guid.CreateVersion7());
+        var moved = PersonIdentifier.From(Guid.CreateVersion7());
         var left = MembershipCopyRows.Started(moved);
         memberships.Hold(left);
         memberships.Hold(MembershipCopyRows.EndingOf(left));
@@ -262,17 +264,17 @@ public class StartLearningSessionTests
         var started = await StartAsync(moved);
 
         (started is LearningSessionStart).ShouldBeTrue();
-        started.Value.ShouldBeOfType<LearningSessionStart>().Created.ShouldBeTrue();
+        started.Value.ShouldBeOfType<LearningSessionStart>().Outcome.ShouldBe(SessionStartOutcome.Started);
     }
 
     [Fact]
     public async Task A_retired_version_Learning_does_not_hold_is_not_found()
     {
         var unknown = Guid.CreateVersion7();
-        Retire(unknown, Guid.CreateVersion7());
+        Retire(CourseVersionIdentifier.From(unknown), CourseIdentifier.From(Guid.CreateVersion7()));
 
         var started = await Handler().HandleAsync(
-            new StartLearningSession(learner, CourseVersionId.From(unknown)),
+            new StartLearningSession(learner, CourseVersionIdentifier.From(unknown)),
             TestContext.Current.CancellationToken);
 
         started.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.course-version-not-found");
@@ -286,10 +288,10 @@ public class StartLearningSessionTests
         var started = await StartAsync(learner);
 
         var announced = sessions.Published.ShouldHaveSingleItem().ShouldBeOfType<LearningSessionStartedV1>();
-        announced.SessionId.ShouldBe(started.Value.ShouldBeOfType<LearningSessionStart>().Id);
+        announced.SessionId.ShouldBe(started.Value.ShouldBeOfType<LearningSessionStart>().Id.Value);
         announced.PersonId.ShouldBe(learner.Value);
-        announced.CourseId.ShouldBe(version.CourseId);
-        announced.CourseVersionId.ShouldBe(version.Id);
+        announced.CourseId.ShouldBe(version.CourseId.Value);
+        announced.CourseVersionId.ShouldBe(version.Id.Value);
         sessions.Commits.ShouldBe(1);
         sessions.Steps.ShouldBe(
         [
@@ -310,8 +312,9 @@ public class StartLearningSessionTests
         var started = await StartAsync(learner);
 
         var marker = announced.Added.ShouldHaveSingleItem();
-        (marker.StreamId, marker.StreamVersion, marker.AnnouncedAt).ShouldBe((started.Value.ShouldBeOfType<LearningSessionStart>().Id, 1L, time.GetUtcNow()));
-        sessions.Streams[started.Value.ShouldBeOfType<LearningSessionStart>().Id][(int)marker.StreamVersion - 1].ShouldBeOfType<SessionStarted>();
+        (marker.StreamId, marker.StreamVersion.Value, marker.AnnouncedAt.Value)
+            .ShouldBe((started.Value.ShouldBeOfType<LearningSessionStart>().Id, 1L, time.GetUtcNow()));
+        sessions.Streams[started.Value.ShouldBeOfType<LearningSessionStart>().Id.Value][(int)marker.StreamVersion.Value - 1].ShouldBeOfType<SessionStarted>();
         sessions.Steps.ShouldBe(
         [
             InMemoryLearningSessions.Saved,
@@ -329,7 +332,7 @@ public class StartLearningSessionTests
 
         var again = await StartAsync(learner);
 
-        again.Value.ShouldBeOfType<LearningSessionStart>().Created.ShouldBeFalse();
+        again.Value.ShouldBeOfType<LearningSessionStart>().Outcome.ShouldBe(SessionStartOutcome.Resumed);
         announced.Added.ShouldHaveSingleItem();
     }
 
@@ -346,7 +349,7 @@ public class StartLearningSessionTests
     [Fact]
     public async Task A_non_member_start_records_no_marker()
     {
-        var started = await StartAsync(PersonId.From(Guid.CreateVersion7()));
+        var started = await StartAsync(PersonIdentifier.From(Guid.CreateVersion7()));
 
         ShouldBeRefusedAsNonMember(started);
         announced.Added.ShouldBeEmpty();
@@ -361,7 +364,7 @@ public class StartLearningSessionTests
 
         var again = await StartAsync(learner);
 
-        again.Value.ShouldBeOfType<LearningSessionStart>().Created.ShouldBeFalse();
+        again.Value.ShouldBeOfType<LearningSessionStart>().Outcome.ShouldBe(SessionStartOutcome.Resumed);
         sessions.Published.Count.ShouldBe(1);
         sessions.Commits.ShouldBe(1);
         sessions.Steps.Count.ShouldBe(steps);
@@ -371,7 +374,7 @@ public class StartLearningSessionTests
     public async Task A_version_Learning_does_not_hold_announces_nothing()
     {
         var started = await Handler().HandleAsync(
-            new StartLearningSession(learner, CourseVersionId.From(Guid.CreateVersion7())),
+            new StartLearningSession(learner, CourseVersionIdentifier.From(Guid.CreateVersion7())),
             TestContext.Current.CancellationToken);
 
         (started is ApiError).ShouldBeTrue();
@@ -385,13 +388,13 @@ public class StartLearningSessionTests
     {
         var now = Timestamp.From(time.GetUtcNow());
         var finished = LearningSession.Start(
-            LearningSessionId.For(learner, Version, SessionRun.First),
+            LearningSessionIdentifier.For(learner, Version, SessionRun.First),
             learner,
-            CourseId.From(version.CourseId),
+            version.CourseId,
             Version,
-            [ChapterId.From(Intro)],
-            [ChapterId.From(Handbook)],
-            [ChapterId.From(Film)],
+            [ChapterIdentifier.From(Intro)],
+            [ChapterIdentifier.From(Handbook)],
+            [ChapterIdentifier.From(Film)],
             now);
         finished.Finish(now);
         await sessions.StoreAsync(finished);
@@ -400,10 +403,10 @@ public class StartLearningSessionTests
         var started = await StartAsync(learner);
 
         var announced = sessions.Published.ShouldHaveSingleItem().ShouldBeOfType<LearningSessionStartedV1>();
-        announced.SessionId.ShouldBe(LearningSessionId.For(learner, Version, SessionRun.From(2)).Value);
-        announced.SessionId.ShouldBe(started.Value.ShouldBeOfType<LearningSessionStart>().Id);
+        announced.SessionId.ShouldBe(LearningSessionIdentifier.For(learner, Version, SessionRun.From(2)).Value);
+        announced.SessionId.ShouldBe(started.Value.ShouldBeOfType<LearningSessionStart>().Id.Value);
         announced.PersonId.ShouldBe(learner.Value);
-        announced.CourseVersionId.ShouldBe(version.Id);
+        announced.CourseVersionId.ShouldBe(version.Id.Value);
         sessions.Commits.ShouldBe(1);
     }
 
@@ -423,8 +426,8 @@ public class StartLearningSessionTests
 
         var started = await StartAsync(learner);
 
-        started.Value.ShouldBeOfType<LearningSessionStart>().Created.ShouldBeTrue();
-        sessions.Published.ShouldHaveSingleItem().ShouldBeOfType<LearningSessionStartedV1>().SessionId.ShouldBe(started.Value.ShouldBeOfType<LearningSessionStart>().Id);
+        started.Value.ShouldBeOfType<LearningSessionStart>().Outcome.ShouldBe(SessionStartOutcome.Started);
+        sessions.Published.ShouldHaveSingleItem().ShouldBeOfType<LearningSessionStartedV1>().SessionId.ShouldBe(started.Value.ShouldBeOfType<LearningSessionStart>().Id.Value);
         sessions.Commits.ShouldBe(1);
     }
 
@@ -457,16 +460,16 @@ public class StartLearningSessionTests
         announced,
         time);
 
-    private Task<Result<LearningSessionStart>> StartAsync(PersonId person) =>
+    private Task<Result<LearningSessionStart>> StartAsync(PersonIdentifier person) =>
         Handler().HandleAsync(new StartLearningSession(person, Version), TestContext.Current.CancellationToken);
 
     private void Retire(
-        Guid courseVersionId,
-        Guid courseId) =>
+        CourseVersionIdentifier courseVersionId,
+        CourseIdentifier courseId) =>
         copies.Retire(new CourseVersionRetirement { CourseVersionId = courseVersionId, CourseId = courseId });
 
-    private async Task<LearningSession> LoadAsync(Guid id) =>
+    private async Task<LearningSession> LoadAsync(LearningSessionIdentifier id) =>
         (await sessions.LoadAsync<LearningSession>(
-            LearningSessionId.From(id),
+            id,
             TestContext.Current.CancellationToken)).ShouldNotBeNull();
 }

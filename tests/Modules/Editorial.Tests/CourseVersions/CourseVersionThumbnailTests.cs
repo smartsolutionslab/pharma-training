@@ -91,11 +91,11 @@ public class CourseVersionThumbnailTests
         var published = InState(CourseVersionStatus.Published, out var thumbnail);
 
         var next = published.DraftNext(
-            CourseVersionId.New(),
+            CourseVersionIdentifier.New(),
             Author,
-            ChapterId.New,
-            QuestionId.New,
-            AnswerOptionId.New).ShouldSucceed();
+            ChapterIdentifier.New,
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New).ShouldSucceed();
 
         next.Thumbnail.ShouldBe(thumbnail, "the blob is shared, as copied chapters share their files (ADR 0002)");
         next.Description.ShouldBe(published.Description);

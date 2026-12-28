@@ -7,7 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersion
 
 public class CourseVersionFailuresTests
 {
-    private static readonly CourseVersionId Version = CourseVersionId.New();
+    private static readonly CourseVersionIdentifier Version = CourseVersionIdentifier.New();
 
     [Fact]
     public void What_a_caller_gets_wrong_is_a_bad_request_with_its_own_code()
@@ -112,7 +112,7 @@ public class CourseVersionFailuresTests
     [Fact]
     public void A_version_that_does_not_exist_is_not_found()
     {
-        var notFound = CourseVersionFailures.NotFound(Guid.CreateVersion7());
+        var notFound = CourseVersionFailures.NotFound(CourseVersionIdentifier.New());
 
         notFound.Code.ShouldBe("editorial.course-version-not-found");
         notFound.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -133,7 +133,7 @@ public class CourseVersionFailuresTests
     [Fact]
     public void A_chapter_the_version_does_not_hold_is_not_found()
     {
-        var failure = CourseVersionFailures.From(new ChapterNotFound(Version, ChapterId.New()));
+        var failure = CourseVersionFailures.From(new ChapterNotFound(Version, ChapterIdentifier.New()));
 
         failure.Code.ShouldBe("editorial.chapter-not-found");
         failure.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -160,7 +160,7 @@ public class CourseVersionFailuresTests
     [Fact]
     public void A_question_the_version_does_not_hold_is_not_found()
     {
-        var error = new QuestionNotFound(Version, QuestionId.New());
+        var error = new QuestionNotFound(Version, QuestionIdentifier.New());
 
         var failure = CourseVersionFailures.From(error);
 
@@ -262,11 +262,11 @@ public class CourseVersionFailuresTests
             Version,
             QuestionCount.From(10),
             QuestionCount.From(3)),
-        nameof(QuestionNotApproved) => CourseVersionErrors.QuestionNotApproved(Version, QuestionId.New()),
+        nameof(QuestionNotApproved) => CourseVersionErrors.QuestionNotApproved(Version, QuestionIdentifier.New()),
         nameof(FourEyesRequired) => CourseVersionErrors.FourEyesRequired(Version),
-        nameof(TooFewAnswers) => CourseVersionErrors.TooFewAnswers(QuestionId.New()),
-        nameof(SingleChoiceNeedsOneCorrect) => CourseVersionErrors.SingleChoiceNeedsOneCorrect(QuestionId.New()),
-        nameof(MultipleChoiceNeedsACorrect) => CourseVersionErrors.MultipleChoiceNeedsACorrect(QuestionId.New()),
+        nameof(TooFewAnswers) => CourseVersionErrors.TooFewAnswers(QuestionIdentifier.New()),
+        nameof(SingleChoiceNeedsOneCorrect) => CourseVersionErrors.SingleChoiceNeedsOneCorrect(QuestionIdentifier.New()),
+        nameof(MultipleChoiceNeedsACorrect) => CourseVersionErrors.MultipleChoiceNeedsACorrect(QuestionIdentifier.New()),
         _ => throw new System.Diagnostics.UnreachableException($"No rule of the version is named {rule}."),
     };
 
@@ -280,7 +280,7 @@ public class CourseVersionFailuresTests
     [InlineData("40001")]
     public void A_deadlocked_save_is_a_concurrent_save_to_try_again(string sqlState)
     {
-        var error = CourseVersionFailures.LostRace(new SaveDeadlocked(sqlState), Version.Value);
+        var error = CourseVersionFailures.LostRace(new SaveDeadlocked(sqlState), Version);
 
         error.Code.ShouldBe("editorial.concurrent-save");
         error.Status.ShouldBe(HttpStatusCode.Conflict);
@@ -289,7 +289,7 @@ public class CourseVersionFailuresTests
     [Fact]
     public void A_version_that_moved_on_is_still_a_course_version_that_changed()
     {
-        var error = CourseVersionFailures.LostRace(new VersionMovedOn(), Version.Value);
+        var error = CourseVersionFailures.LostRace(new VersionMovedOn(), Version);
 
         error.Code.ShouldBe("editorial.course-version-changed");
         error.Status.ShouldBe(HttpStatusCode.Conflict);

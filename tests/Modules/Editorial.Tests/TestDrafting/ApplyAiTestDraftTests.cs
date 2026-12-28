@@ -28,14 +28,17 @@ public class ApplyAiTestDraftTests
     {
         var version = TestDraftVersions.WithTextChapters(4, "Händehygiene", "Flächen");
         var chapter = TestDraftVersions.TextChapterIds(version)[0];
-        var approved = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
-        (version.ApproveQuestion(approved, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
-        var earlierAi = QuestionId.New();
-        version.ApplyAiTestDraft([SingleChoice(chapter)], () => earlierAi, AnswerOptionId.New).ShouldSucceed();
-        var handWritten = version.AddQuestion(
-            QuestionId.New(),
+        var approved = version.AddQuestion(
+            QuestionIdentifier.New(),
             SingleChoice(chapter),
-            AnswerOptionId.New).ShouldSucceed();
+            AnswerOptionIdentifier.New).ShouldSucceed();
+        (version.ApproveQuestion(approved, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        var earlierAi = QuestionIdentifier.New();
+        version.ApplyAiTestDraft([SingleChoice(chapter)], () => earlierAi, AnswerOptionIdentifier.New).ShouldSucceed();
+        var handWritten = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         version.Questions.Select(question => question.Id).ShouldBe([approved, earlierAi, handWritten]);
         store.Stored.Add(version);
         using var model = new FakeChatClient(Sound(1, 2));
@@ -64,14 +67,17 @@ public class ApplyAiTestDraftTests
     public async Task After_a_settings_change_a_draft_keeps_every_copied_and_hand_written_question_and_asks_only_for_the_rest()
     {
         var next = Published().DraftNext(
-            CourseVersionId.New(),
+            CourseVersionIdentifier.New(),
             Author,
-            ChapterId.New,
-            QuestionId.New,
-            AnswerOptionId.New).ShouldSucceed();
+            ChapterIdentifier.New,
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New).ShouldSucceed();
         var chapter = next.Chapters.ShouldHaveSingleItem().Id;
         var copied = next.Questions.ShouldHaveSingleItem().Id;
-        var handWritten = next.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var handWritten = next.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (next.SetBlueprint(
             new TestBlueprint(QuestionCount.From(4), ScorePercent.From(90), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
@@ -84,7 +90,7 @@ public class ApplyAiTestDraftTests
         (result is EditorialTestDraftDto).ShouldBeTrue();
         var user = model.Requests.ShouldHaveSingleItem().Where(message => message.Role == ChatRole.User).ShouldHaveSingleItem().Text;
         user.ShouldContain("Draft exactly 2 questions.");
-        next.Questions.Select(question => question.Id).ShouldBe([copied, handWritten, .. result.ShouldSucceed().DraftedQuestionIds.Select(QuestionId.From)]);
+        next.Questions.Select(question => question.Id).ShouldBe([copied, handWritten, .. result.ShouldSucceed().DraftedQuestionIds.Select(QuestionIdentifier.From)]);
         next.Questions.Select(question => question.Origin).ShouldBe([QuestionOrigin.Copied, QuestionOrigin.HandWritten, QuestionOrigin.AiDraft, QuestionOrigin.AiDraft]);
         store.Commits.ShouldBe(1);
     }
@@ -168,7 +174,7 @@ public class ApplyAiTestDraftTests
     [Fact]
     public async Task An_unknown_version_is_not_found_and_the_model_is_not_asked()
     {
-        var unknown = CourseVersionId.New();
+        var unknown = CourseVersionIdentifier.New();
         using var model = new FakeChatClient(Sound(1));
 
         var result = await HandleAsync(model, unknown);
@@ -192,7 +198,7 @@ public class ApplyAiTestDraftTests
     {
         var version = TestDraftVersions.Undraftable(state);
         store.Stored.Add(version);
-        List<QuestionId> before = [.. version.Questions.Select(question => question.Id)];
+        List<QuestionIdentifier> before = [.. version.Questions.Select(question => question.Id)];
         using var model = new FakeChatClient(Sound(1));
 
         var result = await HandleAsync(model, version.Id);
@@ -210,9 +216,12 @@ public class ApplyAiTestDraftTests
     {
         var version = TestDraftVersions.WithTextChapters(3, "Händehygiene");
         var chapter = TestDraftVersions.TextChapterIds(version)[0];
-        (version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New) is QuestionId).ShouldBeTrue();
+        (version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New) is QuestionIdentifier).ShouldBeTrue();
         store.Stored.Add(version);
-        List<QuestionId> before = [.. version.Questions.Select(question => question.Id)];
+        List<QuestionIdentifier> before = [.. version.Questions.Select(question => question.Id)];
         using var model = new FakeChatClient(Sound(1));
 
         var result = await HandleAsync(model, version.Id);
@@ -237,7 +246,7 @@ public class ApplyAiTestDraftTests
             .HandleAsync(new ApplyAiTestDraft(version.Id), TestContext.Current.CancellationToken);
 
         (result is ApiError).ShouldBeTrue();
-        result.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        result.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id));
         result.ShouldBeRefused().Code.ShouldBe("editorial.course-version-changed");
         result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }
@@ -247,9 +256,12 @@ public class ApplyAiTestDraftTests
     {
         var version = TestDraftVersions.WithTextChapters(2, "Händehygiene", "Flächen");
         var chapter = TestDraftVersions.TextChapterIds(version)[0];
-        (version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New) is QuestionId).ShouldBeTrue();
+        (version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New) is QuestionIdentifier).ShouldBeTrue();
         store.Stored.Add(version);
-        List<QuestionId> before = [.. version.Questions.Select(question => question.Id)];
+        List<QuestionIdentifier> before = [.. version.Questions.Select(question => question.Id)];
         using var model = Substitute.For<IChatClient>();
         model.GetResponseAsync(
             Arg.Any<IEnumerable<ChatMessage>>(),
@@ -265,7 +277,7 @@ public class ApplyAiTestDraftTests
 
     private Task<Result<EditorialTestDraftDto>> HandleAsync(
         IChatClient model,
-        CourseVersionId version) =>
+        CourseVersionIdentifier version) =>
         new ApplyAiTestDraftHandler(store, store, model).HandleAsync(
             new ApplyAiTestDraft(version),
             TestContext.Current.CancellationToken);

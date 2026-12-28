@@ -31,12 +31,12 @@ public sealed class CourseVersionPublishedV3Consumer(
             ConsumerGuards.IsText(message.Description, nameof(message.Description), CourseDescription.MaxLength);
         }
 
-        var version = message.ToCourseVersionId();
+        var version = message.ToCourseVersionIdentifier();
         if (await versions.ExistsAsync(version, cancellationToken)) return;
 
         // Backs the unique (course, number) index: a number its course already has under another id is a conflict no
         // retry resolves, refused here with the version it conflicts with rather than by the index.
-        var course = message.ToCourseId();
+        var course = message.ToCourseIdentifier();
         var number = message.ToVersionNumber();
         if (await versions.FindByNumberAsync(course, number, cancellationToken) is { } stored)
         {

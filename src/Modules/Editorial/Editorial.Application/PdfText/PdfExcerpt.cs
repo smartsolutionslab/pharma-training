@@ -8,7 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.PdfText
 public static class PdfExcerpt
 {
     /// <summary>The text up to <paramref name="length"/> characters, never ending in the first half of a surrogate pair.</summary>
-    public static string Cut(
+    internal static string Cut(
         string text,
         int length)
     {
@@ -26,5 +26,5 @@ public static class PdfExcerpt
     }
 
     /// <summary>Whether the excerpt holds nothing to send: it is empty or only whitespace.</summary>
-    public static bool IsBlank(string excerpt) => string.IsNullOrWhiteSpace(excerpt);
+    internal static bool IsBlank(string excerpt) => string.IsNullOrWhiteSpace(excerpt);
 }

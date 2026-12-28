@@ -391,7 +391,7 @@ public class EditorialQuestionsTests(AspireFixture aspire)
     }
 
     [Fact]
-    public async Task An_unknown_or_empty_version_question_or_chapter_is_not_found()
+    public async Task An_unknown_version_question_or_chapter_is_not_found_and_an_empty_one_is_invalid_input()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
@@ -406,26 +406,31 @@ public class EditorialQuestionsTests(AspireFixture aspire)
             await client.PutAsJsonAsync(Question(stranger, question), SingleChoice(chapter), cancellationToken),
             await client.DeleteAsync(Question(stranger, question), cancellationToken),
             await client.PostAsync(Approve(stranger, question), null, cancellationToken),
-            await client.PostAsJsonAsync(Questions(Guid.Empty), SingleChoice(chapter), cancellationToken),
-            await client.PutAsJsonAsync(Question(Guid.Empty, question), SingleChoice(chapter), cancellationToken),
-            await client.DeleteAsync(Question(Guid.Empty, question), cancellationToken),
-            await client.PostAsync(Approve(Guid.Empty, question), null, cancellationToken),
         ];
         List<HttpResponseMessage> questionNotFound =
         [
             await client.PutAsJsonAsync(Question(id, stranger), SingleChoice(chapter), cancellationToken),
             await client.DeleteAsync(Question(id, stranger), cancellationToken),
             await client.PostAsync(Approve(id, stranger), null, cancellationToken),
-            await client.PutAsJsonAsync(Question(id, Guid.Empty), SingleChoice(chapter), cancellationToken),
-            await client.DeleteAsync(Question(id, Guid.Empty), cancellationToken),
-            await client.PostAsync(Approve(id, Guid.Empty), null, cancellationToken),
         ];
         List<HttpResponseMessage> chapterNotFound =
         [
             await client.PostAsJsonAsync(Questions(id), SingleChoice(stranger), cancellationToken),
+            await client.PutAsJsonAsync(Question(id, question), SingleChoice(stranger), cancellationToken),
+        ];
+        // An empty id, in the route or the body, is no id at all: the binding or the body's mapping refuses it. A body
+        // without a chapter binds the empty Guid.
+        List<HttpResponseMessage> invalid =
+        [
+            await client.PostAsJsonAsync(Questions(Guid.Empty), SingleChoice(chapter), cancellationToken),
+            await client.PutAsJsonAsync(Question(Guid.Empty, question), SingleChoice(chapter), cancellationToken),
+            await client.DeleteAsync(Question(Guid.Empty, question), cancellationToken),
+            await client.PostAsync(Approve(Guid.Empty, question), null, cancellationToken),
+            await client.PutAsJsonAsync(Question(id, Guid.Empty), SingleChoice(chapter), cancellationToken),
+            await client.DeleteAsync(Question(id, Guid.Empty), cancellationToken),
+            await client.PostAsync(Approve(id, Guid.Empty), null, cancellationToken),
             await client.PostAsJsonAsync(Questions(id), SingleChoice(Guid.Empty), cancellationToken),
             await client.PutAsJsonAsync(Question(id, question), SingleChoice(Guid.Empty), cancellationToken),
-            await client.PutAsJsonAsync(Question(id, question), SingleChoice(stranger), cancellationToken),
             await client.PostAsync(
                 Questions(id),
                 Json("{\"text\":\"Wann?\",\"type\":\"SingleChoice\",\"options\":[]}"),
@@ -437,11 +442,12 @@ public class EditorialQuestionsTests(AspireFixture aspire)
             await ShouldAllBeNotFoundAsync(versionNotFound, "editorial.course-version-not-found", cancellationToken);
             await ShouldAllBeNotFoundAsync(questionNotFound, "editorial.question-not-found", cancellationToken);
             await ShouldAllBeNotFoundAsync(chapterNotFound, "editorial.chapter-not-found", cancellationToken);
+            await ShouldAllBeInvalidAsync(invalid, cancellationToken);
             (await QuestionsOfAsync(client, id, cancellationToken)).Select(read => read.Id).ShouldBe([question]);
         }
         finally
         {
-            foreach (var response in versionNotFound.Concat(questionNotFound).Concat(chapterNotFound))
+            foreach (var response in versionNotFound.Concat(questionNotFound).Concat(chapterNotFound).Concat(invalid))
             {
                 response.Dispose();
             }
@@ -634,6 +640,18 @@ public class EditorialQuestionsTests(AspireFixture aspire)
         version.ShouldNotBeNull();
         version.Questions.ShouldNotBeNull("GET answered the version without its questions.");
         return version.Questions;
+    }
+
+    private static async Task ShouldAllBeInvalidAsync(
+        IEnumerable<HttpResponseMessage> responses,
+        CancellationToken cancellationToken)
+    {
+        foreach (var response in responses)
+        {
+            var request = $"{response.RequestMessage?.Method} {response.RequestMessage?.RequestUri}";
+            response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, request);
+            (await CodeOfAsync(response, cancellationToken)).ShouldBe("invalid-argument", request);
+        }
     }
 
     private static async Task ShouldAllBeNotFoundAsync(

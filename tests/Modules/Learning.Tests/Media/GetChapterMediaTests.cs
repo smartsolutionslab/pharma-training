@@ -27,7 +27,7 @@ public class GetChapterMediaTests
     private readonly IStoredBlobs stored = Substitute.For<IStoredBlobs>();
     private readonly IBlobUrls urls = Substitute.For<IBlobUrls>();
     private readonly FakeTimeProvider time = new(Now);
-    private readonly PersonId learner = PersonId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier learner = PersonIdentifier.From(Guid.CreateVersion7());
 
     /// <summary>The learner is an active member, so they may start the sessions the tests arrange (#194).</summary>
     public GetChapterMediaTests()
@@ -55,10 +55,10 @@ public class GetChapterMediaTests
         var chapter = Guid.CreateVersion7();
         var version = Hold(1, (chapter, ChapterKind.Pdf));
         await StartAsync(version);
-        var name = BlobName.From($"course-versions/{version.Id:D}/chapters/{chapter:D}.pdf");
+        var name = BlobName.From($"course-versions/{version.Id.Value:D}/chapters/{chapter:D}.pdf");
 
         var media = await Handler().HandleAsync(
-            new GetChapterMedia(chapter, learner.Value),
+            new GetChapterMedia(ChapterIdentifier.From(chapter), learner),
             TestContext.Current.CancellationToken);
 
         var expected = UrlFor(name);
@@ -82,10 +82,10 @@ public class GetChapterMediaTests
         var chapter = Guid.CreateVersion7();
         var version = Hold(1, (chapter, ChapterKind.Video));
         await StartAsync(version);
-        var name = BlobName.From($"course-versions/{version.Id:D}/chapters/{chapter:D}.mp4");
+        var name = BlobName.From($"course-versions/{version.Id.Value:D}/chapters/{chapter:D}.mp4");
 
         var media = await Handler().HandleAsync(
-            new GetChapterMedia(chapter, learner.Value),
+            new GetChapterMedia(ChapterIdentifier.From(chapter), learner),
             TestContext.Current.CancellationToken);
 
         media.Value.ShouldBeOfType<LearningMediaUrlDto>().ContentType.ShouldBe("video/mp4");
@@ -105,7 +105,7 @@ public class GetChapterMediaTests
         Hold(1, (chapter, ChapterKind.Pdf));
 
         var media = await Handler().HandleAsync(
-            new GetChapterMedia(chapter, learner.Value),
+            new GetChapterMedia(ChapterIdentifier.From(chapter), learner),
             TestContext.Current.CancellationToken);
 
         media.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.no-session-on-version");
@@ -119,21 +119,21 @@ public class GetChapterMediaTests
         var chapter = Guid.CreateVersion7();
         var version = Hold(1, (chapter, ChapterKind.Pdf));
         var now = Timestamp.From(time.GetUtcNow());
-        var versionId = CourseVersionId.From(version.Id);
+        var versionId = version.Id;
         var finished = LearningSession.Start(
-            LearningSessionId.For(learner, versionId, SessionRun.First),
+            LearningSessionIdentifier.For(learner, versionId, SessionRun.First),
             learner,
-            CourseId.From(version.CourseId),
+            version.CourseId,
             versionId,
             [],
-            [ChapterId.From(chapter)],
+            [ChapterIdentifier.From(chapter)],
             [],
             now);
         finished.Finish(now);
         await sessions.StoreAsync(finished);
 
         var media = await Handler().HandleAsync(
-            new GetChapterMedia(chapter, learner.Value),
+            new GetChapterMedia(ChapterIdentifier.From(chapter), learner),
             TestContext.Current.CancellationToken);
 
         (media is LearningMediaUrlDto).ShouldBeTrue(media is ApiError failure ? failure.Code : string.Empty);
@@ -150,7 +150,7 @@ public class GetChapterMediaTests
         await StartAsync(next);
 
         var media = await Handler().HandleAsync(
-            new GetChapterMedia(chapter, learner.Value),
+            new GetChapterMedia(ChapterIdentifier.From(chapter), learner),
             TestContext.Current.CancellationToken);
 
         media.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.no-session-on-version");
@@ -168,10 +168,10 @@ public class GetChapterMediaTests
         Hold(3, (chapter, ChapterKind.Pdf));
         await StartAsync(second);
         await StartAsync(first);
-        var name = BlobName.From($"course-versions/{second.Id:D}/chapters/{chapter:D}.pdf");
+        var name = BlobName.From($"course-versions/{second.Id.Value:D}/chapters/{chapter:D}.pdf");
 
         var media = await Handler().HandleAsync(
-            new GetChapterMedia(chapter, learner.Value),
+            new GetChapterMedia(ChapterIdentifier.From(chapter), learner),
             TestContext.Current.CancellationToken);
 
         media.Value.ShouldBeOfType<LearningMediaUrlDto>().Url.ShouldBe(UrlFor(name).Url);
@@ -182,17 +182,15 @@ public class GetChapterMediaTests
             Arg.Any<CancellationToken>());
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task An_unknown_chapter_or_the_empty_id_is_not_found(bool empty)
+    [Fact]
+    public async Task An_unknown_chapter_is_not_found()
     {
         var version = Hold(1, (Guid.CreateVersion7(), ChapterKind.Pdf));
         await StartAsync(version);
-        var chapter = empty ? Guid.Empty : Guid.CreateVersion7();
+        var chapter = Guid.CreateVersion7();
 
         var media = await Handler().HandleAsync(
-            new GetChapterMedia(chapter, learner.Value),
+            new GetChapterMedia(ChapterIdentifier.From(chapter), learner),
             TestContext.Current.CancellationToken);
 
         media.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.chapter-not-found");
@@ -208,7 +206,7 @@ public class GetChapterMediaTests
         await StartAsync(version);
 
         var media = await Handler().HandleAsync(
-            new GetChapterMedia(chapter, learner.Value),
+            new GetChapterMedia(ChapterIdentifier.From(chapter), learner),
             TestContext.Current.CancellationToken);
 
         media.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.chapter-has-no-media");
@@ -224,7 +222,7 @@ public class GetChapterMediaTests
         Hold(1, (chapter, ChapterKind.Text));
 
         var media = await Handler().HandleAsync(
-            new GetChapterMedia(chapter, learner.Value),
+            new GetChapterMedia(ChapterIdentifier.From(chapter), learner),
             TestContext.Current.CancellationToken);
 
         media.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.no-session-on-version");
@@ -240,13 +238,13 @@ public class GetChapterMediaTests
         stored.FindAsync(Arg.Any<BlobName>(), Arg.Any<CancellationToken>()).Returns((StoredBlob?)null);
 
         var media = await Handler().HandleAsync(
-            new GetChapterMedia(chapter, learner.Value),
+            new GetChapterMedia(ChapterIdentifier.From(chapter), learner),
             TestContext.Current.CancellationToken);
 
         media.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.media-not-ready");
         media.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Conflict);
         await stored.Received(1).FindAsync(
-            BlobName.From($"course-versions/{version.Id:D}/chapters/{chapter:D}.pdf"),
+            BlobName.From($"course-versions/{version.Id.Value:D}/chapters/{chapter:D}.pdf"),
             Arg.Any<CancellationToken>());
         urls.ReceivedCalls().ShouldBeEmpty();
     }
@@ -266,7 +264,7 @@ public class GetChapterMediaTests
         var version = CourseVersionCopies.Of(
             Guid.CreateVersion7(),
             [.. chapters.Select((chapter, index) => (chapter.ChapterId, index + 1, chapter.Kind))]);
-        version.VersionNumber = number;
+        version.VersionNumber = CourseVersionNumber.From(number);
         copies.Hold(version);
         return version;
     }
@@ -282,7 +280,7 @@ public class GetChapterMediaTests
             new InMemoryAnnouncedEvents(sessions.Steps),
             time);
         var started = await handler.HandleAsync(
-            new StartLearningSession(learner, CourseVersionId.From(version.Id)),
+            new StartLearningSession(learner, version.Id),
             TestContext.Current.CancellationToken);
         (started is SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.LearningSessionStart).ShouldBeTrue();
     }

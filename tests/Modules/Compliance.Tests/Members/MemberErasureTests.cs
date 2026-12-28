@@ -5,13 +5,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Members;
 
 /// <summary>
 /// Erasing a person (#115) forgets the name on Compliance's copies of their memberships and keeps everything else: the
-/// PersonId stays as the pseudonym. A membership whose name is gone has no name in its DTO.
+/// PersonIdentifier stays as the pseudonym. A membership whose name is gone has no name in its DTO.
 /// </summary>
 public class MemberErasureTests
 {
-    private readonly MembershipId membership = MembershipId.From(Guid.CreateVersion7());
-    private readonly PersonId person = PersonId.From(Guid.CreateVersion7());
-    private readonly PharmacyId pharmacy = PharmacyId.From(Guid.CreateVersion7());
+    private readonly MembershipIdentifier membership = MembershipIdentifier.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier person = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly PharmacyIdentifier pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public void Erasing_a_members_name_keeps_its_person_pharmacy_job_function_and_role()

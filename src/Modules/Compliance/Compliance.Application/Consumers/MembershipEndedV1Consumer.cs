@@ -41,9 +41,9 @@ public sealed class MembershipEndedV1Consumer(
         Ensure.That(message.PersonId).IsNotEmpty();
         Ensure.That(message.PharmacyId).IsNotEmpty();
 
-        var membership = message.ToMembershipId();
-        var person = message.ToPersonId();
-        var pharmacy = message.ToPharmacyId();
+        var membership = message.ToMembershipIdentifier();
+        var person = message.ToPersonIdentifier();
+        var pharmacy = message.ToPharmacyIdentifier();
 
         var held = await members.HoldMembershipsAsync(pharmacy, [person], cancellationToken);
         if (held is LostRace race)

@@ -18,8 +18,8 @@ public class CourseVersionRetiredV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         var retirement = store.Retirements.ShouldHaveSingleItem();
-        retirement.Id.ShouldBe(CourseVersionId.From(courseVersionId));
-        retirement.Course.ShouldBe(CourseId.From(courseId));
+        retirement.Id.ShouldBe(CourseVersionIdentifier.From(courseVersionId));
+        retirement.Course.ShouldBe(CourseIdentifier.From(courseId));
         store.Commits.ShouldBe(1);
     }
 
@@ -55,7 +55,7 @@ public class CourseVersionRetiredV1ConsumerTests
 
         store.Versions.ShouldHaveSingleItem();
         var course = (await store.FindCourseAsync(
-            CourseId.From(courseId),
+            CourseIdentifier.From(courseId),
             TestContext.Current.CancellationToken)).ShouldNotBeNull();
         course.State.ShouldBe(PublishedCourseState.Retired);
         course.CurrentVersion().ShouldBeNull();
@@ -78,7 +78,7 @@ public class CourseVersionRetiredV1ConsumerTests
         store.Retirements.ShouldHaveSingleItem();
         store.Versions.ShouldHaveSingleItem();
         var course = (await store.FindCourseAsync(
-            CourseId.From(courseId),
+            CourseIdentifier.From(courseId),
             TestContext.Current.CancellationToken)).ShouldNotBeNull();
         course.State.ShouldBe(PublishedCourseState.Retired);
         course.CurrentVersion().ShouldBeNull();

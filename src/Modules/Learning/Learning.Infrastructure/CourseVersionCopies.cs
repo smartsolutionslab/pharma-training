@@ -10,12 +10,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Infrastructure;
 public sealed class CourseVersionCopies(LearningDbContext context) : ICourseVersionCopies
 {
     public Task<bool> ExistsAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken)
     {
         Ensure.That(version).IsNotNull();
 
-        return context.Set<CourseVersionCopy>().AnyAsync(copy => copy.Id == version.Value, cancellationToken);
+        return context.Set<CourseVersionCopy>().AnyAsync(copy => copy.Id == version, cancellationToken);
     }
 
     public void Add(CourseVersionCopy version)
@@ -26,7 +26,7 @@ public sealed class CourseVersionCopies(LearningDbContext context) : ICourseVers
     }
 
     public async Task<CourseVersionCopy?> FindAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken)
     {
         Ensure.That(version).IsNotNull();
@@ -34,37 +34,34 @@ public sealed class CourseVersionCopies(LearningDbContext context) : ICourseVers
         return await context.Set<CourseVersionCopy>()
             .AsNoTracking()
             .Include(copy => copy.Chapters.OrderBy(chapter => chapter.Position).ThenBy(chapter => chapter.ChapterId))
-            .SingleOrDefaultAsync(copy => copy.Id == version.Value, cancellationToken) is { } found
+            .SingleOrDefaultAsync(copy => copy.Id == version, cancellationToken) is { } found
             ? found
             : null;
     }
 
     public async Task<VideoDuration?> FindVideoDurationAsync(
-        CourseVersionId version,
-        ChapterId chapter,
+        CourseVersionIdentifier version,
+        ChapterIdentifier chapter,
         CancellationToken cancellationToken)
     {
         Ensure.That(version).IsNotNull();
         Ensure.That(chapter).IsNotNull();
 
-        var seconds = await context.Set<CourseVersionChapterCopy>()
+        return await context.Set<CourseVersionChapterCopy>()
             .AsNoTracking()
-            .Where(copy => copy.CourseVersionId == version.Value && copy.ChapterId == chapter.Value && copy.Kind == ChapterKind.Video)
+            .Where(copy => copy.CourseVersionId == version && copy.ChapterId == chapter && copy.Kind == ChapterKind.Video)
             .Select(copy => copy.VideoDurationSeconds)
             .SingleOrDefaultAsync(cancellationToken);
-        if (seconds is { } found) return VideoDuration.From(found);
-
-        return null;
     }
 
     public Task<bool> IsRetiredAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken)
     {
         Ensure.That(version).IsNotNull();
 
         return context.Set<CourseVersionRetirement>().AnyAsync(
-            retirement => retirement.CourseVersionId == version.Value,
+            retirement => retirement.CourseVersionId == version,
             cancellationToken);
     }
 
@@ -76,14 +73,14 @@ public sealed class CourseVersionCopies(LearningDbContext context) : ICourseVers
     }
 
     public async Task<IReadOnlyList<ChapterPlacement>> ListPlacementsAsync(
-        ChapterId chapter,
+        ChapterIdentifier chapter,
         CancellationToken cancellationToken)
     {
         Ensure.That(chapter).IsNotNull();
 
         return await context.Set<CourseVersionChapterCopy>()
             .AsNoTracking()
-            .Where(copied => copied.ChapterId == chapter.Value)
+            .Where(copied => copied.ChapterId == chapter)
             .Join(
                 context.Set<CourseVersionCopy>(),
                 copied => copied.CourseVersionId,

@@ -1,3 +1,5 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
+
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadModels;
 
 /// <summary>
@@ -6,7 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.ReadMode
 /// </summary>
 public sealed class CourseVersionRetirement
 {
-    public Guid CourseVersionId { get; set; }
+    public required CourseVersionIdentifier CourseVersionId { get; set; }
 
-    public Guid CourseId { get; set; }
+    public required CourseIdentifier CourseId { get; set; }
 }

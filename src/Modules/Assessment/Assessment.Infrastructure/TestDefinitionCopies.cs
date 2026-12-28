@@ -10,18 +10,18 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Infrastructure;
 public sealed class TestDefinitionCopies(AssessmentDbContext context) : ITestDefinitionCopies
 {
     public Task<bool> ExistsAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken)
     {
         Ensure.That(version).IsNotNull();
 
         return context.Set<TestDefinitionCopy>().AnyAsync(
-            copy => copy.CourseVersionId == version.Value,
+            copy => copy.CourseVersionId == version,
             cancellationToken);
     }
 
     public async Task<TestDefinitionCopy?> FindAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken)
     {
         Ensure.That(version).IsNotNull();
@@ -31,7 +31,7 @@ public sealed class TestDefinitionCopies(AssessmentDbContext context) : ITestDef
             .Include(definition => definition.Questions.OrderBy(question => question.Position))
             .ThenInclude(question => question.Options.OrderBy(option => option.Position))
             .AsSplitQuery()
-            .SingleOrDefaultAsync(definition => definition.CourseVersionId == version.Value, cancellationToken);
+            .SingleOrDefaultAsync(definition => definition.CourseVersionId == version, cancellationToken);
     }
 
     public void Add(TestDefinitionCopy definition)

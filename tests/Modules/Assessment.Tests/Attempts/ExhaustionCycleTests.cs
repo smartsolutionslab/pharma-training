@@ -37,10 +37,10 @@ public class ExhaustionCycleTests
         await DeliverAsync(completed);
 
         var restarted = await fixture.StartAsync();
-        (restarted is AttemptId).ShouldBeTrue();
+        (restarted is AttemptIdentifier).ShouldBeTrue();
         (await fixture.CurrentAttemptAsync()).ShouldSucceed().Number.ShouldBe(1);
         ((await fixture.AnswerAsync(Q1, D)) is Unit).ShouldBeTrue();
-        ((await fixture.SubmitAsync()) is AttemptId).ShouldBeTrue();
+        ((await fixture.SubmitAsync()) is AttemptIdentifier).ShouldBeTrue();
         await FailAsync();
         await FailAsync();
         fixture.UnitOfWork.Published.OfType<TestFailedV1>().Select(failure => failure.AttemptNumber).ShouldBe([1, 2, 3, 1, 2, 3]);
@@ -58,7 +58,7 @@ public class ExhaustionCycleTests
         await DeliverAsync(Completed());
 
         fixture.UnitOfWork.Published.Count.ShouldBe(published);
-        ((await fixture.StartAsync()) is AttemptId).ShouldBeTrue();
+        ((await fixture.StartAsync()) is AttemptIdentifier).ShouldBeTrue();
         (await fixture.CurrentAttemptAsync()).ShouldSucceed().Number.ShouldBe(2);
     }
 
@@ -69,7 +69,7 @@ public class ExhaustionCycleTests
         await FailAsync();
     }
 
-    private async Task FailAsync() => ((await fixture.AttemptAsync([D], [B, C])) is AttemptId).ShouldBeTrue();
+    private async Task FailAsync() => ((await fixture.AttemptAsync([D], [B, C])) is AttemptIdentifier).ShouldBeTrue();
 
     private ContentCompletedV1 Completed() =>
         new(fixture.Session.Value, fixture.Learner.Value, fixture.Course.Value, fixture.Version.Value)

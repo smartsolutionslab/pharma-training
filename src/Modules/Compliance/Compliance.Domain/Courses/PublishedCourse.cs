@@ -10,7 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Courses;
 public sealed class PublishedCourse
 {
     private PublishedCourse(
-        CourseId course,
+        CourseIdentifier course,
         CourseVersion latest,
         PublishedCourseState state,
         IReadOnlyList<CourseVersion> versions)
@@ -21,7 +21,7 @@ public sealed class PublishedCourse
         Versions = versions;
     }
 
-    public CourseId Course { get; }
+    public CourseIdentifier Course { get; }
 
     /// <summary>The version with the highest number, retired or not.</summary>
     public CourseVersion Latest { get; }
@@ -36,7 +36,7 @@ public sealed class PublishedCourse
 
     /// <summary>The course from its versions and retirements; none while no version of it has arrived.</summary>
     public static PublishedCourse? Of(
-        CourseId course,
+        CourseIdentifier course,
         IReadOnlyCollection<CourseVersion> versions,
         IReadOnlyCollection<CourseVersionRetirement> retirements)
     {
@@ -77,7 +77,7 @@ public sealed class PublishedCourse
     /// How long a completion of the course stays valid: the validity of the version it was certified on, or the latest
     /// version's when that version is not known or has not arrived.
     /// </summary>
-    public ValidityMonths ValidityOf(CourseVersionId? certified)
+    public ValidityMonths ValidityOf(CourseVersionIdentifier? certified)
     {
         if (certified is null) return Latest.Validity;
 
@@ -85,7 +85,7 @@ public sealed class PublishedCourse
     }
 
     /// <summary>The version of this course with the id, retired or not; none when Compliance has not received it.</summary>
-    public CourseVersion? FindVersion(CourseVersionId version)
+    public CourseVersion? FindVersion(CourseVersionIdentifier version)
     {
         Ensure.That(version).IsNotNull();
 

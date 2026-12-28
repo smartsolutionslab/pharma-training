@@ -20,7 +20,7 @@ public sealed class ErasedPersonStore(LearningDbContext context) : IErasedPerson
     /// open; the unit of work commits it). It ends with the transaction, committed or rolled back.
     /// </summary>
     public async Task HoldAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();
@@ -37,12 +37,12 @@ public sealed class ErasedPersonStore(LearningDbContext context) : IErasedPerson
     }
 
     public Task<bool> IsErasedAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();
 
-        return context.Set<ErasedPersonCopy>().AnyAsync(erased => erased.PersonId == person.Value, cancellationToken);
+        return context.Set<ErasedPersonCopy>().AnyAsync(erased => erased.PersonId == person, cancellationToken);
     }
 
     public void Add(ErasedPersonCopy erased)

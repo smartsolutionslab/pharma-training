@@ -12,14 +12,14 @@ public static class LearnerAccess
 {
     public static async Task<Result<Unit>> RequireActiveMemberAsync(
         IMembershipCopies memberships,
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         Ensure.That(memberships).IsNotNull();
         Ensure.That(person).IsNotNull();
 
         var held = await memberships.OfPersonAsync(person, cancellationToken);
-        if (!held.IsActive) return LearningSessionFailures.MembershipMissing();
+        if (!held.IsActive()) return LearningSessionFailures.MembershipMissing();
 
         return Unit.Value;
     }

@@ -25,7 +25,7 @@ public sealed partial class CourseContentIndex(
     private const char Separator = '/';
 
     public Task ReplaceCourseAsync(
-        CourseId course,
+        CourseIdentifier course,
         IReadOnlyList<CourseContentPassage> passages,
         CancellationToken cancellationToken)
     {
@@ -34,22 +34,22 @@ public sealed partial class CourseContentIndex(
 
         return index.ReplaceAsync(
             PrefixOf(course),
-            [.. passages.Select(passage => new IndexedText(passage.Key, passage.Text))],
+            [.. passages.Select(passage => new IndexedText(passage.Key.Value, passage.Text.Value))],
             cancellationToken);
     }
 
     public async Task<IReadOnlyList<FoundCourseContent>> SearchPublishedAsync(
-        string question,
-        int count,
+        SearchQuestion question,
+        SearchCount count,
         CancellationToken cancellationToken)
     {
-        Ensure.That(question).IsNotNullOrWhiteSpace();
-        Ensure.That(count).AtLeast(1);
+        Ensure.That(question).IsNotNull();
+        Ensure.That(count).IsNotNull();
 
-        List<(PassageKey Key, RetrievedPassage Passage)> retrieved = [];
-        foreach (var passage in await index.SearchAsync(question, count, cancellationToken))
+        List<(ParsedKey Key, RetrievedPassage Passage)> retrieved = [];
+        foreach (var passage in await index.SearchAsync(question.Value, count.Value, cancellationToken))
         {
-            if (PassageKey.Parse(passage.Key) is not { } key)
+            if (ParsedKey.Parse(passage.Key) is not { } key)
             {
                 UnreadableKey(logger, passage.Key);
                 continue;
@@ -60,8 +60,8 @@ public sealed partial class CourseContentIndex(
 
         if (retrieved.Count == 0) return [];
 
-        List<CourseVersionId> versions = [.. retrieved.Select(found => found.Key.Version).Distinct()];
-        List<ChapterId> chapters = [.. retrieved.Select(found => found.Key.Chapter).Distinct()];
+        List<CourseVersionIdentifier> versions = [.. retrieved.Select(found => found.Key.Version).Distinct()];
+        List<ChapterIdentifier> chapters = [.. retrieved.Select(found => found.Key.Chapter).Distinct()];
         var published = await context.Set<CourseVersion>()
             .AsNoTracking()
             .Where(version => versions.Contains(version.Id) && version.Status == CourseVersionStatus.Published)
@@ -88,15 +88,15 @@ public sealed partial class CourseContentIndex(
                 chapter.Chapter,
                 chapter.CourseTitle,
                 chapter.ChapterTitle,
-                passage.Text,
-                passage.Distance);
+                PassageText.From(passage.Text),
+                PassageDistance.From(passage.Distance));
             found.Add(foundCourseContent);
         }
 
         return found;
     }
 
-    private static string PrefixOf(CourseId course) =>
+    private static string PrefixOf(CourseIdentifier course) =>
         string.Create(CultureInfo.InvariantCulture, $"course/{course.Value:N}/");
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "An indexed course passage has a key that does not parse and is skipped: {Key}.")]
@@ -106,21 +106,21 @@ public sealed partial class CourseContentIndex(
 
     /// <summary>A published version's chapter a passage may come from, with the titles it has now.</summary>
     private sealed record PublishedChapter(
-        CourseId Course,
-        CourseVersionId Version,
-        ChapterId Chapter,
+        CourseIdentifier Course,
+        CourseVersionIdentifier Version,
+        ChapterIdentifier Chapter,
         CourseTitle CourseTitle,
         ChapterTitle ChapterTitle);
 
     /// <summary>
     /// What a passage's key names (#616 D3): <c>course/{course:N}/version/{version:N}/chapter/{chapter:N}/{number}</c>.
     /// </summary>
-    private sealed record PassageKey(
-        CourseId Course,
-        CourseVersionId Version,
-        ChapterId Chapter)
+    private sealed record ParsedKey(
+        CourseIdentifier Course,
+        CourseVersionIdentifier Version,
+        ChapterIdentifier Chapter)
     {
-        public static PassageKey? Parse(string key)
+        internal static ParsedKey? Parse(string key)
         {
             var parts = key.Split(Separator);
             if (parts is not ["course", var course, "version", var version, "chapter", var chapter, var number]
@@ -133,10 +133,10 @@ public sealed partial class CourseContentIndex(
                 return null;
             }
 
-            return new PassageKey(
-                CourseId.From(courseId),
-                CourseVersionId.From(versionId),
-                ChapterId.From(chapterId));
+            return new ParsedKey(
+                CourseIdentifier.From(courseId),
+                CourseVersionIdentifier.From(versionId),
+                ChapterIdentifier.From(chapterId));
         }
 
         private static bool TryParseId(

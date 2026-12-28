@@ -15,6 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 [Trait("Module", "Compliance")]
 public class ComplianceMembersTests(AspireFixture aspire)
 {
+    private const string Malformed = "/compliance/pharmacies/not-a-guid";
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";
     private const string EndedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipEndedV1";
     private const string ChangedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipChangedV1";
@@ -73,6 +74,49 @@ public class ComplianceMembersTests(AspireFixture aspire)
             HttpStatusCode.NotFound,
             "compliance.pharmacy-not-found",
             cancellationToken);
+    }
+
+    [Fact]
+    public async Task An_empty_pharmacy_id_is_invalid_input()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var manager = await aspire.CreateHostClientAsync("developer");
+
+        using var response = await manager.GetAsync(MembersUri(Guid.Empty), cancellationToken);
+
+        await ShouldBeRefusedAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
+            cancellationToken);
+    }
+
+    [Fact]
+    public async Task A_malformed_pharmacy_id_is_invalid_input()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var manager = await aspire.CreateHostClientAsync("developer");
+
+        using var response = await manager.GetAsync(Malformed + "/members", cancellationToken);
+
+        await ShouldBeRefusedAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
+            cancellationToken);
+    }
+
+    [Fact]
+    public async Task An_anonymous_caller_is_unauthorized_before_a_malformed_pharmacy_id_is_read()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var anonymous = aspire.CreateHostClient();
+
+        using var response = await anonymous.GetAsync(Malformed + "/members", cancellationToken);
+
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.Unauthorized,
+            await response.Content.ReadAsStringAsync(cancellationToken));
     }
 
     [Fact]

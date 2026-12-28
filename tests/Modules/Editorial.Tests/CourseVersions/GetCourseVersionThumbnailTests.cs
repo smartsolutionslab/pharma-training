@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
@@ -35,7 +36,7 @@ public class GetCourseVersionThumbnailTests
 
         var handler = new GetCourseVersionHandler(store, urls, NullLogger<GetCourseVersionHandler>.Instance);
         var read = await handler.HandleAsync(
-            new GetCourseVersion(version.Id.Value),
+            new GetCourseVersion(version.Id),
             TestContext.Current.CancellationToken);
 
         read.ShouldSucceed();
@@ -54,7 +55,7 @@ public class GetCourseVersionThumbnailTests
 
         var handler = new GetCourseVersionHandler(store, urls, NullLogger<GetCourseVersionHandler>.Instance);
         var read = await handler.HandleAsync(
-            new GetCourseVersion(version.Id.Value),
+            new GetCourseVersion(version.Id),
             TestContext.Current.CancellationToken);
 
         read.ShouldSucceed();
@@ -67,7 +68,7 @@ public class GetCourseVersionThumbnailTests
     {
         var handler = new GetCourseVersionHandler(store, urls, NullLogger<GetCourseVersionHandler>.Instance);
         var read = await handler.HandleAsync(
-            new GetCourseVersion(Guid.CreateVersion7()),
+            new GetCourseVersion(CourseVersionIdentifier.New()),
             TestContext.Current.CancellationToken);
 
         (read is ApiError).ShouldBeTrue();

@@ -51,7 +51,7 @@ public sealed class ListMyAssignmentsHandler(
             query.Learner,
             query.Pharmacy,
             cancellationToken);
-        List<CourseId> assigned = [.. active.Select(assignment => assignment.Course).Distinct()];
+        List<CourseIdentifier> assigned = [.. active.Select(assignment => assignment.Course).Distinct()];
         var published = (await courses.FindCoursesAsync(
             assigned,
             cancellationToken)).ToDictionary(course => course.Course);
@@ -81,11 +81,11 @@ public sealed class ListMyAssignmentsHandler(
     }
 
     /// <summary>A read URL per latest version on the page whose thumbnail is recorded: a row means the copy is there.</summary>
-    private async Task<Dictionary<CourseVersionId, Uri>> SignThumbnailsAsync(
+    private async Task<Dictionary<CourseVersionIdentifier, Uri>> SignThumbnailsAsync(
         List<MyAssignment> page,
         CancellationToken cancellationToken)
     {
-        Dictionary<CourseVersionId, Uri> signed = [];
+        Dictionary<CourseVersionIdentifier, Uri> signed = [];
         if (page.Count == 0) return signed;
 
         var thumbnails = await courses.FindThumbnailsAsync(
@@ -93,7 +93,8 @@ public sealed class ListMyAssignmentsHandler(
             cancellationToken);
         foreach (var thumbnail in thumbnails)
         {
-            signed[thumbnail.Id] = await urls.SignReadUrlAsync(thumbnail.Id, thumbnail.Type, cancellationToken);
+            var url = await urls.SignReadUrlAsync(thumbnail.Id, thumbnail.Type, cancellationToken);
+            signed[thumbnail.Id] = url.Url;
         }
 
         return signed;
@@ -102,8 +103,8 @@ public sealed class ListMyAssignmentsHandler(
     private static MyAssignment Row(
         AssignmentRecord assignment,
         CalendarDate today,
-        Dictionary<CourseId, PublishedCourse> published,
-        Dictionary<CourseId, LearningSessionStart?> running)
+        Dictionary<CourseIdentifier, PublishedCourse> published,
+        Dictionary<CourseIdentifier, LearningSessionStart?> running)
     {
         // An active assignment always has a stored version: assigning refuses a course without one, and the copies are
         // never removed.

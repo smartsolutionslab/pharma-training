@@ -23,8 +23,8 @@ public class CourseVersionPublishedV3ConsumerTests
             TestContext.Current.CancellationToken);
 
         var version = store.Versions.ShouldHaveSingleItem();
-        version.Id.ShouldBe(CourseVersionId.From(courseVersionId));
-        version.Course.ShouldBe(CourseId.From(courseId));
+        version.Id.ShouldBe(CourseVersionIdentifier.From(courseVersionId));
+        version.Course.ShouldBe(CourseIdentifier.From(courseId));
         version.Number.ShouldBe(VersionNumber.From(3));
         version.Title.ShouldBe(CourseTitle.From("Kühlkette in der Apotheke"));
         version.Validity.ShouldBe(ValidityMonths.From(12));
@@ -150,9 +150,9 @@ public class CourseVersionPublishedV3ConsumerTests
 
         store.Versions.Select(version => version.Number.Value).Order().ShouldBe([1, 2]);
         var course = (await store.FindCourseAsync(
-            CourseId.From(courseId),
+            CourseIdentifier.From(courseId),
             TestContext.Current.CancellationToken)).ShouldNotBeNull();
-        course.CurrentVersion().ShouldNotBeNull().Id.ShouldBe(CourseVersionId.From(newer));
+        course.CurrentVersion().ShouldNotBeNull().Id.ShouldBe(CourseVersionIdentifier.From(newer));
         course.Title.ShouldBe(CourseTitle.From("Hygiene 2"));
     }
 
@@ -178,7 +178,7 @@ public class CourseVersionPublishedV3ConsumerTests
         refused.Message.ShouldContain(conflicting.CourseVersionId.ToString());
         refused.Message.ShouldContain(stored.CourseVersionId.ToString());
         refused.Message.ShouldContain(courseId.ToString());
-        store.Versions.ShouldHaveSingleItem().Id.ShouldBe(CourseVersionId.From(stored.CourseVersionId));
+        store.Versions.ShouldHaveSingleItem().Id.ShouldBe(CourseVersionIdentifier.From(stored.CourseVersionId));
         store.Commits.ShouldBe(1);
     }
 

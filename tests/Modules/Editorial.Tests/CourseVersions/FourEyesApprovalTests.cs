@@ -52,7 +52,7 @@ public class FourEyesApprovalTests
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
         (version.ApproveQuestion(id, Approver, ApproversName, Now) is Unit).ShouldBeTrue();
-        (version.EditQuestion(id, MultipleChoice(chapter), Author, AnswerOptionId.New) is Unit).ShouldBeTrue();
+        (version.EditQuestion(id, MultipleChoice(chapter), Author, AnswerOptionIdentifier.New) is Unit).ShouldBeTrue();
         (version.ApproveQuestion(id, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
         (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
@@ -73,7 +73,7 @@ public class FourEyesApprovalTests
             copied.Id,
             MultipleChoice(copied.Chapter),
             Author,
-            AnswerOptionId.New) is Unit).ShouldBeTrue();
+            AnswerOptionIdentifier.New) is Unit).ShouldBeTrue();
         (next.ApproveQuestion(copied.Id, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (next.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
         (next.SubmitForReview(Author) is Unit).ShouldBeTrue();
@@ -103,7 +103,7 @@ public class FourEyesApprovalTests
     }
 
     /// <summary>A first version of one question approved by <paramref name="approver"/>, submitted by the author, published by the reviewer.</summary>
-    private static CourseVersion PublishedApprovedBy(PersonId approver)
+    private static CourseVersion PublishedApprovedBy(PersonIdentifier approver)
     {
         var version = DraftWithQuestion(out _, out var id);
         (version.SetBlueprint(
@@ -118,9 +118,9 @@ public class FourEyesApprovalTests
 
     private static CourseVersion NextOf(CourseVersion published) =>
         published.DraftNext(
-            CourseVersionId.New(),
+            CourseVersionIdentifier.New(),
             Author,
-            ChapterId.New,
-            QuestionId.New,
-            AnswerOptionId.New).ShouldSucceed();
+            ChapterIdentifier.New,
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New).ShouldSucceed();
 }

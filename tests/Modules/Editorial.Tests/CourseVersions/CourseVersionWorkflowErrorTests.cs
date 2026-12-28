@@ -14,8 +14,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersion
 /// </summary>
 public class CourseVersionWorkflowErrorTests
 {
-    private static readonly CourseVersionId Version = CourseVersionId.New();
-    private static readonly QuestionId Question = QuestionId.New();
+    private static readonly CourseVersionIdentifier Version = CourseVersionIdentifier.New();
+    private static readonly QuestionIdentifier Question = QuestionIdentifier.New();
 
     [Theory]
     [InlineData(nameof(NotADraft), HttpStatusCode.Conflict, "editorial.not-a-draft")]

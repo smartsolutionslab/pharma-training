@@ -21,17 +21,17 @@ internal sealed class OutcomeSessions
 
     public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
 
-    public PersonId Learner { get; } = PersonId.From(Guid.CreateVersion7());
+    public PersonIdentifier Learner { get; } = PersonIdentifier.From(Guid.CreateVersion7());
 
-    public CourseId Course { get; } = CourseId.From(Guid.CreateVersion7());
+    public CourseIdentifier Course { get; } = CourseIdentifier.From(Guid.CreateVersion7());
 
-    public CourseVersionId Version { get; } = CourseVersionId.From(Guid.CreateVersion7());
+    public CourseVersionIdentifier Version { get; } = CourseVersionIdentifier.From(Guid.CreateVersion7());
 
-    public ChapterId Intro { get; } = ChapterId.From(Guid.CreateVersion7());
+    public ChapterIdentifier Intro { get; } = ChapterIdentifier.From(Guid.CreateVersion7());
 
-    public ChapterId Handbook { get; } = ChapterId.From(Guid.CreateVersion7());
+    public ChapterIdentifier Handbook { get; } = ChapterIdentifier.From(Guid.CreateVersion7());
 
-    public ChapterId Film { get; } = ChapterId.From(Guid.CreateVersion7());
+    public ChapterIdentifier Film { get; } = ChapterIdentifier.From(Guid.CreateVersion7());
 
     /// <summary>How long the film runs.</summary>
     public VideoDuration FilmDuration { get; } = VideoDuration.From(60);
@@ -46,16 +46,16 @@ internal sealed class OutcomeSessions
     };
 
     /// <summary>The learner's first run of the version, one chapter of each kind, stored as starting it stores it.</summary>
-    public async Task<LearningSessionId> StartedAsync()
+    public async Task<LearningSessionIdentifier> StartedAsync()
     {
-        var id = LearningSessionId.For(Learner, Version, SessionRun.First);
+        var id = LearningSessionIdentifier.For(Learner, Version, SessionRun.First);
         var session = LearningSession.Start(id, Learner, Course, Version, [Intro], [Handbook], [Film], Now());
         await Store.StoreAsync(session);
         return id;
     }
 
     /// <summary>A session whose every chapter the learner worked through, so Assessment could open its test.</summary>
-    public async Task<LearningSessionId> CompletedAsync()
+    public async Task<LearningSessionIdentifier> CompletedAsync()
     {
         var id = await StartedAsync();
         await ChangeAsync(id, session =>
@@ -83,7 +83,7 @@ internal sealed class OutcomeSessions
 
     /// <summary>Stores what the learner or another use case did to the session meanwhile.</summary>
     public async Task ChangeAsync(
-        LearningSessionId id,
+        LearningSessionIdentifier id,
         Action<LearningSession> change)
     {
         var session = await LoadAsync(id);
@@ -91,20 +91,20 @@ internal sealed class OutcomeSessions
         await Store.StoreAsync(session);
     }
 
-    public async Task<LearningSession> LoadAsync(LearningSessionId id) =>
+    public async Task<LearningSession> LoadAsync(LearningSessionIdentifier id) =>
         (await Store.LoadAsync<LearningSession>(id, TestContext.Current.CancellationToken)).ShouldNotBeNull();
 
-    public IReadOnlyList<IDomainEvent> Stream(LearningSessionId id) => Store.Streams[id.Value];
+    public IReadOnlyList<IDomainEvent> Stream(LearningSessionIdentifier id) => Store.Streams[id.Value];
 
     public AttemptsExhaustedV1 Exhausted(
-        LearningSessionId id,
-        params ChapterId[] failed) =>
+        LearningSessionIdentifier id,
+        params ChapterIdentifier[] failed) =>
         new(id.Value, Learner.Value, Course.Value, Version.Value, [.. failed.Select(chapter => chapter.Value)])
         {
             Metadata = new EventMetadata(Guid.CreateVersion7(), Time.GetUtcNow()),
         };
 
-    public TestPassedV1 Passed(LearningSessionId id) =>
+    public TestPassedV1 Passed(LearningSessionIdentifier id) =>
         new(Guid.CreateVersion7(), id.Value, Learner.Value, Course.Value, Version.Value, 90, PassedAt)
         {
             Metadata = new EventMetadata(Guid.CreateVersion7(), PassedAt),

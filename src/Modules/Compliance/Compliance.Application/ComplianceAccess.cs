@@ -18,8 +18,8 @@ public static class ComplianceAccess
     /// </summary>
     public static async Task<Result<CurrentMembership>> RequireAsync(
         IMemberStore members,
-        PersonId person,
-        PharmacyId pharmacy,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy,
         Capability capability,
         CancellationToken cancellationToken)
     {
@@ -28,7 +28,7 @@ public static class ComplianceAccess
         Ensure.That(pharmacy).IsNotNull();
 
         var memberships = await members.ActiveMembershipsAsync(person, pharmacy, cancellationToken);
-        if (memberships.Count == 0) return AssignmentFailures.PharmacyNotFound(pharmacy.Value);
+        if (memberships.Count == 0) return AssignmentFailures.PharmacyNotFound(pharmacy);
 
         if (!memberships.All(membership => membership.Grants(capability)))
         {
@@ -41,8 +41,8 @@ public static class ComplianceAccess
     /// <summary>That the person has a membership in the pharmacy that has not ended, whatever its role; else not found (docs/adr/0003).</summary>
     public static async Task<Result<Unit>> RequireMembershipAsync(
         IMemberStore members,
-        PersonId person,
-        PharmacyId pharmacy,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy,
         CancellationToken cancellationToken)
     {
         Ensure.That(members).IsNotNull();
@@ -50,7 +50,7 @@ public static class ComplianceAccess
         Ensure.That(pharmacy).IsNotNull();
 
         var memberships = await members.ActiveMembershipsAsync(person, pharmacy, cancellationToken);
-        if (memberships.Count == 0) return AssignmentFailures.PharmacyNotFound(pharmacy.Value);
+        if (memberships.Count == 0) return AssignmentFailures.PharmacyNotFound(pharmacy);
 
         return Unit.Value;
     }
@@ -61,8 +61,8 @@ public static class ComplianceAccess
     /// </summary>
     public static async Task<bool> AnotherHoldsAsync(
         IMemberStore members,
-        PersonId person,
-        PharmacyId pharmacy,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy,
         Capability capability,
         CancellationToken cancellationToken)
     {
@@ -82,8 +82,8 @@ public static class ComplianceAccess
     public static async Task<Result<Unit>> MayManageAsync(
         IMemberStore members,
         Assignment assignment,
-        PersonId by,
-        PharmacyId pharmacy,
+        PersonIdentifier by,
+        PharmacyIdentifier pharmacy,
         CancellationToken cancellationToken)
     {
         Ensure.That(assignment).IsNotNull();

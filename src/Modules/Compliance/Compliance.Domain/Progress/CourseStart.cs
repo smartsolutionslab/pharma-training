@@ -10,14 +10,14 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Progress;
 public sealed class CourseStart
 {
     private CourseStart(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CourseStartKind kind)
     {
         Version = version;
         Kind = kind;
     }
 
-    public CourseVersionId Version { get; }
+    public CourseVersionIdentifier Version { get; }
 
     public CourseStartKind Kind { get; }
 

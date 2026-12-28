@@ -155,7 +155,7 @@ public static class TestDraftExamples
         /// <summary>The text the drafter sends for the chapter, or null when it is left out.</summary>
         public abstract string? Sent { get; }
 
-        public abstract Chapter Build(ChapterId id);
+        public abstract Chapter Build(ChapterIdentifier id);
     }
 
     /// <summary>A text chapter: Markdown an editor wrote.</summary>
@@ -165,7 +165,7 @@ public static class TestDraftExamples
     {
         public override string? Sent => Text;
 
-        public override Chapter Build(ChapterId id) => Chapter.OfText(
+        public override Chapter Build(ChapterIdentifier id) => Chapter.OfText(
             id,
             ChapterTitle.From(Title),
             MarkdownText.From(Text));
@@ -178,7 +178,7 @@ public static class TestDraftExamples
     {
         public override string? Sent => Text;
 
-        public override Chapter Build(ChapterId id) =>
+        public override Chapter Build(ChapterIdentifier id) =>
             Chapter.OfPdf(
                 id,
                 ChapterTitle.From(Title),
@@ -195,7 +195,7 @@ public static class TestDraftExamples
     {
         public override string? Sent => null;
 
-        public override Chapter Build(ChapterId id) => Kind == ChapterKind.Video
+        public override Chapter Build(ChapterIdentifier id) => Kind == ChapterKind.Video
             ? Chapter.OfVideo(id, ChapterTitle.From(Title), BlobReference.From(Blob), VideoDuration.From(180))
             : Chapter.OfPdf(id, ChapterTitle.From(Title), BlobReference.From(Blob), PdfTextExtraction.NoText, null);
     }
@@ -222,16 +222,16 @@ public static class TestDraftExamples
 
         public CourseVersion Build()
         {
-            var editor = PersonId.From(Guid.CreateVersion7());
+            var editor = PersonIdentifier.From(Guid.CreateVersion7());
             var version = CourseVersion.DraftFirst(
-                CourseVersionId.New(),
-                CourseId.New(),
+                CourseVersionIdentifier.New(),
+                CourseIdentifier.New(),
                 CourseTitle.From(Title),
                 editor);
-            List<ChapterId> drafted = [];
+            List<ChapterIdentifier> drafted = [];
             foreach (var chapter in Chapters)
             {
-                var id = ChapterId.New();
+                var id = ChapterIdentifier.New();
                 Succeed(version.AddChapter(chapter.Build(id)));
                 if (chapter.Sent is not null)
                 {
@@ -249,7 +249,10 @@ public static class TestDraftExamples
                     QuestionType.SingleChoice,
                     drafted[index % drafted.Count],
                     [(AnswerText.From("Richtig"), Correctness.Correct), (AnswerText.From("Falsch"), Correctness.Incorrect)]);
-                var added = Succeed(version.AddQuestion(QuestionId.New(), question, AnswerOptionId.New));
+                var added = Succeed(version.AddQuestion(
+                    QuestionIdentifier.New(),
+                    question,
+                    AnswerOptionIdentifier.New));
                 Succeed(version.ApproveQuestion(added, version.CreatedBy, ApproversName, ApprovedAt));
             }
 

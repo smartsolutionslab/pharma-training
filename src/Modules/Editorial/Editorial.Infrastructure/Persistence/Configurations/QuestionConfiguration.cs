@@ -25,7 +25,7 @@ public sealed class QuestionConfiguration : IEntityTypeConfiguration<Question>
         builder.HasKey(question => question.Id);
         // The identifier and the value objects map to their backing values by convention (module.ddd-depth: strict).
         builder.Property(question => question.Id).HasColumnName("id").ValueGeneratedNever();
-        builder.Property<CourseVersionId>(CourseVersionId).HasColumnName("course_version_id").IsRequired();
+        builder.Property<CourseVersionIdentifier>(CourseVersionId).HasColumnName("course_version_id").IsRequired();
         builder.Property<int>(Position).HasColumnName("position").IsRequired();
         builder.Property(question => question.Chapter).HasColumnName("chapter_id").IsRequired();
         builder.Property(question => question.Text).HasColumnName("text").HasMaxLength(QuestionText.MaxLength).IsRequired();

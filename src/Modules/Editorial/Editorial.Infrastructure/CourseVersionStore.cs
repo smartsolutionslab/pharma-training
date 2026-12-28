@@ -21,7 +21,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
     public void AddReturn(CourseVersionReturn record) => context.Add(record);
 
     public async Task<PagedResult<EditorialCourseVersionReturnDto>?> ListReturnsAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken)
@@ -57,7 +57,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
     /// (<see cref="EditorialDbContext"/>), so they are the places the DTO answers.
     /// </summary>
     public Task<CourseVersionWithThumbnail?> FindDtoAsync(
-        CourseVersionId id,
+        CourseVersionIdentifier id,
         CancellationToken cancellationToken)
     {
         var toDto = CourseVersionMappings.ToDtoExpression(
@@ -75,7 +75,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
     }
 
     public Task<CourseVersion?> FindWithoutContentAsync(
-        CourseVersionId id,
+        CourseVersionIdentifier id,
         CancellationToken cancellationToken) =>
         context.Set<CourseVersion>()
             .AsNoTracking()
@@ -85,7 +85,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
     /// The version as it is read back, untracked, loaded in one snapshot by <see cref="FindInOneSnapshotAsync"/>.
     /// </summary>
     public Task<CourseVersion?> FindAsync(
-        CourseVersionId id,
+        CourseVersionIdentifier id,
         CancellationToken cancellationToken) =>
         FindInOneSnapshotAsync(WithContent(id).AsNoTracking(), cancellationToken);
 
@@ -96,12 +96,12 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
     /// guards that save, so the loser of a race is told the version changed.
     /// </summary>
     public Task<CourseVersion?> FindForUpdateAsync(
-        CourseVersionId id,
+        CourseVersionIdentifier id,
         CancellationToken cancellationToken) =>
         FindInOneSnapshotAsync(WithContent(id), cancellationToken);
 
-    public async Task<CourseVersionId?> FindByNumberAsync(
-        CourseId course,
+    public async Task<CourseVersionIdentifier?> FindByNumberAsync(
+        CourseIdentifier course,
         VersionNumber number,
         CancellationToken cancellationToken) =>
         await context.Set<CourseVersion>()
@@ -142,7 +142,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
     /// with it makes a save that lost a race to another change of it fail.
     /// </summary>
     public async Task<IReadOnlyList<CourseVersion>> ListPublishedForUpdateAsync(
-        CourseId course,
+        CourseIdentifier course,
         CancellationToken cancellationToken) =>
         await context.Set<CourseVersion>()
             .Where(version => version.Course == course && version.Status == CourseVersionStatus.Published)
@@ -153,7 +153,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
     /// other published versions in the same save, so there is one; the newest is taken should there ever be more.
     /// </summary>
     public async Task<CourseVersion?> FindPublishedOfCourseAsync(
-        CourseId course,
+        CourseIdentifier course,
         CancellationToken cancellationToken) =>
         await context.Set<CourseVersion>()
             .AsNoTracking()
@@ -164,7 +164,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
             .OrderByDescending(version => version.Number)
             .FirstOrDefaultAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<CourseVersionId>> ListAnnouncedAsync(CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<CourseVersionIdentifier>> ListAnnouncedAsync(CancellationToken cancellationToken) =>
         await context.Set<CourseVersion>()
             .AsNoTracking()
             .Where(version => version.PublishedAt != null || version.RetiredAt != null)
@@ -198,7 +198,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
     /// The version with its chapters, its questions and their options, each in its order. Split into one query per
     /// collection, so the chapters are not repeated for every question and option.
     /// </summary>
-    private IQueryable<CourseVersion> WithContent(CourseVersionId id) =>
+    private IQueryable<CourseVersion> WithContent(CourseVersionIdentifier id) =>
         context.Set<CourseVersion>()
             .Where(version => version.Id == id)
             .Include(version => version.Chapters.OrderBy(chapter => EF.Property<int>(

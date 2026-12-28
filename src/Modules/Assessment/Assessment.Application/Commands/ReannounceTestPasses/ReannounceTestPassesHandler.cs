@@ -36,8 +36,8 @@ public sealed class ReannounceTestPassesHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        var pass = new AnnouncementSweepPass(EventType, unitOfWork, announced.Mark, settings, time, logger);
-        await pass.RunAsync(unannounced.FindAsync, AnnouncementOfAsync, cancellationToken);
+        var pass = new AnnouncementSweepPass(EventType, unitOfWork, Mark, settings, time, logger);
+        await pass.RunAsync(FindAsync, AnnouncementOfAsync, cancellationToken);
         return Unit.Value;
     }
 
@@ -49,4 +49,21 @@ public sealed class ReannounceTestPassesHandler(
         var passed = await unannounced.LoadAsync(stored, cancellationToken);
         return SweptEvents.Announce(passed.ToIntegrationEvent());
     }
+
+    private void Mark(
+        UnannouncedEvent stored,
+        DateTimeOffset announcedAt) => announced.Add(stored.ToAnnouncedEvent(announcedAt));
+
+    private Task<IReadOnlyList<UnannouncedEvent>> FindAsync(
+        DateTimeOffset storedFrom,
+        DateTimeOffset storedUntil,
+        long after,
+        int limit,
+        CancellationToken cancellationToken) =>
+        unannounced.FindAsync(
+            storedFrom.ToTimestamp(),
+            storedUntil.ToTimestamp(),
+            after.ToEventSequence(),
+            limit.ToEventLimit(),
+            cancellationToken);
 }

@@ -35,7 +35,7 @@ public class RequestChapterUploadTests
         store.Stored.Add(version);
 
         var answered = await Handler().HandleAsync(
-            new RequestChapterUpload(version.Id.Value, kind),
+            new RequestChapterUpload(version.Id, kind),
             TestContext.Current.CancellationToken);
 
         answered.ShouldSucceed();
@@ -62,7 +62,7 @@ public class RequestChapterUploadTests
         store.Stored.Add(version);
 
         var answered = await Handler().HandleAsync(
-            new RequestChapterUpload(version.Id.Value, EditorialChapterKind.Pdf),
+            new RequestChapterUpload(version.Id, EditorialChapterKind.Pdf),
             TestContext.Current.CancellationToken);
 
         answered.ShouldSucceed();
@@ -77,10 +77,10 @@ public class RequestChapterUploadTests
         store.Stored.Add(version);
 
         var first = await Handler().HandleAsync(
-            new RequestChapterUpload(version.Id.Value, EditorialChapterKind.Pdf),
+            new RequestChapterUpload(version.Id, EditorialChapterKind.Pdf),
             TestContext.Current.CancellationToken);
         var second = await Handler().HandleAsync(
-            new RequestChapterUpload(version.Id.Value, EditorialChapterKind.Pdf),
+            new RequestChapterUpload(version.Id, EditorialChapterKind.Pdf),
             TestContext.Current.CancellationToken);
 
         first.ShouldSucceed();
@@ -92,20 +92,7 @@ public class RequestChapterUploadTests
     public async Task A_version_that_does_not_exist_is_not_found_and_nothing_is_signed()
     {
         var answered = await Handler().HandleAsync(
-            new RequestChapterUpload(Guid.CreateVersion7(), EditorialChapterKind.Pdf),
-            TestContext.Current.CancellationToken);
-
-        (answered is ApiError).ShouldBeTrue();
-        answered.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
-        answered.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
-        urls.Uploads.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task The_empty_guid_is_no_version()
-    {
-        var answered = await Handler().HandleAsync(
-            new RequestChapterUpload(Guid.Empty, EditorialChapterKind.Pdf),
+            new RequestChapterUpload(CourseVersionIdentifier.New(), EditorialChapterKind.Pdf),
             TestContext.Current.CancellationToken);
 
         (answered is ApiError).ShouldBeTrue();
@@ -124,7 +111,7 @@ public class RequestChapterUploadTests
         foreach (var version in new[] { inReview, published })
         {
             var answered = await Handler().HandleAsync(
-                new RequestChapterUpload(version.Id.Value, EditorialChapterKind.Video),
+                new RequestChapterUpload(version.Id, EditorialChapterKind.Video),
                 TestContext.Current.CancellationToken);
 
             (answered is ApiError).ShouldBeTrue($"a version {version.Status} gets no upload url");

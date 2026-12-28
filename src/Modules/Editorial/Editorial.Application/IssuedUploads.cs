@@ -16,12 +16,12 @@ public static class IssuedUploads
     private const int GuidLength = 36;
 
     /// <summary>A new name under the prefix with the extension: a Guid v7 in lower case between them.</summary>
-    public static BlobName NameFor(
+    internal static BlobName NameFor(
         string prefix,
         string extension) => BlobName.From($"{prefix}{Guid.CreateVersion7():D}{extension}");
 
     /// <summary>Whether the file is a name <see cref="NameFor"/> issues with the prefix and extension, exactly.</summary>
-    public static bool IsIssued(
+    internal static bool IsIssued(
         BlobReference file,
         string prefix,
         string extension)
@@ -67,37 +67,35 @@ public static class IssuedUploads
         if (!IsWhatIsExpected(stored, expected)) return notAccepted;
 
         // The read carries the found blob's ETag: a blob replaced since its lookup answers no bytes and is refused.
-        var start = await blobs.ReadStartAsync(stored, expected.SignatureLength, cancellationToken);
-        if (!expected.StartsAsExpected(start)) return notAccepted;
+        var start = await blobs.ReadStartAsync(stored, expected.Signature.Length.Value, cancellationToken);
+        if (!expected.Signature.Matches(start)) return notAccepted;
 
         return stored;
     }
 
     /// <summary>
     /// A new name from <paramref name="nameFor"/> and an upload URL on it, for fifteen minutes, when the version exists
-    /// and takes uploads: the empty Guid and a version the store does not find are not found, and a version that takes
+    /// and takes uploads: a version the store does not find is not found, and a version that takes
     /// no upload is refused with its own rule. Nothing is stored.
     /// </summary>
     public static async Task<Result<SignedUpload>> SignForDraftAsync(
         ICourseVersionStore versions,
         IBlobUrls urls,
-        Guid version,
-        Func<CourseVersionId, BlobName> nameFor,
+        CourseVersionIdentifier version,
+        Func<CourseVersionIdentifier, BlobName> nameFor,
         CancellationToken cancellationToken)
     {
         Ensure.That(versions).IsNotNull();
         Ensure.That(urls).IsNotNull();
+        Ensure.That(version).IsNotNull();
         Ensure.That(nameFor).IsNotNull();
 
-        if (version == Guid.Empty) return CourseVersionFailures.NotFound(version);
-
-        var id = CourseVersionId.From(version);
-        var draft = await versions.FindWithoutContentAsync(id, cancellationToken);
+        var draft = await versions.FindWithoutContentAsync(version, cancellationToken);
         if (draft is null) return CourseVersionFailures.NotFound(version);
 
         if (draft.AcceptsUploads().WithApiErrors() is ApiError refused) return refused;
 
-        var name = nameFor(id);
+        var name = nameFor(version);
         var url = await urls.CreateUploadUrlAsync(
             name,
             BlobUrlLifetime.From(BlobUrlLifetime.Maximum),
@@ -116,8 +114,8 @@ public static class IssuedUploads
             && blob.ContentDisposition is null
             && blob.ContentEncoding is null
             && blob.Length > 0
-            && blob.Length <= expected.MaxBytes
-            && string.Equals(mediaType, expected.ContentType, StringComparison.OrdinalIgnoreCase);
+            && blob.Length <= expected.MaxBytes.Value
+            && string.Equals(mediaType, expected.ContentType.Value, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>A Guid as <see cref="NameFor"/> writes it, in lower case: "D" parsing alone would take upper case too.</summary>

@@ -9,11 +9,11 @@ public class CourseValueObjectTests
     {
         var value = Guid.CreateVersion7();
 
-        var id = CourseId.From(value);
+        var id = CourseIdentifier.From(value);
 
         id.Value.ShouldBe(value);
         id.ToString().ShouldBe(value.ToString());
-        id.ShouldBe(CourseId.From(value));
+        id.ShouldBe(CourseIdentifier.From(value));
     }
 
     [Fact]
@@ -21,20 +21,20 @@ public class CourseValueObjectTests
     {
         var value = Guid.CreateVersion7();
 
-        var id = CourseVersionId.From(value);
+        var id = CourseVersionIdentifier.From(value);
 
         id.Value.ShouldBe(value);
         id.ToString().ShouldBe(value.ToString());
-        id.ShouldBe(CourseVersionId.From(value));
+        id.ShouldBe(CourseVersionIdentifier.From(value));
     }
 
     [Fact]
     public void An_empty_guid_is_no_course_id() =>
-        Should.Throw<GuardException>(() => CourseId.From(Guid.Empty));
+        Should.Throw<GuardException>(() => CourseIdentifier.From(Guid.Empty));
 
     [Fact]
     public void An_empty_guid_is_no_course_version_id() =>
-        Should.Throw<GuardException>(() => CourseVersionId.From(Guid.Empty));
+        Should.Throw<GuardException>(() => CourseVersionIdentifier.From(Guid.Empty));
 
     [Fact]
     public void A_title_holds_its_value_as_editorial_sent_it()
