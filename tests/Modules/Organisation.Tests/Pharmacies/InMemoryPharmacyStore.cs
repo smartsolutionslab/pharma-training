@@ -6,6 +6,7 @@ using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.InvitationRecipients;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.InvitationSenders;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Erasures;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies;
 
@@ -116,7 +117,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         CancellationToken cancellationToken)
     {
         ErasureSteps.Add("find pending");
-        return Task.FromResult(StoredErasures.SingleOrDefault(erasure => erasure.Person == person));
+        return Task.FromResult(StoredErasures.SingleOrDefault(erasure => erasure.Person() == person));
     }
 
     /// <summary>Holds the person until the unit of work ends (#513); here it only records the step.</summary>
@@ -152,7 +153,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
     {
         ErasureSteps.Add("pending address");
         var memberships = Stored.SelectMany(stored => stored.Memberships.Select(membership => (Pharmacy: stored.Id, Membership: membership))).ToList();
-        return Task.FromResult(StoredErasures.Any(erasure => erasure.Person is { } person
+        return Task.FromResult(StoredErasures.Any(erasure => erasure.Person() is { } person
             && memberships.Any(held => held.Membership.Person() == person && held.Membership.Email() == address)
             && memberships.Any(held => held.Membership.Person() == person && held.Pharmacy == pharmacy)));
     }
