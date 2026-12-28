@@ -1,6 +1,7 @@
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Infrastructure.Edge;
 
 /// <summary>Compliance's team matrix, as far as the assistant reads it.</summary>
+[HoldsPrimitives("Compliance's JSON for a team's matrix; MatrixAnswerMappings reads it.")]
 internal sealed record MatrixAnswer(
     IReadOnlyList<MatrixCourseAnswer> Courses,
     MatrixMembersAnswer Members,
