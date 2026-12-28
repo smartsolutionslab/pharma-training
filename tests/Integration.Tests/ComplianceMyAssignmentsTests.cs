@@ -75,7 +75,7 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
     }
 
     [Fact]
-    public async Task An_empty_pharmacy_id_is_no_pharmacy()
+    public async Task An_empty_pharmacy_id_is_invalid_input()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var employee = await aspire.CreateHostClientAsync("employee-a");
@@ -84,8 +84,8 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
 
         await ShouldBeRefusedAsync(
             response,
-            HttpStatusCode.NotFound,
-            "compliance.pharmacy-not-found",
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
             cancellationToken);
     }
 

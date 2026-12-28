@@ -318,6 +318,21 @@ public class ComplianceMatrixTests(AspireFixture aspire)
     }
 
     [Fact]
+    public async Task An_empty_pharmacy_id_is_invalid_input()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var manager = await aspire.CreateHostClientAsync("developer");
+
+        using var response = await manager.GetAsync(MatrixUri(Guid.Empty), cancellationToken);
+
+        await ShouldBeRefusedAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
+            cancellationToken);
+    }
+
+    [Fact]
     public async Task An_anonymous_caller_is_unauthorized()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

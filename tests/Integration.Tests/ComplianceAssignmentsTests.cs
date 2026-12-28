@@ -181,7 +181,7 @@ public class ComplianceAssignmentsTests(AspireFixture aspire)
     }
 
     [Fact]
-    public async Task An_empty_pharmacy_id_is_no_pharmacy()
+    public async Task An_empty_pharmacy_id_is_invalid_input()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var manager = await aspire.CreateHostClientAsync("developer");
@@ -194,13 +194,13 @@ public class ComplianceAssignmentsTests(AspireFixture aspire)
 
         await ShouldBeRefusedAsync(
             response,
-            HttpStatusCode.NotFound,
-            "compliance.pharmacy-not-found",
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
             cancellationToken);
     }
 
     [Fact]
-    public async Task An_empty_course_id_is_no_course()
+    public async Task An_empty_course_id_is_invalid_input()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var manager = await aspire.CreateHostClientAsync("developer");
@@ -211,7 +211,7 @@ public class ComplianceAssignmentsTests(AspireFixture aspire)
             Request(Guid.Empty, [Guid.CreateVersion7()]),
             cancellationToken);
 
-        await ShouldBeRefusedAsync(response, HttpStatusCode.NotFound, "compliance.course-not-found", cancellationToken);
+        await ShouldBeRefusedAsync(response, HttpStatusCode.BadRequest, "invalid-argument", cancellationToken);
     }
 
     [Fact]

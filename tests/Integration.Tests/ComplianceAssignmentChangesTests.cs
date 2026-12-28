@@ -353,12 +353,13 @@ public class ComplianceAssignmentChangesTests(AspireFixture aspire)
                 cancellationToken);
         }
 
+        // An id that cannot be one does not bind: invalid input, never a pharmacy or an assignment not found.
         using (var response = await SendAsync(manager, method, Guid.Empty, assignment, cancellationToken))
         {
             await ShouldBeRefusedAsync(
                 response,
-                HttpStatusCode.NotFound,
-                "compliance.pharmacy-not-found",
+                HttpStatusCode.BadRequest,
+                "invalid-argument",
                 cancellationToken);
         }
 
@@ -366,8 +367,8 @@ public class ComplianceAssignmentChangesTests(AspireFixture aspire)
         {
             await ShouldBeRefusedAsync(
                 response,
-                HttpStatusCode.NotFound,
-                "compliance.assignment-not-found",
+                HttpStatusCode.BadRequest,
+                "invalid-argument",
                 cancellationToken);
         }
 
