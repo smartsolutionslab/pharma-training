@@ -42,8 +42,8 @@ public class EditorialQuestionRacesTests(AspireFixture aspire)
 
         for (var round = 1; round <= Rounds; round++)
         {
-            var id = await CreateAsync(client, cancellationToken);
-            var chapter = await AddChapterAsync(client, id, cancellationToken);
+            var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
+            var chapter = await EditorialWorkflow.AddChapterAsync(client, id, cancellationToken);
             var question = await AddQuestionAsync(client, id, SingleChoice(chapter), cancellationToken);
             var removalFirst = round % 2 == 1;
 
@@ -99,8 +99,8 @@ public class EditorialQuestionRacesTests(AspireFixture aspire)
 
         for (var round = 1; round <= Rounds; round++)
         {
-            var id = await CreateAsync(client, cancellationToken);
-            var chapter = await AddChapterAsync(client, id, cancellationToken);
+            var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
+            var chapter = await EditorialWorkflow.AddChapterAsync(client, id, cancellationToken);
             var removalFirst = round % 2 == 1;
 
             var (removal, addition) = await RaceAsync(
@@ -168,8 +168,8 @@ public class EditorialQuestionRacesTests(AspireFixture aspire)
         // its own waits for it too: the waits count only this round's version's backends, never a bare count (#492).
         for (var round = 1; round <= DeadlockRounds; round++)
         {
-            var id = await CreateAsync(client, cancellationToken);
-            var chapter = await AddChapterAsync(client, id, cancellationToken);
+            var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
+            var chapter = await EditorialWorkflow.AddChapterAsync(client, id, cancellationToken);
 
             var deadlocksBefore = await EditorialDatabase.SettledDeadlocksAsync(connectionString, cancellationToken);
             Task<HttpResponseMessage> added;
@@ -227,8 +227,8 @@ public class EditorialQuestionRacesTests(AspireFixture aspire)
         var held = await EditorialDatabase.DeadlockTimeoutAsync(connectionString, cancellationToken) * 3;
         for (var round = 1; round <= DeadlockRounds; round++)
         {
-            var id = await CreateAsync(client, cancellationToken);
-            var chapter = await AddChapterAsync(client, id, cancellationToken);
+            var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
+            var chapter = await EditorialWorkflow.AddChapterAsync(client, id, cancellationToken);
 
             var deadlocksBefore = await EditorialDatabase.SettledDeadlocksAsync(connectionString, cancellationToken);
             Task<HttpResponseMessage> added;
@@ -405,31 +405,6 @@ public class EditorialQuestionRacesTests(AspireFixture aspire)
         string type,
         params (string Text, bool Correct)[] options) =>
         new { chapterId = chapter, text, type, options = options.Select(option => new { text = option.Text, correct = option.Correct }).ToList() };
-
-    private static async Task<Guid> CreateAsync(
-        HttpClient client,
-        CancellationToken cancellationToken)
-    {
-        using var created = await client.PostAsJsonAsync(
-            Courses,
-            new { title = $"Hygiene {Guid.CreateVersion7()}" },
-            cancellationToken);
-        created.StatusCode.ShouldBe(HttpStatusCode.Created);
-        return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
-    }
-
-    private static async Task<Guid> AddChapterAsync(
-        HttpClient client,
-        Guid id,
-        CancellationToken cancellationToken)
-    {
-        using var added = await client.PostAsJsonAsync(
-            new Uri($"/editorial/course-versions/{id}/chapters", UriKind.Relative),
-            new { title = "Händehygiene", text = "Vor und nach …" },
-            cancellationToken);
-        added.StatusCode.ShouldBe(HttpStatusCode.Created);
-        return await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
-    }
 
     private static async Task<Guid> AddQuestionAsync(
         HttpClient client,

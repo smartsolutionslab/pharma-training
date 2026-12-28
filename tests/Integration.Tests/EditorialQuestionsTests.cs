@@ -25,7 +25,7 @@ public class EditorialQuestionsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var chapter = await AddChapterAsync(client, id, "Händehygiene", cancellationToken);
 
         using var addedSingle = await client.PostAsJsonAsync(Questions(id), SingleChoice(chapter), cancellationToken);
@@ -59,7 +59,7 @@ public class EditorialQuestionsTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
         var editor = await SubjectOfAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var chapter = await AddChapterAsync(client, id, "Händehygiene", cancellationToken);
         var question = await AddQuestionAsync(client, id, SingleChoice(chapter), cancellationToken);
         var before = TimeProvider.System.GetUtcNow();
@@ -82,7 +82,7 @@ public class EditorialQuestionsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var chapter = await AddChapterAsync(client, id, "Händehygiene", cancellationToken);
         var question = await AddQuestionAsync(client, id, SingleChoice(chapter), cancellationToken);
         var before = TimeProvider.System.GetUtcNow();
@@ -103,7 +103,7 @@ public class EditorialQuestionsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var chapter = await AddChapterAsync(client, id, "Händehygiene", cancellationToken);
         var question = await AddQuestionAsync(client, id, SingleChoice(chapter), cancellationToken);
         await ApproveAsync(client, id, question, cancellationToken);
@@ -129,7 +129,7 @@ public class EditorialQuestionsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var changed = await AddChapterAsync(client, id, "Händehygiene", cancellationToken);
         var kept = await AddChapterAsync(client, id, "Flächendesinfektion", cancellationToken);
         var aboutChanged = await AddQuestionAsync(client, id, SingleChoice(changed), cancellationToken);
@@ -164,7 +164,7 @@ public class EditorialQuestionsTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
         var connectionString = await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken);
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var chapter = await AddChapterAsync(client, id, "Händehygiene", cancellationToken);
         var question = await AddQuestionAsync(client, id, SingleChoice(chapter), cancellationToken);
         await ApproveAsync(client, id, question, cancellationToken);
@@ -183,7 +183,7 @@ public class EditorialQuestionsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var chapter = await AddChapterAsync(client, id, "Händehygiene", cancellationToken);
         var question = await AddQuestionAsync(client, id, SingleChoice(chapter), cancellationToken);
         await ApproveAsync(client, id, question, cancellationToken);
@@ -209,7 +209,7 @@ public class EditorialQuestionsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var changed = await AddChapterAsync(client, id, "Händehygiene", cancellationToken);
         var kept = await AddChapterAsync(client, id, "Flächendesinfektion", cancellationToken);
         var aboutChanged = await AddQuestionAsync(client, id, SingleChoice(changed), cancellationToken);
@@ -244,7 +244,7 @@ public class EditorialQuestionsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var chapter = await AddChapterAsync(client, id, "Händehygiene", cancellationToken);
         var twoCorrect = await AddQuestionAsync(
             client, id, Body(
@@ -287,7 +287,7 @@ public class EditorialQuestionsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var chapter = await AddChapterAsync(client, id, "Händehygiene", cancellationToken);
         var first = await AddQuestionAsync(client, id, SingleChoice(chapter), cancellationToken);
         var second = await AddQuestionAsync(client, id, MultipleChoice(chapter), cancellationToken);
@@ -325,7 +325,7 @@ public class EditorialQuestionsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var chapter = await AddChapterAsync(client, id, "Händehygiene", cancellationToken);
         var question = await AddQuestionAsync(client, id, SingleChoice(chapter), cancellationToken);
         var before = await QuestionsOfAsync(client, id, cancellationToken);
@@ -360,7 +360,7 @@ public class EditorialQuestionsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var chapter = await AddChapterAsync(client, id, "Händehygiene", cancellationToken);
         var body = $$"""{"chapterId":"{{chapter}}","text":"Welche Flächen?","type":"MultipleChoice","options":{{OptionsJson(10).Replace('\'', '"')}}}""";
 
@@ -376,7 +376,7 @@ public class EditorialQuestionsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var chapter = await AddChapterAsync(client, id, "Händehygiene", cancellationToken);
         for (var added = 0; added < 50; added++)
         {
@@ -395,7 +395,7 @@ public class EditorialQuestionsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var chapter = await AddChapterAsync(client, id, "Händehygiene", cancellationToken);
         var question = await AddQuestionAsync(client, id, SingleChoice(chapter), cancellationToken);
         var stranger = Guid.CreateVersion7();
@@ -459,7 +459,7 @@ public class EditorialQuestionsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var chapter = await AddChapterAsync(client, id, "Händehygiene", cancellationToken);
         var question = await AddQuestionAsync(client, id, SingleChoice(chapter), cancellationToken);
         await EditorialDatabase.SeedPublishedAsync(
@@ -498,7 +498,7 @@ public class EditorialQuestionsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var chapter = await AddChapterAsync(client, id, "Händehygiene", cancellationToken);
         var existing = await AddQuestionAsync(client, id, SingleChoice(chapter), cancellationToken);
         var connectionString = await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken);
@@ -577,18 +577,6 @@ public class EditorialQuestionsTests(AspireFixture aspire)
     /// <summary>The given number of answer options in the theory's quoting, the first one correct.</summary>
     private static string OptionsJson(int count) =>
         $"[{string.Join(',', Enumerable.Range(1, count).Select(number => $"{{'text':'Fläche {number}','correct':{(number == 1 ? "true" : "false")}}}"))}]";
-
-    private static async Task<Guid> CreateAsync(
-        HttpClient client,
-        CancellationToken cancellationToken)
-    {
-        using var created = await client.PostAsJsonAsync(
-            Courses,
-            new { title = $"Hygiene {Guid.CreateVersion7()}" },
-            cancellationToken);
-        created.StatusCode.ShouldBe(HttpStatusCode.Created);
-        return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
-    }
 
     private static async Task<Guid> AddChapterAsync(
         HttpClient client,

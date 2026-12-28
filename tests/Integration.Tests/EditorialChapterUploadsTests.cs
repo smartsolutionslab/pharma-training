@@ -33,7 +33,7 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var now = TimeProvider.System.GetUtcNow();
 
         var upload = await RequestUploadAsync(client, id, "Pdf", cancellationToken);
@@ -63,7 +63,7 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
 
         var upload = await RequestUploadAsync(client, id, "Video", cancellationToken);
         upload.BlobName.ShouldStartWith($"course-versions/{id:D}/");
@@ -92,7 +92,7 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var body = new Dictionary<string, object?> { ["title"] = "Vorführung", ["kind"] = "Video", ["file"] = $"course-versions/{id:D}/{Guid.CreateVersion7():D}.mp4" };
         if (durationSeconds is { } seconds)
         {
@@ -114,7 +114,7 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var upload = await RequestUploadAsync(client, id, "Pdf", cancellationToken);
 
         using var added = await client.PostAsJsonAsync(
@@ -134,8 +134,8 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
-        var other = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
+        var other = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var upload = await RequestUploadAsync(client, other, "Pdf", cancellationToken);
         await PutBlobAsync(upload, SmallPdf, cancellationToken);
 
@@ -157,7 +157,7 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var upload = await RequestUploadAsync(client, id, "Pdf", cancellationToken);
 
         using var added = await client.PostAsJsonAsync(
@@ -173,7 +173,7 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var upload = await RequestUploadAsync(client, id, "Pdf", cancellationToken);
         await PutBlobAsync(
             upload,
@@ -199,7 +199,7 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var upload = await RequestUploadAsync(client, id, "Pdf", cancellationToken);
         await PutBlobAsync(
             upload,
@@ -225,7 +225,7 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var upload = await RequestUploadAsync(client, id, "Video", cancellationToken);
         await PutBlobAsync(upload, SmallPdf, cancellationToken, contentType: "video/mp4");
 
@@ -247,7 +247,7 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var upload = await RequestUploadAsync(client, id, "Pdf", cancellationToken);
         await PutBlobAsync(upload, SmallPdf, cancellationToken);
         using var first = await client.PostAsJsonAsync(
@@ -278,7 +278,7 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
 
         using var requested = await client.PostAsync(Uploads(id), Json(body), cancellationToken);
 
@@ -302,7 +302,7 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         using var body = Json("""{"kind":"Pdf"}""");
         body.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
 
@@ -324,7 +324,7 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         using var body = Json("""{"kind":"Pdf"}""");
         body.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
 
@@ -346,7 +346,7 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         using var body = new ByteArrayContent([.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes("""{"kind":"Pdf"}""")]);
         body.Headers.ContentType = MediaTypeHeaderValue.Parse("application/json");
 
@@ -361,7 +361,7 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         using var body = new ByteArrayContent(Encoding.Unicode.GetBytes("""{"kind":"Pdf"}"""));
         body.Headers.ContentType = MediaTypeHeaderValue.Parse("application/json; charset=utf-16");
 
@@ -379,7 +379,7 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var json = """{"kind":"Pdf"}""" + new string(' ', UploadRequestLimit);
 
         using var requested = await client.PostAsync(Uploads(id), Json(json), cancellationToken);
@@ -393,7 +393,7 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var kind = """{"kind":"Pdf"}""";
         var json = kind + new string(' ', UploadRequestLimit - kind.Length);
 
@@ -407,7 +407,7 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
 
         using var added = await client.PostAsync(
             Chapters(id),
@@ -427,7 +427,7 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
 
         using var added = await client.PostAsJsonAsync(
             Chapters(id),
@@ -447,7 +447,7 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         await EditorialDatabase.SeedPublishedAsync(
             await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken),
             id,
@@ -482,7 +482,7 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var chapter = await AddTextChapterAsync(client, id, "Händehygiene", cancellationToken);
         var after = await AddTextChapterAsync(client, id, "Flächendesinfektion", cancellationToken);
         var upload = await RequestUploadAsync(client, id, "Pdf", cancellationToken);
@@ -513,18 +513,6 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     private static Uri Uploads(Guid id) => new($"/editorial/course-versions/{id}/uploads", UriKind.Relative);
 
     private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
-
-    private static async Task<Guid> CreateAsync(
-        HttpClient client,
-        CancellationToken cancellationToken)
-    {
-        using var created = await client.PostAsJsonAsync(
-            Courses,
-            new { title = $"Hygiene {Guid.CreateVersion7()}" },
-            cancellationToken);
-        created.StatusCode.ShouldBe(HttpStatusCode.Created);
-        return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
-    }
 
     private static async Task<Guid> AddTextChapterAsync(
         HttpClient client,

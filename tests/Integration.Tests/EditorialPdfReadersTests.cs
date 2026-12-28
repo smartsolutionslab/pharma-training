@@ -32,7 +32,7 @@ public class EditorialPdfReadersTests(AspireFixture aspire)
         List<(Guid Version, Upload Upload)> uploads = [];
         for (var index = 0; index < 3; index++)
         {
-            var version = await CreateAsync(client, cancellationToken);
+            var version = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
             var upload = await RequestUploadAsync(client, version, cancellationToken);
             await PutBlobAsync(upload, slow, cancellationToken);
             uploads.Add((version, upload));
@@ -85,7 +85,7 @@ public class EditorialPdfReadersTests(AspireFixture aspire)
         }
         finally
         {
-            await FreeTheReadersAsync(client, await CreateAsync(client, cancellationToken), cancellationToken);
+            await FreeTheReadersAsync(client, await EditorialWorkflow.CreateCourseAsync(client, cancellationToken), cancellationToken);
         }
     }
 
@@ -135,18 +135,6 @@ public class EditorialPdfReadersTests(AspireFixture aspire)
                 "the PDF readers were still busy two minutes later");
             await Task.Delay(answer.RetryAfter ?? TimeSpan.FromSeconds(5), cancellationToken);
         }
-    }
-
-    private static async Task<Guid> CreateAsync(
-        HttpClient client,
-        CancellationToken cancellationToken)
-    {
-        using var created = await client.PostAsJsonAsync(
-            Courses,
-            new { title = $"Hygiene {Guid.CreateVersion7()}" },
-            cancellationToken);
-        created.StatusCode.ShouldBe(HttpStatusCode.Created);
-        return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
     private static async Task<Upload> RequestUploadAsync(
