@@ -20,7 +20,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Api.Endpoints;
 /// </summary>
 public sealed class AssignmentChangeEndpoints : IEndpoint
 {
-    private const string Route = "/pharmacies/{id:guid}/assignments/{assignmentId:guid}";
+    private const string Route = "/pharmacies/{id}/assignments/{assignmentId}";
 
     public void Map(IEndpointRouteBuilder endpoints)
     {

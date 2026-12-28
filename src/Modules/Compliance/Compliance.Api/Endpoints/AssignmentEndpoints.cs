@@ -39,7 +39,7 @@ public sealed class AssignmentEndpoints : IEndpoint
     {
         Ensure.That(endpoints).IsNotNull();
 
-        endpoints.MapPost("/pharmacies/{id:guid}/assignments", AssignAsync)
+        endpoints.MapPost("/pharmacies/{id}/assignments", AssignAsync)
             .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(AssignRequestLimit))
             .RequireAuthorization();
     }

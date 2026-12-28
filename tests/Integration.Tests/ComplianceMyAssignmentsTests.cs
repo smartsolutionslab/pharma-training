@@ -90,6 +90,21 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
     }
 
     [Fact]
+    public async Task A_malformed_pharmacy_id_is_invalid_input()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var employee = await aspire.CreateHostClientAsync("employee-a");
+
+        using var response = await employee.GetAsync(MyAssignmentsUri("?pharmacyId=not-a-guid"), cancellationToken);
+
+        await ShouldBeRefusedAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
+            cancellationToken);
+    }
+
+    [Fact]
     public async Task A_page_size_above_the_maximum_is_refused()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

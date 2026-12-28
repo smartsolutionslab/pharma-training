@@ -21,7 +21,7 @@ public sealed class MatrixEndpoints : IEndpoint
     {
         Ensure.That(endpoints).IsNotNull();
 
-        endpoints.MapGet("/pharmacies/{id:guid}/matrix", GetAsync)
+        endpoints.MapGet("/pharmacies/{id}/matrix", GetAsync)
             .RequireAuthorization();
     }
 

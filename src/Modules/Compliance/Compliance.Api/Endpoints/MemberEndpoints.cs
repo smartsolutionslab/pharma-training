@@ -21,7 +21,7 @@ public sealed class MemberEndpoints : IEndpoint
     {
         Ensure.That(endpoints).IsNotNull();
 
-        endpoints.MapGet("/pharmacies/{id:guid}/members", ListAsync)
+        endpoints.MapGet("/pharmacies/{id}/members", ListAsync)
             .RequireAuthorization();
     }
 

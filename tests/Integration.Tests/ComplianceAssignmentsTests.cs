@@ -16,6 +16,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 [Trait("Module", "Organisation")]
 public class ComplianceAssignmentsTests(AspireFixture aspire)
 {
+    private const string Malformed = "/compliance/pharmacies/not-a-guid";
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";
     private const string PublishedType = CourseVersionClaimChecks.PublishedType;
     private const string RetiredType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionRetiredV1";
@@ -197,6 +198,36 @@ public class ComplianceAssignmentsTests(AspireFixture aspire)
             HttpStatusCode.BadRequest,
             "invalid-argument",
             cancellationToken);
+    }
+
+    [Fact]
+    public async Task A_malformed_pharmacy_id_is_invalid_input()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var manager = await aspire.CreateHostClientAsync("developer");
+        var request = Request(Guid.CreateVersion7(), [Guid.CreateVersion7()]);
+
+        using var response = await manager.PostAsJsonAsync(Malformed + "/assignments", request, cancellationToken);
+
+        await ShouldBeRefusedAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
+            cancellationToken);
+    }
+
+    [Fact]
+    public async Task An_anonymous_caller_is_unauthorized_before_a_malformed_pharmacy_id_is_read()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var anonymous = aspire.CreateHostClient();
+        var request = Request(Guid.CreateVersion7(), [Guid.CreateVersion7()]);
+
+        using var response = await anonymous.PostAsJsonAsync(Malformed + "/assignments", request, cancellationToken);
+
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.Unauthorized,
+            await response.Content.ReadAsStringAsync(cancellationToken));
     }
 
     [Fact]
