@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Commands.ReportProgress;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers;
@@ -64,7 +65,8 @@ public class TestOutcomeOrderTests
             sessions.Store,
             new InMemoryAnnouncedEvents(sessions.Store.Steps),
             new InMemoryCourseVersionCopies(),
-            sessions.Time).HandleAsync(
+            sessions.Time,
+            NullLogger<ReportProgressHandler>.Instance).HandleAsync(
                 new ReportProgress(session, sessions.Learner, sessions.Film, ProgressPercent.Complete),
                 TestContext.Current.CancellationToken);
 
@@ -75,14 +77,18 @@ public class TestOutcomeOrderTests
     }
 
     private Task PassAsync(LearningSessionIdentifier session) =>
-        new TestPassedV1Consumer(sessions.Store, sessions.Store).HandleAsync(
+        new TestPassedV1Consumer(sessions.Store, sessions.Store, NullLogger<TestPassedV1Consumer>.Instance).HandleAsync(
             sessions.Passed(session),
             TestContext.Current.CancellationToken);
 
     private Task ExhaustAsync(
         LearningSessionIdentifier session,
         params ChapterIdentifier[] failed) =>
-        new AttemptsExhaustedV1Consumer(sessions.Store, sessions.Store, sessions.Time).HandleAsync(
+        new AttemptsExhaustedV1Consumer(
+            sessions.Store,
+            sessions.Store,
+            sessions.Time,
+            NullLogger<AttemptsExhaustedV1Consumer>.Instance).HandleAsync(
             sessions.Exhausted(session, failed),
             TestContext.Current.CancellationToken);
 }

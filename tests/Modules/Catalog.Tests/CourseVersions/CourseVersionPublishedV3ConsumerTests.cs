@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Contracts.Catalog;
@@ -115,7 +116,10 @@ public class CourseVersionPublishedV3ConsumerTests
         await new CourseVersionPublishedV3Consumer(
             new InMemoryCourseVersionStore(),
             new FailingCatalogUnitOfWork(),
-            claimChecks).HandleAsync(first, TestContext.Current.CancellationToken)
+            claimChecks,
+            NullLogger<CourseVersionPublishedV3Consumer>.Instance).HandleAsync(
+                first,
+                TestContext.Current.CancellationToken)
             .ShouldThrowAsync<InvalidOperationException>();
         await Consumer().HandleAsync(again, TestContext.Current.CancellationToken);
 
@@ -420,7 +424,11 @@ public class CourseVersionPublishedV3ConsumerTests
         store.Commits.ShouldBe(0);
     }
 
-    private CourseVersionPublishedV3Consumer Consumer() => new(store, store, claimChecks);
+    private CourseVersionPublishedV3Consumer Consumer() => new(
+        store,
+        store,
+        claimChecks,
+        NullLogger<CourseVersionPublishedV3Consumer>.Instance);
 
     /// <summary>Editorial's release of the version: its document served behind a URL valid for 15 minutes, and V3 naming it.</summary>
     private CourseVersionPublishedV3 Publish(

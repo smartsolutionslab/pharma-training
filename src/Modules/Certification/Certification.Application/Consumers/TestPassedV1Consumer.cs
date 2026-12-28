@@ -90,10 +90,18 @@ public sealed partial class TestPassedV1Consumer(
         }
 
         await unitOfWork.CommitAsync(cancellationToken);
+        CertificateIssued(logger, certificate.Id.Value, message.AttemptId, message.CourseVersionId);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Attempt {Attempt} was passed by an erased person; no certificate is issued.")]
     private static partial void ErasedPersonDropped(
         ILogger logger,
         Guid attempt);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Certificate {Certificate} is issued for attempt {Attempt} at course version {CourseVersion}.")]
+    private static partial void CertificateIssued(
+        ILogger logger,
+        Guid certificate,
+        Guid attempt,
+        Guid courseVersion);
 }

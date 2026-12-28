@@ -1,7 +1,9 @@
+using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
 using SmartSolutionsLab.PharmaTraining.Contracts;
 using SmartSolutionsLab.PharmaTraining.Contracts.Assessment;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
+using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions.Events;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers;
 
@@ -15,10 +17,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumer
 /// append that lost its race, whose retry reloads the stream. Nothing is published: Assessment unlocks on the next
 /// <c>ContentCompletedV1</c>.
 /// </summary>
-public sealed class AttemptsExhaustedV1Consumer(
+public sealed partial class AttemptsExhaustedV1Consumer(
     ILearningAggregateStore sessions,
     ILearningUnitOfWork unitOfWork,
-    TimeProvider time)
+    TimeProvider time,
+    ILogger<AttemptsExhaustedV1Consumer> logger)
 {
     public async Task HandleAsync(
         AttemptsExhaustedV1 message,
@@ -55,8 +58,20 @@ public sealed class AttemptsExhaustedV1Consumer(
 
         if (((IEventSourced)session).PendingEvents.Count > 0)
         {
+            // Saving clears the pending events, so what is logged is taken before.
+            var reopenings = ((IEventSourced)session).PendingEvents.OfType<ChaptersReopened>().ToList();
             await sessions.SaveAsync(session, cancellationToken);
             await unitOfWork.CommitAsync(cancellationToken);
+            foreach (var reopening in reopenings)
+            {
+                LogReopened(logger, message.SessionId, reopening.Chapters.Count);
+            }
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Chapters} chapters of learning session {Session} are reopened: the attempts at its test are exhausted.")]
+    private static partial void LogReopened(
+        ILogger logger,
+        Guid session,
+        int chapters);
 }

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using System.Buffers.Text;
 using System.Net;
@@ -32,7 +33,11 @@ public class LostRaceTests
     [Fact]
     public async Task An_ended_membership_that_lost_the_race_is_told_the_pharmacy_changed_and_nothing_is_announced()
     {
-        var ended = await new EndMembershipHandler(store, store, new FakeTimeProvider())
+        var ended = await new EndMembershipHandler(
+            store,
+            store,
+            new FakeTimeProvider(),
+            NullLogger<EndMembershipHandler>.Instance)
             .HandleAsync(new EndMembership(pharmacy.Id, anna, Owner), TestContext.Current.CancellationToken);
 
         ShouldBeChanged(ended);
@@ -43,7 +48,7 @@ public class LostRaceTests
     [Fact]
     public async Task A_changed_membership_that_lost_the_race_is_told_the_pharmacy_changed()
     {
-        var changed = await new ChangeMembershipHandler(store, store)
+        var changed = await new ChangeMembershipHandler(store, store, NullLogger<ChangeMembershipHandler>.Instance)
             .HandleAsync(
                 new ChangeMembership(pharmacy.Id, anna, Owner, JobFunction.Pka, MembershipRole.Manager),
                 TestContext.Current.CancellationToken);

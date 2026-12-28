@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.IntegrationEvents;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
@@ -6,10 +7,11 @@ using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies.Ev
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Commands.EndMembership;
 
 /// <summary>Ends the membership and announces it to other modules as MembershipEndedV1, in the same commit.</summary>
-public sealed class EndMembershipHandler(
+public sealed partial class EndMembershipHandler(
     IPharmacyStore pharmacies,
     IOrganisationUnitOfWork unitOfWork,
-    TimeProvider time)
+    TimeProvider time,
+    ILogger<EndMembershipHandler> logger)
     : ICommandHandler<EndMembership, Result<Unit>>
 {
     public async Task<Result<Unit>> HandleAsync(
@@ -37,6 +39,13 @@ public sealed class EndMembershipHandler(
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
         if (saved is LostRace race) return PharmacyFailures.LostRace(race, command.Pharmacy);
 
+        LogEnded(logger, command.Pharmacy.Value, command.Membership.Value);
         return Unit.Value;
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Membership {Membership} of pharmacy {Pharmacy} is ended.")]
+    private static partial void LogEnded(
+        ILogger logger,
+        Guid pharmacy,
+        Guid membership);
 }

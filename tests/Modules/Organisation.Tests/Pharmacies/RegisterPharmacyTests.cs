@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using System.Net;
 using SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
@@ -56,7 +57,12 @@ public class RegisterPharmacyTests
         var time = new FakeTimeProvider(Start);
         time.Advance(TimeSpan.FromMinutes(5));
 
-        var registered = await new RegisterPharmacyHandler(store, store, store, time)
+        var registered = await new RegisterPharmacyHandler(
+            store,
+            store,
+            store,
+            time,
+            NullLogger<RegisterPharmacyHandler>.Instance)
             .HandleAsync(Command("Stadt-Apotheke", JobFunction.Pharmacist), TestContext.Current.CancellationToken);
 
         var pharmacy = store.Stored.ShouldHaveSingleItem();
@@ -136,7 +142,7 @@ public class RegisterPharmacyTests
     }
 
     private static RegisterPharmacyHandler Handler(InMemoryPharmacyStore store) =>
-        new(store, store, store, new FakeTimeProvider(Start));
+        new(store, store, store, new FakeTimeProvider(Start), NullLogger<RegisterPharmacyHandler>.Instance);
 
     private static RegisterPharmacy Command(
         string name,

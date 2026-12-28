@@ -8,7 +8,7 @@ using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies.Ev
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Commands.RenewInvitation;
 
 /// <summary>Gives the open or expired invitation a fresh token valid for 14 more days, so the old link stops working. In the same commit it requests the new mail (InvitationMailRequestedV1), which the consumer sends. Within the invitation's cooldown, beyond the pharmacy's daily cap of invitation mails, within the address's cooldown (whichever pharmacy mailed it) or beyond the renewing manager's daily cap across their pharmacies it answers 429 with the instant it may renew, in that order, and commits nothing. While the invitation's address belongs to a person whose erasure is pending and who is or was a member of the pharmacy it answers 409 (<see cref="ErasurePending"/>, #513), checked after the capability and before anything is counted, with the address held first.</summary>
-public sealed class RenewInvitationHandler(
+public sealed partial class RenewInvitationHandler(
     IPharmacyStore pharmacies,
     IErasureStore erasures,
     IInvitationRecipientStore recipients,
@@ -106,6 +106,13 @@ public sealed class RenewInvitationHandler(
             return PharmacyFailures.LostRace(lostSave, command.Pharmacy);
         }
 
+        LogRenewed(logger, command.Pharmacy.Value, command.Membership.Value);
         return Unit.Value;
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The invitation of membership {Membership} to pharmacy {Pharmacy} is renewed.")]
+    private static partial void LogRenewed(
+        ILogger logger,
+        Guid pharmacy,
+        Guid membership);
 }

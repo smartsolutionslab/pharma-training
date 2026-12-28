@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Contracts.Catalog;
@@ -19,13 +20,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Consumers
 public sealed partial class CourseVersionPublishedV3Consumer(
     ICourseVersionStore versions,
     ICatalogUnitOfWork unitOfWork,
-    IClaimCheckReads claimChecks)
+    IClaimCheckReads claimChecks,
+    ILogger<CourseVersionPublishedV3Consumer> logger)
 {
     private const string NoNul = "must not contain a NUL character.";
 
     private readonly ICourseVersionStore versions = versions;
     private readonly ICatalogUnitOfWork unitOfWork = unitOfWork;
     private readonly IClaimCheckReads claimChecks = claimChecks;
+    private readonly ILogger<CourseVersionPublishedV3Consumer> logger = logger;
 
     // Reading the claim check may copy the released document in one request and read the copy in another, each up to
     // the copy's network timeout (10 minutes), so the message gets 30 minutes instead of Wolverine's 60 seconds (#547).
@@ -137,5 +140,12 @@ public sealed partial class CourseVersionPublishedV3Consumer(
             chapters);
         versions.Add(courseVersion);
         await unitOfWork.CommitAsync(cancellationToken);
+        LogListed(logger, message.CourseId, message.CourseVersionId);
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Version {CourseVersion} of course {Course} is in the catalogue.")]
+    private static partial void LogListed(
+        ILogger logger,
+        Guid course,
+        Guid courseVersion);
 }

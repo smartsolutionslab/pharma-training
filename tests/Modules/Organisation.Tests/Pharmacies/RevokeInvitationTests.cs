@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Commands.RevokeInvitation;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
@@ -112,5 +113,8 @@ public class RevokeInvitationTests
         store.Commits.ShouldBe(0);
     }
 
-    private static RevokeInvitationHandler Handler(InMemoryPharmacyStore store) => new(store, store);
+    private static RevokeInvitationHandler Handler(InMemoryPharmacyStore store) => new(
+        store,
+        store,
+        NullLogger<RevokeInvitationHandler>.Instance);
 }

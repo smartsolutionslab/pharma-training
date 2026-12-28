@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.IntegrationEvents;
@@ -21,14 +22,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Commands
 /// (ReannounceSessionStarts) never announces it again. A resume announces nothing, and the losing concurrent start's
 /// commit is refused with its announcement.
 /// </summary>
-public sealed class StartLearningSessionHandler(
+public sealed partial class StartLearningSessionHandler(
     ICourseVersionCopies versions,
     IMembershipCopies memberships,
     ILearningSessions sessions,
     ILearningAggregateStore store,
     ILearningUnitOfWork unitOfWork,
     IAnnouncedEvents announced,
-    TimeProvider time)
+    TimeProvider time,
+    ILogger<StartLearningSessionHandler> logger)
     : ICommandHandler<StartLearningSession, Result<LearningSessionStart>>
 {
     public async Task<Result<LearningSessionStart>> HandleAsync(
@@ -78,6 +80,7 @@ public sealed class StartLearningSessionHandler(
         };
         announced.Add(marker);
         await unitOfWork.CommitAsync(cancellationToken);
+        LogStarted(logger, session.Id.Value, command.Version.Value);
         return new LearningSessionStart(session.Id, SessionStartOutcome.Started);
     }
 
@@ -103,4 +106,10 @@ public sealed class StartLearningSessionHandler(
         IEnumerable<CourseVersionChapterCopy> chapters,
         ChapterKind kind) =>
         [.. chapters.Where(chapter => chapter.Kind == kind).Select(chapter => chapter.ChapterId)];
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Learning session {Session} is started on course version {CourseVersion}.")]
+    private static partial void LogStarted(
+        ILogger logger,
+        Guid session,
+        Guid courseVersion);
 }

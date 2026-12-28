@@ -70,6 +70,7 @@ public sealed partial class AccountDeletionRequestedV1Consumer(
 
         erasure.CompleteStep(ErasureModule.Keycloak, time.ToTimestamp());
         await unitOfWork.CommitAsync(cancellationToken);
+        ErasureStepCompletion.LogStepCompleted(logger, erasure, ErasureModule.Keycloak);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No erasure {Erasure} is logged; its account's deletion is dropped.")]

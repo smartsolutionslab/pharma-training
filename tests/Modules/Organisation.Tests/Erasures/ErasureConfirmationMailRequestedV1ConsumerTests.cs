@@ -358,8 +358,9 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         erasure.Steps.ShouldHaveSingleItem().Module.ShouldBe(ErasureModule.Organisation);
         store.Published.ShouldBe(Announced(erasure), ignoreOrder: true);
         store.Commits.ShouldBe(1);
-        var warning = logger.Collector.GetSnapshot().ShouldHaveSingleItem();
-        warning.Level.ShouldBe(LogLevel.Warning);
+        var warning = logger.Collector.GetSnapshot()
+            .Where(record => record.Level == LogLevel.Warning)
+            .ShouldHaveSingleItem();
         warning.Message.ShouldContain(erasure.Id.Value.ToString());
         warning.Message.ShouldNotContain(person.Value.ToString());
         warning.Message.ShouldNotContain("@");

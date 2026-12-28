@@ -117,6 +117,7 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
         // deletion alone, never the mails or the forgetting above (docs/adr/0041).
         await unitOfWork.PublishAsync(new AccountDeletionRequestedV1(erasure.Id.Value, person.Value));
         await unitOfWork.CommitAsync(cancellationToken);
+        ErasureStepCompletion.LogStepCompleted(logger, erasure, ErasureModule.Organisation);
     }
 
     /// <summary>

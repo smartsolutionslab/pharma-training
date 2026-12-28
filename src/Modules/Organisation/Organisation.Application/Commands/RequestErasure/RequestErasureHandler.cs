@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.IntegrationEvents;
@@ -20,12 +21,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 /// counted with the actor's others in the alert's window, and beyond the threshold the owner's alert is requested in the
 /// same commit (<see cref="ErasureAlertMailRequestedV1"/>, #514): an alert, never a limit.
 /// </summary>
-public sealed class RequestErasureHandler(
+public sealed partial class RequestErasureHandler(
     IPharmacyStore pharmacies,
     IErasureStore erasures,
     IOrganisationUnitOfWork unitOfWork,
     TimeProvider time,
-    ErasureAlertSettings alerts)
+    ErasureAlertSettings alerts,
+    ILogger<RequestErasureHandler> logger)
     : ICommandHandler<RequestErasure, Result<RequestedErasure>>
 {
     private readonly IPharmacyStore pharmacies = pharmacies;
@@ -33,6 +35,7 @@ public sealed class RequestErasureHandler(
     private readonly IOrganisationUnitOfWork unitOfWork = unitOfWork;
     private readonly TimeProvider time = time;
     private readonly ErasureAlertSettings alerts = alerts;
+    private readonly ILogger<RequestErasureHandler> logger = logger;
 
     public async Task<Result<RequestedErasure>> HandleAsync(
         RequestErasure command,
@@ -129,6 +132,12 @@ public sealed class RequestErasureHandler(
             return ErasureFailures.LostRace(lostSave);
         }
 
+        LogRequested(logger, erasure.Id.Value);
         return new RequestedErasure(erasure.Id, ErasureRequestOutcome.Logged);
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Erasure {Erasure} is requested.")]
+    private static partial void LogRequested(
+        ILogger logger,
+        Guid erasure);
 }

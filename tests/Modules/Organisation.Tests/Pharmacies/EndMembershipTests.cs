@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
@@ -24,7 +25,7 @@ public class EndMembershipTests
         var time = new FakeTimeProvider(Start);
         time.Advance(TimeSpan.FromMinutes(5));
 
-        var ended = await new EndMembershipHandler(store, store, time)
+        var ended = await new EndMembershipHandler(store, store, time, NullLogger<EndMembershipHandler>.Instance)
             .HandleAsync(new EndMembership(pharmacy.Id, anna, Owner), TestContext.Current.CancellationToken);
 
         (ended is Unit).ShouldBeTrue();
@@ -158,5 +159,6 @@ public class EndMembershipTests
     private static EndMembershipHandler Handler(InMemoryPharmacyStore store) => new(
         store,
         store,
-        new FakeTimeProvider(Start));
+        new FakeTimeProvider(Start),
+        NullLogger<EndMembershipHandler>.Instance);
 }
