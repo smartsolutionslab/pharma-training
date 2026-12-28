@@ -194,8 +194,8 @@ public class PurgeErasedCertificatesHandlerTests
 
     /// <summary>
     /// #446 review: a person whose purge keeps failing (here a PDF the storage refuses to delete) must not hold up the
-    /// purge of everyone after them in id order. Their work is abandoned, rolled back with their hold, and logged by their
-    /// id alone; the next person is purged in a transaction of their own, and the next pass tries the failed one again.
+    /// purge of everyone after them in id order. Their work is abandoned, rolled back with their hold, and logged (never by
+    /// their id, #880); the next person is purged in a transaction of their own, and the next pass tries the failed one again.
     /// </summary>
     [Fact]
     public async Task A_person_whose_purge_fails_is_abandoned_and_logged_and_the_persons_after_them_are_still_purged()
@@ -226,10 +226,49 @@ public class PurgeErasedCertificatesHandlerTests
         abandon.ShouldBeLessThan(
             journal.LastIndexOf("hold"),
             "and before the next person is held, whose hold would otherwise run in their transaction");
+        logger.Collector.GetSnapshot().ShouldHaveSingleItem().Level.ShouldBe(LogLevel.Error);
+    }
+
+    /// <summary>
+    /// #880, the owner's decision of 28 December 2026 (option A): a failed purge is logged as an error naming the
+    /// certificates it was handling, never the erased person, as Organisation's sweep logs how many rows it removed, never
+    /// whose (docs/adr/0036). The failure's text may name the person, so the entry carries the exception's type, not the
+    /// exception. The pass goes on with the next person.
+    /// </summary>
+    [Fact]
+    public async Task A_failed_purge_is_logged_by_its_certificates_and_never_by_the_erased_person()
+    {
+        var (first, second) = person.Value.CompareTo(otherPerson.Value) < 0 ? (person, otherPerson) : (otherPerson, person);
+        Member(first, pharmacy, MembershipStart);
+        Member(second, otherPharmacy, MembershipStart);
+        var stuck = Stored(Issue(first, Issued));
+        var purged = Stored(Issue(second, Issued));
+        erased.Tombstone(first, Issued.AddYears(4));
+        erased.Tombstone(second, Issued.AddYears(4));
+        blobs.Failing.Add(CertificateDocuments.NameFor(stuck.Id));
+        blobs.FailureDetail = $" It belongs to person {first.Value}.";
+        time.SetUtcNow(Issued.AddYears(7));
+
+        await Handler().HandleAsync(new PurgeErasedCertificates(), TestContext.Current.CancellationToken);
+
         var logged = logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         logged.Level.ShouldBe(LogLevel.Error);
-        logged.Message.ShouldContain(first.Value.ToString());
-        logged.Exception.ShouldBeOfType<InvalidOperationException>();
+        logged.Message.ShouldContain(stuck.Id.Value.ToString());
+        logged.Message.ShouldContain(nameof(InvalidOperationException));
+        var entries = logged.StructuredState.ShouldNotBeNull().Select(entry => $"{entry.Key}={entry.Value}");
+        var state = string.Join(" ", entries);
+        var exception = logged.Exception?.ToString() ?? string.Empty;
+        string[] personForms = [first.Value.ToString(), first.Value.ToString("N")];
+        foreach (var form in personForms)
+        {
+            logged.Message.ShouldNotContain(form, Case.Insensitive);
+            state.ShouldNotContain(form, Case.Insensitive);
+            exception.ShouldNotContain(form, Case.Insensitive);
+        }
+
+        state.ShouldContain(stuck.Id.Value.ToString());
+        certificates.Stored.ShouldHaveSingleItem().ShouldBeSameAs(stuck);
+        blobs.Deleted.ShouldBe([CertificateDocuments.NameFor(purged.Id)], "the pass goes on with the next person");
     }
 
     /// <summary>

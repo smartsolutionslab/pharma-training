@@ -12,7 +12,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Com
 /// (<see cref="ErasedCertificates"/>), applied again to each tombstoned person who still holds a certificate. A period
 /// lengthened after a deletion does not bring the certificate back. Each person is held from the first read of theirs to
 /// their own commit, as the erasure holds them, and the PDFs go before the rows. A person whose purge fails is
-/// logged by their id and abandoned (<see cref="ICertificationUnitOfWork.AbandonAsync"/>, which rolls back their
+/// logged by the ids of their certificates and the failure's type, never by their own id or the failure's text (#880),
+/// and abandoned (<see cref="ICertificationUnitOfWork.AbandonAsync"/>, which rolls back their
 /// hold), and the pass goes on with the next; the next pass tries them again. Nothing is published.
 /// </summary>
 public sealed partial class PurgeErasedCertificatesHandler(
@@ -45,15 +46,18 @@ public sealed partial class PurgeErasedCertificatesHandler(
         var holders = await erased.HoldingCertificatesAsync(cancellationToken);
         foreach (var person in holders)
         {
+            List<CertificateIdentifier> handled = [];
             try
             {
-                await PurgeAsync(person, now, cancellationToken);
+                await PurgeAsync(person, now, handled, cancellationToken);
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
                 // One person whose purge keeps failing must not hold up everyone after them (#446 review): their work is
-                // given up, with their hold, and the next pass tries them again. Logged by their id alone.
-                PurgeFailed(logger, person.Value, exception);
+                // given up, with their hold, and the next pass tries them again. Logged by their certificates, never by
+                // their id (#880, ADR 0036); the exception is not attached, since its text may name them.
+                var certificateIds = string.Join(", ", handled.Select(certificate => certificate.Value));
+                PurgeFailed(logger, certificateIds, exception.GetType().FullName);
                 await unitOfWork.AbandonAsync(cancellationToken);
             }
         }
@@ -64,6 +68,7 @@ public sealed partial class PurgeErasedCertificatesHandler(
     private async Task PurgeAsync(
         PersonIdentifier person,
         Timestamp now,
+        List<CertificateIdentifier> handled,
         CancellationToken cancellationToken)
     {
         // Held before anything of the person is read, as the erasure, membership, passed-test and render consumers hold
@@ -71,6 +76,7 @@ public sealed partial class PurgeErasedCertificatesHandler(
         await erased.HoldAsync(person, cancellationToken);
 
         var held = await certificates.OfHolderAsync(person, cancellationToken);
+        handled.AddRange(held.Select(certificate => certificate.Id));
         var persons = await memberships.OfPersonAsync(person, cancellationToken);
         var endings = await memberships.EndingsOfPersonAsync(person, cancellationToken);
 
@@ -91,9 +97,9 @@ public sealed partial class PurgeErasedCertificatesHandler(
         await unitOfWork.CommitOneOfSeveralAsync(cancellationToken);
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Purging the certificates of erased person {Person} failed; it is given up for this pass and tried again in the next.")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "Purging the erased person's certificates [{Certificates}] failed with {Failure}; they are given up for this pass and tried again in the next.")]
     private static partial void PurgeFailed(
         ILogger logger,
-        Guid person,
-        Exception exception);
+        string certificates,
+        string? failure);
 }
