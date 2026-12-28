@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Http.Resilience;
+using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Questions;
@@ -50,14 +51,16 @@ public sealed class EdgeModulesResilienceTests
     [Fact]
     public async Task An_edge_whose_every_attempt_times_out_fails_as_the_module_unavailable()
     {
-        var edge = StubEdge.NeverAnswering();
+        // The pipeline's clock moves only once an attempt has reached the edge, so a slow machine cuts no attempt short.
+        var attemptTimeout = TimeSpan.FromMilliseconds(50);
+        var edge = StubEdge.OutlastingEveryAttempt(attemptTimeout);
 
         var result = await SearchThroughTheHostAsync(
             edge,
             options =>
             {
                 // The total budget outlasts every attempt and its retries, so the last attempt's timeout ends the call.
-                options.AttemptTimeout.Timeout = TimeSpan.FromMilliseconds(50);
+                options.AttemptTimeout.Timeout = attemptTimeout;
                 options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(10);
             });
 
@@ -128,6 +131,7 @@ public sealed class EdgeModulesResilienceTests
     {
         var builder = Microsoft.Extensions.Hosting.Host.CreateEmptyApplicationBuilder(settings: null);
         builder.AddServiceDefaults();
+        builder.Services.AddSingleton(edge.Clock);
         builder.Services.AddSingleton<IHttpContextAccessor>(Signed());
         builder.Services.AddEdgeModules();
         builder.Services.ConfigureHttpClientDefaults(http => http.ConfigurePrimaryHttpMessageHandler(() => edge));
@@ -155,6 +159,8 @@ public sealed class EdgeModulesResilienceTests
     {
         private readonly HttpStatusCode? status;
 
+        private Action onRequest = () => { };
+
         private int attempts;
 
         private StubEdge(HttpStatusCode? status)
@@ -162,9 +168,23 @@ public sealed class EdgeModulesResilienceTests
             this.status = status;
         }
 
+        /// <summary>The clock the pipeline measures its timeouts with.</summary>
+        public TimeProvider Clock { get; private init; } = TimeProvider.System;
+
         public int Attempts => Volatile.Read(ref attempts);
 
         public static StubEdge NeverAnswering() => new(null);
+
+        /// <summary>Never answers either: each request that reaches it uses up its attempt's time on a clock of its own.</summary>
+        public static StubEdge OutlastingEveryAttempt(TimeSpan attemptTimeout)
+        {
+            var clock = new FakeTimeProvider();
+            return new StubEdge(null)
+            {
+                Clock = clock,
+                onRequest = () => clock.Advance(attemptTimeout),
+            };
+        }
 
         public static StubEdge Answering(HttpStatusCode status) => new(status);
 
@@ -173,6 +193,7 @@ public sealed class EdgeModulesResilienceTests
             CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref attempts);
+            onRequest();
             if (status is not { } answered)
             {
                 await Task.Delay(Timeout.Infinite, cancellationToken);
