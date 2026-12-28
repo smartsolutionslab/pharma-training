@@ -33,8 +33,8 @@ public class EditorialChapterFilesTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
         var connectionString = await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken);
-        var version = await CreateAsync(client, cancellationToken);
-        var next = await CreateAsync(client, cancellationToken);
+        var version = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
+        var next = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var file = $"course-versions/{version:D}/{Guid.CreateVersion7():D}.pdf";
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
@@ -56,7 +56,7 @@ public class EditorialChapterFilesTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
         var connectionString = await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken);
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var upload = await RequestUploadAsync(client, id, cancellationToken);
         await PutBlobAsync(upload, SmallPdf, cancellationToken);
 
@@ -103,7 +103,7 @@ public class EditorialChapterFilesTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
 
         var chapter = await AddPdfChapterAsync(client, id, EditorialPdfs.WithText(), cancellationToken);
 
@@ -120,7 +120,7 @@ public class EditorialChapterFilesTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
 
         var stub = await AddPdfChapterAsync(client, id, SmallPdf, cancellationToken);
         var scan = await AddPdfChapterAsync(client, id, EditorialPdfs.ImageOnly(), cancellationToken);
@@ -136,7 +136,7 @@ public class EditorialChapterFilesTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
         var connectionString = await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken);
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
 
@@ -232,18 +232,6 @@ public class EditorialChapterFilesTests(AspireFixture aspire)
             HttpStatusCode.Created,
             $"POST {Chapters(id)} answered {(int)added.StatusCode} {await added.Content.ReadAsStringAsync(cancellationToken)}");
         return await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
-    }
-
-    private static async Task<Guid> CreateAsync(
-        HttpClient client,
-        CancellationToken cancellationToken)
-    {
-        using var created = await client.PostAsJsonAsync(
-            Courses,
-            new { title = $"Hygiene {Guid.CreateVersion7()}" },
-            cancellationToken);
-        created.StatusCode.ShouldBe(HttpStatusCode.Created);
-        return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
     private static async Task<Upload> RequestUploadAsync(

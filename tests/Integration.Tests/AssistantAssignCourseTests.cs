@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Npgsql;
+using static SmartSolutionsLab.PharmaTraining.Integration.Tests.SentEvents;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -426,7 +427,7 @@ public class AssistantAssignCourseTests(AspireFixture aspire)
 
     private static string? CallId(JsonObject agUiEvent) => agUiEvent["toolCallId"]?.GetValue<string>();
 
-    private static MembershipEvent Started(
+    private static StartedEvent Started(
         Guid personId,
         Guid pharmacyId,
         string displayName,
@@ -475,7 +476,7 @@ public class AssistantAssignCourseTests(AspireFixture aspire)
         var title = $"Hygiene {suffix}";
         IReadOnlyList<SentChapter> chapters =
         [
-            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+            TextChapter(),
         ];
         var announcement = await CourseVersionClaimChecks.AnnouncedAsync(
             aspire,
@@ -551,27 +552,4 @@ public class AssistantAssignCourseTests(AspireFixture aspire)
         Guid CourseId,
         DateOnly DueDate,
         string Status);
-
-    private sealed record EventMetadata(
-        Guid EventIdentifier,
-        DateTimeOffset OccurredAt);
-
-    private sealed record MembershipEvent(
-        Guid MembershipId,
-        Guid PersonId,
-        Guid PharmacyId,
-        string DisplayName,
-        string JobFunction,
-        string Role,
-        DateTimeOffset StartedAt,
-        EventMetadata Metadata);
-
-    private sealed record SentChapter(
-        Guid ChapterId,
-        int Position,
-        string Title,
-        string Kind,
-        int? VideoDurationSeconds,
-        string? Text,
-        string? File);
 }

@@ -4,6 +4,7 @@ using Azure.Messaging.ServiceBus;
 using Npgsql;
 using Wolverine;
 using Wolverine.Runtime.Serialization;
+using static SmartSolutionsLab.PharmaTraining.Integration.Tests.SentEvents;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -277,7 +278,6 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
             $"The membership {poisonedId} with a NUL in {field} was neither handled nor dead-lettered.");
     }
 
-
     private static StartedEvent MembershipStartedEvent() =>
         new(
             Guid.CreateVersion7(),
@@ -288,8 +288,6 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
             "Employee",
             TimeProvider.System.GetUtcNow(),
             NewMetadata());
-
-    private static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
 
     /// <summary>
     /// A course version as Editorial announces it in V3 (#547), with its chapters released by claim check, so the only
@@ -447,27 +445,4 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
 
         public static Outcome DeadLettered(string exception) => new($"dead-lettered with {exception}");
     }
-
-    private sealed record EventMetadata(
-        Guid EventIdentifier,
-        DateTimeOffset OccurredAt);
-
-    private sealed record StartedEvent(
-        Guid MembershipId,
-        Guid PersonId,
-        Guid PharmacyId,
-        string DisplayName,
-        string JobFunction,
-        string Role,
-        DateTimeOffset StartedAt,
-        EventMetadata Metadata);
-
-    private sealed record SentChapter(
-        Guid ChapterId,
-        int Position,
-        string Title,
-        string Kind,
-        int? VideoDurationSeconds,
-        string? Text,
-        string? File);
 }

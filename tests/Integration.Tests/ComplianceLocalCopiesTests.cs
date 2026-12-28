@@ -1,4 +1,5 @@
 using Npgsql;
+using static SmartSolutionsLab.PharmaTraining.Integration.Tests.SentEvents;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -279,7 +280,7 @@ public class ComplianceLocalCopiesTests(AspireFixture aspire)
     {
         IReadOnlyList<SentChapter> chapters =
         [
-            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+            TextChapter(),
         ];
 
         return new(
@@ -291,8 +292,6 @@ public class ComplianceLocalCopiesTests(AspireFixture aspire)
             chapters,
             NewMetadata());
     }
-
-    private static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
 
     // The helpers live in ComplianceDatabase; these keep the tests above reading as they did.
     private Task DeliverAsync<T>(
@@ -447,27 +446,6 @@ public class ComplianceLocalCopiesTests(AspireFixture aspire)
             published.Metadata.OccurredAt,
             cancellationToken);
 
-    private sealed record EventMetadata(
-        Guid EventIdentifier,
-        DateTimeOffset OccurredAt);
-
-    private sealed record StartedEvent(
-        Guid MembershipId,
-        Guid PersonId,
-        Guid PharmacyId,
-        string DisplayName,
-        string JobFunction,
-        string Role,
-        DateTimeOffset StartedAt,
-        EventMetadata Metadata);
-
-    private sealed record EndedEvent(
-        Guid MembershipId,
-        Guid PersonId,
-        Guid PharmacyId,
-        DateTimeOffset EndedAt,
-        EventMetadata Metadata);
-
     private sealed record ChangedEvent(
         Guid MembershipId,
         Guid PersonId,
@@ -485,24 +463,6 @@ public class ComplianceLocalCopiesTests(AspireFixture aspire)
         string DisplayName,
         string JobFunction,
         string Role);
-
-    private sealed record SentChapter(
-        Guid ChapterId,
-        int Position,
-        string Title,
-        string Kind,
-        int? VideoDurationSeconds,
-        string? Text,
-        string? File);
-
-    private sealed record PublishedEvent(
-        Guid CourseId,
-        Guid CourseVersionId,
-        int VersionNumber,
-        string Title,
-        int ValidityMonths,
-        IReadOnlyList<SentChapter> Chapters,
-        EventMetadata Metadata);
 
     private sealed record PublishedV2Event(
         Guid CourseId,

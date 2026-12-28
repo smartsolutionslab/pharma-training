@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using static SmartSolutionsLab.PharmaTraining.Integration.Tests.SentEvents;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -54,7 +55,7 @@ public class ComplianceFollowUpTests(AspireFixture aspire)
         await followUps.DeliverAsync(ComplianceFollowUps.IssuedType, issued, cancellationToken);
         await followUps.DeliverAsync(
             ComplianceFollowUps.IssuedType,
-            issued with { Metadata = ComplianceFollowUps.NewMetadata() },
+            issued with { Metadata = NewMetadata() },
             cancellationToken);
         await followUps.WaitUntilNoFollowUpRequestIsPendingAsync(cancellationToken);
 

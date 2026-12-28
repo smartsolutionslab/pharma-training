@@ -52,16 +52,7 @@ internal static class EditorialWorkflow
     {
         Ensure.That(client).IsNotNull();
 
-        Guid id;
-        using (var created = await client.PostAsJsonAsync(
-            Courses,
-            new { title = $"{CourseTitleStem} {Guid.CreateVersion7()}" },
-            cancellationToken))
-        {
-            created.StatusCode.ShouldBe(HttpStatusCode.Created, $"POST {Courses} answered {(int)created.StatusCode}.");
-            id = await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
-        }
-
+        var id = await CreateCourseAsync(client, cancellationToken);
         await DescribeAsync(client, id, cancellationToken);
         using (var set = await client.PutAsJsonAsync(
             VersionPath(id, "blueprint"),
@@ -88,6 +79,24 @@ internal static class EditorialWorkflow
 
         var version = await ReadAsync(client, id, cancellationToken);
         return new WorkflowDraft(id, version.CourseId, chapter, question);
+    }
+
+    /// <summary>
+    /// A new course, titled <see cref="CourseTitleStem"/> and a Guid; answers the id of its first version, a draft without
+    /// content.
+    /// </summary>
+    public static async Task<Guid> CreateCourseAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
+    {
+        Ensure.That(client).IsNotNull();
+
+        using var created = await client.PostAsJsonAsync(
+            Courses,
+            new { title = $"{CourseTitleStem} {Guid.CreateVersion7()}" },
+            cancellationToken);
+        created.StatusCode.ShouldBe(HttpStatusCode.Created, $"POST {Courses} answered {(int)created.StatusCode}.");
+        return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
     /// <summary>

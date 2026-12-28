@@ -37,12 +37,7 @@ public class EditorialWorkflowTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        using var created = await client.PostAsJsonAsync(
-            new Uri("/editorial/courses", UriKind.Relative),
-            new { title = $"Hygiene {Guid.CreateVersion7()}" },
-            cancellationToken);
-        created.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var id = await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
 
         using var withoutChapters = await StepAsync(client, id, "submit", cancellationToken);
         withoutChapters.StatusCode.ShouldBe(HttpStatusCode.Conflict);
@@ -65,12 +60,7 @@ public class EditorialWorkflowTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        using var created = await client.PostAsJsonAsync(
-            new Uri("/editorial/courses", UriKind.Relative),
-            new { title = $"Hygiene {Guid.CreateVersion7()}" },
-            cancellationToken);
-        created.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var id = await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         using (var blueprint = await client.PutAsJsonAsync(
             new Uri($"/editorial/course-versions/{id}/blueprint", UriKind.Relative),
             new { questions = 1, passingScorePercent = 80, validityMonths = 12 },

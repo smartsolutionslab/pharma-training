@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Npgsql;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.CertificationIssuing;
+using static SmartSolutionsLab.PharmaTraining.Integration.Tests.SentEvents;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 

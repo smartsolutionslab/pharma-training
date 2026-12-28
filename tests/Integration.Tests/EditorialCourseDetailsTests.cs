@@ -34,7 +34,7 @@ public class EditorialCourseDetailsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
 
         using var set = await PutDescriptionAsync(client, id, new { description = $"  {Teaser}  " }, cancellationToken);
 
@@ -47,7 +47,7 @@ public class EditorialCourseDetailsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
 
         (await DescriptionOfAsync(client, id, cancellationToken)).ShouldBeNull();
     }
@@ -57,7 +57,7 @@ public class EditorialCourseDetailsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         using var first = await PutDescriptionAsync(client, id, new { description = Teaser }, cancellationToken);
         first.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
@@ -77,7 +77,7 @@ public class EditorialCourseDetailsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
 
         using var refused = await PutRawDescriptionAsync(client, id, body, cancellationToken);
 
@@ -93,7 +93,7 @@ public class EditorialCourseDetailsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        var id = await CreateAsync(client, cancellationToken);
+        var id = await EditorialWorkflow.CreateCourseAsync(client, cancellationToken);
         var longest = new string('a', 500);
 
         using var set = await PutDescriptionAsync(client, id, new { description = longest }, cancellationToken);
@@ -179,18 +179,6 @@ public class EditorialCourseDetailsTests(AspireFixture aspire)
             DescriptionPath(id),
             new StringContent(body, Encoding.UTF8, "application/json"),
             cancellationToken);
-
-    private static async Task<Guid> CreateAsync(
-        HttpClient client,
-        CancellationToken cancellationToken)
-    {
-        using var created = await client.PostAsJsonAsync(
-            new Uri("/editorial/courses", UriKind.Relative),
-            new { title = $"Hygiene {Guid.CreateVersion7()}" },
-            cancellationToken);
-        created.StatusCode.ShouldBe(HttpStatusCode.Created);
-        return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
-    }
 
     /// <summary>The version's <c>description</c> as the edge answers it, null when the property is null; a missing property fails.</summary>
     private static async Task<string?> DescriptionOfAsync(

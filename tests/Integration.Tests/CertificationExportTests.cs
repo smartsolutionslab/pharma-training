@@ -6,6 +6,7 @@ using Npgsql;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.CertificationIssuing;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.EditorialWorkflow;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.LearningSessions;
+using static SmartSolutionsLab.PharmaTraining.Integration.Tests.SentEvents;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
