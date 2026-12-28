@@ -6,7 +6,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Querie
 
 /// <summary>
 /// Loads the examination of the learning session by the id derived from it (ADR 0012), read only, with the version's
-/// copy if it has arrived. Another person's examination, and an unknown session are not found.
+/// copy if it has arrived. Another person's examination and an unknown session are not found.
 /// </summary>
 public sealed class GetExaminationBySessionHandler(
     IAssessmentAggregateStore store,
