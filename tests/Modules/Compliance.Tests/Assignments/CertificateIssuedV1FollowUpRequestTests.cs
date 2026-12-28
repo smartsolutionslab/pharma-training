@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using SmartSolutionsLab.PharmaTraining.Contracts.Compliance;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consumers;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments;
@@ -85,7 +86,11 @@ public class CertificateIssuedV1FollowUpRequestTests
         store.Commits.ShouldBe(0);
     }
 
-    private CertificateIssuedV1Consumer Consumer(InMemoryAssignmentStore store) => new(store, progress, store);
+    private CertificateIssuedV1Consumer Consumer(InMemoryAssignmentStore store) => new(
+        store,
+        progress,
+        store,
+        NullLogger<CertificateIssuedV1Consumer>.Instance);
 
     private Assignment Stored(RecurrenceInterval? recurrence)
     {

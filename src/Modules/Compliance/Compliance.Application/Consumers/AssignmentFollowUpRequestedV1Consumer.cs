@@ -91,6 +91,11 @@ public sealed partial class AssignmentFollowUpRequestedV1Consumer(
         }
 
         await unitOfWork.CommitAsync(cancellationToken);
+        LogFollowUp(
+            logger,
+            next.Id.Value,
+            completed.Pharmacy.Value,
+            id.Value);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "No follow-up of assignment {Assignment}: the learner is no longer a member of pharmacy {Pharmacy}.")]
@@ -103,4 +108,11 @@ public sealed partial class AssignmentFollowUpRequestedV1Consumer(
     private static partial void LogAlreadyActive(
         ILogger logger,
         Guid assignment);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Assignment {Assignment} in pharmacy {Pharmacy} is the follow-up of assignment {Completed}.")]
+    private static partial void LogFollowUp(
+        ILogger logger,
+        Guid assignment,
+        Guid pharmacy,
+        Guid completed);
 }

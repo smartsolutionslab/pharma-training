@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.ApproveQuestion;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.DraftNextVersion;
@@ -71,7 +72,12 @@ public class ErasedReviewerTests
         store.Stored.Add(version);
         Tombstone(erased);
 
-        var returned = await new ReturnToDraftHandler(store, store, store, time)
+        var returned = await new ReturnToDraftHandler(
+            store,
+            store,
+            store,
+            time,
+            NullLogger<ReturnToDraftHandler>.Instance)
             .HandleAsync(
                 new ReturnToDraft(version.Id, erased, ErasedName, Reason),
                 TestContext.Current.CancellationToken);
@@ -90,7 +96,12 @@ public class ErasedReviewerTests
         var version = InReview();
         store.Stored.Add(version);
 
-        await new ReturnToDraftHandler(store, store, store, time)
+        await new ReturnToDraftHandler(
+            store,
+            store,
+            store,
+            time,
+            NullLogger<ReturnToDraftHandler>.Instance)
             .HandleAsync(
                 new ReturnToDraft(version.Id, Reviewer, ReviewersName, Reason),
                 TestContext.Current.CancellationToken);
@@ -162,7 +173,12 @@ public class ErasedReviewerTests
         var version = InReview();
         store.Stored.Add(version);
 
-        await new ReturnToDraftHandler(store, store, store, time)
+        await new ReturnToDraftHandler(
+            store,
+            store,
+            store,
+            time,
+            NullLogger<ReturnToDraftHandler>.Instance)
             .HandleAsync(
                 new ReturnToDraft(version.Id, Reviewer, ReviewersName, Reason),
                 TestContext.Current.CancellationToken);

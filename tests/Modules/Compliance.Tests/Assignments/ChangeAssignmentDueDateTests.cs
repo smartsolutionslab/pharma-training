@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Commands.ChangeAssignmentDueDate;
@@ -326,7 +327,12 @@ public class ChangeAssignmentDueDateTests
         DueDate dueDate,
         ChangeReason? reason,
         PersonIdentifier? by = null) =>
-        new ChangeAssignmentDueDateHandler(members, assignments, assignments, time)
+        new ChangeAssignmentDueDateHandler(
+            members,
+            assignments,
+            assignments,
+            time,
+            NullLogger<ChangeAssignmentDueDateHandler>.Instance)
             .HandleAsync(
                 new ChangeAssignmentDueDate(Pharmacy, assignment, dueDate, reason, by ?? Manager),
                 TestContext.Current.CancellationToken);

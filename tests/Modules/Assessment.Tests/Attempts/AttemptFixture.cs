@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
@@ -51,6 +52,9 @@ internal sealed class AttemptFixture
     public List<string> Steps { get; } = [];
 
     public FakeTimeProvider Time { get; } = new(Now);
+
+    /// <summary>What the start and the submit logged.</summary>
+    public FakeLogCollector Log { get; } = new();
 
     public InMemoryAssessmentAggregateStore Store { get; }
 
@@ -197,7 +201,12 @@ internal sealed class AttemptFixture
     public Task<Result<AttemptIdentifier>> StartAsync(
         PersonIdentifier? by = null,
         ExaminationIdentifier? examination = null) =>
-        new StartAttemptHandler(Store, Copies, UnitOfWork, Time).HandleAsync(
+        new StartAttemptHandler(
+            Store,
+            Copies,
+            UnitOfWork,
+            Time,
+            new FakeLogger<StartAttemptHandler>(Log)).HandleAsync(
             new StartAttempt(examination ?? Examination, by ?? Learner),
             Token);
 
@@ -215,7 +224,13 @@ internal sealed class AttemptFixture
             Token);
 
     public Task<Result<AttemptIdentifier>> SubmitAsync(PersonIdentifier? by = null) =>
-        new SubmitAttemptHandler(Store, Copies, UnitOfWork, Announced, Time).HandleAsync(
+        new SubmitAttemptHandler(
+            Store,
+            Copies,
+            UnitOfWork,
+            Announced,
+            Time,
+            new FakeLogger<SubmitAttemptHandler>(Log)).HandleAsync(
             new SubmitAttempt(Examination, by ?? Learner),
             Token);
 

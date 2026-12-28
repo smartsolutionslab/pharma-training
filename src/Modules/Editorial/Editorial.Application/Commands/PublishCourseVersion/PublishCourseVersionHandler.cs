@@ -25,7 +25,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// course's content index (<c>CourseContentIndexRequestedV1</c>, #616) in the same save, so the published content is
 /// indexed again.
 /// </summary>
-public sealed class PublishCourseVersionHandler(
+public sealed partial class PublishCourseVersionHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork,
     IBlobUrls urls,
@@ -41,14 +41,19 @@ public sealed class PublishCourseVersionHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        return await versions.ChangeAsync(
+        var changed = await versions.ChangeAsync(
             unitOfWork,
             command.Version,
             version => PublishAsync(version, command, cancellationToken),
             cancellationToken);
+        return changed switch
+        {
+            ApiError refused => refused,
+            CourseIdentifier course => Logged(course, command.Version),
+        };
     }
 
-    private async Task<Result<Unit>> PublishAsync(
+    private async Task<Result<CourseIdentifier>> PublishAsync(
         CourseVersion version,
         PublishCourseVersion command,
         CancellationToken cancellationToken)
@@ -72,6 +77,21 @@ public sealed class PublishCourseVersionHandler(
             cancellationToken);
         await announcement.PublishAsync(unitOfWork);
         await unitOfWork.PublishAsync(new CourseContentIndexRequestedV1(version.Course.Value));
+
+        return version.Course;
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Version {CourseVersion} of course {Course} is published.")]
+    private static partial void LogPublished(
+        ILogger logger,
+        Guid courseVersion,
+        Guid course);
+
+    private Unit Logged(
+        CourseIdentifier course,
+        CourseVersionIdentifier version)
+    {
+        LogPublished(logger, version.Value, course.Value);
 
         return Unit.Value;
     }

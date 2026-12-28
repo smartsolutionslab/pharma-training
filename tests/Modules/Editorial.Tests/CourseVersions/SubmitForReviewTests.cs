@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using System.Net;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
@@ -92,7 +93,10 @@ public class SubmitForReviewTests
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
         lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(LostRaces.VersionMovedOn());
 
-        var submitted = await new SubmitForReviewHandler(store, lostRace).HandleAsync(
+        var submitted = await new SubmitForReviewHandler(
+            store,
+            lostRace,
+            NullLogger<SubmitForReviewHandler>.Instance).HandleAsync(
             new SubmitForReview(version.Id, Author),
             TestContext.Current.CancellationToken);
 
@@ -101,7 +105,10 @@ public class SubmitForReviewTests
         submitted.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }
 
-    private SubmitForReviewHandler Handler() => new(store, store);
+    private SubmitForReviewHandler Handler() => new(
+        store,
+        store,
+        NullLogger<SubmitForReviewHandler>.Instance);
 
     private void ShouldBeRefused(
         ApiError error,

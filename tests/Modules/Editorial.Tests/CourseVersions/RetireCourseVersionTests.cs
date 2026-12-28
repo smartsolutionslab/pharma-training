@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
@@ -128,7 +129,11 @@ public class RetireCourseVersionTests
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
         lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(LostRaces.VersionMovedOn());
 
-        var retired = await new RetireCourseVersionHandler(store, lostRace, time).HandleAsync(
+        var retired = await new RetireCourseVersionHandler(
+            store,
+            lostRace,
+            time,
+            NullLogger<RetireCourseVersionHandler>.Instance).HandleAsync(
             new RetireCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
@@ -157,7 +162,11 @@ public class RetireCourseVersionTests
         commit.OfType<CourseVersionRetiredV1>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
     }
 
-    private RetireCourseVersionHandler Handler() => new(store, store, time);
+    private RetireCourseVersionHandler Handler() => new(
+        store,
+        store,
+        time,
+        NullLogger<RetireCourseVersionHandler>.Instance);
 
     private void ShouldBeAnnounced(CourseVersion version)
     {

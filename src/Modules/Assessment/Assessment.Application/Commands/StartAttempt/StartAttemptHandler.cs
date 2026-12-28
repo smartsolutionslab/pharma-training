@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 
@@ -8,11 +9,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Comman
 /// (ADR 0022). Another person's examination is not found, like an unknown one. The version's test definition must
 /// have arrived (ADR 0012). A start that lost the append race answers assessment.examination-changed and stores nothing.
 /// </summary>
-public sealed class StartAttemptHandler(
+public sealed partial class StartAttemptHandler(
     IAssessmentAggregateStore store,
     ITestDefinitionCopies copies,
     IAssessmentUnitOfWork unitOfWork,
-    TimeProvider time)
+    TimeProvider time,
+    ILogger<StartAttemptHandler> logger)
     : ICommandHandler<StartAttempt, Result<AttemptIdentifier>>
 {
     public async Task<Result<AttemptIdentifier>> HandleAsync(
@@ -39,6 +41,14 @@ public sealed class StartAttemptHandler(
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
         if (saved is LostRace race) return ExaminationFailures.LostRace(race, command.Examination);
 
+        LogStarted(logger, attempt.Value, command.Examination.Value);
+
         return attempt;
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Attempt {Attempt} at examination {Examination} is started.")]
+    private static partial void LogStarted(
+        ILogger logger,
+        Guid attempt,
+        Guid examination);
 }

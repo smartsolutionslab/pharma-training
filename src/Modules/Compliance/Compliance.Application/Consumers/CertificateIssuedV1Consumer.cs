@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.Contracts.Certification;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.IntegrationEvents;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments;
@@ -23,10 +24,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consum
 /// session of the course is finished (docs/adr/0028); that copy is deduplicated on the certificate id and saved in the
 /// same commit, and two deliveries at once race only on its primary key: the loser throws and its retry finds the copy.
 /// </summary>
-public sealed class CertificateIssuedV1Consumer(
+public sealed partial class CertificateIssuedV1Consumer(
     IAssignmentStore assignments,
     ILearnerProgressStore progress,
-    IComplianceUnitOfWork unitOfWork)
+    IComplianceUnitOfWork unitOfWork,
+    ILogger<CertificateIssuedV1Consumer> logger)
 {
     public async Task HandleAsync(
         CertificateIssuedV1 message,
@@ -56,7 +58,7 @@ public sealed class CertificateIssuedV1Consumer(
         }
 
         var active = await assignments.ActiveOfLearnerAsync(person, course, cancellationToken);
-        var announced = 0;
+        List<AssignmentCompleted> completions = [];
         foreach (var assignment in active)
         {
             var completed = assignment.Complete(certificate, issuedAt);
@@ -80,12 +82,27 @@ public sealed class CertificateIssuedV1Consumer(
                     await unitOfWork.PublishAsync(completion.ToFollowUpRequest());
                 }
 
-                announced++;
+                completions.Add(completion);
             }
         }
 
-        if (!kept && announced == 0) return;
+        if (!kept && completions.Count == 0) return;
 
         await unitOfWork.CommitAsync(cancellationToken);
+        foreach (var completion in completions)
+        {
+            LogCompleted(
+                logger,
+                completion.Assignment.Value,
+                completion.Pharmacy.Value,
+                certificate.Value);
+        }
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Assignment {Assignment} in pharmacy {Pharmacy} is completed by certificate {Certificate}.")]
+    private static partial void LogCompleted(
+        ILogger logger,
+        Guid assignment,
+        Guid pharmacy,
+        Guid certificate);
 }

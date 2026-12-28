@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
@@ -11,11 +12,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Comman
 /// same day again changes nothing. A save that lost a race saves nothing and is told so (docs/adr/0002). Nothing is
 /// announced to other modules.
 /// </summary>
-public sealed class ChangeAssignmentDueDateHandler(
+public sealed partial class ChangeAssignmentDueDateHandler(
     IMemberStore members,
     IAssignmentStore assignments,
     IComplianceUnitOfWork unitOfWork,
-    TimeProvider time)
+    TimeProvider time,
+    ILogger<ChangeAssignmentDueDateHandler> logger)
     : ICommandHandler<ChangeAssignmentDueDate, Result<Unit>>
 {
     public async Task<Result<Unit>> HandleAsync(
@@ -69,12 +71,24 @@ public sealed class ChangeAssignmentDueDateHandler(
         Timestamp now,
         CancellationToken cancellationToken)
     {
+        var sameDueDate = assignment.DueDate == command.DueDate;
         var changed = assignment.ChangeDueDate(command.DueDate, command.By, command.Reason, now);
         if (changed is AssignmentError refusal) return AssignmentFailures.From(refusal);
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
         if (saved is LostRace race) return AssignmentFailures.LostRace(race);
 
+        if (!sameDueDate)
+        {
+            LogDueDateChanged(logger, assignment.Id.Value, command.Pharmacy.Value);
+        }
+
         return Unit.Value;
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The due date of assignment {Assignment} in pharmacy {Pharmacy} is changed.")]
+    private static partial void LogDueDateChanged(
+        ILogger logger,
+        Guid assignment,
+        Guid pharmacy);
 }

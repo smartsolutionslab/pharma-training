@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
@@ -10,11 +11,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Comman
 /// cancelled one again changes nothing; a completed one is refused (409). A save that lost a race saves nothing and is
 /// told so (docs/adr/0002). Nothing is announced to other modules.
 /// </summary>
-public sealed class CancelAssignmentHandler(
+public sealed partial class CancelAssignmentHandler(
     IMemberStore members,
     IAssignmentStore assignments,
     IComplianceUnitOfWork unitOfWork,
-    TimeProvider time)
+    TimeProvider time,
+    ILogger<CancelAssignmentHandler> logger)
     : ICommandHandler<CancelAssignment, Result<Unit>>
 {
     public async Task<Result<Unit>> HandleAsync(
@@ -61,12 +63,24 @@ public sealed class CancelAssignmentHandler(
         CancelAssignment command,
         CancellationToken cancellationToken)
     {
+        var alreadyCancelled = assignment.Status == AssignmentStatus.Cancelled;
         var cancelled = assignment.Cancel(command.By, ChangeReason.Withdrawn, Timestamp.From(time.GetUtcNow()));
         if (cancelled is AssignmentError refusal) return AssignmentFailures.From(refusal);
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
         if (saved is LostRace race) return AssignmentFailures.LostRace(race);
 
+        if (!alreadyCancelled)
+        {
+            LogCancelled(logger, assignment.Id.Value, command.Pharmacy.Value);
+        }
+
         return Unit.Value;
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Assignment {Assignment} in pharmacy {Pharmacy} is cancelled.")]
+    private static partial void LogCancelled(
+        ILogger logger,
+        Guid assignment,
+        Guid pharmacy);
 }

@@ -1,6 +1,8 @@
+using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Contracts;
+using SmartSolutionsLab.PharmaTraining.Contracts.Assessment;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.IntegrationEvents;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadModels;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
@@ -19,12 +21,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Comman
 /// lost the append race answers assessment.examination-changed and stores and publishes nothing; the server does not
 /// retry it (docs/adr/0016).
 /// </summary>
-public sealed class SubmitAttemptHandler(
+public sealed partial class SubmitAttemptHandler(
     IAssessmentAggregateStore store,
     ITestDefinitionCopies copies,
     IAssessmentUnitOfWork unitOfWork,
     IAnnouncedEvents announced,
-    TimeProvider time)
+    TimeProvider time,
+    ILogger<SubmitAttemptHandler> logger)
     : ICommandHandler<SubmitAttempt, Result<AttemptIdentifier>>
 {
     public async Task<Result<AttemptIdentifier>> HandleAsync(
@@ -87,6 +90,17 @@ public sealed class SubmitAttemptHandler(
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
         if (saved is LostRace race) return ExaminationFailures.LostRace(race, command.Examination);
 
+        if (submitted is AttemptOutcome outcome)
+        {
+            var exhausted = announcements.OfType<AttemptsExhaustedV1>().Any();
+            LogSubmitted(
+                logger,
+                attempt.Value,
+                command.Examination.Value,
+                outcome,
+                exhausted);
+        }
+
         return attempt;
     }
 
@@ -122,4 +136,12 @@ public sealed class SubmitAttemptHandler(
         var sourced = (IEventSourced)examination;
         return [.. sourced.PendingEvents.Select((_, index) => StreamVersion.From(sourced.Version + index + 1))];
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Attempt {Attempt} at examination {Examination} is submitted: {Outcome}; attempts exhausted: {Exhausted}.")]
+    private static partial void LogSubmitted(
+        ILogger logger,
+        Guid attempt,
+        Guid examination,
+        AttemptOutcome outcome,
+        bool exhausted);
 }

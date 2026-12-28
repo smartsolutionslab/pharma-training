@@ -635,7 +635,11 @@ public class RepublishCourseVersionsTests
 
     private async Task RetiredAsync(CourseVersion version)
     {
-        var retired = await new RetireCourseVersionHandler(store, store, time).HandleAsync(
+        var retired = await new RetireCourseVersionHandler(
+            store,
+            store,
+            time,
+            NullLogger<RetireCourseVersionHandler>.Instance).HandleAsync(
             new RetireCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
         (retired is Unit).ShouldBeTrue();

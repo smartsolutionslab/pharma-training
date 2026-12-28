@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Contracts.Compliance;
@@ -558,7 +559,13 @@ public class AssignCourseTests
         CourseIdentifier? course = null,
         DueDate? dueDate = null,
         RecurrenceInterval? recurrence = null) =>
-        new AssignCourseHandler(members, courses, assignments, assignments, time).HandleAsync(
+        new AssignCourseHandler(
+            members,
+            courses,
+            assignments,
+            assignments,
+            time,
+            NullLogger<AssignCourseHandler>.Instance).HandleAsync(
             new AssignCourse(Pharmacy, course ?? Hygiene, learners, dueDate ?? EndOfMarch, recurrence, by ?? Manager),
             TestContext.Current.CancellationToken);
 }
