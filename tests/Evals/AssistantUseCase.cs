@@ -30,7 +30,7 @@ public static class AssistantUseCase
         Ensure.That(example).IsNotNull();
 
         using var caller = new AssistantEvalCaller();
-        Guid? pharmacy = AssistantExamples.Acting(example) ? AssistantExamples.Pharmacy : null;
+        var pharmacy = AssistantExamples.Acting(example) ? AssistantExamples.Pharmacy : null;
         var run = new AssistantRun();
         run.StartAgentRun(pharmacy);
         var dispatcher = new AssistantEvalDispatcher(AssistantExamples.Passages(example), run);

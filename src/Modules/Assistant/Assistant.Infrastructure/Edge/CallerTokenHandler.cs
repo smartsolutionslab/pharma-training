@@ -23,7 +23,7 @@ public sealed class CallerTokenHandler(IHttpContextAccessor accessor) : Delegati
             throw new InvalidOperationException("A call to the edge needs the caller's bearer token.");
         }
 
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Value);
         return base.SendAsync(request, cancellationToken);
     }
 }

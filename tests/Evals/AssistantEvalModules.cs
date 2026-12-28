@@ -2,6 +2,7 @@ using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
 
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Questions;
 namespace SmartSolutionsLab.PharmaTraining.Evals;
 
 /// <summary>
@@ -15,7 +16,7 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
     : ICourseContent, IMyAssignments, ITeamCompliance, ICourseCatalog, IPharmacyMembers, ICourseAssignments
 {
     public Task<Result<AssistantCourseContentDto>> SearchAsync(
-        string question,
+        SearchQuestion question,
         CancellationToken cancellationToken)
     {
         Result<AssistantCourseContentDto> found = new AssistantCourseContentDto(passages);
@@ -23,7 +24,7 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
     }
 
     public Task<Result<PagedResult<AssistantOpenCourseDto>>> ListOpenCoursesAsync(
-        Guid pharmacy,
+        PharmacyIdentifier pharmacy,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken)
@@ -47,7 +48,7 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
     }
 
     public Task<Result<AssistantTeamOverdueDto>> ListOverdueCoursesAsync(
-        Guid pharmacy,
+        PharmacyIdentifier pharmacy,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken)
@@ -97,7 +98,7 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
         Ensure.That(pageSize).IsNotNull();
 
         Result<PagedResult<PharmacyMember>> result = AssistantFailures.ModuleNotFound();
-        if (pharmacy.Value == AssistantExamples.Pharmacy)
+        if (pharmacy == AssistantExamples.Pharmacy)
         {
             result = PageOf(AssistantExamples.Members, page, pageSize);
         }
@@ -117,7 +118,7 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
         Ensure.That(people).IsNotNull();
 
         Result<CourseAssignmentOutcome> result = AssistantFailures.ModuleNotFound();
-        if (pharmacy.Value == AssistantExamples.Pharmacy)
+        if (pharmacy == AssistantExamples.Pharmacy)
         {
             result = new CourseAssignmentOutcome([.. people], []);
         }

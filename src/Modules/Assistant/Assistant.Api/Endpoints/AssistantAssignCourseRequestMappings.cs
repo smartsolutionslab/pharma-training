@@ -10,7 +10,7 @@ internal static class AssistantAssignCourseRequestMappings
     {
         /// <summary>The command in the pharmacy, or false where the body leaves out a field it needs or a learner's name.</summary>
         public bool TryToAssignCourse(
-            Guid pharmacyId,
+            PharmacyIdentifier pharmacy,
             [NotNullWhen(true)] out AssignCourse? command)
         {
             command = null;
@@ -22,7 +22,7 @@ internal static class AssistantAssignCourseRequestMappings
             if (learners.Any(learner => learner is null)) return false;
 
             command = new AssignCourse(
-                PharmacyIdentifier.From(pharmacyId),
+                pharmacy,
                 CourseTitle.From(courseTitle),
                 [.. learners.Select(LearnerName.From)],
                 DueDate.From(dueDate),

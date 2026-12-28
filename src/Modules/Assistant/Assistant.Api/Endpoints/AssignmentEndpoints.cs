@@ -3,6 +3,7 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Commands.AssignCourse;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -24,13 +25,13 @@ public sealed class AssignmentEndpoints : IEndpoint
     {
         Ensure.That(endpoints).IsNotNull();
 
-        endpoints.MapPost("/pharmacies/{pharmacyId:guid}/assignments", AssignAsync)
+        endpoints.MapPost("/pharmacies/{pharmacyId}/assignments", AssignAsync)
             .RequireAuthorization()
             .Sends<AssignCourse>();
     }
 
     private static async Task<Results<Ok<AssistantCourseAssignmentDto>, ProblemHttpResult>> AssignAsync(
-        Guid pharmacyId,
+        PharmacyIdentifier pharmacyId,
         AssistantAssignCourseRequest request,
         IDispatcher dispatcher,
         CancellationToken cancellationToken)

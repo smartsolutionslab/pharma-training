@@ -5,6 +5,8 @@ using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.AskTheAssistant;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListMyOpenCourses;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListTeamOverdueCourses;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Questions;
 using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
@@ -48,7 +50,7 @@ public sealed class AskTheAssistantInItsPharmacyTests
             1,
             10);
         myAssignments.ListOpenCoursesAsync(
-                Arg.Any<Guid>(),
+                Arg.Any<PharmacyIdentifier>(),
                 Arg.Any<Page>(),
                 Arg.Any<PageSize>(),
                 Arg.Any<CancellationToken>())
@@ -63,24 +65,12 @@ public sealed class AskTheAssistantInItsPharmacyTests
             4,
             new PagedResult<AssistantOverdueMemberDto>(assistantOverdueMemberDtos, 1, 1, 10));
         teamCompliance.ListOverdueCoursesAsync(
-                Arg.Any<Guid>(),
+                Arg.Any<PharmacyIdentifier>(),
                 Arg.Any<Page>(),
                 Arg.Any<PageSize>(),
                 Arg.Any<CancellationToken>())
             .Returns(new Result<AssistantTeamOverdueDto>(assistantTeamOverdueDto));
     }
-
-    /// <summary>
-    /// Each read tool, asked by a question that names no pharmacy and called for another, and by one that names the
-    /// empty Guid and called for the empty Guid: the empty Guid selects nothing.
-    /// </summary>
-    public static TheoryData<string, Guid?, Guid> QuestionsWithoutAPharmacy { get; } = new()
-    {
-        { MyOpenCourses, null, Other },
-        { MyOpenCourses, Guid.Empty, Guid.Empty },
-        { TeamOverdueCourses, null, Other },
-        { TeamOverdueCourses, Guid.Empty, Guid.Empty },
-    };
 
     [Theory]
     [InlineData(MyOpenCourses)]
@@ -94,17 +84,15 @@ public sealed class AskTheAssistantInItsPharmacyTests
     }
 
     [Theory]
-    [MemberData(nameof(QuestionsWithoutAPharmacy))]
-    public async Task A_question_without_a_pharmacy_has_its_pharmacy_calls_refused_and_compliance_is_not_asked(
-        string tool,
-        Guid? questionsPharmacy,
-        Guid callsPharmacy)
+    [InlineData(MyOpenCourses)]
+    [InlineData(TeamOverdueCourses)]
+    public async Task A_question_without_a_pharmacy_has_its_pharmacy_calls_refused_and_compliance_is_not_asked(string tool)
     {
-        var text = await AskAsync(tool, questionsPharmacy, callsPharmacy, TestContext.Current.CancellationToken);
+        var text = await AskAsync(tool, null, Other, TestContext.Current.CancellationToken);
 
         text.ShouldStartWith(
             "The tool said: Failed: assistant.not-the-selected-pharmacy: ",
-            customMessage: "a question that names no pharmacy, or the empty Guid, allows no pharmacy's read");
+            customMessage: "a question that names no pharmacy allows no pharmacy's read");
         AskedFor(tool).ShouldBeEmpty("Compliance is not asked in a run that selected no pharmacy");
     }
 
@@ -127,7 +115,7 @@ public sealed class AskTheAssistantInItsPharmacyTests
     private List<Guid> AskedFor(string tool)
     {
         var calls = tool == MyOpenCourses ? myAssignments.ReceivedCalls() : teamCompliance.ReceivedCalls();
-        return [.. calls.Select(call => (Guid)call.GetArguments()[0]!)];
+        return [.. calls.Select(call => ((PharmacyIdentifier)call.GetArguments()[0]!).Value)];
     }
 
     /// <summary>
@@ -146,10 +134,13 @@ public sealed class AskTheAssistantInItsPharmacyTests
             AgentCaller.Sending<ListTeamOverdueCourses>());
         var model = new ToolCallingChatClient(tool, PharmacyPage(callsPharmacy));
         await using var services = Services(model);
+        var query = new AskTheAssistant(
+            AssistantQuestion.From("Welche Kurse sind offen?"),
+            questionsPharmacy is { } selected ? PharmacyIdentifier.From(selected) : null);
         await using var scope = services.CreateAsyncScope();
 
         var result = await scope.ServiceProvider.GetRequiredService<IDispatcher>().QueryAsync(
-            new AskTheAssistant("Welche Kurse sind offen?", questionsPharmacy),
+            query,
             cancellationToken);
 
         model.Offered[0].ShouldContain(tool);

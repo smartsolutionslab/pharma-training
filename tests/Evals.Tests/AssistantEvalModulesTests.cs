@@ -77,7 +77,7 @@ public sealed class AssistantEvalModulesTests
         var members = modules.ShouldBeAssignableTo<IPharmacyMembers>();
 
         var result = await members.ListMembersAsync(
-            PharmacyIdentifier.From(AssistantExamples.Pharmacy),
+            AssistantExamples.Pharmacy,
             PageOf(1),
             SizeOf(100),
             TestContext.Current.CancellationToken);
@@ -116,7 +116,7 @@ public sealed class AssistantEvalModulesTests
         ];
 
         var result = await assignments.AssignAsync(
-            PharmacyIdentifier.From(AssistantExamples.Pharmacy),
+            AssistantExamples.Pharmacy,
             CourseIdentifier.From(Guid.CreateVersion7()),
             people,
             DueDate.From(new DateOnly(2027, 1, 31)),

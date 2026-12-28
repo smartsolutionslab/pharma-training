@@ -7,6 +7,7 @@ using Microsoft.Extensions.Http.Resilience;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
 
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Questions;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Tests.Edge;
 
 /// <summary>
@@ -19,7 +20,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Tests.Edge;
 /// </summary>
 public sealed class EdgeModulesResilienceTests
 {
-    private const string Question = "Wie lagere ich Insulin?";
+    private static readonly SearchQuestion Question = SearchQuestion.From("Wie lagere ich Insulin?");
 
     /// <summary>
     /// Held for a whole test: the first pipeline built in a process sets up the resilience options' RangeAttributes, and

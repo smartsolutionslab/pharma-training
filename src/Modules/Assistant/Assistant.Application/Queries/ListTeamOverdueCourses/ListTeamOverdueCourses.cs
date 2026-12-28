@@ -1,5 +1,6 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListTeamOverdueCourses;
 
@@ -11,6 +12,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries
 /// be any.
 /// </summary>
 public sealed record ListTeamOverdueCourses(
-    Guid Pharmacy,
+    PharmacyIdentifier Pharmacy,
     Page Page,
     PageSize PageSize) : IQuery<Result<AssistantTeamOverdueDto>>;

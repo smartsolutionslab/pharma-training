@@ -54,10 +54,10 @@ public sealed class AssistantHost : IAsyncDisposable
             .AddSingleton(TimeProvider.System);
         new AssistantModule().AddServices(builder.Services, configuration);
         var assignments = Substitute.For<IMyAssignments>();
-        assignments.ListOpenCoursesAsync(default, default!, default!, cancellationToken)
+        assignments.ListOpenCoursesAsync(default!, default!, default!, cancellationToken)
             .ReturnsForAnyArgs(new Result<PagedResult<AssistantOpenCourseDto>>(AssistantFailures.ModuleNotFound()));
         var compliance = Substitute.For<ITeamCompliance>();
-        compliance.ListOverdueCoursesAsync(default, default!, default!, cancellationToken)
+        compliance.ListOverdueCoursesAsync(default!, default!, default!, cancellationToken)
             .ReturnsForAnyArgs(new Result<AssistantTeamOverdueDto>(AssistantFailures.ModuleNotFound()));
         var members = Substitute.For<IPharmacyMembers>();
         members.ListMembersAsync(default!, default!, default!, cancellationToken)

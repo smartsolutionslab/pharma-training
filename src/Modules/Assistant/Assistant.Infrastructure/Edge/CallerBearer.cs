@@ -10,7 +10,7 @@ internal static class CallerBearer
 {
     private const string Scheme = "Bearer ";
 
-    public static string? Of(IHttpContextAccessor accessor)
+    public static BearerToken? Of(IHttpContextAccessor accessor)
     {
         var headers = accessor.HttpContext?.Request.Headers.Authorization;
         if (headers is not { Count: 1 } values) return null;
@@ -21,6 +21,6 @@ internal static class CallerBearer
         var token = authorization[Scheme.Length..].Trim();
         if (token.Length == 0) return null;
 
-        return token;
+        return BearerToken.From(token);
     }
 }

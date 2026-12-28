@@ -30,7 +30,7 @@ public sealed class AssistantEvalCaller : IDisposable
         var endpoints = new DefaultEndpointDataSource(
             Endpoint<SearchCourseContent>("/assistant/course-content", 0),
             Endpoint<ListMyOpenCourses>("/assistant/my-open-courses", 1),
-            Endpoint<ListTeamOverdueCourses>("/assistant/pharmacies/{pharmacyId:guid}/overdue-courses", 2),
+            Endpoint<ListTeamOverdueCourses>("/assistant/pharmacies/{pharmacyId}/overdue-courses", 2),
             Endpoint<ListCourses>("/assistant/courses", 3));
         services = new ServiceCollection()
             .AddLogging()

@@ -1,4 +1,5 @@
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 
@@ -7,7 +8,7 @@ public interface ITeamCompliance
 {
     /// <summary>A page of the matrix's members, keeping only their overdue courses.</summary>
     Task<Result<AssistantTeamOverdueDto>> ListOverdueCoursesAsync(
-        Guid pharmacy,
+        PharmacyIdentifier pharmacy,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken);
