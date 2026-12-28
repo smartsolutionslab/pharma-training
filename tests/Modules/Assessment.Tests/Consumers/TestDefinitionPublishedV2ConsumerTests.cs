@@ -44,22 +44,22 @@ public class TestDefinitionPublishedV2ConsumerTests
             TestContext.Current.CancellationToken);
 
         var copy = copies.Definitions.ShouldHaveSingleItem();
-        copy.CourseVersionId.ShouldBe(courseVersionId);
-        copy.CourseId.ShouldBe(courseId);
-        copy.PassingScorePercent.ShouldBe(80);
-        copy.MaxAttempts.ShouldBe(3);
+        copy.CourseVersionId.Value.ShouldBe(courseVersionId);
+        copy.CourseId.Value.ShouldBe(courseId);
+        copy.PassingScorePercent.Value.ShouldBe(80);
+        copy.MaxAttempts.Value.ShouldBe(3);
         copy.Questions
-            .OrderBy(question => question.Position)
-            .Select(question => (question.CourseVersionId, question.QuestionId, question.Position, question.ChapterId, question.Type, question.Text))
+            .OrderBy(question => question.Position.Value)
+            .Select(question => (question.CourseVersionId.Value, question.QuestionId.Value, question.Position.Value, question.ChapterId.Value, question.Type, question.Text.Value))
             .ShouldBe(
             [
                 (courseVersionId, single.QuestionId, 1, single.ChapterId, TestQuestionType.SingleChoice, single.Text),
                 (courseVersionId, multiple.QuestionId, 2, multiple.ChapterId, TestQuestionType.MultipleChoice, multiple.Text),
             ]);
         copy.Questions
-            .OrderBy(question => question.Position)
-            .SelectMany(question => question.Options.OrderBy(option => option.Position))
-            .Select(option => (option.CourseVersionId, option.QuestionId, option.OptionId, option.Position, option.Text, option.IsCorrect))
+            .OrderBy(question => question.Position.Value)
+            .SelectMany(question => question.Options.OrderBy(option => option.Position.Value))
+            .Select(option => (option.CourseVersionId.Value, option.QuestionId.Value, option.OptionId.Value, option.Position.Value, option.Text.Value, option.IsCorrect.Value))
             .ShouldBe(
             [
                 (courseVersionId, single.QuestionId, single.Options[0].AnswerOptionId, 1, "Ja", true),
@@ -104,7 +104,7 @@ public class TestDefinitionPublishedV2ConsumerTests
             TestDefinitionEvents.PublishedV2(Guid.CreateVersion7(), courseVersionId, 80, 3, questions),
             TestContext.Current.CancellationToken);
 
-        copies.Definitions.ShouldHaveSingleItem().Questions.ShouldHaveSingleItem().QuestionId.ShouldBe(question.QuestionId);
+        copies.Definitions.ShouldHaveSingleItem().Questions.ShouldHaveSingleItem().QuestionId.Value.ShouldBe(question.QuestionId);
         copies.Published.ShouldBeEmpty();
         claimChecks.CopiesMade.ShouldBe(0);
     }
@@ -128,7 +128,7 @@ public class TestDefinitionPublishedV2ConsumerTests
         again.Questions.ReadUrl.ShouldNotBe(first.Questions.ReadUrl);
         claimChecks.Reads.Select(read => read.Copy).Distinct().ShouldHaveSingleItem();
         claimChecks.CopiesMade.ShouldBe(1);
-        copies.Definitions.ShouldHaveSingleItem().CourseVersionId.ShouldBe(courseVersionId);
+        copies.Definitions.ShouldHaveSingleItem().CourseVersionId.Value.ShouldBe(courseVersionId);
     }
 
     [Fact]
@@ -181,9 +181,9 @@ public class TestDefinitionPublishedV2ConsumerTests
             TestContext.Current.CancellationToken);
 
         var copy = copies.Definitions.ShouldHaveSingleItem();
-        copy.PassingScorePercent.ShouldBe(80);
-        copy.MaxAttempts.ShouldBe(3);
-        copy.Questions.ShouldHaveSingleItem().QuestionId.ShouldBe(firstQuestion.QuestionId);
+        copy.PassingScorePercent.Value.ShouldBe(80);
+        copy.MaxAttempts.Value.ShouldBe(3);
+        copy.Questions.ShouldHaveSingleItem().QuestionId.Value.ShouldBe(firstQuestion.QuestionId);
         copies.Commits.ShouldBe(1);
         copies.Published.ShouldBeEmpty();
         claimChecks.Reads.ShouldBeEmpty();

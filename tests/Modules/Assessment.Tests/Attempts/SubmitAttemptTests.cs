@@ -285,7 +285,7 @@ public class SubmitAttemptTests
         var submitted = await fixture.SubmitAsync();
 
         (submitted is AttemptIdentifier).ShouldBeTrue();
-        fixture.Announced.Added.Select(marker => (marker.StreamId, marker.StreamVersion, marker.AnnouncedAt))
+        fixture.Announced.Added.Select(marker => (marker.StreamId.Value, marker.StreamVersion.Value, marker.AnnouncedAt.Value))
             .ShouldBe([
                 (fixture.Examination.Value, VersionOf<AttemptSubmitted>(), fixture.Time.GetUtcNow()),
                 (fixture.Examination.Value, VersionOf<ExaminationPassed>(), fixture.Time.GetUtcNow()),
@@ -306,7 +306,7 @@ public class SubmitAttemptTests
         (submitted is AttemptIdentifier).ShouldBeTrue();
         fixture.Stream()[^1].ShouldBeOfType<AttemptSubmitted>().Outcome.ShouldBe(AttemptOutcome.Failed);
         var marker = fixture.Announced.Added.ShouldHaveSingleItem();
-        (marker.StreamId, marker.StreamVersion, marker.AnnouncedAt).ShouldBe((fixture.Examination.Value, (long)fixture.Stream().Count, fixture.Time.GetUtcNow()));
+        (marker.StreamId.Value, marker.StreamVersion.Value, marker.AnnouncedAt.Value).ShouldBe((fixture.Examination.Value, (long)fixture.Stream().Count, fixture.Time.GetUtcNow()));
         fixture.UnitOfWork.Published.ShouldHaveSingleItem().ShouldBeOfType<TestFailedV1>();
         fixture.Steps.LastIndexOf(InMemoryAnnouncedEvents.Marked).ShouldBeLessThan(fixture.Steps.LastIndexOf(RecordingAssessmentUnitOfWork.Committed));
     }
@@ -324,7 +324,7 @@ public class SubmitAttemptTests
 
         (third is AttemptIdentifier).ShouldBeTrue();
         var stream = fixture.Stream();
-        fixture.Announced.Added.Select(marker => (marker.StreamId, marker.StreamVersion))
+        fixture.Announced.Added.Select(marker => (marker.StreamId.Value, marker.StreamVersion.Value))
             .ShouldBe([(fixture.Examination.Value, stream.Count - 1L), (fixture.Examination.Value, (long)stream.Count)]);
         stream[^2].ShouldBeOfType<AttemptSubmitted>().Outcome.ShouldBe(AttemptOutcome.Failed);
         stream[^1].ShouldBeOfType<ExaminationExhausted>();

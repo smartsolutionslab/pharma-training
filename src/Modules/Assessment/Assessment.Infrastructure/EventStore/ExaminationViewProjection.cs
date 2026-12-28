@@ -1,4 +1,3 @@
-using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadModels;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations.Events;
 using Marten.Events.Aggregation;

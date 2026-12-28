@@ -45,7 +45,10 @@ public class ExaminationTests
         var examination = Open();
         StartAttempt(examination);
 
-        examination.StartAttempt(AttemptIdentifier.New(), [Q1, Q2], Now).Refusal.ShouldBeOfType<ExaminationNotUnlocked>();
+        examination.StartAttempt(
+            AttemptIdentifier.New(),
+            [Q1, Q2],
+            Now).Refusal.ShouldBeOfType<ExaminationNotUnlocked>();
     }
 
     [Fact]
@@ -117,7 +120,10 @@ public class ExaminationTests
         Fail(examination, wrong: Q1);
         Fail(examination, wrong: Q1);
 
-        examination.StartAttempt(AttemptIdentifier.New(), [Q1, Q2], Now).Refusal.ShouldBeOfType<ExaminationNotUnlocked>();
+        examination.StartAttempt(
+            AttemptIdentifier.New(),
+            [Q1, Q2],
+            Now).Refusal.ShouldBeOfType<ExaminationNotUnlocked>();
 
         (examination.Unlock(Later, Later) is Unit).ShouldBeTrue();
         StartAttempt(examination);
@@ -133,7 +139,10 @@ public class ExaminationTests
         examination.Answer(Q2, [B, C], Answerables.Of(Definition), Now);
         examination.Submit(Definition, Now);
 
-        examination.StartAttempt(AttemptIdentifier.New(), [Q1, Q2], Now).Refusal.ShouldBeOfType<ExaminationNotUnlocked>();
+        examination.StartAttempt(
+            AttemptIdentifier.New(),
+            [Q1, Q2],
+            Now).Refusal.ShouldBeOfType<ExaminationNotUnlocked>();
     }
 
     [Fact]

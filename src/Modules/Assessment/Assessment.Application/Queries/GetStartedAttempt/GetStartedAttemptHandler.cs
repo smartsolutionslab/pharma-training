@@ -24,16 +24,15 @@ public sealed class GetStartedAttemptHandler(
         Ensure.That(query).IsNotNull();
 
         var id = query.ExaminationId;
-        var found = await views.FindAsync(id, cancellationToken);
-        if (found is { Opened: true } view)
+        if (await views.FindAsync(id, cancellationToken) is { } view)
         {
-            var viewed = view.Attempts.Find(candidate => candidate.Id == query.AttemptId.Value);
-            if (view.LearnerId != query.Learner.Value || viewed is null)
+            var viewed = view.Attempts.FirstOrDefault(candidate => candidate.Id == query.AttemptId);
+            if (view.Learner != query.Learner || viewed is null)
             {
                 return ExaminationFailures.NotFound(query.ExaminationId);
             }
 
-            var copy = await CopyAsync(id, CourseVersionIdentifier.From(view.CourseVersionId), cancellationToken);
+            var copy = await CopyAsync(id, view.CourseVersion, cancellationToken);
             return view.ToAssessmentStartedAttemptDto(viewed, copy);
         }
 

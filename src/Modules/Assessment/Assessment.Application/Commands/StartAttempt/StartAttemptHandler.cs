@@ -31,9 +31,7 @@ public sealed class StartAttemptHandler(
         if (found is not { } copy) return ExaminationFailures.TestDefinitionMissing(examination.CourseVersion);
 
         var attempt = AttemptIdentifier.New();
-        var order = AttemptShuffle.Questions(
-            attempt,
-            copy.Questions.Select(question => QuestionVersionIdentifier.From(question.QuestionId)));
+        var order = AttemptShuffle.Questions(attempt, copy.Questions.Select(question => question.QuestionId));
         var started = examination.StartAttempt(attempt, order, Timestamp.From(time.GetUtcNow()));
         if (started is ExaminationError refusal) return ExaminationFailures.From(refusal);
 

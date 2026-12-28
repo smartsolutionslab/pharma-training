@@ -20,22 +20,22 @@ internal sealed class InMemoryTestDefinitionCopies : ITestDefinitionCopies, IAss
     public Task<bool> ExistsAsync(
         CourseVersionIdentifier version,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Definitions.Any(stored => stored.CourseVersionId == version.Value));
+        Task.FromResult(Definitions.Any(stored => stored.CourseVersionId == version));
 
     /// <summary>The stored copy of the version, as the store reads it back: questions and options in position order.</summary>
     public Task<TestDefinitionCopy?> FindAsync(
         CourseVersionIdentifier version,
         CancellationToken cancellationToken)
     {
-        var stored = Definitions.SingleOrDefault(candidate => candidate.CourseVersionId == version.Value);
+        var stored = Definitions.SingleOrDefault(candidate => candidate.CourseVersionId == version);
         if (stored is null) return Task.FromResult<TestDefinitionCopy?>(null);
 
         foreach (var question in stored.Questions)
         {
-            question.Options = [.. question.Options.OrderBy(option => option.Position)];
+            question.Options = [.. question.Options.OrderBy(option => option.Position.Value)];
         }
 
-        stored.Questions = [.. stored.Questions.OrderBy(question => question.Position)];
+        stored.Questions = [.. stored.Questions.OrderBy(question => question.Position.Value)];
         return Task.FromResult<TestDefinitionCopy?>(stored);
     }
 

@@ -48,12 +48,12 @@ public sealed class AnswerQuestionHandler(
 
     private static AnswerableQuestion Answerable(TestQuestionCopy question) =>
         new(
-            QuestionVersionIdentifier.From(question.QuestionId),
+            question.QuestionId,
             question.Type switch
             {
                 TestQuestionType.SingleChoice => QuestionChoice.SingleChoice,
                 TestQuestionType.MultipleChoice => QuestionChoice.MultipleChoice,
                 _ => throw new InvalidOperationException($"The copied question {question.QuestionId} has the unknown type {question.Type}."),
             },
-            [.. question.Options.Select(option => AnswerOptionIdentifier.From(option.OptionId))]);
+            [.. question.Options.Select(option => option.OptionId)]);
 }

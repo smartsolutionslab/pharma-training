@@ -3,7 +3,6 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Contracts.Assessment;
 using SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
-using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadModels;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Consumers;
@@ -143,45 +142,13 @@ public sealed partial class TestDefinitionPublishedV2Consumer(
         }
     }
 
-    private static TestQuestionType TypeOf(QuestionTypeV1 type) => type switch
-    {
-        QuestionTypeV1.SingleChoice => TestQuestionType.SingleChoice,
-        QuestionTypeV1.MultipleChoice => TestQuestionType.MultipleChoice,
-        _ => throw new InvalidOperationException($"Question type {type} has no counterpart in Assessment; Refuse lets only defined values through."),
-    };
-
     private async Task StoreAsync(
         TestDefinitionPublishedV2 message,
         TestDefinitionContentV1 document,
         CancellationToken cancellationToken)
     {
         Refuse(message, document);
-        var testDefinitionCopy = new TestDefinitionCopy
-        {
-            CourseVersionId = message.CourseVersionId,
-            CourseId = message.CourseId,
-            PassingScorePercent = message.PassingScorePercent,
-            MaxAttempts = message.MaxAttempts,
-            Questions = [.. document.Questions.Select((question, index) => new TestQuestionCopy
-            {
-                CourseVersionId = message.CourseVersionId,
-                QuestionId = question.QuestionId,
-                Position = index + 1,
-                ChapterId = question.ChapterId,
-                Type = TypeOf(question.Type),
-                Text = question.Text,
-                Options = [.. question.Options.Select((option, position) => new TestOptionCopy
-                {
-                    CourseVersionId = message.CourseVersionId,
-                    QuestionId = question.QuestionId,
-                    OptionId = option.AnswerOptionId,
-                    Position = position + 1,
-                    Text = option.Text,
-                    IsCorrect = option.IsCorrect,
-                })],
-            })],
-        };
-        definitions.Add(testDefinitionCopy);
+        definitions.Add(message.ToTestDefinitionCopy(document));
         await unitOfWork.CommitAsync(cancellationToken);
     }
 }

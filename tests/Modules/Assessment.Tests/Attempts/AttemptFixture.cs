@@ -98,20 +98,20 @@ internal sealed class AttemptFixture
     public TestDefinitionCopy Copy() =>
         new()
         {
-            CourseVersionId = Version.Value,
-            CourseId = Course.Value,
-            PassingScorePercent = 80,
-            MaxAttempts = 3,
+            CourseVersionId = Version,
+            CourseId = Course,
+            PassingScorePercent = ScorePercent.From(80),
+            MaxAttempts = AttemptNumber.From(3),
             Questions =
             [
                 new TestQuestionCopy
                 {
-                    CourseVersionId = Version.Value,
-                    QuestionId = Q2.Value,
-                    Position = 2,
-                    ChapterId = Gloves.Value,
+                    CourseVersionId = Version,
+                    QuestionId = Q2,
+                    Position = CopyPosition.From(2),
+                    ChapterId = Gloves,
                     Type = TestQuestionType.MultipleChoice,
-                    Text = Q2Text,
+                    Text = QuestionText.From(Q2Text),
                     Options =
                     [
                         OptionCopy(Q2, E, 3, "Schmuck", isCorrect: false),
@@ -121,12 +121,12 @@ internal sealed class AttemptFixture
                 },
                 new TestQuestionCopy
                 {
-                    CourseVersionId = Version.Value,
-                    QuestionId = Q1.Value,
-                    Position = 1,
-                    ChapterId = Hygiene.Value,
+                    CourseVersionId = Version,
+                    QuestionId = Q1,
+                    Position = CopyPosition.From(1),
+                    ChapterId = Hygiene,
                     Type = TestQuestionType.SingleChoice,
-                    Text = Q1Text,
+                    Text = QuestionText.From(Q1Text),
                     Options =
                     [
                         OptionCopy(Q1, D, 2, "Nein", isCorrect: false),
@@ -172,7 +172,10 @@ internal sealed class AttemptFixture
         IReadOnlyList<AnswerOptionIdentifier> q2) =>
         ChangeAsync(examination =>
         {
-            (examination.StartAttempt(AttemptIdentifier.New(), [Q1, Q2], Timestamp.From(Now)) is AttemptIdentifier).ShouldBeTrue();
+            (examination.StartAttempt(
+                AttemptIdentifier.New(),
+                [Q1, Q2],
+                Timestamp.From(Now)) is AttemptIdentifier).ShouldBeTrue();
             (examination.Answer(Q1, q1, Answerables.Of(Definition), Timestamp.From(Now)) is Unit).ShouldBeTrue();
             (examination.Answer(Q2, q2, Answerables.Of(Definition), Timestamp.From(Now)) is Unit).ShouldBeTrue();
             (examination.Submit(Definition, Timestamp.From(Now)) is AttemptOutcome).ShouldBeTrue();
@@ -265,11 +268,11 @@ internal sealed class AttemptFixture
         bool isCorrect) =>
         new()
         {
-            CourseVersionId = Version.Value,
-            QuestionId = question.Value,
-            OptionId = option.Value,
-            Position = position,
-            Text = text,
-            IsCorrect = isCorrect,
+            CourseVersionId = Version,
+            QuestionId = question,
+            OptionId = option,
+            Position = CopyPosition.From(position),
+            Text = OptionText.From(text),
+            IsCorrect = Correctness.From(isCorrect),
         };
 }

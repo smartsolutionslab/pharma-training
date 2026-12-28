@@ -2,6 +2,7 @@ using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadModels;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations.Events;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Infrastructure.EventStore;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Attempts;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Examinations;
@@ -119,7 +120,8 @@ public class ExaminationViewProjectionTests
         var examination = (await fixture.Store.LoadAsync<Examination>(
             fixture.Examination,
             AttemptFixture.Token)).ShouldNotBeNull();
-        var attempt = ExaminationViews.Project(fixture.Stream()).Attempts.ShouldHaveSingleItem();
+        var view = ExaminationViews.Project(fixture.Stream()).ToViewedExamination().ShouldNotBeNull();
+        var attempt = view.Attempts.ShouldHaveSingleItem();
 
         var viewed = attempt.ToAssessmentAttemptDto(fixture.Copy());
 

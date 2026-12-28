@@ -1,3 +1,5 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
+
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadModels;
 
 /// <summary>
@@ -8,9 +10,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadMo
 /// </summary>
 public sealed class AnnouncedEvent
 {
-    public Guid StreamId { get; set; }
+    public required ExaminationIdentifier StreamId { get; set; }
 
-    public long StreamVersion { get; set; }
+    public required StreamVersion StreamVersion { get; set; }
 
-    public DateTimeOffset AnnouncedAt { get; set; }
+    public required Timestamp AnnouncedAt { get; set; }
 }

@@ -13,20 +13,20 @@ public static class TestDefinitionCopyMappings
             Ensure.That(copy).IsNotNull();
 
             return new TestDefinition(
-                CourseVersionIdentifier.From(copy.CourseVersionId),
-                [.. copy.Questions.OrderBy(question => question.Position).Select(ToDefinedQuestion)],
-                ScorePercent.From(copy.PassingScorePercent),
-                AttemptNumber.From(copy.MaxAttempts));
+                copy.CourseVersionId,
+                [.. copy.Questions.OrderBy(question => question.Position.Value).Select(ToDefinedQuestion)],
+                copy.PassingScorePercent,
+                copy.MaxAttempts);
         }
     }
 
     private static DefinedQuestion ToDefinedQuestion(TestQuestionCopy question)
     {
-        List<TestOptionCopy> options = [.. question.Options.OrderBy(option => option.Position)];
+        List<TestOptionCopy> options = [.. question.Options.OrderBy(option => option.Position.Value)];
         return new DefinedQuestion(
-            QuestionVersionIdentifier.From(question.QuestionId),
-            ChapterIdentifier.From(question.ChapterId),
-            [.. options.Select(option => AnswerOptionIdentifier.From(option.OptionId))],
-            [.. options.Where(option => option.IsCorrect).Select(option => AnswerOptionIdentifier.From(option.OptionId))]);
+            question.QuestionId,
+            question.ChapterId,
+            [.. options.Select(option => option.OptionId)],
+            [.. options.Where(option => option.IsCorrect.Value).Select(option => option.OptionId)]);
     }
 }

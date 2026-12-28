@@ -1,4 +1,5 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations.Events;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application;
@@ -15,10 +16,10 @@ public interface IUnannouncedTestPasses
     /// <paramref name="limit"/>; their data is not read.
     /// </summary>
     Task<IReadOnlyList<UnannouncedEvent>> FindAsync(
-        DateTimeOffset storedFrom,
-        DateTimeOffset storedUntil,
-        long after,
-        int limit,
+        Timestamp storedFrom,
+        Timestamp storedUntil,
+        EventSequence after,
+        EventLimit limit,
         CancellationToken cancellationToken);
 
     /// <summary>The stored test pass <paramref name="found"/> names, as Marten stored it; throws when it cannot be read.</summary>

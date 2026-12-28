@@ -42,7 +42,7 @@ public class ContentCompletedV1ConsumerTests
         examination.Course.ShouldBe(CourseIdentifier.From(completed.CourseId));
         examination.CourseVersion.ShouldBe(CourseVersionIdentifier.From(completed.CourseVersionId));
         Stream(completed).ShouldHaveSingleItem().ShouldBeOfType<ExaminationOpened>().OpenedAt.ShouldBe(Timestamp.From(Start));
-        handled.Handled.ShouldHaveSingleItem().EventIdentifier.ShouldBe(completed.Metadata.EventIdentifier);
+        handled.Handled.ShouldHaveSingleItem().EventIdentifier.Value.ShouldBe(completed.Metadata.EventIdentifier);
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public class ContentCompletedV1ConsumerTests
 
         Stream(completed)[^1].ShouldBeOfType<ExaminationExhausted>();
         (await LoadAsync(completed)).Status.ShouldBe(ExaminationStatus.Exhausted);
-        handled.Handled.Count(row => row.EventIdentifier == completed.Metadata.EventIdentifier).ShouldBe(1);
+        handled.Handled.Count(row => row.EventIdentifier.Value == completed.Metadata.EventIdentifier).ShouldBe(1);
     }
 
     [Fact]
@@ -265,7 +265,7 @@ public class ContentCompletedV1ConsumerTests
         await Should.ThrowAsync<GuardException>(() => HandleAsync(other));
 
         Stream(completed)[^1].ShouldBeOfType<ExaminationExhausted>();
-        handled.Handled.ShouldHaveSingleItem().EventIdentifier.ShouldBe(completed.Metadata.EventIdentifier);
+        handled.Handled.ShouldHaveSingleItem().EventIdentifier.Value.ShouldBe(completed.Metadata.EventIdentifier);
     }
 
     [Theory]
@@ -328,13 +328,13 @@ public class ContentCompletedV1ConsumerTests
 
         // The stream is saved first: the unlock is stored, but the identifier is not recorded.
         Stream(completed)[^1].ShouldBeOfType<ExaminationUnlocked>();
-        handled.Handled.ShouldNotContain(row => row.EventIdentifier == again.Metadata.EventIdentifier);
+        handled.Handled.ShouldNotContain(row => row.EventIdentifier.Value == again.Metadata.EventIdentifier);
 
         // Wolverine retries the message: it finds the unlocked stream, unlocks nothing more and records the identifier.
         await HandleAsync(again);
 
         Stream(completed).OfType<ExaminationUnlocked>().ShouldHaveSingleItem();
-        handled.Handled.Count(row => row.EventIdentifier == again.Metadata.EventIdentifier).ShouldBe(1);
+        handled.Handled.Count(row => row.EventIdentifier.Value == again.Metadata.EventIdentifier).ShouldBe(1);
     }
 
     private static ContentCompletedV1 Completed() =>

@@ -87,7 +87,10 @@ public class ExaminationReplayTests
     public void Replaying_an_open_attempt_keeps_its_answers_for_the_submit()
     {
         var examination = Open();
-        (examination.StartAttempt(AttemptIdentifier.New(), [GlovesQuestion, HygieneQuestion], Now) is AttemptIdentifier).ShouldBeTrue();
+        (examination.StartAttempt(
+            AttemptIdentifier.New(),
+            [GlovesQuestion, HygieneQuestion],
+            Now) is AttemptIdentifier).ShouldBeTrue();
         (examination.Answer(HygieneQuestion, [Right], Answerables.Of(TwoChapters), Now) is Unit).ShouldBeTrue();
         (examination.Answer(GlovesQuestion, [Right], Answerables.Of(TwoChapters), Now) is Unit).ShouldBeTrue();
 
@@ -180,7 +183,10 @@ public class ExaminationReplayTests
         Examination examination,
         QuestionVersionIdentifier wrong)
     {
-        (examination.StartAttempt(AttemptIdentifier.New(), [HygieneQuestion, GlovesQuestion], Now) is AttemptIdentifier).ShouldBeTrue();
+        (examination.StartAttempt(
+            AttemptIdentifier.New(),
+            [HygieneQuestion, GlovesQuestion],
+            Now) is AttemptIdentifier).ShouldBeTrue();
         (examination.Answer(
             HygieneQuestion,
             [wrong == HygieneQuestion ? Wrong : Right],

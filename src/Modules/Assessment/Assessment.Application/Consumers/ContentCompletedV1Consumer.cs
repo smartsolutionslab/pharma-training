@@ -1,7 +1,6 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.Contracts.Learning;
-using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadModels;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Consumers;
@@ -43,7 +42,7 @@ public sealed partial class ContentCompletedV1Consumer(
         Ensure.That(message.CourseVersionId).IsNotEmpty();
 
         var eventIdentifier = message.Metadata.EventIdentifier;
-        if (await handled.ContainsAsync(eventIdentifier, cancellationToken)) return;
+        if (await handled.ContainsAsync(message.ToIntegrationEventIdentifier(), cancellationToken)) return;
 
         var session = message.ToLearningSessionIdentifier();
         var learner = message.ToPersonIdentifier();
@@ -79,13 +78,7 @@ public sealed partial class ContentCompletedV1Consumer(
         }
 
         await examinations.SaveAsync(examination, cancellationToken);
-        var handledContentCompletion = new HandledContentCompletion
-        {
-            EventIdentifier = eventIdentifier,
-            SessionId = message.SessionId,
-            HandledAt = now.Value,
-        };
-        handled.Add(handledContentCompletion);
+        handled.Add(message.ToHandledContentCompletion(now));
         await unitOfWork.CommitAsync(cancellationToken);
     }
 

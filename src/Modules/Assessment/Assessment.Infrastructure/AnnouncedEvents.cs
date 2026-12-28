@@ -19,8 +19,8 @@ public sealed class AnnouncedEvents([FromKeyedServices(typeof(IAssessmentEventSt
 
         staged.StageAnnounced(
             AssessmentDbContext.Schema,
-            announced.StreamId,
-            announced.StreamVersion,
-            announced.AnnouncedAt);
+            announced.StreamId.Value,
+            announced.StreamVersion.Value,
+            announced.AnnouncedAt.Value);
     }
 }

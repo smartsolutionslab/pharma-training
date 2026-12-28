@@ -1,3 +1,5 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
+
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadModels;
 
 /// <summary>
@@ -7,13 +9,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadMo
 /// </summary>
 public sealed class TestDefinitionCopy
 {
-    public Guid CourseVersionId { get; set; }
+    public required CourseVersionIdentifier CourseVersionId { get; set; }
 
-    public Guid CourseId { get; set; }
+    public required CourseIdentifier CourseId { get; set; }
 
-    public int PassingScorePercent { get; set; }
+    public required ScorePercent PassingScorePercent { get; set; }
 
-    public int MaxAttempts { get; set; }
+    public required AttemptNumber MaxAttempts { get; set; }
 
     public List<TestQuestionCopy> Questions { get; set; } = [];
 }
