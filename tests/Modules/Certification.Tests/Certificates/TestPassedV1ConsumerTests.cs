@@ -37,11 +37,11 @@ public class TestPassedV1ConsumerTests
         await HandleAsync(passed);
 
         var certificate = certificates.Stored.ShouldHaveSingleItem();
-        certificate.Attempt.ShouldBe(AttemptId.From(passed.AttemptId));
-        certificate.Holder.ShouldBe(PersonId.From(personId));
+        certificate.Attempt.ShouldBe(AttemptIdentifier.From(passed.AttemptId));
+        certificate.Holder.ShouldBe(PersonIdentifier.From(personId));
         certificate.HolderName.ShouldBe(HolderName.From("Anna Berger"));
-        certificate.Course.ShouldBe(CourseId.From(courseId));
-        certificate.CourseVersion.ShouldBe(CourseVersionId.From(courseVersionId));
+        certificate.Course.ShouldBe(CourseIdentifier.From(courseId));
+        certificate.CourseVersion.ShouldBe(CourseVersionIdentifier.From(courseVersionId));
         certificate.CourseTitle.ShouldBe(CourseTitle.From("Hygiene 2027"));
         certificate.CourseVersionNumber.ShouldBe(CourseVersionNumber.From(4));
         certificate.Score.ShouldBe(ScorePercent.From(85));
@@ -114,7 +114,7 @@ public class TestPassedV1ConsumerTests
         await HandleAsync(passed);
         await HandleAsync(republished);
 
-        certificates.Stored.ShouldHaveSingleItem().Attempt.ShouldBe(AttemptId.From(passed.AttemptId));
+        certificates.Stored.ShouldHaveSingleItem().Attempt.ShouldBe(AttemptIdentifier.From(passed.AttemptId));
         certificates.Published.OfType<CertificateIssuedV1>().ShouldHaveSingleItem();
         certificates.Published.OfType<CertificateDocumentRequestedV1>().ShouldHaveSingleItem();
         certificates.Commits.ShouldBe(1);
@@ -294,7 +294,7 @@ public class TestPassedV1ConsumerTests
     {
         StoreMembership(personId, "Anna Berger", MembershipEvents.StartedAt);
         StoreCourseVersion(courseVersionId, courseId, "Hygiene 2027", 12);
-        erased.Tombstone(PersonId.From(personId), MembershipEvents.StartedAt);
+        erased.Tombstone(PersonIdentifier.From(personId), MembershipEvents.StartedAt);
         var passed = TestPassedEvents.Passed(personId, courseId, courseVersionId);
 
         await HandleAsync(passed);
@@ -314,7 +314,7 @@ public class TestPassedV1ConsumerTests
     public async Task A_passed_test_of_an_erased_person_without_any_membership_left_is_dropped_not_thrown()
     {
         StoreCourseVersion(courseVersionId, courseId, "Hygiene 2027", 12);
-        erased.Tombstone(PersonId.From(personId), MembershipEvents.StartedAt);
+        erased.Tombstone(PersonIdentifier.From(personId), MembershipEvents.StartedAt);
 
         await HandleAsync(TestPassedEvents.Passed(personId, courseId, courseVersionId));
 
@@ -356,9 +356,9 @@ public class TestPassedV1ConsumerTests
         DateTimeOffset startedAt)
     {
         var membership = Membership.Started(
-            MembershipId.From(membershipId),
-            PersonId.From(person),
-            PharmacyId.From(Guid.CreateVersion7()),
+            MembershipIdentifier.From(membershipId),
+            PersonIdentifier.From(person),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             HolderName.From(name),
             MembershipRole.Employee,
             Timestamp.From(startedAt));
@@ -380,8 +380,8 @@ public class TestPassedV1ConsumerTests
         string title,
         int validityMonths) =>
         courseVersions.Versions.Add(CourseVersion.Published(
-            CourseVersionId.From(version),
-            CourseId.From(course),
+            CourseVersionIdentifier.From(version),
+            CourseIdentifier.From(course),
             CourseVersionNumber.From(number),
             CourseTitle.From(title),
             RecurrenceInterval.From(validityMonths)));

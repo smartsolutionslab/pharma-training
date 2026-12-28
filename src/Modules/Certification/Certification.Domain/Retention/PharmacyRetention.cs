@@ -7,10 +7,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Retentio
 /// The retention period a pharmacy chose (#391, docs/adr/0039), kept under the pharmacy's id. A record Certification
 /// keeps, like a membership: no aggregate root and no domain events. A pharmacy without one keeps the default.
 /// </summary>
-public sealed class PharmacyRetention : Entity<PharmacyId>
+public sealed class PharmacyRetention : Entity<PharmacyIdentifier>
 {
     private PharmacyRetention(
-        PharmacyId id,
+        PharmacyIdentifier id,
         RetentionPeriod period)
         : base(id)
     {
@@ -20,7 +20,7 @@ public sealed class PharmacyRetention : Entity<PharmacyId>
     public RetentionPeriod Period { get; }
 
     public static PharmacyRetention Chosen(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         RetentionPeriod period)
     {
         Ensure.That(pharmacy).IsNotNull();

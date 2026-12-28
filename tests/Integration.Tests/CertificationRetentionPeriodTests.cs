@@ -149,22 +149,20 @@ public class CertificationRetentionPeriodTests(AspireFixture aspire)
             cancellationToken);
     }
 
-    /// <summary>#422: the empty Guid names no pharmacy; it is not found, whatever the period.</summary>
+    /// <summary>The empty Guid is no pharmacy id; it is refused as it is bound, whatever the period.</summary>
     [Theory]
     [InlineData("""{"years":7}""")]
     [InlineData("""{"years":31}""")]
-    public async Task Setting_the_period_of_the_empty_pharmacy_id_gets_404(string body)
+    public async Task Setting_the_period_of_the_empty_pharmacy_id_gets_400(string body)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var developer = await aspire.CreateHostClientAsync("developer");
 
         using var response = await PutAsync(developer, Guid.Empty, body, cancellationToken);
 
-        await ShouldBeRefusedAsync(
-            response,
-            HttpStatusCode.NotFound,
-            "certification.pharmacy-not-found",
-            cancellationToken);
+        // The host answers what does not bind, with a title of its own rather than a module error's message.
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await CodeOfAsync(response, cancellationToken)).ShouldBe("invalid-argument");
     }
 
     [Fact]

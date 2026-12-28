@@ -69,40 +69,48 @@ modules:
     module.style: crud
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [ask-the-model]
   organisation:
     module.style: ddd
     module.ddd-depth: strict
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample, ask-the-model]
   editorial:
     module.style: ddd
     module.ddd-depth: strict
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample, ask-the-model]
   certification:
     module.style: ddd
     module.ddd-depth: strict
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample, ask-the-model]
   compliance:
     module.style: ddd
     module.ddd-depth: strict
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample, ask-the-model]
   learning:
     module.style: event-sourced
     module.event-store: marten
     module.ddd-depth: strict
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample, ask-the-model]
   assessment:
     module.style: event-sourced
     module.event-store: marten
     module.ddd-depth: strict
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample, ask-the-model]
   catalog:
     module.style: ddd
     module.ddd-depth: strict
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample, ask-the-model]

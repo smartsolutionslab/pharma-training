@@ -13,7 +13,7 @@ public class CertificateExportIndexTests
 {
     private const string Header = "Bestätigungs-Id;Name;Schulung;Version;Ausgestellt am;Gültig bis;Ergebnis (%);Prüfcode;PDF\r\n";
 
-    private static readonly PersonId Holder = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Holder = PersonIdentifier.From(Guid.CreateVersion7());
 
     // 23:30 UTC on 1 March 2027 is already 2 March in Germany; a yearly course is then valid through 2 March 2028.
     private static readonly DateTimeOffset IssuedAt = new(2027, 3, 1, 23, 30, 0, TimeSpan.Zero);
@@ -27,15 +27,15 @@ public class CertificateExportIndexTests
     [Fact]
     public void A_pdf_lies_under_pdf_named_after_its_certificate()
     {
-        var id = CertificateId.New();
+        var id = CertificateIdentifier.New();
 
-        CertificateExportIndex.EntryNameFor(id).ShouldBe($"pdf/{id.Value:D}.pdf");
+        CertificateExportIndex.EntryNameFor(id).Value.ShouldBe($"pdf/{id.Value:D}.pdf");
     }
 
     [Fact]
     public void It_starts_with_the_utf8_byte_order_mark()
     {
-        var bytes = CertificateExportIndex.Write([]);
+        var bytes = CertificateExportIndex.Write([]).ToArray();
 
         bytes.Take(3).ShouldBe(new byte[] { 0xEF, 0xBB, 0xBF });
     }
@@ -157,17 +157,18 @@ public class CertificateExportIndexTests
         Should.Throw<GuardException>(() => CertificateExportIndex.Write(null!));
     }
 
-    private static string TextOf(byte[] bytes)
+    private static string TextOf(BinaryData index)
     {
+        var bytes = index.ToArray();
         bytes.Take(3).ShouldBe(new byte[] { 0xEF, 0xBB, 0xBF });
         return new UTF8Encoding(
             encoderShouldEmitUTF8Identifier: false,
             throwOnInvalidBytes: true).GetString(bytes, 3, bytes.Length - 3);
     }
 
-    private static string[] Rows(byte[] bytes)
+    private static string[] Rows(BinaryData index)
     {
-        var text = TextOf(bytes);
+        var text = TextOf(index);
         text.ShouldEndWith("\r\n");
         return text[..^2].Split("\r\n");
     }

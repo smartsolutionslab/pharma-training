@@ -9,7 +9,7 @@ public class PharmacyRetentionTests
     [Fact]
     public void A_chosen_period_keeps_its_pharmacy_and_years()
     {
-        var pharmacy = PharmacyId.From(Guid.CreateVersion7());
+        var pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
 
         var retention = PharmacyRetention.Chosen(pharmacy, RetentionPeriod.From(7));
 
@@ -26,6 +26,8 @@ public class PharmacyRetentionTests
     [Fact]
     public void A_pharmacy_needs_its_period()
     {
-        Should.Throw<GuardException>(() => PharmacyRetention.Chosen(PharmacyId.From(Guid.CreateVersion7()), null!));
+        var pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+
+        Should.Throw<GuardException>(() => PharmacyRetention.Chosen(pharmacy, null!));
     }
 }

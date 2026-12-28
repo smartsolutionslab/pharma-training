@@ -14,24 +14,24 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure;
 public sealed class CertificateStore(CertificationDbContext context) : ICertificateStore
 {
     public Task<bool> ExistsForAttemptAsync(
-        AttemptId attempt,
+        AttemptIdentifier attempt,
         CancellationToken cancellationToken) =>
         context.Set<Certificate>().AnyAsync(certificate => certificate.Attempt == attempt, cancellationToken);
 
     public Task<bool> ExistsAsync(
-        CertificateId id,
+        CertificateIdentifier id,
         CancellationToken cancellationToken) =>
         context.Set<Certificate>().AnyAsync(certificate => certificate.Id == id, cancellationToken);
 
     public async Task<Certificate?> LoadAsync(
-        CertificateId id,
+        CertificateIdentifier id,
         CancellationToken cancellationToken) =>
         await context.Set<Certificate>().SingleOrDefaultAsync(
             certificate => certificate.Id == id,
             cancellationToken);
 
     public async Task<Certificate?> FindAsync(
-        CertificateId id,
+        CertificateIdentifier id,
         CancellationToken cancellationToken) =>
         await context.Set<Certificate>().AsNoTracking().SingleOrDefaultAsync(
             certificate => certificate.Id == id,
@@ -45,18 +45,18 @@ public sealed class CertificateStore(CertificationDbContext context) : ICertific
             cancellationToken);
 
     public async Task<IReadOnlyList<Certificate>> IssuedInPharmacyAsync(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         Timestamp issuedFrom,
         Timestamp issuedBefore,
         Timestamp keptAt,
         RetentionPeriod keptFor,
-        int limit,
+        CertificateLimit limit,
         CancellationToken cancellationToken)
     {
         Ensure.That(pharmacy).IsNotNull();
         Ensure.That(keptAt).IsNotNull();
         Ensure.That(keptFor).IsNotNull();
-        Ensure.That(limit).AtLeast(1);
+        Ensure.That(limit).IsNotNull();
 
         // Retention (#53, docs/adr/0034, 0039) is Certificate.IsKeptByPharmaciesAt, IssuedAt.AddYears(n) > now for the
         // pharmacy's period of n years, evaluated here so that the limit counts only the certificates kept. It is the
@@ -80,12 +80,12 @@ public sealed class CertificateStore(CertificationDbContext context) : ICertific
                 && !context.Set<MembershipEnding>().Any(ending => ending.Id == membership.Id && ending.EndedAt <= certificate.IssuedAt)))
             .OrderBy(certificate => certificate.IssuedAt)
             .ThenBy(certificate => certificate.Id)
-            .Take(limit)
+            .Take(limit.Value)
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<(IReadOnlyList<Certificate> Items, int TotalCount)> ListForHolderAsync(
-        PersonId holder,
+    public async Task<PagedResult<Certificate>> ListForHolderAsync(
+        PersonIdentifier holder,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken)
@@ -102,13 +102,13 @@ public sealed class CertificateStore(CertificationDbContext context) : ICertific
             .Skip(page.Skip(pageSize))
             .Take(pageSize.Value)
             .ToListAsync(cancellationToken);
-        return (items, total);
+        return new PagedResult<Certificate>(items, total, page.Value, pageSize.Value);
     }
 
     public void Add(Certificate certificate) => context.Add(certificate);
 
     public async Task<IReadOnlyList<Certificate>> OfHolderAsync(
-        PersonId holder,
+        PersonIdentifier holder,
         CancellationToken cancellationToken)
     {
         Ensure.That(holder).IsNotNull();

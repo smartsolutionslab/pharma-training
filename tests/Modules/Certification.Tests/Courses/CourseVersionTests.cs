@@ -6,8 +6,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Tests.Courses;
 /// <summary>The local copy of a published course version: its course, number, title and validity, and the factory that refuses a missing part.</summary>
 public class CourseVersionTests
 {
-    private static readonly CourseVersionId Id = CourseVersionId.From(Guid.CreateVersion7());
-    private static readonly CourseId Course = CourseId.From(Guid.CreateVersion7());
+    private static readonly CourseVersionIdentifier Id = CourseVersionIdentifier.From(Guid.CreateVersion7());
+    private static readonly CourseIdentifier Course = CourseIdentifier.From(Guid.CreateVersion7());
     private static readonly CourseTitle Title = CourseTitle.From("Hygiene 2027");
     private static readonly CourseVersionNumber Number = CourseVersionNumber.From(3);
 

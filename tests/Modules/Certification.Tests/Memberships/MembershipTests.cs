@@ -9,17 +9,17 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Tests.Membershi
 /// </summary>
 public class MembershipTests
 {
-    private static readonly MembershipId Id = MembershipId.From(Guid.CreateVersion7());
-    private static readonly PersonId Person = PersonId.From(Guid.CreateVersion7());
-    private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
+    private static readonly MembershipIdentifier Id = MembershipIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Person = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
     private static readonly HolderName Name = HolderName.From("Anna Berger");
     private static readonly Timestamp At = Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
 
     [Fact]
     public void An_empty_guid_is_no_membership_id_and_no_pharmacy_id()
     {
-        Should.Throw<GuardException>(() => MembershipId.From(Guid.Empty));
-        Should.Throw<GuardException>(() => PharmacyId.From(Guid.Empty));
+        Should.Throw<GuardException>(() => MembershipIdentifier.From(Guid.Empty));
+        Should.Throw<GuardException>(() => PharmacyIdentifier.From(Guid.Empty));
     }
 
     [Fact]
@@ -27,10 +27,10 @@ public class MembershipTests
     {
         var value = Guid.CreateVersion7();
 
-        MembershipId.From(value).Value.ShouldBe(value);
-        MembershipId.From(value).ToString().ShouldBe(value.ToString());
-        PharmacyId.From(value).Value.ShouldBe(value);
-        PharmacyId.From(value).ToString().ShouldBe(value.ToString());
+        MembershipIdentifier.From(value).Value.ShouldBe(value);
+        MembershipIdentifier.From(value).ToString().ShouldBe(value.ToString());
+        PharmacyIdentifier.From(value).Value.ShouldBe(value);
+        PharmacyIdentifier.From(value).ToString().ShouldBe(value.ToString());
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public class MembershipTests
         var membership = Membership.Started(Id, Person, Pharmacy, Name, MembershipRole.Employee, At);
 
         Should.Throw<GuardException>(() => membership.CurrentRole([ChangeOf(
-            MembershipId.From(Guid.CreateVersion7()),
+            MembershipIdentifier.From(Guid.CreateVersion7()),
             2,
             MembershipRole.Manager)]));
     }
@@ -137,7 +137,7 @@ public class MembershipTests
     }
 
     private static MembershipChange ChangeOf(
-        MembershipId membership,
+        MembershipIdentifier membership,
         int version,
         MembershipRole role) =>
         MembershipChange.Of(membership, Person, Pharmacy, MembershipVersion.From(version), role);

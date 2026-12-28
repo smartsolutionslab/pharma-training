@@ -8,6 +8,6 @@ internal static class CertificateDocumentRequestedV1Mappings
 {
     extension(CertificateDocumentRequestedV1 message)
     {
-        public CertificateId ToCertificateId() => CertificateId.From(message.CertificateId);
+        public CertificateIdentifier ToCertificateIdentifier() => CertificateIdentifier.From(message.CertificateId);
     }
 }

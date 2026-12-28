@@ -21,7 +21,7 @@ public class RetentionMappingsTests
     public void A_stored_period_is_its_years_and_no_default(int years)
     {
         var stored = PharmacyRetention.Chosen(
-            PharmacyId.From(Guid.CreateVersion7()),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             RetentionPeriod.From(years));
 
         stored.ToCertificationRetentionPeriodDto().ShouldBe(new CertificationRetentionPeriodDto(years, false));

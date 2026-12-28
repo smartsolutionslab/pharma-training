@@ -23,8 +23,8 @@ public class CourseVersionPublishedV3ConsumerTests
             TestContext.Current.CancellationToken);
 
         var version = store.Versions.ShouldHaveSingleItem();
-        version.Id.ShouldBe(CourseVersionId.From(courseVersionId));
-        version.Course.ShouldBe(CourseId.From(courseId));
+        version.Id.ShouldBe(CourseVersionIdentifier.From(courseVersionId));
+        version.Course.ShouldBe(CourseIdentifier.From(courseId));
         version.Number.ShouldBe(CourseVersionNumber.From(3));
         version.Title.ShouldBe(CourseTitle.From("Kühlkette in der Apotheke"));
         version.Validity.ShouldBe(RecurrenceInterval.From(24));
