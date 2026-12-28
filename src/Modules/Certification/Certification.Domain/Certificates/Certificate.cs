@@ -8,15 +8,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Certific
 /// Proof that a person passed one course version. Issued once per passed attempt (a unique index on the attempt makes
 /// a redelivered TestPassed harmless), never revoked in MVP 1 and never changed after its document is stored.
 /// </summary>
-public sealed class Certificate : AggregateRoot<CertificateId>
+public sealed class Certificate : AggregateRoot<CertificateIdentifier>
 {
     private Certificate(
-        CertificateId id,
-        AttemptId attempt,
-        PersonId holder,
+        CertificateIdentifier id,
+        AttemptIdentifier attempt,
+        PersonIdentifier holder,
         HolderName holderName,
-        CourseId course,
-        CourseVersionId courseVersion,
+        CourseIdentifier course,
+        CourseVersionIdentifier courseVersion,
         CourseTitle courseTitle,
         CourseVersionNumber courseVersionNumber,
         ScorePercent score,
@@ -39,15 +39,15 @@ public sealed class Certificate : AggregateRoot<CertificateId>
         Document = DocumentState.Pending;
     }
 
-    public AttemptId Attempt { get; }
+    public AttemptIdentifier Attempt { get; }
 
-    public PersonId Holder { get; }
+    public PersonIdentifier Holder { get; }
 
     public HolderName HolderName { get; }
 
-    public CourseId Course { get; }
+    public CourseIdentifier Course { get; }
 
-    public CourseVersionId CourseVersion { get; }
+    public CourseVersionIdentifier CourseVersion { get; }
 
     public CourseTitle CourseTitle { get; }
 
@@ -67,12 +67,12 @@ public sealed class Certificate : AggregateRoot<CertificateId>
 
     /// <summary>Issues the certificate for a passed test. Valid until the issue day plus the version's validity.</summary>
     public static Certificate Issue(
-        CertificateId id,
-        AttemptId attempt,
-        PersonId holder,
+        CertificateIdentifier id,
+        AttemptIdentifier attempt,
+        PersonIdentifier holder,
         HolderName holderName,
-        CourseId course,
-        CourseVersionId courseVersion,
+        CourseIdentifier course,
+        CourseVersionIdentifier courseVersion,
         CourseTitle courseTitle,
         CourseVersionNumber courseVersionNumber,
         RecurrenceInterval validity,

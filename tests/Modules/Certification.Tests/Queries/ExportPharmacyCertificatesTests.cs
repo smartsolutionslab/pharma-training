@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Exports;
@@ -13,15 +14,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Tests.Queries;
 
 /// <summary>
 /// A manager exports the certificates of their pharmacy for a period (#52). The checks run in this order, the first that
-/// fails answering: a caller who is a person (403), an active membership of the caller in the pharmacy (404), a current
+/// fails answering: an active membership of the caller in the pharmacy (404), a current
 /// role there that grants the export in every such membership (403), a valid period (400), and at most 2000
 /// certificates (400). A certificate is exported when its holder was a member of the pharmacy at the instant it was
 /// issued, start inclusive and end exclusive, and its issue day in Germany lies within the period.
 /// </summary>
 public class ExportPharmacyCertificatesTests
 {
-    private static readonly DateOnly From = new(2025, 1, 1);
-    private static readonly DateOnly To = new(2025, 12, 31);
+    private static readonly CalendarDate From = CalendarDate.From(new DateOnly(2025, 1, 1));
+    private static readonly CalendarDate To = CalendarDate.From(new DateOnly(2025, 12, 31));
     private static readonly DateTimeOffset LongAgo = new(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset MidJune2025 = new(2025, 6, 15, 10, 0, 0, TimeSpan.Zero);
 
@@ -30,8 +31,8 @@ public class ExportPharmacyCertificatesTests
     private readonly InMemoryPharmacyRetentionStore retention = new();
     private readonly InMemoryBlobReads blobs = new();
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
-    private readonly PharmacyId pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private readonly PersonId manager = PersonId.From(Guid.CreateVersion7());
+    private readonly PharmacyIdentifier pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier manager = PersonIdentifier.From(Guid.CreateVersion7());
 
     public ExportPharmacyCertificatesTests()
     {
@@ -39,29 +40,11 @@ public class ExportPharmacyCertificatesTests
     }
 
     [Fact]
-    public async Task A_caller_who_is_no_person_is_forbidden()
-    {
-        Start(manager, MembershipRole.Manager, LongAgo);
-
-        var export = await HandleAsync(Guid.Empty);
-
-        ShouldBeRefused(export, HttpStatusCode.Forbidden, "certification.identity-incomplete");
-    }
-
-    [Fact]
-    public async Task The_empty_pharmacy_id_is_not_found()
-    {
-        var export = await HandleAsync(new ExportPharmacyCertificates(Guid.Empty, manager.Value, From, To));
-
-        ShouldBeRefused(export, HttpStatusCode.NotFound, "certification.pharmacy-not-found");
-    }
-
-    [Fact]
     public async Task Someone_who_is_no_member_is_told_the_pharmacy_is_not_found()
     {
-        Start(PersonId.From(Guid.CreateVersion7()), MembershipRole.Manager, LongAgo);
+        Start(PersonIdentifier.From(Guid.CreateVersion7()), MembershipRole.Manager, LongAgo);
 
-        var export = await HandleAsync(manager.Value);
+        var export = await HandleAsync();
 
         ShouldBeRefused(export, HttpStatusCode.NotFound, "certification.pharmacy-not-found");
     }
@@ -69,9 +52,9 @@ public class ExportPharmacyCertificatesTests
     [Fact]
     public async Task A_manager_of_another_pharmacy_is_told_the_pharmacy_is_not_found()
     {
-        Start(manager, MembershipRole.Manager, LongAgo, PharmacyId.From(Guid.CreateVersion7()));
+        Start(manager, MembershipRole.Manager, LongAgo, PharmacyIdentifier.From(Guid.CreateVersion7()));
 
-        var export = await HandleAsync(manager.Value);
+        var export = await HandleAsync();
 
         ShouldBeRefused(export, HttpStatusCode.NotFound, "certification.pharmacy-not-found");
     }
@@ -82,7 +65,7 @@ public class ExportPharmacyCertificatesTests
         var membership = Start(manager, MembershipRole.Manager, LongAgo);
         End(membership, manager, new DateTimeOffset(2025, 6, 1, 0, 0, 0, TimeSpan.Zero));
 
-        var export = await HandleAsync(manager.Value);
+        var export = await HandleAsync();
 
         ShouldBeRefused(export, HttpStatusCode.NotFound, "certification.pharmacy-not-found");
     }
@@ -92,7 +75,7 @@ public class ExportPharmacyCertificatesTests
     {
         Start(manager, MembershipRole.Employee, LongAgo);
 
-        var export = await HandleAsync(manager.Value);
+        var export = await HandleAsync();
 
         ShouldBeRefused(export, HttpStatusCode.Forbidden, "certification.capability-missing");
     }
@@ -103,7 +86,7 @@ public class ExportPharmacyCertificatesTests
         var membership = Start(manager, MembershipRole.Manager, LongAgo);
         Change(membership, manager, 2, MembershipRole.Employee);
 
-        var export = await HandleAsync(manager.Value);
+        var export = await HandleAsync();
 
         ShouldBeRefused(export, HttpStatusCode.Forbidden, "certification.capability-missing");
     }
@@ -114,7 +97,7 @@ public class ExportPharmacyCertificatesTests
         var membership = Start(manager, MembershipRole.Employee, LongAgo);
         Change(membership, manager, 2, MembershipRole.Manager);
 
-        var export = await HandleAsync(manager.Value);
+        var export = await HandleAsync();
 
         (export is CertificateExportArchive).ShouldBeTrue(export is ApiError failure ? failure.Code : string.Empty);
     }
@@ -126,7 +109,7 @@ public class ExportPharmacyCertificatesTests
         Change(membership, manager, 3, MembershipRole.Employee);
         Change(membership, manager, 2, MembershipRole.Manager);
 
-        var export = await HandleAsync(manager.Value);
+        var export = await HandleAsync();
 
         ShouldBeRefused(export, HttpStatusCode.Forbidden, "certification.capability-missing");
     }
@@ -143,7 +126,7 @@ public class ExportPharmacyCertificatesTests
         Start(manager, managerFirst ? MembershipRole.Manager : MembershipRole.Employee, LongAgo);
         Start(manager, managerFirst ? MembershipRole.Employee : MembershipRole.Manager, LongAgo.AddDays(1));
 
-        var export = await HandleAsync(manager.Value);
+        var export = await HandleAsync();
 
         ShouldBeRefused(export, HttpStatusCode.Forbidden, "certification.capability-missing");
     }
@@ -155,7 +138,7 @@ public class ExportPharmacyCertificatesTests
         End(ended, manager, LongAgo.AddYears(1));
         Start(manager, MembershipRole.Manager, LongAgo.AddYears(2));
 
-        var export = await HandleAsync(manager.Value);
+        var export = await HandleAsync();
 
         (export is CertificateExportArchive).ShouldBeTrue(export is ApiError failure ? failure.Code : string.Empty);
     }
@@ -173,8 +156,8 @@ public class ExportPharmacyCertificatesTests
         Start(manager, MembershipRole.Manager, LongAgo);
 
         var exportPharmacyCertificates = new ExportPharmacyCertificates(
-            pharmacy.Value,
-            manager.Value,
+            pharmacy,
+            manager,
             DateOf(from),
             DateOf(to));
         var export = await HandleAsync(exportPharmacyCertificates);
@@ -188,10 +171,10 @@ public class ExportPharmacyCertificatesTests
         Start(manager, MembershipRole.Manager, LongAgo);
 
         var exportPharmacyCertificates = new ExportPharmacyCertificates(
-            pharmacy.Value,
-            manager.Value,
-            new DateOnly(2020, 1, 1),
-            new DateOnly(2025, 1, 1));
+            pharmacy,
+            manager,
+            CalendarDate.From(new DateOnly(2020, 1, 1)),
+            CalendarDate.From(new DateOnly(2025, 1, 1)));
         var export = await HandleAsync(exportPharmacyCertificates);
 
         (export is CertificateExportArchive).ShouldBeTrue(export is ApiError failure ? failure.Code : string.Empty);
@@ -200,7 +183,7 @@ public class ExportPharmacyCertificatesTests
     [Fact]
     public async Task A_non_member_with_an_invalid_period_is_told_the_pharmacy_is_not_found_first()
     {
-        var export = await HandleAsync(new ExportPharmacyCertificates(pharmacy.Value, manager.Value, null, null));
+        var export = await HandleAsync(new ExportPharmacyCertificates(pharmacy, manager, null, null));
 
         ShouldBeRefused(export, HttpStatusCode.NotFound, "certification.pharmacy-not-found");
     }
@@ -210,7 +193,7 @@ public class ExportPharmacyCertificatesTests
     {
         Start(manager, MembershipRole.Employee, LongAgo);
 
-        var export = await HandleAsync(new ExportPharmacyCertificates(pharmacy.Value, manager.Value, To, From));
+        var export = await HandleAsync(new ExportPharmacyCertificates(pharmacy, manager, To, From));
 
         ShouldBeRefused(export, HttpStatusCode.Forbidden, "certification.capability-missing");
     }
@@ -223,7 +206,7 @@ public class ExportPharmacyCertificatesTests
     public async Task Only_certificates_issued_while_their_holder_was_a_member_are_exported()
     {
         Start(manager, MembershipRole.Manager, LongAgo);
-        var former = PersonId.From(Guid.CreateVersion7());
+        var former = PersonIdentifier.From(Guid.CreateVersion7());
         var started = new DateTimeOffset(2025, 3, 1, 8, 0, 0, TimeSpan.Zero);
         var ended = new DateTimeOffset(2025, 9, 1, 8, 0, 0, TimeSpan.Zero);
         End(Start(former, MembershipRole.Employee, started), former, ended);
@@ -246,7 +229,7 @@ public class ExportPharmacyCertificatesTests
     public async Task A_current_members_certificates_from_before_they_joined_are_not_exported()
     {
         Start(manager, MembershipRole.Manager, LongAgo);
-        var joiner = PersonId.From(Guid.CreateVersion7());
+        var joiner = PersonIdentifier.From(Guid.CreateVersion7());
         Start(joiner, MembershipRole.Employee, new DateTimeOffset(2025, 6, 1, 8, 0, 0, TimeSpan.Zero));
         Issue(joiner, new DateTimeOffset(2025, 5, 31, 9, 0, 0, TimeSpan.Zero));
         var after = Issue(joiner, new DateTimeOffset(2025, 6, 15, 9, 0, 0, TimeSpan.Zero));
@@ -258,7 +241,7 @@ public class ExportPharmacyCertificatesTests
     public async Task A_certificate_issued_between_two_memberships_of_its_holder_is_not_exported()
     {
         Start(manager, MembershipRole.Manager, LongAgo);
-        var returner = PersonId.From(Guid.CreateVersion7());
+        var returner = PersonIdentifier.From(Guid.CreateVersion7());
         End(
             Start(returner, MembershipRole.Employee, new DateTimeOffset(2025, 1, 1, 8, 0, 0, TimeSpan.Zero)),
             returner,
@@ -275,10 +258,10 @@ public class ExportPharmacyCertificatesTests
     public async Task The_certificates_of_someone_who_never_worked_in_the_pharmacy_are_not_exported()
     {
         Start(manager, MembershipRole.Manager, LongAgo);
-        var elsewhere = PersonId.From(Guid.CreateVersion7());
-        Start(elsewhere, MembershipRole.Employee, LongAgo, PharmacyId.From(Guid.CreateVersion7()));
+        var elsewhere = PersonIdentifier.From(Guid.CreateVersion7());
+        Start(elsewhere, MembershipRole.Employee, LongAgo, PharmacyIdentifier.From(Guid.CreateVersion7()));
         Issue(elsewhere, new DateTimeOffset(2025, 5, 10, 9, 0, 0, TimeSpan.Zero));
-        Issue(PersonId.From(Guid.CreateVersion7()), new DateTimeOffset(2025, 5, 10, 9, 0, 0, TimeSpan.Zero));
+        Issue(PersonIdentifier.From(Guid.CreateVersion7()), new DateTimeOffset(2025, 5, 10, 9, 0, 0, TimeSpan.Zero));
 
         (await ExportedAsync()).ShouldBeEmpty();
     }
@@ -287,8 +270,9 @@ public class ExportPharmacyCertificatesTests
     public async Task An_ending_whose_start_never_arrived_exports_nothing_of_its_holder()
     {
         Start(manager, MembershipRole.Manager, LongAgo);
-        var unknown = PersonId.From(Guid.CreateVersion7());
-        End(MembershipId.From(Guid.CreateVersion7()), unknown, new DateTimeOffset(2025, 9, 1, 8, 0, 0, TimeSpan.Zero));
+        var unknown = PersonIdentifier.From(Guid.CreateVersion7());
+        var ended = new DateTimeOffset(2025, 9, 1, 8, 0, 0, TimeSpan.Zero);
+        End(MembershipIdentifier.From(Guid.CreateVersion7()), unknown, ended);
         Issue(unknown, new DateTimeOffset(2025, 5, 10, 9, 0, 0, TimeSpan.Zero));
 
         (await ExportedAsync()).ShouldBeEmpty();
@@ -297,18 +281,18 @@ public class ExportPharmacyCertificatesTests
     [Fact]
     public async Task A_certificate_earned_while_its_holder_worked_in_two_pharmacies_is_in_both_exports()
     {
-        var other = PharmacyId.From(Guid.CreateVersion7());
+        var other = PharmacyIdentifier.From(Guid.CreateVersion7());
         Start(manager, MembershipRole.Manager, LongAgo);
         Start(manager, MembershipRole.Manager, LongAgo, other);
-        var both = PersonId.From(Guid.CreateVersion7());
+        var both = PersonIdentifier.From(Guid.CreateVersion7());
         Start(both, MembershipRole.Employee, LongAgo);
         Start(both, MembershipRole.Employee, LongAgo, other);
         var certificate = Issue(both, new DateTimeOffset(2025, 5, 10, 9, 0, 0, TimeSpan.Zero));
 
         (await ExportedAsync()).ShouldBe([certificate.Id]);
         var exportPharmacyCertificates = new ExportPharmacyCertificates(
-            other.Value,
-            manager.Value,
+            other,
+            manager,
             From,
             To);
         (await ExportedAsync(exportPharmacyCertificates)).ShouldBe([certificate.Id]);
@@ -331,7 +315,7 @@ public class ExportPharmacyCertificatesTests
     public async Task Only_certificates_issued_on_a_day_in_germany_from_the_first_through_the_last_of_the_period_are_exported()
     {
         Start(manager, MembershipRole.Manager, LongAgo);
-        var member = PersonId.From(Guid.CreateVersion7());
+        var member = PersonIdentifier.From(Guid.CreateVersion7());
         Start(member, MembershipRole.Employee, LongAgo);
         var dayBefore = Issue(member, new DateTimeOffset(2025, 4, 30, 21, 59, 59, TimeSpan.Zero));
         var firstDay = Issue(member, new DateTimeOffset(2025, 4, 30, 22, 0, 0, TimeSpan.Zero));
@@ -341,10 +325,10 @@ public class ExportPharmacyCertificatesTests
         var later = Issue(member, new DateTimeOffset(2025, 7, 1, 12, 0, 0, TimeSpan.Zero));
 
         var exportPharmacyCertificates = new ExportPharmacyCertificates(
-            pharmacy.Value,
-            manager.Value,
-            new DateOnly(2025, 5, 1),
-            new DateOnly(2025, 6, 30));
+            pharmacy,
+            manager,
+            CalendarDate.From(new DateOnly(2025, 5, 1)),
+            CalendarDate.From(new DateOnly(2025, 6, 30)));
         var exported = await ExportedAsync(exportPharmacyCertificates);
 
         exported.ShouldBe([firstDay.Id, middle.Id, lastDay.Id]);
@@ -357,17 +341,17 @@ public class ExportPharmacyCertificatesTests
     public async Task Both_rules_apply_together()
     {
         Start(manager, MembershipRole.Manager, LongAgo);
-        var member = PersonId.From(Guid.CreateVersion7());
+        var member = PersonIdentifier.From(Guid.CreateVersion7());
         Start(member, MembershipRole.Employee, new DateTimeOffset(2025, 5, 15, 8, 0, 0, TimeSpan.Zero));
         Issue(member, new DateTimeOffset(2025, 5, 10, 9, 0, 0, TimeSpan.Zero));
         var both = Issue(member, new DateTimeOffset(2025, 5, 20, 9, 0, 0, TimeSpan.Zero));
         Issue(member, new DateTimeOffset(2025, 7, 20, 9, 0, 0, TimeSpan.Zero));
 
         var exportPharmacyCertificates = new ExportPharmacyCertificates(
-            pharmacy.Value,
-            manager.Value,
-            new DateOnly(2025, 5, 1),
-            new DateOnly(2025, 6, 30));
+            pharmacy,
+            manager,
+            CalendarDate.From(new DateOnly(2025, 5, 1)),
+            CalendarDate.From(new DateOnly(2025, 6, 30)));
         var exported = await ExportedAsync(exportPharmacyCertificates);
 
         exported.ShouldBe([both.Id]);
@@ -377,8 +361,8 @@ public class ExportPharmacyCertificatesTests
     public async Task The_certificates_come_oldest_first_whoever_holds_them()
     {
         Start(manager, MembershipRole.Manager, LongAgo);
-        var anna = PersonId.From(Guid.CreateVersion7());
-        var bea = PersonId.From(Guid.CreateVersion7());
+        var anna = PersonIdentifier.From(Guid.CreateVersion7());
+        var bea = PersonIdentifier.From(Guid.CreateVersion7());
         Start(anna, MembershipRole.Employee, LongAgo);
         Start(bea, MembershipRole.Employee, LongAgo);
         var third = Issue(anna, new DateTimeOffset(2025, 8, 1, 9, 0, 0, TimeSpan.Zero));
@@ -401,9 +385,9 @@ public class ExportPharmacyCertificatesTests
     {
         Start(manager, MembershipRole.Manager, LongAgo);
 
-        var export = await HandleAsync(manager.Value);
+        var export = await HandleAsync();
 
-        export.Value.ShouldBeOfType<CertificateExportArchive>().FileName.ShouldBe("teilnahmebestaetigungen_2025-01-01_2025-12-31.zip");
+        export.Value.ShouldBeOfType<CertificateExportArchive>().FileName.Value.ShouldBe("teilnahmebestaetigungen_2025-01-01_2025-12-31.zip");
     }
 
     [Fact]
@@ -421,7 +405,7 @@ public class ExportPharmacyCertificatesTests
         Start(manager, MembershipRole.Manager, LongAgo);
         IssueMany(CertificateExportArchive.MaxCertificates + 1);
 
-        var export = await HandleAsync(manager.Value);
+        var export = await HandleAsync();
 
         ShouldBeRefused(export, HttpStatusCode.BadRequest, "certification.export-too-large");
     }
@@ -430,7 +414,7 @@ public class ExportPharmacyCertificatesTests
     public async Task Certificates_outside_the_membership_do_not_count_towards_the_limit()
     {
         Start(manager, MembershipRole.Manager, LongAgo);
-        var member = PersonId.From(Guid.CreateVersion7());
+        var member = PersonIdentifier.From(Guid.CreateVersion7());
         Start(member, MembershipRole.Employee, new DateTimeOffset(2025, 6, 1, 0, 0, 0, TimeSpan.Zero));
         IssueMany(CertificateExportArchive.MaxCertificates);
         Issue(member, new DateTimeOffset(2025, 5, 1, 9, 0, 0, TimeSpan.Zero));
@@ -446,7 +430,7 @@ public class ExportPharmacyCertificatesTests
     public async Task The_export_reads_at_most_one_certificate_more_than_it_may_hold()
     {
         Start(manager, MembershipRole.Manager, LongAgo);
-        var joiner = PersonId.From(Guid.CreateVersion7());
+        var joiner = PersonIdentifier.From(Guid.CreateVersion7());
         Start(joiner, MembershipRole.Employee, new DateTimeOffset(2025, 6, 1, 8, 0, 0, TimeSpan.Zero));
         var beforeJoining = new DateTimeOffset(2025, 1, 2, 9, 0, 0, TimeSpan.Zero);
         for (var i = 0; i < 3000; i++)
@@ -456,7 +440,7 @@ public class ExportPharmacyCertificatesTests
 
         IssueMany(CertificateExportArchive.MaxCertificates + 5);
 
-        var export = await HandleAsync(manager.Value);
+        var export = await HandleAsync();
 
         ShouldBeRefused(export, HttpStatusCode.BadRequest, "certification.export-too-large");
         certificates.CertificatesReadForExports.ShouldBeLessThanOrEqualTo(CertificateExportArchive.MaxCertificates + 1);
@@ -471,7 +455,7 @@ public class ExportPharmacyCertificatesTests
     public async Task A_certificate_is_exported_until_five_years_after_its_issue()
     {
         Start(manager, MembershipRole.Manager, LongAgo);
-        var member = PersonId.From(Guid.CreateVersion7());
+        var member = PersonIdentifier.From(Guid.CreateVersion7());
         Start(member, MembershipRole.Employee, LongAgo);
         var issuedAt = new DateTimeOffset(2025, 6, 15, 10, 0, 0, TimeSpan.Zero);
         var certificate = Issue(member, issuedAt);
@@ -490,7 +474,7 @@ public class ExportPharmacyCertificatesTests
     public async Task Of_one_period_only_the_certificates_issued_less_than_five_years_ago_are_exported()
     {
         Start(manager, MembershipRole.Manager, LongAgo);
-        var member = PersonId.From(Guid.CreateVersion7());
+        var member = PersonIdentifier.From(Guid.CreateVersion7());
         Start(member, MembershipRole.Employee, LongAgo);
         time.SetUtcNow(new DateTimeOffset(2030, 6, 15, 10, 0, 0, TimeSpan.Zero));
         Issue(member, new DateTimeOffset(2025, 2, 1, 9, 0, 0, TimeSpan.Zero));
@@ -565,17 +549,17 @@ public class ExportPharmacyCertificatesTests
     {
         Start(manager, MembershipRole.Manager, LongAgo);
         retention.Keep(pharmacy, 2);
-        var member = PersonId.From(Guid.CreateVersion7());
+        var member = PersonIdentifier.From(Guid.CreateVersion7());
         Start(member, MembershipRole.Employee, LongAgo);
         var threeYearsOld = Issue(member, MidJune2025);
         var recent = Issue(member, new DateTimeOffset(2026, 12, 15, 10, 0, 0, TimeSpan.Zero));
         time.SetUtcNow(MidJune2025.AddYears(3));
 
         var exportPharmacyCertificates = new ExportPharmacyCertificates(
-            pharmacy.Value,
-            manager.Value,
-            new DateOnly(2025, 1, 1),
-            new DateOnly(2027, 12, 31));
+            pharmacy,
+            manager,
+            CalendarDate.From(new DateOnly(2025, 1, 1)),
+            CalendarDate.From(new DateOnly(2027, 12, 31)));
         var exported = await ExportedAsync(exportPharmacyCertificates);
 
         exported.ShouldBe([recent.Id]);
@@ -586,10 +570,10 @@ public class ExportPharmacyCertificatesTests
     [Fact]
     public async Task Another_pharmacys_period_does_not_apply()
     {
-        var other = PharmacyId.From(Guid.CreateVersion7());
+        var other = PharmacyIdentifier.From(Guid.CreateVersion7());
         Start(manager, MembershipRole.Manager, LongAgo);
         retention.Keep(other, 7);
-        var member = PersonId.From(Guid.CreateVersion7());
+        var member = PersonIdentifier.From(Guid.CreateVersion7());
         Start(member, MembershipRole.Employee, LongAgo);
         Start(member, MembershipRole.Employee, LongAgo, other);
         Issue(member, MidJune2025);
@@ -623,24 +607,21 @@ public class ExportPharmacyCertificatesTests
             TestContext.Current.CancellationToken));
     }
 
-    private static DateOnly? DateOf(string? text) =>
-        text is null ? null : DateOnly.ParseExact(
-            text,
-            "yyyy-MM-dd",
-            System.Globalization.CultureInfo.InvariantCulture);
+    private static CalendarDate? DateOf(string? text) =>
+        CalendarDate.TryParse(text, CultureInfo.InvariantCulture, out var day) ? day : null;
 
     private ExportPharmacyCertificatesHandler Handler() => new(memberships, certificates, retention, blobs, time);
 
-    private Task<Result<CertificateExportArchive>> HandleAsync(Guid caller) =>
-        HandleAsync(new ExportPharmacyCertificates(pharmacy.Value, caller, From, To));
+    private Task<Result<CertificateExportArchive>> HandleAsync() =>
+        HandleAsync(new ExportPharmacyCertificates(pharmacy, manager, From, To));
 
     private Task<Result<CertificateExportArchive>> HandleAsync(ExportPharmacyCertificates query) =>
         Handler().HandleAsync(query, TestContext.Current.CancellationToken);
 
-    private Task<List<CertificateId>> ExportedAsync() =>
-        ExportedAsync(new ExportPharmacyCertificates(pharmacy.Value, manager.Value, From, To));
+    private Task<List<CertificateIdentifier>> ExportedAsync() =>
+        ExportedAsync(new ExportPharmacyCertificates(pharmacy, manager, From, To));
 
-    private async Task<List<CertificateId>> ExportedAsync(ExportPharmacyCertificates query)
+    private async Task<List<CertificateIdentifier>> ExportedAsync(ExportPharmacyCertificates query)
     {
         var export = await HandleAsync(query);
         (export is CertificateExportArchive).ShouldBeTrue(export is ApiError failure ? failure.Code : string.Empty);
@@ -648,13 +629,13 @@ public class ExportPharmacyCertificatesTests
         return export.Value.ShouldBeOfType<CertificateExportArchive>().Certificates.Select(certificate => certificate.Id).ToList();
     }
 
-    private MembershipId Start(
-        PersonId person,
+    private MembershipIdentifier Start(
+        PersonIdentifier person,
         MembershipRole role,
         DateTimeOffset startedAt,
-        PharmacyId? where = null)
+        PharmacyIdentifier? where = null)
     {
-        var id = MembershipId.From(Guid.CreateVersion7());
+        var id = MembershipIdentifier.From(Guid.CreateVersion7());
         memberships.Memberships.Add(Membership.Started(
             id,
             person,
@@ -666,14 +647,14 @@ public class ExportPharmacyCertificatesTests
     }
 
     private void End(
-        MembershipId membership,
-        PersonId person,
+        MembershipIdentifier membership,
+        PersonIdentifier person,
         DateTimeOffset endedAt) =>
         memberships.Endings.Add(MembershipEnding.Of(membership, person, pharmacy, Timestamp.From(endedAt)));
 
     private void Change(
-        MembershipId membership,
-        PersonId person,
+        MembershipIdentifier membership,
+        PersonIdentifier person,
         int version,
         MembershipRole role) =>
         memberships.Changes.Add(MembershipChange.Of(
@@ -684,7 +665,7 @@ public class ExportPharmacyCertificatesTests
             role));
 
     private Certificate Issue(
-        PersonId holder,
+        PersonIdentifier holder,
         DateTimeOffset issuedAt)
     {
         var certificate = ExportCertificates.Stored(holder, issuedAt);
@@ -695,7 +676,7 @@ public class ExportPharmacyCertificatesTests
     /// <summary>A member of the pharmacy since long ago is issued a certificate at the instant.</summary>
     private Certificate IssueToMember(DateTimeOffset issuedAt)
     {
-        var member = PersonId.From(Guid.CreateVersion7());
+        var member = PersonIdentifier.From(Guid.CreateVersion7());
         Start(member, MembershipRole.Employee, LongAgo);
         return Issue(member, issuedAt);
     }
@@ -706,7 +687,7 @@ public class ExportPharmacyCertificatesTests
         int count,
         DateTimeOffset first)
     {
-        var member = PersonId.From(Guid.CreateVersion7());
+        var member = PersonIdentifier.From(Guid.CreateVersion7());
         Start(member, MembershipRole.Employee, LongAgo);
         for (var i = 0; i < count; i++)
         {

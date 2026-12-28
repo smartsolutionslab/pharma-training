@@ -33,7 +33,7 @@ public class VerifyCertificateHandlerTests
         var time = new FakeTimeProvider(dateTimeOffset); // 23:59 on 2 March in Germany
 
         var result = await new VerifyCertificateHandler(store, time).HandleAsync(
-            new VerifyCertificate(certificate.VerificationCode.Value),
+            new VerifyCertificate(certificate.VerificationCode),
             TestContext.Current.CancellationToken);
 
         var verified = result.Value.ShouldBeOfType<CertificateVerificationDto>();
@@ -59,7 +59,7 @@ public class VerifyCertificateHandlerTests
         var time = new FakeTimeProvider(dateTimeOffset); // 00:00 on 3 March in Germany
 
         var result = await new VerifyCertificateHandler(store, time).HandleAsync(
-            new VerifyCertificate(certificate.VerificationCode.Value),
+            new VerifyCertificate(certificate.VerificationCode),
             TestContext.Current.CancellationToken);
 
         result.Value.ShouldBeOfType<CertificateVerificationDto>().Validity.ShouldBe(CertificateValidity.Expired);
@@ -72,7 +72,7 @@ public class VerifyCertificateHandlerTests
         var certificate = Stored();
         var time = new FakeTimeProvider(new DateTimeOffset(2028, 3, 2, 22, 59, 0, TimeSpan.Zero));
         var handler = new VerifyCertificateHandler(store, time);
-        var query = new VerifyCertificate(certificate.VerificationCode.Value);
+        var query = new VerifyCertificate(certificate.VerificationCode);
         (await handler.HandleAsync(
             query,
             TestContext.Current.CancellationToken)).Value.ShouldBeOfType<CertificateVerificationDto>().Validity.ShouldBe(CertificateValidity.Valid);
@@ -83,56 +83,36 @@ public class VerifyCertificateHandlerTests
         later.Value.ShouldBeOfType<CertificateVerificationDto>().Validity.ShouldBe(CertificateValidity.Expired);
     }
 
-    [Theory]
-    [InlineData("k7Qp2xV9mL4rT8wZ1nB6cY3hAbCdEfGh", 1)] // well formed, 32 characters, but no certificate's
-    [InlineData("", 1)]
-    [InlineData("   ", 1)]
-    [InlineData("k", 23)]
-    [InlineData("k", 65)]
-    [InlineData("abc", 1)]
-    public async Task A_code_that_finds_no_certificate_is_not_verifiable_and_not_echoed(
-        string value,
-        int repeat)
+    [Fact]
+    public async Task A_code_that_finds_no_certificate_is_not_verifiable_and_not_echoed()
     {
         Stored();
-        var code = string.Concat(Enumerable.Repeat(value, repeat));
+        var code = VerificationCode.From("k7Qp2xV9mL4rT8wZ1nB6cY3hAbCdEfGh");
 
         var result = await Handler().HandleAsync(new VerifyCertificate(code), TestContext.Current.CancellationToken);
 
         result.Value.ShouldBe(VerificationFailures.NotVerifiable());
         result.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.NotFound);
         result.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("certification.certificate-not-verifiable");
-        if (!string.IsNullOrWhiteSpace(code))
-        {
-            result.Value.ShouldBeAssignableTo<ApiError>().Message.ShouldNotContain(code);
-        }
+        result.Value.ShouldBeAssignableTo<ApiError>().Message.ShouldNotContain(code.Value);
     }
 
     [Fact]
     public async Task A_certificates_own_id_is_no_code()
     {
         var certificate = Stored();
+        var code = VerificationCode.From(certificate.Id.Value.ToString());
 
-        var result = await Handler().HandleAsync(
-            new VerifyCertificate(certificate.Id.Value.ToString()),
-            TestContext.Current.CancellationToken);
+        var result = await Handler().HandleAsync(new VerifyCertificate(code), TestContext.Current.CancellationToken);
 
         result.Value.ShouldBe(VerificationFailures.NotVerifiable());
         result.Value.ShouldBeAssignableTo<ApiError>().Message.ShouldNotContain(certificate.Id.Value.ToString());
     }
 
-    [Theory]
-    [InlineData("", 1)]
-    [InlineData("   ", 1)]
-    [InlineData("k", 23)]
-    [InlineData("k", 65)]
-    public async Task A_malformed_code_is_refused_without_a_lookup(
-        string value,
-        int repeat)
+    [Fact]
+    public async Task A_malformed_code_is_refused_without_a_lookup()
     {
-        var result = await Handler().HandleAsync(
-            new VerifyCertificate(string.Concat(Enumerable.Repeat(value, repeat))),
-            TestContext.Current.CancellationToken);
+        var result = await Handler().HandleAsync(new VerifyCertificate(null), TestContext.Current.CancellationToken);
 
         result.Value.ShouldBe(VerificationFailures.NotVerifiable());
         store.VerificationLookups.ShouldBe(0);
@@ -142,7 +122,7 @@ public class VerifyCertificateHandlerTests
     public async Task A_well_formed_code_is_looked_up_once()
     {
         await Handler().HandleAsync(
-            new VerifyCertificate("k7Qp2xV9mL4rT8wZ1nB6cY3hAbCdEfGh"),
+            new VerifyCertificate(VerificationCode.From("k7Qp2xV9mL4rT8wZ1nB6cY3hAbCdEfGh")),
             TestContext.Current.CancellationToken);
 
         store.VerificationLookups.ShouldBe(1);

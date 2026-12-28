@@ -9,9 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Tests.Membershi
 /// </summary>
 public class MembershipChangeTests
 {
-    private static readonly MembershipId Id = MembershipId.From(Guid.CreateVersion7());
-    private static readonly PersonId Person = PersonId.From(Guid.CreateVersion7());
-    private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
+    private static readonly MembershipIdentifier Id = MembershipIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Person = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public void A_change_keeps_what_it_was_given()
