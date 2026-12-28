@@ -62,13 +62,13 @@ public class LearningSessionViewProjectionTests
         (viewed.Id, viewed.Learner, viewed.Course, viewed.CourseVersion).ShouldBe((id, learner, course, version));
         viewed.Status.ShouldBe(SessionStatus.InProgress);
         viewed.StartedAt.ShouldBe(Now);
-        viewed.Chapters.ShouldBe(
+        IReadOnlyList<ViewedChapter> chapters =
         [
             new ViewedChapter(Intro, ChapterKind.Text, ProgressPercent.Complete, ChapterCompletion.Completed),
             new ViewedChapter(Handbook, ChapterKind.Pdf, ProgressPercent.From(40), ChapterCompletion.Open),
             new ViewedChapter(Film, ChapterKind.Video, ProgressPercent.None, ChapterCompletion.Open),
-        ],
-        ignoreOrder: true);
+        ];
+        viewed.Chapters.ShouldBe(chapters, ignoreOrder: true);
     }
 
     /// <summary>A stream older than the projection leaves a view with no learner; no read may answer it.</summary>

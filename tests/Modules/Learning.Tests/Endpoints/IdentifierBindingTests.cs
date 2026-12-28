@@ -110,8 +110,12 @@ public class IdentifierBindingTests
 
     [Theory]
     [MemberData(nameof(NonMembers))]
-    public async Task Starting_an_unknown_version_is_refused_to_a_non_member(Guid caller) =>
-        (await StartAsync(Known, caller)).ShouldBe(new LearningHost.Answer(HttpStatusCode.Forbidden, MembershipMissing));
+    public async Task Starting_an_unknown_version_is_refused_to_a_non_member(Guid caller)
+    {
+        var refused = new LearningHost.Answer(HttpStatusCode.Forbidden, MembershipMissing);
+
+        (await StartAsync(Known, caller)).ShouldBe(refused);
+    }
 
     [Theory]
     [InlineData("GET", ReadSession, null)]

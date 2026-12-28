@@ -76,12 +76,12 @@ public sealed class LearningErasureCommitTests(ApplicationDatabase database)
             Timestamp.From(TimeProvider.System.GetUtcNow()));
         var sessions = scope.ServiceProvider.GetRequiredService<ILearningAggregateStore>();
         await sessions.SaveAsync(session, CancellationToken);
-        scope.ServiceProvider.GetRequiredService<IErasedPersonStore>()
-            .Add(new ErasedPersonCopy
-            {
-                PersonId = PersonIdentifier.From(message.PersonId),
-                ErasedAt = Timestamp.From(TimeProvider.System.GetUtcNow()),
-            });
+        var tombstone = new ErasedPersonCopy
+        {
+            PersonId = PersonIdentifier.From(message.PersonId),
+            ErasedAt = Timestamp.From(TimeProvider.System.GetUtcNow()),
+        };
+        scope.ServiceProvider.GetRequiredService<IErasedPersonStore>().Add(tombstone);
         var unitOfWork = scope.ServiceProvider.GetRequiredService<ILearningUnitOfWork>();
         await unitOfWork.PublishAsync(new LearningErasureCompletedV1(message.ErasureId));
 
