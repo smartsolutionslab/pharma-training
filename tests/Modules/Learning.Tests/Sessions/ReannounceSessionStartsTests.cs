@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -238,7 +239,15 @@ public class ReannounceSessionStartsTests
     }
 
     private Task<Result<LearningSessionStart>> StartAsync(PersonIdentifier learner) =>
-        new StartLearningSessionHandler(copies, memberships, sessions, sessions, sessions, announced, time)
+        new StartLearningSessionHandler(
+            copies,
+            memberships,
+            sessions,
+            sessions,
+            sessions,
+            announced,
+            time,
+            NullLogger<StartLearningSessionHandler>.Instance)
             .HandleAsync(new StartLearningSession(learner, Version), TestContext.Current.CancellationToken);
 
     private Task<Result<Unit>> PassAsync(AnnouncementSweepSettings settings) =>

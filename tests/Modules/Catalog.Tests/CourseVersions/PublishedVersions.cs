@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Consumers;
@@ -26,7 +27,11 @@ internal static class PublishedVersions
         var document = ContentDocuments.Serialize(new CourseVersionContentV1(courseVersionId, chapters));
         var content = CourseVersionEvents.Release(document, Now.AddMinutes(15));
         claimChecks.Serve(content.ReadUrl, document);
-        await new CourseVersionPublishedV3Consumer(store, store, claimChecks).HandleAsync(
+        await new CourseVersionPublishedV3Consumer(
+            store,
+            store,
+            claimChecks,
+            NullLogger<CourseVersionPublishedV3Consumer>.Instance).HandleAsync(
             CourseVersionEvents.PublishedV3(courseId, courseVersionId, versionNumber, title, content, description),
             TestContext.Current.CancellationToken);
         return chapters;

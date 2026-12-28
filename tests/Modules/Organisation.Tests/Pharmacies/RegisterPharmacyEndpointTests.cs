@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
 using System.Security.Claims;
 using System.Text;
@@ -95,7 +96,12 @@ public class RegisterPharmacyEndpointTests
 
     private static IDispatcher Dispatching(InMemoryPharmacyStore store)
     {
-        var handler = new RegisterPharmacyHandler(store, store, store, new FakeTimeProvider(Start));
+        var handler = new RegisterPharmacyHandler(
+            store,
+            store,
+            store,
+            new FakeTimeProvider(Start),
+            NullLogger<RegisterPharmacyHandler>.Instance);
         var dispatcher = Substitute.For<IDispatcher>();
         dispatcher.SendAsync(Arg.Any<ICommand<Result<PharmacyIdentifier>>>(), Arg.Any<CancellationToken>())
             .Returns(call => handler.HandleAsync(

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Contracts.Learning;
@@ -458,7 +459,8 @@ public class StartLearningSessionTests
         sessions,
         sessions,
         announced,
-        time);
+        time,
+        NullLogger<StartLearningSessionHandler>.Instance);
 
     private Task<Result<LearningSessionStart>> StartAsync(PersonIdentifier person) =>
         Handler().HandleAsync(new StartLearningSession(person, Version), TestContext.Current.CancellationToken);

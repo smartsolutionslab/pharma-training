@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.IntegrationEvents;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
@@ -13,11 +14,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 /// membership. While the person's erasure is pending it answers 409 (<see cref="ErasurePending"/>, #513), before the link
 /// is looked up; the person is held first, so their erasure request and this acceptance commit one after the other.
 /// </summary>
-public sealed class AcceptInvitationHandler(
+public sealed partial class AcceptInvitationHandler(
     IPharmacyStore pharmacies,
     IErasureStore erasures,
     IOrganisationUnitOfWork unitOfWork,
-    IDatabaseClock clock)
+    IDatabaseClock clock,
+    ILogger<AcceptInvitationHandler> logger)
     : ICommandHandler<AcceptInvitation, Result<PharmacyIdentifier>>
 {
     public async Task<Result<PharmacyIdentifier>> HandleAsync(
@@ -60,7 +62,9 @@ public sealed class AcceptInvitationHandler(
             return PharmacyFailures.From(refused);
         }
 
-        foreach (var started in pharmacy.DomainEvents.OfType<MembershipStarted>())
+        // Saving clears the domain events, so what is logged after the commit is taken before it.
+        var starts = pharmacy.DomainEvents.OfType<MembershipStarted>().ToList();
+        foreach (var started in starts)
         {
             await unitOfWork.PublishAsync(started.ToIntegrationEvent());
         }
@@ -73,6 +77,17 @@ public sealed class AcceptInvitationHandler(
             return PharmacyFailures.InvitationLostRace(lostSave);
         }
 
+        foreach (var started in starts)
+        {
+            LogAccepted(logger, started.Pharmacy.Value, started.Membership.Value);
+        }
+
         return pharmacy.Id;
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The invitation of membership {Membership} to pharmacy {Pharmacy} is accepted.")]
+    private static partial void LogAccepted(
+        ILogger logger,
+        Guid pharmacy,
+        Guid membership);
 }

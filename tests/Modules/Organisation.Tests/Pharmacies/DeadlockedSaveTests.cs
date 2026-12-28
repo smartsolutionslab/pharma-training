@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
@@ -68,7 +69,11 @@ public class DeadlockedSaveTests
         pharmacy.Stored(store);
         store.LoseNextCommit(new SaveDeadlocked("40P01"));
 
-        var ended = await new EndMembershipHandler(store, store, new FakeTimeProvider())
+        var ended = await new EndMembershipHandler(
+            store,
+            store,
+            new FakeTimeProvider(),
+            NullLogger<EndMembershipHandler>.Instance)
             .HandleAsync(new EndMembership(pharmacy.Id, anna, Owner), TestContext.Current.CancellationToken);
 
         (ended is ApiError).ShouldBeTrue();

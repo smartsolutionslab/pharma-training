@@ -52,6 +52,7 @@ internal static class BothClocks
             .AddSingleton<IErasureStore>(store)
             .AddSingleton<IOrganisationUnitOfWork>(store)
             .AddSingleton(host)
+            .AddSingleton(typeof(ILogger<>), typeof(NullLogger<>))
             .AddSingleton<IDatabaseClock>(new FakeDatabaseClock(database));
         return services;
     }

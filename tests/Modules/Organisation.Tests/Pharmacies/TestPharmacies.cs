@@ -79,5 +79,5 @@ internal static class TestPharmacies
         public Membership Membership(MembershipIdentifier id) => pharmacy.Memberships.Single(membership => membership.Id == id);
     }
 
-    private static InvitationToken Token() => InvitationToken.From(RandomNumberGenerator.GetHexString(64));
+    public static InvitationToken Token() => InvitationToken.From(RandomNumberGenerator.GetHexString(64));
 }

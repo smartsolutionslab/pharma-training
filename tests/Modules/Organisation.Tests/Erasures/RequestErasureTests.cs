@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
 using System.Security.Cryptography;
 using Microsoft.Extensions.Time.Testing;
@@ -643,7 +644,8 @@ public class RequestErasureTests
         store,
         store,
         time,
-        settings ?? ErasureAlertSettings.Default);
+        settings ?? ErasureAlertSettings.Default,
+        NullLogger<RequestErasureHandler>.Instance);
 
     /// <summary>An erasure in the log, pending (its confirmation not handled yet) unless the test handles it.</summary>
     private Erasure StoredErasure(

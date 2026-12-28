@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Reflection;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
@@ -157,7 +158,12 @@ public class RecordErasureAccountDeletedTests
         EmailAddress.From("staff@example.org"),
         AccountKind.Staff);
 
-    private RecordErasureAccountDeletedHandler Handler() => new(store, accounts, store, time);
+    private RecordErasureAccountDeletedHandler Handler() => new(
+        store,
+        accounts,
+        store,
+        time,
+        NullLogger<RecordErasureAccountDeletedHandler>.Instance);
 
     /// <summary>The erasure of a staff account as the account's consumer leaves it: confirmed, Organisation's step done, the step keycloak open.</summary>
     private Erasure LeftOpen()
