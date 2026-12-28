@@ -80,7 +80,7 @@ public class ThumbnailUploadsTests
         Guid.TryParseExact(guid, "D", out var parsed).ShouldBeTrue(name);
         parsed.Version.ShouldBe(7);
         guid.ShouldBe(guid.ToLowerInvariant());
-        ThumbnailUploads.ContentTypeOf(type).ShouldBe(contentType);
+        ThumbnailUploads.ContentTypeOf(type).Value.ShouldBe(contentType);
         start.ShouldNotBeEmpty();
     }
 

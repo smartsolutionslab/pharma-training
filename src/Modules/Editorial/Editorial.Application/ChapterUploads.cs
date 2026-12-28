@@ -80,10 +80,10 @@ public static class ChapterUploads
     }
 
     /// <summary>The content type the browser uploads a file of the kind with.</summary>
-    public static string ContentTypeOf(ChapterKind kind) => TakingAFile(kind) switch
+    public static UploadContentType ContentTypeOf(ChapterKind kind) => TakingAFile(kind) switch
     {
-        ChapterKind.Pdf => PdfContentType,
-        ChapterKind.Video => VideoContentType,
+        ChapterKind.Pdf => UploadContentType.From(PdfContentType),
+        ChapterKind.Video => UploadContentType.From(VideoContentType),
         _ => throw new UnreachableException($"A {kind} chapter has no file."),
     };
 
@@ -91,13 +91,13 @@ public static class ChapterUploads
     /// The headers a read URL on a file of the kind is signed with: the kind's content type, shown inline (#41). The
     /// type comes from the kind, never from the stored blob, as an upload is accepted only with the kind's type.
     /// </summary>
-    public static BlobReadHeaders ReadHeadersFor(ChapterKind kind) => BlobReadHeaders.Inline(ContentTypeOf(kind));
+    public static BlobReadHeaders ReadHeadersFor(ChapterKind kind) => BlobReadHeaders.Inline(ContentTypeOf(kind).Value);
 
     /// <summary>The most bytes a file of the kind may have.</summary>
-    public static long MaxBytesOf(ChapterKind kind) => TakingAFile(kind) switch
+    public static UploadSize MaxBytesOf(ChapterKind kind) => TakingAFile(kind) switch
     {
-        ChapterKind.Pdf => MaxPdfBytes,
-        ChapterKind.Video => MaxVideoBytes,
+        ChapterKind.Pdf => UploadSize.From(MaxPdfBytes),
+        ChapterKind.Video => UploadSize.From(MaxVideoBytes),
         _ => throw new UnreachableException($"A {kind} chapter has no file."),
     };
 
@@ -121,11 +121,10 @@ public static class ChapterUploads
 
         if (!IsIssuedFor(file, version, kind)) return CourseVersionFailures.InvalidChapterFile();
 
-        var expected = new ExpectedUpload(
-            ContentTypeOf(kind),
-            MaxBytesOf(kind),
-            SignatureLength,
+        var signature = new UploadSignature(
+            UploadSignatureLength.From(SignatureLength),
             start => StartsAsTheKindDoes(start.Span, kind));
+        var expected = new ExpectedUpload(ContentTypeOf(kind), MaxBytesOf(kind), signature);
         return await IssuedUploads.AcceptAsync(
             blobs,
             file,

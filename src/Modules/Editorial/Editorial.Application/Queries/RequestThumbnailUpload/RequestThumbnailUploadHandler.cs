@@ -34,7 +34,7 @@ public sealed class RequestThumbnailUploadHandler(
                 upload.Name,
                 upload.Url,
                 ThumbnailUploads.ContentTypeOf(query.Type),
-                ThumbnailUploads.MaxBytes).ToDto(),
+                UploadSize.From(ThumbnailUploads.MaxBytes)).ToDto(),
         };
     }
 }

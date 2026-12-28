@@ -82,11 +82,11 @@ public static class ThumbnailUploads
     }
 
     /// <summary>The content type the browser uploads a thumbnail of the type with.</summary>
-    public static string ContentTypeOf(ThumbnailType type) => Defined(type) switch
+    public static UploadContentType ContentTypeOf(ThumbnailType type) => Defined(type) switch
     {
-        ThumbnailType.Png => "image/png",
-        ThumbnailType.Jpeg => "image/jpeg",
-        ThumbnailType.Webp => "image/webp",
+        ThumbnailType.Png => UploadContentType.From("image/png"),
+        ThumbnailType.Jpeg => UploadContentType.From("image/jpeg"),
+        ThumbnailType.Webp => UploadContentType.From("image/webp"),
         _ => throw new UnreachableException($"{type} is no thumbnail type."),
     };
 
@@ -95,7 +95,7 @@ public static class ThumbnailUploads
     /// PDF and MP4 alone (docs/adr/0002); a browser ignores the disposition of an <c>img</c>, so the image still shows on
     /// a card, and a direct visit downloads it rather than rendering it on the storage origin.
     /// </summary>
-    public static BlobReadHeaders ReadHeadersFor(ThumbnailType type) => BlobReadHeaders.Attachment(ContentTypeOf(type));
+    public static BlobReadHeaders ReadHeadersFor(ThumbnailType type) => BlobReadHeaders.Attachment(ContentTypeOf(type).Value);
 
     /// <summary>
     /// Whether the file may become the version's thumbnail: a name issued for the version's thumbnails, under which a
@@ -113,11 +113,10 @@ public static class ThumbnailUploads
 
         if (IsIssuedFor(file, version) is not { } type) return CourseVersionFailures.InvalidThumbnailFile();
 
-        var expected = new ExpectedUpload(
-            ContentTypeOf(type),
-            MaxBytes,
-            SignatureLength,
+        var signature = new UploadSignature(
+            UploadSignatureLength.From(SignatureLength),
             start => StartsAsTheTypeDoes(start.Span, type));
+        var expected = new ExpectedUpload(ContentTypeOf(type), UploadSize.From(MaxBytes), signature);
         var accepted = await IssuedUploads.AcceptAsync(
             blobs,
             file,

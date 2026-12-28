@@ -6,5 +6,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
 public sealed record ChapterUpload(
     BlobName Name,
     BlobUrl Url,
-    string ContentType,
-    long MaxBytes);
+    UploadContentType ContentType,
+    UploadSize MaxBytes);
