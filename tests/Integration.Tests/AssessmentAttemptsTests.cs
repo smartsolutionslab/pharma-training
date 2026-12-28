@@ -88,6 +88,38 @@ public class AssessmentAttemptsTests(AspireFixture aspire)
             cancellationToken)).Status.ShouldBe("Unlocked");
     }
 
+    /// <summary>
+    /// An id that cannot exist, the empty Guid, is invalid input like a malformed one (D11): every route answers it with
+    /// 400 <c>invalid-argument</c> before any use case runs, not with the 404 of an examination that is not found.
+    /// </summary>
+    [Fact]
+    public async Task An_empty_session_or_examination_id_answers_400_invalid_argument_on_every_route()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await aspire.CreateHostClientAsync("employee-a");
+        var opened = await OpenExaminationAsync(aspire, client, cancellationToken);
+        var question = opened.Definition.Questions[0];
+
+        using var read = await client.GetAsync(BySession(Guid.Empty), cancellationToken);
+        using var started = await StartAsync(client, Guid.Empty, cancellationToken);
+        using var answered = await AnswerAsync(
+            client,
+            Guid.Empty,
+            question.QuestionId,
+            Right(question),
+            cancellationToken);
+        using var submitted = await SubmitAsync(client, Guid.Empty, cancellationToken);
+
+        foreach (var response in new[] { read, started, answered, submitted })
+        {
+            var route = $"{response.RequestMessage?.Method} {response.RequestMessage?.RequestUri}";
+            response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, route);
+            (await EditorialWorkflow.CodeOfAsync(response, cancellationToken)).ShouldBe("invalid-argument", route);
+        }
+
+        (await EventTypesAsync(aspire, opened.ExaminationId, cancellationToken)).ShouldBe(["examination_opened"]);
+    }
+
     [Fact]
     public async Task Starting_answers_201_with_the_definitions_questions_and_options_and_stores_that_order()
     {
