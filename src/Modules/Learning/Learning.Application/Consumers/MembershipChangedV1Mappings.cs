@@ -9,9 +9,9 @@ internal static class MembershipChangedV1Mappings
 {
     extension(MembershipChangedV1 message)
     {
-        public PersonId ToPersonId() => PersonId.From(message.PersonId);
+        public PersonIdentifier ToPersonIdentifier() => PersonIdentifier.From(message.PersonId);
 
-        public MembershipId ToMembershipId() => MembershipId.From(message.MembershipId);
+        public MembershipIdentifier ToMembershipIdentifier() => MembershipIdentifier.From(message.MembershipId);
 
         public MembershipVersion ToMembershipVersion() => MembershipVersion.From(message.Version);
     }

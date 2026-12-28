@@ -27,7 +27,7 @@ public class GetChapterMediaTests
     private readonly IStoredBlobs stored = Substitute.For<IStoredBlobs>();
     private readonly IBlobUrls urls = Substitute.For<IBlobUrls>();
     private readonly FakeTimeProvider time = new(Now);
-    private readonly PersonId learner = PersonId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier learner = PersonIdentifier.From(Guid.CreateVersion7());
 
     /// <summary>The learner is an active member, so they may start the sessions the tests arrange (#194).</summary>
     public GetChapterMediaTests()
@@ -119,14 +119,14 @@ public class GetChapterMediaTests
         var chapter = Guid.CreateVersion7();
         var version = Hold(1, (chapter, ChapterKind.Pdf));
         var now = Timestamp.From(time.GetUtcNow());
-        var versionId = CourseVersionId.From(version.Id);
+        var versionId = CourseVersionIdentifier.From(version.Id);
         var finished = LearningSession.Start(
-            LearningSessionId.For(learner, versionId, SessionRun.First),
+            LearningSessionIdentifier.For(learner, versionId, SessionRun.First),
             learner,
-            CourseId.From(version.CourseId),
+            CourseIdentifier.From(version.CourseId),
             versionId,
             [],
-            [ChapterId.From(chapter)],
+            [ChapterIdentifier.From(chapter)],
             [],
             now);
         finished.Finish(now);
@@ -282,7 +282,7 @@ public class GetChapterMediaTests
             new InMemoryAnnouncedEvents(sessions.Steps),
             time);
         var started = await handler.HandleAsync(
-            new StartLearningSession(learner, CourseVersionId.From(version.Id)),
+            new StartLearningSession(learner, CourseVersionIdentifier.From(version.Id)),
             TestContext.Current.CancellationToken);
         (started is SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.LearningSessionStart).ShouldBeTrue();
     }

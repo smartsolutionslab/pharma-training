@@ -100,12 +100,12 @@ public sealed class LearningSessionViewProjection : SingleStreamProjection<Learn
     }
 
     private static IEnumerable<LearningSessionChapterView> Chapters(
-        IEnumerable<ChapterId> chapters,
+        IEnumerable<ChapterIdentifier> chapters,
         ChapterKind kind) =>
         chapters.Select(chapter => new LearningSessionChapterView { ChapterId = chapter.Value, Kind = kind, ProgressPercent = ProgressPercent.None.Value });
 
     private static LearningSessionChapterView ChapterOf(
         LearningSessionView view,
-        ChapterId chapter) =>
+        ChapterIdentifier chapter) =>
         view.Chapters.Single(candidate => candidate.ChapterId == chapter.Value);
 }

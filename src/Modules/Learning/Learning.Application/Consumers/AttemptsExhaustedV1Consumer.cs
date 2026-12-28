@@ -51,7 +51,7 @@ public sealed class AttemptsExhaustedV1Consumer(
         var notice = message.ToExhaustionNotice();
         var reopened = session.ReopenChapters(
             notice,
-            [.. message.FailedChapterIds.Select(chapter => chapter.ToChapterId())],
+            [.. message.FailedChapterIds.Select(chapter => chapter.ToChapterIdentifier())],
             time.ToTimestamp());
         if (reopened is DomainError refusal)
         {

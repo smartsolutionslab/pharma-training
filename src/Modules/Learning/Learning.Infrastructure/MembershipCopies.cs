@@ -16,7 +16,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Infrastructure;
 public sealed class MembershipCopies(LearningDbContext context) : IMembershipCopies
 {
     public Task<bool> ExistsAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         CancellationToken cancellationToken)
     {
         Ensure.That(membership).IsNotNull();
@@ -32,7 +32,7 @@ public sealed class MembershipCopies(LearningDbContext context) : IMembershipCop
     }
 
     public Task<bool> IsEndedAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         CancellationToken cancellationToken)
     {
         Ensure.That(membership).IsNotNull();
@@ -48,7 +48,7 @@ public sealed class MembershipCopies(LearningDbContext context) : IMembershipCop
     }
 
     public Task<bool> HasChangeAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         MembershipVersion version,
         CancellationToken cancellationToken)
     {
@@ -69,7 +69,7 @@ public sealed class MembershipCopies(LearningDbContext context) : IMembershipCop
     }
 
     public async Task<PersonMemberships> OfPersonAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();

@@ -7,6 +7,6 @@ internal static class StartLearningSessionRequestMappings
 {
     extension(StartLearningSessionRequest request)
     {
-        public CourseVersionId ToCourseVersionId() => CourseVersionId.From(request.CourseVersionId);
+        public CourseVersionIdentifier ToCourseVersionIdentifier() => CourseVersionIdentifier.From(request.CourseVersionId);
     }
 }

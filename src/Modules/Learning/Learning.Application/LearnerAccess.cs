@@ -12,7 +12,7 @@ public static class LearnerAccess
 {
     public static async Task<Result<Unit>> RequireActiveMemberAsync(
         IMembershipCopies memberships,
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         Ensure.That(memberships).IsNotNull();

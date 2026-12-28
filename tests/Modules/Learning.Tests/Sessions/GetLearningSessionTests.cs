@@ -25,7 +25,7 @@ public class GetLearningSessionTests
     private readonly InMemoryMembershipCopies memberships = new();
     private readonly InMemoryLearningSessions sessions = new();
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
-    private readonly PersonId learner = PersonId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier learner = PersonIdentifier.From(Guid.CreateVersion7());
     private readonly MemberCopy membership;
 
     public GetLearningSessionTests()
@@ -69,7 +69,7 @@ public class GetLearningSessionTests
         var version = CourseVersionCopies.Of(Guid.CreateVersion7(), (Intro, 1, ChapterKind.Text));
         copies.Hold(version);
         var started = await StartAsync(version.Id);
-        var reader = PersonId.From(Guid.CreateVersion7());
+        var reader = PersonIdentifier.From(Guid.CreateVersion7());
         memberships.Hold(MembershipCopyRows.Started(reader));
 
         var session = await Handler().HandleAsync(
@@ -154,7 +154,7 @@ public class GetLearningSessionTests
             new InMemoryAnnouncedEvents(sessions.Steps),
             time);
         var started = await handler.HandleAsync(
-            new StartLearningSession(learner, CourseVersionId.From(courseVersionId)),
+            new StartLearningSession(learner, CourseVersionIdentifier.From(courseVersionId)),
             TestContext.Current.CancellationToken);
         return started.Value.ShouldBeOfType<LearningSessionStart>().Id;
     }

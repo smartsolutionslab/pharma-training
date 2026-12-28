@@ -48,7 +48,7 @@ public class ReannounceSessionStartsTests
         copies.Hold(version);
     }
 
-    private CourseVersionId Version => CourseVersionId.From(version.Id);
+    private CourseVersionIdentifier Version => CourseVersionIdentifier.From(version.Id);
 
     /// <summary>
     /// The case of #679 cannot arise any more: the start and its announcement are one commit, so a start whose commit
@@ -213,9 +213,9 @@ public class ReannounceSessionStartsTests
     }
 
     /// <summary>An active member of any pharmacy, who may start a session.</summary>
-    private PersonId Member()
+    private PersonIdentifier Member()
     {
-        var person = PersonId.From(Guid.CreateVersion7());
+        var person = PersonIdentifier.From(Guid.CreateVersion7());
         memberships.Hold(MembershipCopyRows.Started(person));
         return person;
     }
@@ -223,13 +223,13 @@ public class ReannounceSessionStartsTests
     /// <summary>A new learner's session stored now, as a start whose commit never happened leaves it: its stream, no announcement, no marker.</summary>
     private async Task<SessionStarted> StoredAsync()
     {
-        var learner = PersonId.From(Guid.CreateVersion7());
+        var learner = PersonIdentifier.From(Guid.CreateVersion7());
         var session = LearningSession.Start(
-            LearningSessionId.For(learner, Version, SessionRun.First),
+            LearningSessionIdentifier.For(learner, Version, SessionRun.First),
             learner,
-            CourseId.From(version.CourseId),
+            CourseIdentifier.From(version.CourseId),
             Version,
-            [ChapterId.From(Intro)],
+            [ChapterIdentifier.From(Intro)],
             [],
             [],
             Timestamp.From(time.GetUtcNow()));
@@ -237,7 +237,7 @@ public class ReannounceSessionStartsTests
         return sessions.Streams[session.Id.Value].ShouldHaveSingleItem().ShouldBeOfType<SessionStarted>();
     }
 
-    private Task<Result<LearningSessionStart>> StartAsync(PersonId learner) =>
+    private Task<Result<LearningSessionStart>> StartAsync(PersonIdentifier learner) =>
         new StartLearningSessionHandler(copies, memberships, sessions, sessions, sessions, announced, time)
             .HandleAsync(new StartLearningSession(learner, Version), TestContext.Current.CancellationToken);
 

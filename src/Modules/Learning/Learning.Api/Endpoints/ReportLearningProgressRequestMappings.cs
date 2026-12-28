@@ -7,7 +7,7 @@ internal static class ReportLearningProgressRequestMappings
 {
     extension(ReportLearningProgressRequest request)
     {
-        public ChapterId ToChapterId() => ChapterId.From(request.ChapterId);
+        public ChapterIdentifier ToChapterIdentifier() => ChapterIdentifier.From(request.ChapterId);
 
         public ProgressPercent ToProgressPercent() => ProgressPercent.From(request.Percent.GetValueOrDefault());
     }

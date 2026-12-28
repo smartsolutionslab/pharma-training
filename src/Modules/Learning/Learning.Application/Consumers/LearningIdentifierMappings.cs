@@ -3,12 +3,12 @@ using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers;
 
 /// <summary>The ids an event names, as Learning's own.</summary>
-internal static class LearningIdMappings
+internal static class LearningIdentifierMappings
 {
     extension(Guid id)
     {
-        public ChapterId ToChapterId() => ChapterId.From(id);
+        public ChapterIdentifier ToChapterIdentifier() => ChapterIdentifier.From(id);
 
-        public LearningSessionId ToLearningSessionId() => LearningSessionId.From(id);
+        public LearningSessionIdentifier ToLearningSessionIdentifier() => LearningSessionIdentifier.From(id);
     }
 }

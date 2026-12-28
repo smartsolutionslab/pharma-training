@@ -66,11 +66,11 @@ public sealed class LearningErasureCommitTests(ApplicationDatabase database)
         var message = Erasure();
         await using var scope = host.Services.CreateAsyncScope();
         var session = LearningSession.Start(
-            LearningSessionId.New(),
-            PersonId.From(message.PersonId),
-            CourseId.From(Guid.CreateVersion7()),
-            CourseVersionId.From(Guid.CreateVersion7()),
-            textChapters: [ChapterId.From(Guid.CreateVersion7())],
+            LearningSessionIdentifier.New(),
+            PersonIdentifier.From(message.PersonId),
+            CourseIdentifier.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
+            textChapters: [ChapterIdentifier.From(Guid.CreateVersion7())],
             pdfChapters: [],
             videoChapters: [],
             Timestamp.From(TimeProvider.System.GetUtcNow()));

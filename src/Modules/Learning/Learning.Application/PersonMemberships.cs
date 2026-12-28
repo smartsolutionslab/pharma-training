@@ -12,7 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application;
 /// person's; one of another person is refused.
 /// </summary>
 public sealed record PersonMemberships(
-    PersonId Person,
+    PersonIdentifier Person,
     IReadOnlyCollection<MemberCopy> Started,
     IReadOnlyCollection<MembershipChangeCopy> Changed,
     IReadOnlyCollection<MembershipEndingCopy> Ended)
@@ -23,7 +23,7 @@ public sealed record PersonMemberships(
     public bool IsActive => active;
 
     private static bool Resolve(
-        PersonId person,
+        PersonIdentifier person,
         IReadOnlyCollection<MemberCopy> started,
         IReadOnlyCollection<MembershipChangeCopy> changed,
         IReadOnlyCollection<MembershipEndingCopy> ended)
@@ -59,7 +59,7 @@ public sealed record PersonMemberships(
     }
 
     private static void OfPerson(
-        PersonId person,
+        PersonIdentifier person,
         Guid rowPerson,
         string parameterName) =>
         Ensure.That(rowPerson.ToString(), parameterName).Satisfies(

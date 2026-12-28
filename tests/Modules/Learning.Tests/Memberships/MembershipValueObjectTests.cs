@@ -7,18 +7,18 @@ public class MembershipValueObjectTests
 {
     [Fact]
     public void An_empty_guid_is_no_membership_id() =>
-        Should.Throw<GuardException>(() => MembershipId.From(Guid.Empty));
+        Should.Throw<GuardException>(() => MembershipIdentifier.From(Guid.Empty));
 
     [Fact]
     public void A_membership_id_keeps_its_guid()
     {
         var value = Guid.CreateVersion7();
 
-        var id = MembershipId.From(value);
+        var id = MembershipIdentifier.From(value);
 
         id.Value.ShouldBe(value);
         id.ToString().ShouldBe(value.ToString());
-        id.ShouldBe(MembershipId.From(value));
+        id.ShouldBe(MembershipIdentifier.From(value));
     }
 
     [Theory]

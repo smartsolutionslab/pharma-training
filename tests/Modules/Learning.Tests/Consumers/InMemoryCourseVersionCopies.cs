@@ -25,22 +25,22 @@ internal sealed class InMemoryCourseVersionCopies : ICourseVersionCopies, ILearn
     public List<IntegrationEvent> Published { get; } = [];
 
     public Task<bool> ExistsAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken) =>
         Task.FromResult(Versions.Any(stored => stored.Id == version.Value));
 
     public void Add(CourseVersionCopy version) => added.Add(version);
 
     public Task<CourseVersionCopy?> FindAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken) =>
         Task.FromResult(Versions.FirstOrDefault(stored => stored.Id == version.Value) is { } found
             ? (CourseVersionCopy?)found
             : (CourseVersionCopy?)null);
 
     public Task<VideoDuration?> FindVideoDurationAsync(
-        CourseVersionId version,
-        ChapterId chapter,
+        CourseVersionIdentifier version,
+        ChapterIdentifier chapter,
         CancellationToken cancellationToken) =>
         Task.FromResult(Versions
             .Where(stored => stored.Id == version.Value)
@@ -50,7 +50,7 @@ internal sealed class InMemoryCourseVersionCopies : ICourseVersionCopies, ILearn
             : (VideoDuration?)null);
 
     public Task<bool> IsRetiredAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken) =>
         Task.FromResult(Retirements.Any(stored => stored.CourseVersionId == version.Value));
 
@@ -58,7 +58,7 @@ internal sealed class InMemoryCourseVersionCopies : ICourseVersionCopies, ILearn
 
     /// <summary>Every version Learning holds with the chapter, by its number and the chapter's kind there (#41).</summary>
     public Task<IReadOnlyList<ChapterPlacement>> ListPlacementsAsync(
-        ChapterId chapter,
+        ChapterIdentifier chapter,
         CancellationToken cancellationToken)
     {
         IReadOnlyList<ChapterPlacement> placements = [.. Versions

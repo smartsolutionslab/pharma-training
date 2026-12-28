@@ -5,11 +5,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Tests.LearningSessio
 public class ValueObjectTests
 {
     [Theory]
-    [InlineData(nameof(LearningSessionId))]
-    [InlineData(nameof(PersonId))]
-    [InlineData(nameof(CourseId))]
-    [InlineData(nameof(CourseVersionId))]
-    [InlineData(nameof(ChapterId))]
+    [InlineData(nameof(LearningSessionIdentifier))]
+    [InlineData(nameof(PersonIdentifier))]
+    [InlineData(nameof(CourseIdentifier))]
+    [InlineData(nameof(CourseVersionIdentifier))]
+    [InlineData(nameof(ChapterIdentifier))]
     public void Every_identity_refuses_the_empty_guid(string identity) =>
         Should.Throw<GuardException>(FromEmpty(identity));
 
@@ -74,11 +74,11 @@ public class ValueObjectTests
     private static Action FromEmpty(string identity) =>
         identity switch
         {
-            nameof(LearningSessionId) => () => LearningSessionId.From(Guid.Empty),
-            nameof(PersonId) => () => PersonId.From(Guid.Empty),
-            nameof(CourseId) => () => CourseId.From(Guid.Empty),
-            nameof(CourseVersionId) => () => CourseVersionId.From(Guid.Empty),
-            nameof(ChapterId) => () => ChapterId.From(Guid.Empty),
+            nameof(LearningSessionIdentifier) => () => LearningSessionIdentifier.From(Guid.Empty),
+            nameof(PersonIdentifier) => () => PersonIdentifier.From(Guid.Empty),
+            nameof(CourseIdentifier) => () => CourseIdentifier.From(Guid.Empty),
+            nameof(CourseVersionIdentifier) => () => CourseVersionIdentifier.From(Guid.Empty),
+            nameof(ChapterIdentifier) => () => ChapterIdentifier.From(Guid.Empty),
             _ => throw new InvalidOperationException($"{identity} is no identity of the session."),
         };
 }

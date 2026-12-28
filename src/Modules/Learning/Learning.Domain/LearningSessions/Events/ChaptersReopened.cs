@@ -4,6 +4,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessi
 
 /// <summary>The chapters of wrongly answered questions open again after the attempts ran out.</summary>
 public sealed record ChaptersReopened(
-    LearningSessionId Session,
-    IReadOnlyList<ChapterId> Chapters,
+    LearningSessionIdentifier Session,
+    IReadOnlyList<ChapterIdentifier> Chapters,
     Timestamp ReopenedAt) : IDomainEvent;

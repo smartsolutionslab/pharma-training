@@ -83,7 +83,7 @@ public class MembershipEndedV1ConsumerTests
         copies.Endings.ShouldHaveSingleItem().Id.ShouldBe(membershipId);
         copies.Members.ShouldHaveSingleItem().Id.ShouldBe(membershipId);
         (await copies.IsEndedAsync(
-            MembershipId.From(membershipId),
+            MembershipIdentifier.From(membershipId),
             TestContext.Current.CancellationToken)).ShouldBeTrue();
         copies.Commits.ShouldBe(2);
     }

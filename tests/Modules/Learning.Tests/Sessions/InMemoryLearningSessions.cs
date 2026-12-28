@@ -111,8 +111,8 @@ internal sealed class InMemoryLearningSessions : ILearningAggregateStore, ILearn
     public void Enlist(InMemoryAnnouncedEvents markers) => enlisted.Add(markers);
 
     public Task<IReadOnlyList<LearningSessionView>> ListAsync(
-        PersonId learner,
-        CourseVersionId version,
+        PersonIdentifier learner,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken)
     {
         IReadOnlyList<LearningSessionView> views = [.. streams.Values
@@ -122,7 +122,7 @@ internal sealed class InMemoryLearningSessions : ILearningAggregateStore, ILearn
     }
 
     public Task<LearningSessionView?> FindAsync(
-        LearningSessionId id,
+        LearningSessionIdentifier id,
         CancellationToken cancellationToken) =>
         Task.FromResult(streams.TryGetValue(id.Value, out var stream)
             ? (LearningSessionView?)LearningSessionViews.Project(stream)

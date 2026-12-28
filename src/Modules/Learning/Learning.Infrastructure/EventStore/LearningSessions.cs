@@ -9,8 +9,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Infrastructure.Event
 public sealed class LearningSessions(IDocumentStore store) : ILearningSessions
 {
     public async Task<IReadOnlyList<LearningSessionView>> ListAsync(
-        PersonId learner,
-        CourseVersionId version,
+        PersonIdentifier learner,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken)
     {
         Ensure.That(learner).IsNotNull();
@@ -23,7 +23,7 @@ public sealed class LearningSessions(IDocumentStore store) : ILearningSessions
     }
 
     public async Task<LearningSessionView?> FindAsync(
-        LearningSessionId id,
+        LearningSessionIdentifier id,
         CancellationToken cancellationToken)
     {
         Ensure.That(id).IsNotNull();

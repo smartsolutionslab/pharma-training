@@ -25,13 +25,15 @@ public sealed class GetLearningSessionHandler(
 
         var found = query.Id == Guid.Empty
             ? (LearningSessionView?)null
-            : await sessions.FindAsync(LearningSessionId.From(query.Id), cancellationToken);
+            : await sessions.FindAsync(LearningSessionIdentifier.From(query.Id), cancellationToken);
         if (found is not { } session || session.LearnerId != query.Learner)
         {
             return await NotTheCallersAsync(query, cancellationToken);
         }
 
-        var version = await versions.FindAsync(CourseVersionId.From(session.CourseVersionId), cancellationToken);
+        var version = await versions.FindAsync(
+            CourseVersionIdentifier.From(session.CourseVersionId),
+            cancellationToken);
         if (version is not { } versionValue)
         {
             // A session starts only on a version Learning holds, and a copy is never removed: this is a broken store.
@@ -48,7 +50,7 @@ public sealed class GetLearningSessionHandler(
     {
         var access = await LearnerAccess.RequireActiveMemberAsync(
             memberships,
-            PersonId.From(query.Learner),
+            PersonIdentifier.From(query.Learner),
             cancellationToken);
         if (access is ApiError error) return error;
 

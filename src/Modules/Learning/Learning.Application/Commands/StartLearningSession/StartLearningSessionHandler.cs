@@ -83,9 +83,9 @@ public sealed class StartLearningSessionHandler(
     {
         var chapters = version.Chapters.OrderBy(chapter => chapter.Position).ToList();
         return LearningSession.Start(
-            LearningSessionId.For(command.Learner, command.Version, run),
+            LearningSessionIdentifier.For(command.Learner, command.Version, run),
             command.Learner,
-            CourseId.From(version.CourseId),
+            CourseIdentifier.From(version.CourseId),
             command.Version,
             ChaptersOf(chapters, ChapterKind.Text),
             ChaptersOf(chapters, ChapterKind.Pdf),
@@ -93,8 +93,8 @@ public sealed class StartLearningSessionHandler(
             Timestamp.From(now));
     }
 
-    private static List<ChapterId> ChaptersOf(
+    private static List<ChapterIdentifier> ChaptersOf(
         IEnumerable<CourseVersionChapterCopy> chapters,
         ChapterKind kind) =>
-        [.. chapters.Where(chapter => chapter.Kind == kind).Select(chapter => ChapterId.From(chapter.ChapterId))];
+        [.. chapters.Where(chapter => chapter.Kind == kind).Select(chapter => ChapterIdentifier.From(chapter.ChapterId))];
 }

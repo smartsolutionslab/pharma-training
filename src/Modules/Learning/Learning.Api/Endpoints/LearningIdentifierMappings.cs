@@ -6,10 +6,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Api.Endpoints;
 /// The ids a route or a body names, as Learning's own. None of them may be the empty Guid, which the factory throws on; an
 /// endpoint that answers it differently refuses it before.
 /// </summary>
-internal static class LearningIdMappings
+internal static class LearningIdentifierMappings
 {
     extension(Guid id)
     {
-        public LearningSessionId ToLearningSessionId() => LearningSessionId.From(id);
+        public LearningSessionIdentifier ToLearningSessionIdentifier() => LearningSessionIdentifier.From(id);
     }
 }

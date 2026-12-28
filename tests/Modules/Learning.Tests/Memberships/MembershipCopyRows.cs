@@ -7,7 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Tests.Memberships;
 internal static class MembershipCopyRows
 {
     /// <summary>The start of a new membership of the person in a pharmacy of its own.</summary>
-    public static MemberCopy Started(PersonId person) =>
+    public static MemberCopy Started(PersonIdentifier person) =>
         new() { Id = Guid.CreateVersion7(), PersonId = person.Value, PharmacyId = Guid.CreateVersion7() };
 
     public static MembershipChangeCopy ChangeOf(

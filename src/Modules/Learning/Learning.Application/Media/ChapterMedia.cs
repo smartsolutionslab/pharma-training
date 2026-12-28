@@ -18,8 +18,8 @@ public static class ChapterMedia
 
     /// <summary>Where Learning keeps its copy of the chapter's file in the version.</summary>
     public static BlobName NameFor(
-        CourseVersionId version,
-        ChapterId chapter,
+        CourseVersionIdentifier version,
+        ChapterIdentifier chapter,
         ChapterKind kind)
     {
         Ensure.That(version).IsNotNull();

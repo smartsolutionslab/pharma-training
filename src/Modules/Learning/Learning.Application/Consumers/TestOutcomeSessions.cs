@@ -17,7 +17,9 @@ internal static class TestOutcomeSessions
         Guid courseVersionId,
         CancellationToken cancellationToken)
     {
-        var loaded = await sessions.LoadAsync<LearningSession>(sessionId.ToLearningSessionId(), cancellationToken);
+        var loaded = await sessions.LoadAsync<LearningSession>(
+            sessionId.ToLearningSessionIdentifier(),
+            cancellationToken);
         if (loaded is not { } loadedValue)
         {
             throw new InvalidOperationException($"{outcome} names session {sessionId}, but Learning holds no session {sessionId}.");

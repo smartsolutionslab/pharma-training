@@ -13,9 +13,9 @@ public class LearningSessionTests
     // The film's whole length after the start: any gain on it is watched at a plausible pace by then (ADR 0024).
     private static readonly Timestamp Later = Timestamp.From(Now.Value.AddSeconds(420));
     private static readonly VideoDuration FilmDuration = VideoDuration.From(420);
-    private static readonly ChapterId Intro = ChapterId.From(Guid.CreateVersion7());
-    private static readonly ChapterId Handbook = ChapterId.From(Guid.CreateVersion7());
-    private static readonly ChapterId Film = ChapterId.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Intro = ChapterIdentifier.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Handbook = ChapterIdentifier.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Film = ChapterIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public void A_new_session_has_every_chapter_open()
@@ -79,7 +79,7 @@ public class LearningSessionTests
         var session = Start();
 
         var refused = session.RecordProgress(
-            ChapterId.From(Guid.CreateVersion7()),
+            ChapterIdentifier.From(Guid.CreateVersion7()),
             ProgressPercent.Complete,
             null,
             Now);
@@ -225,7 +225,7 @@ public class LearningSessionTests
         CompleteAll(session);
         var stored = Pending(session).Count;
 
-        var reopened = session.ReopenChapters(Notice(), [Handbook, ChapterId.From(Guid.CreateVersion7())], Now);
+        var reopened = session.ReopenChapters(Notice(), [Handbook, ChapterIdentifier.From(Guid.CreateVersion7())], Now);
 
         (reopened is DomainError).ShouldBeTrue("a lock naming a chapter the session does not have was accepted");
         (reopened is DomainError refusal ? refusal : null).ShouldBeOfType<ChapterNotInCourse>().Code.ShouldBe("learning.chapter-not-in-course");
@@ -244,7 +244,7 @@ public class LearningSessionTests
 
         (session.ReopenChapters(
             Notice(),
-            [Handbook, ChapterId.From(Guid.CreateVersion7())],
+            [Handbook, ChapterIdentifier.From(Guid.CreateVersion7())],
             Now) is Unit).ShouldBeTrue();
 
         Pending(session).Count.ShouldBe(stored);
@@ -271,10 +271,10 @@ public class LearningSessionTests
 
     private static LearningSession Start() =>
         LearningSession.Start(
-            LearningSessionId.New(),
-            PersonId.From(Guid.CreateVersion7()),
-            CourseId.From(Guid.CreateVersion7()),
-            CourseVersionId.From(Guid.CreateVersion7()),
+            LearningSessionIdentifier.New(),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
             textChapters: [Intro],
             pdfChapters: [Handbook],
             videoChapters: [Film],
@@ -290,7 +290,7 @@ public class LearningSessionTests
     }
 
     /// <summary>What the handler reads from Learning's copy: the film's length for the film, nothing for any other chapter.</summary>
-    private static VideoDuration? DurationOf(ChapterId chapter) =>
+    private static VideoDuration? DurationOf(ChapterIdentifier chapter) =>
         chapter == Film ? FilmDuration : null;
 
     private static IReadOnlyList<IDomainEvent> Pending(LearningSession session) => ((IEventSourced)session).PendingEvents;

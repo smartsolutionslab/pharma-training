@@ -22,18 +22,18 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Tests.Sessions;
 /// </summary>
 public class ReportProgressTests
 {
-    private static readonly ChapterId Intro = ChapterId.From(Guid.CreateVersion7());
-    private static readonly ChapterId Handbook = ChapterId.From(Guid.CreateVersion7());
-    private static readonly ChapterId Film = ChapterId.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Intro = ChapterIdentifier.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Handbook = ChapterIdentifier.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Film = ChapterIdentifier.From(Guid.CreateVersion7());
     private static readonly TimeSpan FilmDuration = TimeSpan.FromSeconds(CourseVersionCopies.VideoSeconds);
 
     private readonly InMemoryLearningSessions sessions = new();
     private readonly InMemoryMembershipCopies memberships = new();
     private readonly InMemoryCourseVersionCopies copies = new();
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
-    private readonly PersonId learner = PersonId.From(Guid.CreateVersion7());
-    private readonly CourseId course = CourseId.From(Guid.CreateVersion7());
-    private readonly CourseVersionId version = CourseVersionId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier learner = PersonIdentifier.From(Guid.CreateVersion7());
+    private readonly CourseIdentifier course = CourseIdentifier.From(Guid.CreateVersion7());
+    private readonly CourseVersionIdentifier version = CourseVersionIdentifier.From(Guid.CreateVersion7());
     private readonly MemberCopy membership;
     private readonly InMemoryAnnouncedEvents announced;
 
@@ -122,7 +122,7 @@ public class ReportProgressTests
     [Fact]
     public async Task An_unknown_session_is_not_found()
     {
-        var unknown = LearningSessionId.New();
+        var unknown = LearningSessionIdentifier.New();
 
         var reported = await ReportAsync(unknown, Film, 60);
 
@@ -139,7 +139,7 @@ public class ReportProgressTests
         var session = await StartedAsync();
         var saves = sessions.Saves;
 
-        var reported = await ReportAsync(session, ChapterId.From(Guid.CreateVersion7()), 100);
+        var reported = await ReportAsync(session, ChapterIdentifier.From(Guid.CreateVersion7()), 100);
 
         (reported is ApiError).ShouldBeTrue();
         reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.chapter-not-in-course");
@@ -303,9 +303,9 @@ public class ReportProgressTests
         await ReportAsync(session, Handbook, 100);
         sessions.Steps.Clear();
 
-        var outside = await ReportAsync(session, ChapterId.From(Guid.CreateVersion7()), 100);
+        var outside = await ReportAsync(session, ChapterIdentifier.From(Guid.CreateVersion7()), 100);
         var someoneElse = await ReportAsync(session, ActiveMember(), Film, 100);
-        var unknown = await ReportAsync(LearningSessionId.New(), Film, 100);
+        var unknown = await ReportAsync(LearningSessionIdentifier.New(), Film, 100);
 
         (outside is ApiError).ShouldBeTrue();
         (someoneElse is ApiError).ShouldBeTrue();
@@ -419,10 +419,10 @@ public class ReportProgressTests
     public async Task A_person_without_a_membership_is_refused_alike_for_an_unknown_and_another_persons_session()
     {
         var session = await StartedAsync();
-        var stranger = PersonId.From(Guid.CreateVersion7());
+        var stranger = PersonIdentifier.From(Guid.CreateVersion7());
 
         var another = await ReportAsync(session, stranger, Film, 60);
-        var unknown = await ReportAsync(LearningSessionId.New(), stranger, Film, 60);
+        var unknown = await ReportAsync(LearningSessionIdentifier.New(), stranger, Film, 60);
 
         ShouldBeRefusedAsNonMember(another);
         ShouldBeRefusedAsNonMember(unknown);
@@ -507,7 +507,7 @@ public class ReportProgressTests
     public async Task The_duration_comes_from_the_copy_of_the_sessions_course_version()
     {
         // The other version, held from the constructor, has the same film at 420 s; the session's lasts 60 s.
-        var shortVersion = CourseVersionId.From(Guid.CreateVersion7());
+        var shortVersion = CourseVersionIdentifier.From(Guid.CreateVersion7());
         copies.Hold(CopyOf(shortVersion, 60));
         var session = await StartedAsync(shortVersion);
 
@@ -553,7 +553,7 @@ public class ReportProgressTests
     [Fact]
     public async Task A_video_chapter_the_copy_holds_no_duration_for_is_a_bug()
     {
-        var broken = CourseVersionId.From(Guid.CreateVersion7());
+        var broken = CourseVersionIdentifier.From(Guid.CreateVersion7());
         copies.Hold(CopyOf(broken, null));
         var session = await StartedAsync(broken);
         time.Advance(FilmDuration);
@@ -569,15 +569,15 @@ public class ReportProgressTests
     }
 
     /// <summary>Another person, an active member of a pharmacy of their own.</summary>
-    private PersonId ActiveMember()
+    private PersonIdentifier ActiveMember()
     {
-        var person = PersonId.From(Guid.CreateVersion7());
+        var person = PersonIdentifier.From(Guid.CreateVersion7());
         memberships.Hold(MembershipCopyRows.Started(person));
         return person;
     }
 
     private static CourseVersionCopy CopyOf(
-        CourseVersionId courseVersion,
+        CourseVersionIdentifier courseVersion,
         int? videoSeconds) =>
         CourseVersionCopies.Of(
             courseVersion.Value,
@@ -589,7 +589,7 @@ public class ReportProgressTests
     private ReportProgressHandler Handler() => new(memberships, sessions, sessions, announced, copies, time);
 
     /// <summary>A session whose every chapter the learner completed through the use case, so its first ContentCompletedV1 is published.</summary>
-    private async Task<LearningSessionId> CompletedAsync()
+    private async Task<LearningSessionIdentifier> CompletedAsync()
     {
         var session = await StartedAsync();
         await ReportAsync(session, Intro, 100);
@@ -601,26 +601,26 @@ public class ReportProgressTests
     }
 
     private Task<Result<Unit>> ReportAsync(
-        LearningSessionId session,
-        ChapterId chapter,
+        LearningSessionIdentifier session,
+        ChapterIdentifier chapter,
         int percent) =>
         ReportAsync(session, learner, chapter, percent);
 
     private Task<Result<Unit>> ReportAsync(
-        LearningSessionId session,
-        PersonId by,
-        ChapterId chapter,
+        LearningSessionIdentifier session,
+        PersonIdentifier by,
+        ChapterIdentifier chapter,
         int percent) =>
         Handler().HandleAsync(
             new ReportProgress(session, by, chapter, ProgressPercent.From(percent)),
             TestContext.Current.CancellationToken);
 
     /// <summary>The learner's first run of the version, with one chapter of each kind, stored as starting it stores it; the steps start counting after it.</summary>
-    private Task<LearningSessionId> StartedAsync() => StartedAsync(version);
+    private Task<LearningSessionIdentifier> StartedAsync() => StartedAsync(version);
 
-    private async Task<LearningSessionId> StartedAsync(CourseVersionId courseVersion)
+    private async Task<LearningSessionIdentifier> StartedAsync(CourseVersionIdentifier courseVersion)
     {
-        var id = LearningSessionId.For(learner, courseVersion, SessionRun.First);
+        var id = LearningSessionIdentifier.For(learner, courseVersion, SessionRun.First);
         var session = LearningSession.Start(id, learner, course, courseVersion, [Intro], [Handbook], [Film], Now());
         await sessions.StoreAsync(session);
         sessions.Steps.Clear();
@@ -629,7 +629,7 @@ public class ReportProgressTests
 
     /// <summary>Stores what another use case would have done to the session (finishing it, reopening chapters), without announcing anything.</summary>
     private async Task ChangeAsync(
-        LearningSessionId id,
+        LearningSessionIdentifier id,
         Action<LearningSession> change)
     {
         var session = (await sessions.LoadAsync<LearningSession>(
@@ -641,10 +641,10 @@ public class ReportProgressTests
     }
 
     /// <summary>The version Marten gives the stream's only ContentCompleted: its place in the stream, counted from 1.</summary>
-    private long StoredVersionOfContentCompleted(LearningSessionId session) =>
+    private long StoredVersionOfContentCompleted(LearningSessionIdentifier session) =>
         sessions.Streams[session.Value].FindIndex(stored => stored is ContentCompleted) + 1;
 
-    private List<ChapterId> CompletedChapters(LearningSessionId session) =>
+    private List<ChapterIdentifier> CompletedChapters(LearningSessionIdentifier session) =>
         [.. sessions.Streams[session.Value].OfType<ChapterCompleted>().Select(completed => completed.Chapter)];
 
     private Timestamp Now() => Timestamp.From(time.GetUtcNow());

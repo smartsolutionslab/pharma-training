@@ -13,17 +13,17 @@ public class LearningSessionViewProjectionTests
     private static readonly Timestamp Later = Timestamp.From(Now.Value.AddSeconds(420));
     private static readonly Timestamp Rewatched = Timestamp.From(Later.Value.AddSeconds(420));
     private static readonly VideoDuration? FilmDuration = VideoDuration.From(420);
-    private static readonly ChapterId Intro = ChapterId.From(Guid.CreateVersion7());
-    private static readonly ChapterId Handbook = ChapterId.From(Guid.CreateVersion7());
-    private static readonly ChapterId Film = ChapterId.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Intro = ChapterIdentifier.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Handbook = ChapterIdentifier.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Film = ChapterIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public void A_started_session_is_viewed_in_progress_with_every_chapter_at_0()
     {
-        var id = LearningSessionId.New();
-        var learner = PersonId.From(Guid.CreateVersion7());
-        var course = CourseId.From(Guid.CreateVersion7());
-        var version = CourseVersionId.From(Guid.CreateVersion7());
+        var id = LearningSessionIdentifier.New();
+        var learner = PersonIdentifier.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        var version = CourseVersionIdentifier.From(Guid.CreateVersion7());
         var session = LearningSession.Start(id, learner, course, version, [Intro], [Handbook], [Film], Now);
 
         var view = LearningSessionViews.Project(Pending(session));
@@ -96,7 +96,7 @@ public class LearningSessionViewProjectionTests
     private static void ShouldMatch(
         LearningSessionView view,
         LearningSession session,
-        params (ChapterId Chapter, int Progress)[] progress)
+        params (ChapterIdentifier Chapter, int Progress)[] progress)
     {
         view.Status.ShouldBe(session.Status);
         view.Chapters.Where(chapter => chapter.Completed).Select(chapter => chapter.ChapterId)
@@ -107,10 +107,10 @@ public class LearningSessionViewProjectionTests
 
     private static LearningSession Start() =>
         LearningSession.Start(
-            LearningSessionId.New(),
-            PersonId.From(Guid.CreateVersion7()),
-            CourseId.From(Guid.CreateVersion7()),
-            CourseVersionId.From(Guid.CreateVersion7()),
+            LearningSessionIdentifier.New(),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
             textChapters: [Intro],
             pdfChapters: [Handbook],
             videoChapters: [Film],

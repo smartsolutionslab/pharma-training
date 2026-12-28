@@ -33,7 +33,7 @@ public class LearningCallerTests
         (person is not null).ShouldBe(isPerson);
         if (isPerson)
         {
-            person.ShouldBe(PersonId.From(Guid.Parse(Subject)));
+            person.ShouldBe(PersonIdentifier.From(Guid.Parse(Subject)));
         }
     }
 }

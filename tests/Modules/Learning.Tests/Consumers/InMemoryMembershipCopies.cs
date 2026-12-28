@@ -37,21 +37,21 @@ internal sealed class InMemoryMembershipCopies : IMembershipCopies, IErasedPerso
     public List<IntegrationEvent> Published { get; } = [];
 
     public Task<bool> ExistsAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         CancellationToken cancellationToken) =>
         Task.FromResult(Members.Any(member => member.Id == membership.Value));
 
     public void Add(MemberCopy member) => addedMembers.Add(member);
 
     public Task<bool> IsEndedAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         CancellationToken cancellationToken) =>
         Task.FromResult(Endings.Any(ending => ending.Id == membership.Value));
 
     public void Add(MembershipEndingCopy ending) => addedEndings.Add(ending);
 
     public Task<bool> HasChangeAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         MembershipVersion version,
         CancellationToken cancellationToken) =>
         Task.FromResult(Changes.Any(change => change.MembershipId == membership.Value && change.Version == version.Value));
@@ -59,7 +59,7 @@ internal sealed class InMemoryMembershipCopies : IMembershipCopies, IErasedPerso
     public void Add(MembershipChangeCopy change) => addedChanges.Add(change);
 
     public Task<PersonMemberships> OfPersonAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         var personMemberships = new PersonMemberships(
@@ -72,7 +72,7 @@ internal sealed class InMemoryMembershipCopies : IMembershipCopies, IErasedPerso
     }
 
     public Task HoldAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         PersonCalls.Add("hold");
@@ -80,7 +80,7 @@ internal sealed class InMemoryMembershipCopies : IMembershipCopies, IErasedPerso
     }
 
     public Task<bool> IsErasedAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         PersonCalls.Add("is-erased");

@@ -11,7 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Tests.Memberships;
 /// </summary>
 public class PersonMembershipsTests
 {
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public void A_person_without_memberships_is_not_an_active_member() =>
@@ -90,7 +90,7 @@ public class PersonMembershipsTests
     [InlineData("ending")]
     public void A_row_of_another_person_is_refused(string row)
     {
-        var someoneElse = MembershipCopyRows.Started(PersonId.From(Guid.CreateVersion7()));
+        var someoneElse = MembershipCopyRows.Started(PersonIdentifier.From(Guid.CreateVersion7()));
         var own = MembershipCopyRows.Started(Anna);
 
         // Refused when the rows are put together or, at the latest, when they are asked.

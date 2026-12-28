@@ -7,7 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application;
 public interface ICourseVersionCopies
 {
     Task<bool> ExistsAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken);
 
     /// <summary>Adds the copy; committing the module's unit of work stores it.</summary>
@@ -15,18 +15,18 @@ public interface ICourseVersionCopies
 
     /// <summary>The copy with its chapters, or none while Learning has not received the version.</summary>
     Task<CourseVersionCopy?> FindAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken);
 
     /// <summary>The length of a video chapter in the copy; none for any other chapter, or a version Learning does not hold.</summary>
     Task<VideoDuration?> FindVideoDurationAsync(
-        CourseVersionId version,
-        ChapterId chapter,
+        CourseVersionIdentifier version,
+        ChapterIdentifier chapter,
         CancellationToken cancellationToken);
 
     /// <summary>Whether Editorial retired the version, whether or not Learning holds the version itself yet.</summary>
     Task<bool> IsRetiredAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken);
 
     /// <summary>Adds the retirement; committing the module's unit of work stores it.</summary>
@@ -34,6 +34,6 @@ public interface ICourseVersionCopies
 
     /// <summary>Every version Learning holds with the chapter, with its number and the chapter's kind there; none when it holds the chapter in no version.</summary>
     Task<IReadOnlyList<ChapterPlacement>> ListPlacementsAsync(
-        ChapterId chapter,
+        ChapterIdentifier chapter,
         CancellationToken cancellationToken);
 }

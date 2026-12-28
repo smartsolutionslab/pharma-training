@@ -30,11 +30,11 @@ public sealed class GetChapterMediaHandler(
         // The empty Guid is no chapter Learning holds; it is not found like any other.
         if (query.ChapterId == Guid.Empty) return LearningMediaFailures.ChapterNotFound(query.ChapterId);
 
-        var chapter = ChapterId.From(query.ChapterId);
+        var chapter = ChapterIdentifier.From(query.ChapterId);
         var placements = await versions.ListPlacementsAsync(chapter, cancellationToken);
         if (placements.Count == 0) return LearningMediaFailures.ChapterNotFound(query.ChapterId);
 
-        var read = await NewestWithASessionAsync(placements, PersonId.From(query.Learner), cancellationToken);
+        var read = await NewestWithASessionAsync(placements, PersonIdentifier.From(query.Learner), cancellationToken);
         if (read is not { } placement) return LearningMediaFailures.NoSessionOnVersion(query.ChapterId);
 
         if (placement.Kind is not (ChapterKind.Pdf or ChapterKind.Video))
@@ -42,7 +42,10 @@ public sealed class GetChapterMediaHandler(
             return LearningMediaFailures.HasNoMedia(query.ChapterId);
         }
 
-        var name = ChapterMedia.NameFor(CourseVersionId.From(placement.CourseVersionId), chapter, placement.Kind);
+        var name = ChapterMedia.NameFor(
+            CourseVersionIdentifier.From(placement.CourseVersionId),
+            chapter,
+            placement.Kind);
         if (await blobs.FindAsync(name, cancellationToken) is null)
         {
             return LearningMediaFailures.NotReady(query.ChapterId);
@@ -59,7 +62,7 @@ public sealed class GetChapterMediaHandler(
     /// <summary>Of the versions holding the chapter, the highest numbered the learner has a session on; ties go to the version id, ordinal.</summary>
     private async Task<ChapterPlacement?> NewestWithASessionAsync(
         IReadOnlyList<ChapterPlacement> placements,
-        PersonId learner,
+        PersonIdentifier learner,
         CancellationToken cancellationToken)
     {
         var ordered = placements
@@ -69,7 +72,7 @@ public sealed class GetChapterMediaHandler(
         {
             var runs = await sessions.ListAsync(
                 learner,
-                CourseVersionId.From(placement.CourseVersionId),
+                CourseVersionIdentifier.From(placement.CourseVersionId),
                 cancellationToken);
             if (runs.Count > 0) return placement;
         }

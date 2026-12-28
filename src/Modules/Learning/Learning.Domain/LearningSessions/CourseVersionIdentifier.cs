@@ -1,16 +1,16 @@
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
 
 /// <summary>A published course version's identity, as Editorial published it. An empty Guid is never one.</summary>
-public sealed record CourseVersionId : IValueObject<Guid>
+public sealed record CourseVersionIdentifier : IValueObject<Guid>
 {
-    private CourseVersionId(Guid value) => Value = value;
+    private CourseVersionIdentifier(Guid value) => Value = value;
 
     public Guid Value { get; }
 
-    public static CourseVersionId From(Guid value)
+    public static CourseVersionIdentifier From(Guid value)
     {
         Ensure.That(value).IsNotEmpty();
-        return new CourseVersionId(value);
+        return new CourseVersionIdentifier(value);
     }
 
     public override string ToString() => Value.ToString();

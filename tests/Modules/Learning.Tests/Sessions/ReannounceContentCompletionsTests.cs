@@ -290,12 +290,12 @@ public class ReannounceContentCompletionsTests
         long streamVersion,
         DateTimeOffset storedAt)
     {
-        var learner = PersonId.From(Guid.CreateVersion7());
-        var version = CourseVersionId.From(Guid.CreateVersion7());
+        var learner = PersonIdentifier.From(Guid.CreateVersion7());
+        var version = CourseVersionIdentifier.From(Guid.CreateVersion7());
         var completed = new ContentCompleted(
-            LearningSessionId.For(learner, version, SessionRun.First),
+            LearningSessionIdentifier.For(learner, version, SessionRun.First),
             learner,
-            CourseId.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
             version,
             Timestamp.From(storedAt));
         return new StoredContentCompletion(completed, streamVersion, storedAt);

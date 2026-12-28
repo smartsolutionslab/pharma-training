@@ -52,7 +52,7 @@ public sealed class LearningSessionEndpoints : IEndpoint
         }
 
         var started = await dispatcher.SendAsync(
-            new StartLearningSession(learner, request.ToCourseVersionId()),
+            new StartLearningSession(learner, request.ToCourseVersionIdentifier()),
             cancellationToken);
         return started switch
         {
@@ -113,9 +113,9 @@ public sealed class LearningSessionEndpoints : IEndpoint
             _ => request.Percent.HasValue,
             "percent is required.");
         var report = new ReportProgress(
-            id.ToLearningSessionId(),
+            id.ToLearningSessionIdentifier(),
             learner,
-            request.ToChapterId(),
+            request.ToChapterIdentifier(),
             request.ToProgressPercent());
         var reported = await dispatcher.SendAsync(report, cancellationToken);
         if (reported is ApiError error) return error.ToProblem();

@@ -10,7 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Infrastructure;
 public sealed class CourseVersionCopies(LearningDbContext context) : ICourseVersionCopies
 {
     public Task<bool> ExistsAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken)
     {
         Ensure.That(version).IsNotNull();
@@ -26,7 +26,7 @@ public sealed class CourseVersionCopies(LearningDbContext context) : ICourseVers
     }
 
     public async Task<CourseVersionCopy?> FindAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken)
     {
         Ensure.That(version).IsNotNull();
@@ -40,8 +40,8 @@ public sealed class CourseVersionCopies(LearningDbContext context) : ICourseVers
     }
 
     public async Task<VideoDuration?> FindVideoDurationAsync(
-        CourseVersionId version,
-        ChapterId chapter,
+        CourseVersionIdentifier version,
+        ChapterIdentifier chapter,
         CancellationToken cancellationToken)
     {
         Ensure.That(version).IsNotNull();
@@ -58,7 +58,7 @@ public sealed class CourseVersionCopies(LearningDbContext context) : ICourseVers
     }
 
     public Task<bool> IsRetiredAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken)
     {
         Ensure.That(version).IsNotNull();
@@ -76,7 +76,7 @@ public sealed class CourseVersionCopies(LearningDbContext context) : ICourseVers
     }
 
     public async Task<IReadOnlyList<ChapterPlacement>> ListPlacementsAsync(
-        ChapterId chapter,
+        ChapterIdentifier chapter,
         CancellationToken cancellationToken)
     {
         Ensure.That(chapter).IsNotNull();

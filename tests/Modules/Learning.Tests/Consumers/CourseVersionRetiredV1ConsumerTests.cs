@@ -22,7 +22,7 @@ public class CourseVersionRetiredV1ConsumerTests
         retirement.CourseVersionId.ShouldBe(courseVersionId);
         retirement.CourseId.ShouldBe(courseId);
         (await copies.IsRetiredAsync(
-            CourseVersionId.From(courseVersionId),
+            CourseVersionIdentifier.From(courseVersionId),
             TestContext.Current.CancellationToken)).ShouldBeTrue();
         copies.Commits.ShouldBe(2);
     }
@@ -76,7 +76,7 @@ public class CourseVersionRetiredV1ConsumerTests
         copies.Versions.ShouldHaveSingleItem().Id.ShouldBe(courseVersionId);
         copies.Retirements.ShouldHaveSingleItem().CourseVersionId.ShouldBe(courseVersionId);
         (await copies.IsRetiredAsync(
-            CourseVersionId.From(courseVersionId),
+            CourseVersionIdentifier.From(courseVersionId),
             TestContext.Current.CancellationToken)).ShouldBeTrue();
     }
 

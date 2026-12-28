@@ -98,8 +98,8 @@ public sealed class LearningHost : IAsyncDisposable
     private static InMemoryMembershipCopies Memberships()
     {
         var memberships = new InMemoryMembershipCopies();
-        memberships.Hold(MembershipCopyRows.Started(PersonId.From(Member)));
-        var ended = MembershipCopyRows.Started(PersonId.From(FormerMember));
+        memberships.Hold(MembershipCopyRows.Started(PersonIdentifier.From(Member)));
+        var ended = MembershipCopyRows.Started(PersonIdentifier.From(FormerMember));
         memberships.Hold(ended);
         memberships.Hold(MembershipCopyRows.EndingOf(ended));
         return memberships;
@@ -107,11 +107,11 @@ public sealed class LearningHost : IAsyncDisposable
 
     private static LearningSession SessionOfAnother() =>
         LearningSession.Start(
-            LearningSessionId.From(AnothersSession),
-            PersonId.From(Guid.CreateVersion7()),
-            CourseId.From(Guid.CreateVersion7()),
-            CourseVersionId.From(Guid.CreateVersion7()),
-            textChapters: [ChapterId.From(Guid.CreateVersion7())],
+            LearningSessionIdentifier.From(AnothersSession),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
+            textChapters: [ChapterIdentifier.From(Guid.CreateVersion7())],
             pdfChapters: [],
             videoChapters: [],
             Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero)));

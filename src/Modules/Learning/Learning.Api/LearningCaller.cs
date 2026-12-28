@@ -9,11 +9,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Api;
 /// </summary>
 public static class LearningCaller
 {
-    public static PersonId? PersonOf(ClaimsPrincipal user)
+    public static PersonIdentifier? PersonOf(ClaimsPrincipal user)
     {
         Ensure.That(user).IsNotNull();
 
-        if (user.SubjectId() is { } person) return PersonId.From(person);
+        if (user.SubjectId() is { } person) return PersonIdentifier.From(person);
 
         return null;
     }

@@ -8,6 +8,6 @@ internal static class CourseVersionPublishedV3Mappings
 {
     extension(CourseVersionPublishedV3 message)
     {
-        public CourseVersionId ToCourseVersionId() => CourseVersionId.From(message.CourseVersionId);
+        public CourseVersionIdentifier ToCourseVersionIdentifier() => CourseVersionIdentifier.From(message.CourseVersionId);
     }
 }

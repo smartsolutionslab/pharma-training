@@ -8,11 +8,11 @@ public interface ILearningSessions
 {
     /// <summary>Every run of the learner on the course version, finished or not.</summary>
     Task<IReadOnlyList<LearningSessionView>> ListAsync(
-        PersonId learner,
-        CourseVersionId version,
+        PersonIdentifier learner,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken);
 
     Task<LearningSessionView?> FindAsync(
-        LearningSessionId id,
+        LearningSessionIdentifier id,
         CancellationToken cancellationToken);
 }
