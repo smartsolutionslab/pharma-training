@@ -12,7 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 /// </summary>
 public class ErasePersonTests
 {
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly Timestamp Now = TestPharmacies.RegisteredAt.PlusDays(3);
 
     [Fact]
@@ -39,7 +39,7 @@ public class ErasePersonTests
     [Fact]
     public void Releasing_a_manager_while_another_remains_ends_the_membership()
     {
-        var person = PersonId.From(Guid.CreateVersion7());
+        var person = PersonIdentifier.From(Guid.CreateVersion7());
         var pharmacy = TestPharmacies.Register(Owner);
         var membership = TestPharmacies.AddMember(pharmacy, person, MembershipRole.Manager);
         pharmacy.ClearDomainEvents();
@@ -54,7 +54,7 @@ public class ErasePersonTests
     [Fact]
     public void Releasing_ends_the_active_membership_and_raises_MembershipEnded()
     {
-        var person = PersonId.From(Guid.CreateVersion7());
+        var person = PersonIdentifier.From(Guid.CreateVersion7());
         var pharmacy = TestPharmacies.Register(Owner);
         var membership = TestPharmacies.AddMember(pharmacy, person, MembershipRole.Employee);
         pharmacy.ClearDomainEvents();
@@ -73,7 +73,7 @@ public class ErasePersonTests
     [Fact]
     public void Releasing_revokes_open_invitations_to_the_addresses_and_clears_their_links()
     {
-        var person = PersonId.From(Guid.CreateVersion7());
+        var person = PersonIdentifier.From(Guid.CreateVersion7());
         var pharmacy = TestPharmacies.Register(Owner);
         // #513: the pharmacy acts only where the person is or was a member.
         var former = TestPharmacies.AddMember(pharmacy, person, MembershipRole.Employee);
@@ -99,9 +99,12 @@ public class ErasePersonTests
     [Fact]
     public void Releasing_a_person_with_no_membership_here_changes_nothing()
     {
-        var stranger = PersonId.From(Guid.CreateVersion7());
+        var stranger = PersonIdentifier.From(Guid.CreateVersion7());
         var pharmacy = TestPharmacies.Register(Owner);
-        var member = TestPharmacies.AddMember(pharmacy, PersonId.From(Guid.CreateVersion7()), MembershipRole.Employee);
+        var member = TestPharmacies.AddMember(
+            pharmacy,
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            MembershipRole.Employee);
         var invitation = TestPharmacies.Invite(pharmacy, "someone-else@example.org");
         var toStranger = TestPharmacies.Invite(pharmacy, "stranger@example.org");
         pharmacy.ClearDomainEvents();
@@ -120,7 +123,7 @@ public class ErasePersonTests
     [Fact]
     public void Releasing_in_a_pharmacy_the_person_never_belonged_to_leaves_invitations_to_their_addresses_open()
     {
-        var person = PersonId.From(Guid.CreateVersion7());
+        var person = PersonIdentifier.From(Guid.CreateVersion7());
         var shared = EmailAddress.From("shared-inbox@example.org");
         var pharmacy = TestPharmacies.Register(Owner);
         var invitation = TestPharmacies.Invite(pharmacy, shared.Value);
@@ -143,13 +146,13 @@ public class ErasePersonTests
     [Fact]
     public void Forgetting_clears_name_and_address_of_ended_and_revoked_memberships()
     {
-        var person = PersonId.From(Guid.CreateVersion7());
+        var person = PersonIdentifier.From(Guid.CreateVersion7());
         var pharmacy = TestPharmacies.Register(Owner);
         var membership = TestPharmacies.AddMember(pharmacy, person, MembershipRole.Employee, name: "Erika Erased");
         var address = pharmacy.Membership(membership).Active().Email;
         var other = TestPharmacies.AddMember(
             pharmacy,
-            PersonId.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             MembershipRole.Employee,
             name: "Karl Kept");
         var invitation = TestPharmacies.Invite(pharmacy, "erika.second@example.org");
@@ -166,7 +169,7 @@ public class ErasePersonTests
         ended.Status.ShouldBe(MembershipStatus.Ended);
         ended.Ended().Name.ShouldBeNull();
         ended.Ended().Email.ShouldBeNull();
-        ended.Ended().Person.ShouldBe(person, "the PersonId stays behind as the pseudonym");
+        ended.Ended().Person.ShouldBe(person, "the PersonIdentifier stays behind as the pseudonym");
         var revoked = pharmacy.Membership(invitation);
         revoked.Status.ShouldBe(MembershipStatus.Revoked);
         revoked.Revoked().Email.ShouldBeNull();
@@ -178,7 +181,7 @@ public class ErasePersonTests
     [Fact]
     public void Forgetting_skips_a_membership_that_is_still_open()
     {
-        var person = PersonId.From(Guid.CreateVersion7());
+        var person = PersonIdentifier.From(Guid.CreateVersion7());
         var pharmacy = TestPharmacies.Register(Owner);
         var membership = TestPharmacies.AddMember(pharmacy, person, MembershipRole.Employee, name: "Erika Erased");
         var address = pharmacy.Membership(membership).Active().Email;
@@ -198,7 +201,7 @@ public class ErasePersonTests
     [Fact]
     public void Forgetting_skips_an_active_membership_of_the_person()
     {
-        var person = PersonId.From(Guid.CreateVersion7());
+        var person = PersonIdentifier.From(Guid.CreateVersion7());
         var pharmacy = TestPharmacies.Register(Owner);
         var membership = TestPharmacies.AddMember(pharmacy, person, MembershipRole.Employee, name: "Erika Erased");
         var address = pharmacy.Membership(membership).Active().Email;
@@ -213,8 +216,8 @@ public class ErasePersonTests
     [Fact]
     public void Forgetting_leaves_another_persons_membership_that_held_the_address_untouched()
     {
-        var person = PersonId.From(Guid.CreateVersion7());
-        var other = PersonId.From(Guid.CreateVersion7());
+        var person = PersonIdentifier.From(Guid.CreateVersion7());
+        var other = PersonIdentifier.From(Guid.CreateVersion7());
         var address = EmailAddress.From("shared-inbox@example.org");
         var pharmacy = TestPharmacies.Register(Owner);
         var personsMembership = AcceptAs(pharmacy, person, address, "Erika Erased");
@@ -241,7 +244,7 @@ public class ErasePersonTests
     [Fact]
     public void Forgetting_in_a_pharmacy_the_person_never_belonged_to_changes_nothing()
     {
-        var person = PersonId.From(Guid.CreateVersion7());
+        var person = PersonIdentifier.From(Guid.CreateVersion7());
         var address = EmailAddress.From("shared-inbox@example.org");
         var pharmacy = TestPharmacies.Register(Owner);
         var invitation = TestPharmacies.Invite(pharmacy, address.Value);
@@ -258,21 +261,21 @@ public class ErasePersonTests
     }
 
     /// <summary>Invites the address and lets the person accept with it, so they are an active member holding that address.</summary>
-    private static MembershipId AcceptAs(
+    private static MembershipIdentifier AcceptAs(
         Pharmacy pharmacy,
-        PersonId person,
+        PersonIdentifier person,
         EmailAddress address,
         string name)
     {
         var token = Token();
-        var membership = MembershipId.New();
+        var membership = MembershipIdentifier.New();
         (pharmacy.Invite(
             membership,
             address,
             JobFunction.Pta,
             MembershipRole.Employee,
             TestPharmacies.RegisteredAt,
-            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipIdentifier).ShouldBeTrue();
         (pharmacy.IssueInvitationLink(membership, token, TestPharmacies.RegisteredAt) is Timestamp).ShouldBeTrue();
         (pharmacy.AcceptInvitation(
             token,

@@ -116,14 +116,14 @@ public class ErasureStepRacesTests(AspireFixture aspire)
         return new OrganisationDbContext(options.Options, NoReactions.Dependencies());
     }
 
-    private static async Task<ErasureId> RequestAsync(
+    private static async Task<ErasureIdentifier> RequestAsync(
         string connectionString,
         CancellationToken cancellationToken)
     {
         var erasure = Erasure.Request(
-            ErasureId.New(),
-            PersonId.From(Guid.CreateVersion7()),
-            PersonId.From(Guid.CreateVersion7()),
+            ErasureIdentifier.New(),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             Timestamp.From(TimeProvider.System.GetUtcNow()));
         await using var context = Context(connectionString);
         context.Add(erasure);

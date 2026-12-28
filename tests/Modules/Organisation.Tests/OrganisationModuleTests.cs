@@ -124,7 +124,7 @@ public class OrganisationModuleTests
 
         accounts.ShouldNotBeNull("the erasure consumers take IAccounts, so a host without the settings could not build them");
         var refused = await Should.ThrowAsync<OptionsValidationException>(() => accounts.FindAsync(
-            PersonId.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             TestContext.Current.CancellationToken));
         refused.Message.ShouldContain("Keycloak:Accounts:");
     }

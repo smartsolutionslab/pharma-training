@@ -26,7 +26,7 @@ public sealed class KeycloakAccountsResilienceTests
     /// </summary>
     private static readonly SemaphoreSlim OneAtATime = new(1, 1);
 
-    private readonly PersonId person = PersonId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier person = PersonIdentifier.From(Guid.CreateVersion7());
 
     private static string TokenUri => $"{Address}/realms/{Realm}/protocol/openid-connect/token";
 

@@ -14,12 +14,12 @@ public interface IErasureStore
 
     /// <summary>The erasure, for a command: what it changes is saved when the unit of work commits.</summary>
     Task<Erasure?> LoadAsync(
-        ErasureId id,
+        ErasureIdentifier id,
         CancellationToken cancellationToken);
 
     /// <summary>The erasure with its steps as it is stored, for a query: nothing that changes it is saved.</summary>
     Task<Erasure?> FindAsync(
-        ErasureId id,
+        ErasureIdentifier id,
         CancellationToken cancellationToken);
 
     /// <summary>
@@ -28,7 +28,7 @@ public interface IErasureStore
     /// <see cref="HoldPersonAsync"/> first.
     /// </summary>
     Task<Erasure?> FindPendingForAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken);
 
     /// <summary>
@@ -40,7 +40,7 @@ public interface IErasureStore
     /// transaction is then broken, so the command rolls it back and answers the retryable 409 (#513's review).
     /// </remarks>
     Task<Result<Unit, LostRace>> HoldPersonAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken);
 
     /// <summary>
@@ -61,7 +61,7 @@ public interface IErasureStore
     /// was a member of the pharmacy: exactly the invitations their erasure request revoked there (#513).
     /// </summary>
     Task<bool> IsPendingForAddressAsync(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         EmailAddress address,
         CancellationToken cancellationToken);
 
@@ -75,12 +75,12 @@ public interface IErasureStore
     /// transaction is then broken, so the command rolls it back and answers the retryable 409 (#513's review).
     /// </remarks>
     Task<Result<Unit, LostRace>> HoldRequesterAsync(
-        PersonId requestedBy,
+        PersonIdentifier requestedBy,
         CancellationToken cancellationToken);
 
     /// <summary>How many erasures the actor requested after <paramref name="since"/>, whatever their confirmation.</summary>
-    Task<int> CountRequestedByAsync(
-        PersonId requestedBy,
+    Task<RequestedErasureCount> CountRequestedByAsync(
+        PersonIdentifier requestedBy,
         Timestamp since,
         CancellationToken cancellationToken);
 }

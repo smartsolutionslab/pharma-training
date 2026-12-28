@@ -38,10 +38,10 @@ public sealed class CourseThumbnailReleasedV1Consumer(
         var version = message.ToCourseVersionIdentifier();
         if (await versions.HasThumbnailAsync(version, cancellationToken)) return;
 
-        var type = CourseThumbnails.From(message.Type);
+        var type = message.Type.ToThumbnailType();
         await copies.CopyFromAsync(
             new BlobUrl(message.ReadUrl, message.ExpiresAt),
-            CourseThumbnails.NameFor(version.Value, type),
+            CourseThumbnails.NameFor(version, type),
             cancellationToken);
         var thumbnail = CourseVersionThumbnail.Recorded(
             version,

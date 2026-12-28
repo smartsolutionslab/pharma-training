@@ -15,15 +15,15 @@ public sealed class RegisterPharmacyHandler(
     IErasureStore erasures,
     IOrganisationUnitOfWork unitOfWork,
     TimeProvider time)
-    : ICommandHandler<RegisterPharmacy, Result<Guid>>
+    : ICommandHandler<RegisterPharmacy, Result<PharmacyIdentifier>>
 {
-    public async Task<Result<Guid>> HandleAsync(
+    public async Task<Result<PharmacyIdentifier>> HandleAsync(
         RegisterPharmacy command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
-        if (!command.FounderEmail.IsVerified) return PharmacyFailures.EmailNotVerified();
+        if (command.FounderEmail.Verification != EmailVerification.Verified) return PharmacyFailures.EmailNotVerified();
 
         var held = await erasures.HoldPersonAsync(command.Founder, cancellationToken);
         if (held is LostRace race)
@@ -40,9 +40,9 @@ public sealed class RegisterPharmacyHandler(
 
         var now = Timestamp.From(time.GetUtcNow());
         var pharmacy = Pharmacy.Register(
-            PharmacyId.New(),
+            PharmacyIdentifier.New(),
             command.Name,
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             command.Founder,
             command.FounderName,
             command.FounderEmail.Value,
@@ -61,6 +61,6 @@ public sealed class RegisterPharmacyHandler(
         }
 
         await unitOfWork.CommitAsync(cancellationToken);
-        return pharmacy.Id.Value;
+        return pharmacy.Id;
     }
 }

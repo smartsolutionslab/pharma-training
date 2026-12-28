@@ -5,9 +5,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 
 /// <summary>A manager of the pharmacy sets an active membership's job function and role; a manager always remains.</summary>
 public sealed record ChangeMembership(
-    PharmacyId Pharmacy,
-    MembershipId Membership,
-    PersonId By,
+    PharmacyIdentifier Pharmacy,
+    MembershipIdentifier Membership,
+    PersonIdentifier By,
     JobFunction JobFunction,
     MembershipRole Role)
     : ICommand<Result<Unit>>;

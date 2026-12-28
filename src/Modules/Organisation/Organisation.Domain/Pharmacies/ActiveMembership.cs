@@ -2,7 +2,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacie
 
 /// <summary>A member of the pharmacy: its founder, or someone who accepted their invitation.</summary>
 public sealed record ActiveMembership(
-    PersonId Person,
+    PersonIdentifier Person,
     DisplayName Name,
     EmailAddress Email,
     Timestamp StartedAt);

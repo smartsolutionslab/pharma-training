@@ -9,9 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 /// <summary>A manager changes a member's job function and role; other modules are told with the next version, and there is always a manager left.</summary>
 public class ChangeMembershipTests
 {
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Ben = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Ben = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task A_manager_changes_an_employees_job_function_and_announces_it_with_the_next_version()
@@ -223,7 +223,7 @@ public class ChangeMembershipTests
             new ChangeMembership(pharmacy.Id, anna, Ben, JobFunction.Pka, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
         var unknown = await handler.HandleAsync(
-            new ChangeMembership(PharmacyId.New(), anna, Owner, JobFunction.Pka, MembershipRole.Employee),
+            new ChangeMembership(PharmacyIdentifier.New(), anna, Owner, JobFunction.Pka, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
         stranger.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
@@ -241,13 +241,14 @@ public class ChangeMembershipTests
         var pharmacy = TestPharmacies.Register(Owner);
         var invited = TestPharmacies.Invite(pharmacy, "invited@example.org");
         pharmacy.Stored(store);
+        var unknown = MembershipIdentifier.New();
         var handler = Handler(store);
 
         var refusedInvited = await handler.HandleAsync(
             new ChangeMembership(pharmacy.Id, invited, Owner, JobFunction.Pka, MembershipRole.Manager),
             TestContext.Current.CancellationToken);
         var refusedUnknown = await handler.HandleAsync(
-            new ChangeMembership(pharmacy.Id, MembershipId.New(), Owner, JobFunction.Pka, MembershipRole.Manager),
+            new ChangeMembership(pharmacy.Id, unknown, Owner, JobFunction.Pka, MembershipRole.Manager),
             TestContext.Current.CancellationToken);
 
         refusedInvited.ShouldBeRefused().Code.ShouldBe("organisation.no-active-membership");

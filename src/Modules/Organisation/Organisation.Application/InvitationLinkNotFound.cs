@@ -12,5 +12,5 @@ public sealed record InvitationLinkNotFound()
     : ApiError(Refusal.Code, Refusal.Message, HttpStatusCode.NotFound)
 {
     /// <summary>The domain's refusal, read for its code and message only; the pharmacy it names never leaves.</summary>
-    private static readonly InvitationNotFound Refusal = new(PharmacyId.New());
+    private static readonly InvitationNotFound Refusal = new(PharmacyIdentifier.New());
 }

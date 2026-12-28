@@ -1,6 +1,7 @@
 using System.Globalization;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
 
 namespace SmartSolutionsLab.PharmaTraining.Evals;
 
@@ -118,10 +119,10 @@ public static class AssistantExamples
     /// <summary>The active members of <see cref="Pharmacy"/>, as the fake Compliance answers them.</summary>
     public static IReadOnlyList<PharmacyMember> Members { get; } =
     [
-        new(Guid.CreateVersion7(), "Anna Berger"),
-        new(Guid.CreateVersion7(), "Jonas Weber"),
-        new(Guid.CreateVersion7(), "Lena Lernt"),
-        new(Guid.CreateVersion7(), "Miriam Koch"),
+        Member("Anna Berger"),
+        Member("Jonas Weber"),
+        Member("Lena Lernt"),
+        Member("Miriam Koch"),
     ];
 
     /// <summary>The caller's open courses in <see cref="Pharmacy"/>, as the fake Compliance answers them.</summary>
@@ -244,6 +245,9 @@ public static class AssistantExamples
         string courseTitle,
         string chapterTitle,
         string text) => new(Guid.CreateVersion7(), Guid.CreateVersion7(), courseTitle, chapterTitle, text);
+
+    private static PharmacyMember Member(string name) =>
+        new(PersonIdentifier.From(Guid.CreateVersion7()), LearnerName.From(name));
 
     private static AssistantOverdueCourseDto Overdue(
         string courseTitle,

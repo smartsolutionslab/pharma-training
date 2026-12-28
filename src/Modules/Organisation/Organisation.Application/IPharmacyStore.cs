@@ -16,7 +16,7 @@ public interface IPharmacyStore
     /// afresh, never from what this unit of work already loaded, so it sees what other writers committed since.
     /// </summary>
     Task<Pharmacy?> FindAsync(
-        PharmacyId id,
+        PharmacyIdentifier id,
         CancellationToken cancellationToken);
 
     /// <summary>
@@ -24,13 +24,13 @@ public interface IPharmacyStore
     /// read, and nothing that changes it is saved.
     /// </summary>
     Task<Pharmacy?> FindWithoutOtherMembersAsync(
-        PharmacyId id,
-        PersonId person,
+        PharmacyIdentifier id,
+        PersonIdentifier person,
         CancellationToken cancellationToken);
 
     /// <summary>The pharmacy with its memberships, for a command: what it changes is saved when the unit of work commits.</summary>
     Task<Pharmacy?> LoadAsync(
-        PharmacyId id,
+        PharmacyIdentifier id,
         CancellationToken cancellationToken);
 
     /// <summary>
@@ -42,36 +42,36 @@ public interface IPharmacyStore
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Every pharmacy, unpaged, where the person is or was a member (a membership whose PersonId is theirs, whatever its
+    /// Every pharmacy, unpaged, where the person is or was a member (a membership whose PersonIdentifier is theirs, whatever its
     /// status), with its memberships, for a command: what it changes is saved when the unit of work commits. A person's
     /// pharmacies are few. An erasure acts in these alone (#513).
     /// </summary>
     Task<IReadOnlyList<Pharmacy>> LoadWithMemberAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken);
 
     /// <summary>The distinct addresses of the person's memberships, in every pharmacy, as stored.</summary>
     Task<IReadOnlyList<EmailAddress>> AddressesOfAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken);
 
     /// <summary>One page of the pharmacies where the person is an active member, by name, as that member sees them.</summary>
     Task<PagedResult<MyPharmacyDto>> ListWithActiveMemberAsync(
-        PersonId person,
+        PersonIdentifier person,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken);
 
     /// <summary>One page of the pharmacy's Active memberships, by name, then id, with how many it has.</summary>
     Task<PagedResult<PharmacyMemberDto>> ListActiveMembershipsAsync(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken);
 
     /// <summary>One page of the pharmacy's Invited memberships, open or run out, by expiry, then id, with how many it has.</summary>
     Task<PagedResult<PharmacyInvitationDto>> ListInvitedMembershipsAsync(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken);

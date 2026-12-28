@@ -14,7 +14,7 @@ public static class PharmacyAccess
     {
         /// <summary>The caller's own active membership, when its role grants the capability.</summary>
         public Result<Membership> Require(
-            PersonId person,
+            PersonIdentifier person,
             Capability capability)
         {
             Ensure.That(pharmacy).IsNotNull();
@@ -22,7 +22,7 @@ public static class PharmacyAccess
 
             if (pharmacy.ActiveMembershipOf(person) is not { } membership)
             {
-                return PharmacyFailures.NotFound(pharmacy.Id.Value);
+                return PharmacyFailures.NotFound(pharmacy.Id);
             }
 
             if (!membership.Role.Grants(capability)) return PharmacyFailures.CapabilityMissing();

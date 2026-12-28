@@ -2,8 +2,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacie
 
 /// <summary>Renewing an invitation within its cooldown; it may be renewed from <paramref name="RetryAt"/>; refused at <paramref name="RefusedAt"/>, on the clock <paramref name="RetryAt"/> was computed on.</summary>
 public sealed record InvitationRenewedTooSoon(
-    PharmacyId Pharmacy,
-    MembershipId Membership,
+    PharmacyIdentifier Pharmacy,
+    MembershipIdentifier Membership,
     Timestamp RetryAt,
     Timestamp RefusedAt)
     : DomainError(

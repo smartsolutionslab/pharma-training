@@ -167,7 +167,7 @@ public class OrganisationMembersTests(AspireFixture aspire)
             "Employee",
             "Pta",
             cancellationToken);
-        List<Guid> notHere = [Guid.CreateVersion7(), elsewhere, Guid.Empty];
+        List<Guid> notHere = [Guid.CreateVersion7(), elsewhere];
 
         foreach (var membership in notHere)
         {
@@ -193,7 +193,7 @@ public class OrganisationMembersTests(AspireFixture aspire)
     }
 
     [Fact]
-    public async Task The_empty_pharmacy_id_is_no_pharmacy()
+    public async Task The_empty_pharmacy_id_is_an_invalid_argument()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var owner = await aspire.CreateHostClientAsync("owner");
@@ -208,13 +208,38 @@ public class OrganisationMembersTests(AspireFixture aspire)
 
         await ShouldBeRefusedAsync(
             ended,
-            HttpStatusCode.NotFound,
-            "organisation.pharmacy-not-found",
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
             cancellationToken);
         await ShouldBeRefusedAsync(
             changed,
-            HttpStatusCode.NotFound,
-            "organisation.pharmacy-not-found",
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
+            cancellationToken);
+    }
+
+    [Fact]
+    public async Task The_empty_membership_id_is_an_invalid_argument()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var owner = await aspire.CreateHostClientAsync("owner");
+        var pharmacy = await RegisterAsync(owner, cancellationToken);
+
+        using var ended = await owner.DeleteAsync(MemberUri(pharmacy, Guid.Empty), cancellationToken);
+        using var changed = await owner.PatchAsJsonAsync(
+            MemberUri(pharmacy, Guid.Empty),
+            new { jobFunction = "Pka", role = "Employee" },
+            cancellationToken);
+
+        await ShouldBeRefusedAsync(
+            ended,
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
+            cancellationToken);
+        await ShouldBeRefusedAsync(
+            changed,
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
             cancellationToken);
     }
 

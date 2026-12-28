@@ -9,12 +9,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 /// <summary>What managing members refuses, each with its own code and status, and the domain's refusals mapped to theirs.</summary>
 public class PharmacyFailuresTests
 {
-    private static readonly PharmacyId Pharmacy = PharmacyId.New();
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.New();
 
     [Fact]
     public void A_membership_that_is_not_active_is_not_found()
     {
-        var mapped = PharmacyFailures.From(PharmacyErrors.NoActiveMembership(Pharmacy, MembershipId.New()));
+        var mapped = PharmacyFailures.From(PharmacyErrors.NoActiveMembership(Pharmacy, MembershipIdentifier.New()));
 
         mapped.Code.ShouldBe("organisation.no-active-membership");
         mapped.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -45,7 +45,7 @@ public class PharmacyFailuresTests
     {
         var mapped = PharmacyFailures.From((OpenInvitationError)PharmacyErrors.NoOpenInvitation(
             Pharmacy,
-            MembershipId.New()));
+            MembershipIdentifier.New()));
 
         mapped.Code.ShouldBe("organisation.no-open-invitation");
         mapped.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -84,7 +84,7 @@ public class PharmacyFailuresTests
     [Fact]
     public void An_invitation_that_ran_out_is_gone_with_the_domains_code()
     {
-        var mapped = PharmacyFailures.From(PharmacyErrors.InvitationExpired(Pharmacy, MembershipId.New()));
+        var mapped = PharmacyFailures.From(PharmacyErrors.InvitationExpired(Pharmacy, MembershipIdentifier.New()));
 
         mapped.Code.ShouldBe("organisation.invitation-expired");
         mapped.Status.ShouldBe(HttpStatusCode.Gone);
@@ -93,7 +93,9 @@ public class PharmacyFailuresTests
     [Fact]
     public void A_link_for_another_address_is_forbidden_with_the_domains_code()
     {
-        var mapped = PharmacyFailures.From(PharmacyErrors.InvitationForAnotherAddress(Pharmacy, MembershipId.New()));
+        var mapped = PharmacyFailures.From(PharmacyErrors.InvitationForAnotherAddress(
+            Pharmacy,
+            MembershipIdentifier.New()));
 
         mapped.Code.ShouldBe("organisation.invitation-for-another-address");
         mapped.Status.ShouldBe(HttpStatusCode.Forbidden);
@@ -104,7 +106,7 @@ public class PharmacyFailuresTests
     {
         var mapped = PharmacyFailures.From(PharmacyErrors.PersonAlreadyMember(
             Pharmacy,
-            PersonId.From(Guid.CreateVersion7())));
+            PersonIdentifier.From(Guid.CreateVersion7())));
 
         mapped.Code.ShouldBe("organisation.person-already-member");
         mapped.Status.ShouldBe(HttpStatusCode.Conflict);
@@ -136,20 +138,6 @@ public class PharmacyFailuresTests
     }
 
     [Fact]
-    public void A_membership_id_that_names_no_membership_is_not_found_with_the_domains_code()
-    {
-        PharmacyFailures.MembershipNotFound(Guid.Empty).Code.ShouldBe("organisation.no-active-membership");
-        PharmacyFailures.MembershipNotFound(Guid.Empty).Status.ShouldBe(HttpStatusCode.NotFound);
-    }
-
-    [Fact]
-    public void A_membership_id_that_names_no_open_invitation_is_not_found_with_the_domains_code()
-    {
-        PharmacyFailures.OpenInvitationNotFound(Guid.Empty).Code.ShouldBe("organisation.no-open-invitation");
-        PharmacyFailures.OpenInvitationNotFound(Guid.Empty).Status.ShouldBe(HttpStatusCode.NotFound);
-    }
-
-    [Fact]
     public void A_membership_role_that_is_no_known_one_is_the_callers_mistake()
     {
         PharmacyFailures.InvalidMembershipRole().Code.ShouldBe("organisation.invalid-membership-role");
@@ -162,7 +150,7 @@ public class PharmacyFailuresTests
         var renewAt = Timestamp.From(new DateTimeOffset(2027, 4, 1, 8, 10, 0, TimeSpan.Zero));
         var tomorrow = Timestamp.From(new DateTimeOffset(2027, 4, 2, 0, 0, 0, TimeSpan.Zero));
         var refusedAt = Timestamp.From(new DateTimeOffset(2027, 4, 1, 8, 4, 0, TimeSpan.Zero));
-        var membership = MembershipId.New();
+        var membership = MembershipIdentifier.New();
 
         var tooSoon = PharmacyFailures.From(PharmacyErrors.InvitationRenewedTooSoon(
             Pharmacy,
@@ -193,10 +181,10 @@ public class PharmacyFailuresTests
         var tomorrow = Timestamp.From(new DateTimeOffset(2027, 4, 2, 0, 0, 0, TimeSpan.Zero));
         var address = EmailAddress.From("anna@example.org");
         var refusedAt = Timestamp.From(new DateTimeOffset(2027, 4, 1, 8, 4, 0, TimeSpan.Zero));
-        var sender = PersonId.From(Guid.CreateVersion7());
+        var sender = PersonIdentifier.From(Guid.CreateVersion7());
 
         var recently = PharmacyFailures.From(InvitationRecipientErrors.MailedRecently(
-            InvitationRecipientId.For(address),
+            InvitationRecipientIdentifier.For(address),
             mailAgainAt,
             refusedAt));
         var tooMany = PharmacyFailures.From(InvitationSenderErrors.TooManyToday(sender, tomorrow, refusedAt));

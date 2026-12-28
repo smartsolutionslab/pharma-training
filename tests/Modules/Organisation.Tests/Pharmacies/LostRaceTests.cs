@@ -14,12 +14,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 /// <summary>A change whose pharmacy another save changed since it was loaded is refused as a conflict, not a fault.</summary>
 public class LostRaceTests
 {
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
 
     private readonly InMemoryPharmacyStore store = new();
     private readonly Pharmacy pharmacy;
-    private readonly MembershipId anna;
+    private readonly MembershipIdentifier anna;
 
     public LostRaceTests()
     {
@@ -59,7 +59,7 @@ public class LostRaceTests
         var token = InvitationToken.From(Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32)));
         var email = EmailAddress.From("bert@example.org");
         var invitation = pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             email,
             JobFunction.Pta,
             MembershipRole.Employee,
@@ -70,9 +70,9 @@ public class LostRaceTests
 
         var acceptInvitation = new AcceptInvitation(
             token,
-            PersonId.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             DisplayName.From("Bert Klein"),
-            AccountEmail.From(email, verified: true));
+            AccountEmail.From(email, EmailVerification.Verified));
         var accepted = await BothClocks.Accept(store, new FakeTimeProvider(TestPharmacies.RegisteredAt.Value))
             .HandleAsync(acceptInvitation, TestContext.Current.CancellationToken);
 
@@ -103,7 +103,7 @@ public class LostRaceTests
     {
         (result is ApiError).ShouldBeTrue("the lost commit was answered as a success");
         var error = result.ShouldBeRefused();
-        error.ShouldBe(PharmacyFailures.Changed(pharmacy.Id.Value));
+        error.ShouldBe(PharmacyFailures.Changed(pharmacy.Id));
         error.Code.ShouldBe("organisation.pharmacy-changed");
         error.Status.ShouldBe(HttpStatusCode.Conflict);
     }

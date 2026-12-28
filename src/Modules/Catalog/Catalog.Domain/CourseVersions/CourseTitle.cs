@@ -11,7 +11,7 @@ public sealed record CourseTitle : IValueObject<string>
 
     public static CourseTitle From(string value)
     {
-        Ensure.That(value).IsNotNull().Satisfies(CatalogText.HoldsNoNul, CatalogText.NoNul);
+        Ensure.That(value).IsNotNull().HasNoNulCharacter();
         return new CourseTitle(value);
     }
 

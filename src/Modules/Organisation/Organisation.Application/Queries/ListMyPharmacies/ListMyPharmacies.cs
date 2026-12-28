@@ -7,6 +7,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Quer
 
 /// <summary>One page of the pharmacies where the person is an active member, by name.</summary>
 public sealed record ListMyPharmacies(
-    [ActingPerson] PersonId Person,
+    [ActingPerson] PersonIdentifier Person,
     Page Page,
     PageSize PageSize) : IQuery<Result<PagedResult<MyPharmacyDto>>>;

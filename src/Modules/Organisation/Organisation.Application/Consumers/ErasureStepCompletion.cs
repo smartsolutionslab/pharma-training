@@ -15,7 +15,7 @@ public static class ErasureStepCompletion
         IOrganisationUnitOfWork unitOfWork,
         TimeProvider time,
         ErasureModule module,
-        ErasureId id,
+        ErasureIdentifier id,
         CancellationToken cancellationToken)
     {
         Ensure.That(erasures).IsNotNull();

@@ -1,4 +1,5 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
+using SmartSolutionsLab.PharmaTraining.Contracts.Catalog;
 using SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Domain.CourseVersions;
 
@@ -21,6 +22,9 @@ internal static class CourseVersionPublishedV3Mappings
 
         public CourseDescription? ToCourseDescription() =>
             message.Description is null ? null : CourseDescription.From(message.Description);
+
+        /// <summary>What Catalog asks Editorial for when the claim check expired: a new release of the version's content.</summary>
+        public CatalogCourseVersionContentRequestedV1 ToCatalogCourseVersionContentRequestedV1() => new(message.CourseVersionId);
 
         /// <summary>Catalog's own copy of the version's content document, named after the version and the document's hash.</summary>
         public BlobName ToContentCopyName() =>

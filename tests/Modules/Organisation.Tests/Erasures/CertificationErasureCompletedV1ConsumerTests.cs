@@ -16,7 +16,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Erasures;
 /// </summary>
 public class CertificationErasureCompletedV1ConsumerTests
 {
-    private static readonly PersonId Support = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Support = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly DateTimeOffset Start = new(2027, 5, 3, 10, 0, 0, TimeSpan.Zero);
     private static readonly ErasureModule Certification = ErasureModule.From("certification");
 
@@ -97,8 +97,8 @@ public class CertificationErasureCompletedV1ConsumerTests
     private Erasure Logged()
     {
         var erasure = Erasure.Request(
-            ErasureId.New(),
-            PersonId.From(Guid.CreateVersion7()),
+            ErasureIdentifier.New(),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             Support,
             Timestamp.From(Start));
         store.StoredErasures.Add(erasure);
