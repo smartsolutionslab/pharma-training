@@ -29,13 +29,25 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var attemptsExhaustedV1 = (SmartSolutionsLab.PharmaTraining.Contracts.Assessment.AttemptsExhaustedV1)context.Envelope.Message;
 
-            SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.AttemptsExhaustedV1Consumer");
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.AttemptsExhaustedV1Consumer");
-            var attemptsExhaustedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.AttemptsExhaustedV1Consumer(learningAggregateStore, learningUnitOfWork, _timeProvider);
-            
-            // The actual message execution
-            await attemptsExhaustedV1Consumer.HandleAsync(attemptsExhaustedV1, cancellation).ConfigureAwait(false);
+            var consumerEntry = SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.ConsumerEntry.Start(context.Runtime, "SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.AttemptsExhaustedV1Consumer.HandleAsync(AttemptsExhaustedV1)", "AttemptsExhaustedV1Consumer", cancellation);
+            try
+            {
+                SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.AttemptsExhaustedV1Consumer");
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.AttemptsExhaustedV1Consumer");
+                var attemptsExhaustedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumers.AttemptsExhaustedV1Consumer(learningAggregateStore, learningUnitOfWork, _timeProvider);
+                
+                // The actual message execution
+                await attemptsExhaustedV1Consumer.HandleAsync(attemptsExhaustedV1, cancellation).ConfigureAwait(false);
+            }
+            catch (System.Exception consumerException) when (consumerEntry.Threw(consumerException))
+            {
+                throw;
+            }
+            finally
+            {
+                consumerEntry.Dispose();
+            }
         }
     }
 

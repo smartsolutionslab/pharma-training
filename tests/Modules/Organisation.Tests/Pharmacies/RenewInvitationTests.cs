@@ -322,7 +322,7 @@ public class RenewInvitationTests
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start.AddHours(1)),
-            capOfOne).Value;
+            capOfOne).ShouldSucceed();
         pharmacy.Stored(store);
         var logger = new FakeLogger<RenewInvitationHandler>();
 

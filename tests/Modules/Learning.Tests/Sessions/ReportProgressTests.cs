@@ -632,7 +632,9 @@ public class ReportProgressTests
         LearningSessionId id,
         Action<LearningSession> change)
     {
-        var session = (await sessions.LoadAsync<LearningSession>(id, TestContext.Current.CancellationToken)).Value;
+        var session = (await sessions.LoadAsync<LearningSession>(
+            id,
+            TestContext.Current.CancellationToken)).ShouldNotBeNull();
         change(session);
         await sessions.StoreAsync(session);
         sessions.Steps.Clear();

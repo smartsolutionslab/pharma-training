@@ -127,7 +127,7 @@ public class ReannounceExhaustionsTests
         await examination.AttemptThroughTheDomainAsync([D], [B, C]);
         var stream = examination.Stream();
         var exhausted = stream[^1].ShouldBeOfType<ExaminationExhausted>();
-        var loaded = (await examination.Store.LoadAsync<Examination>(examination.Examination, Token)).Value;
+        var loaded = (await examination.Store.LoadAsync<Examination>(examination.Examination, Token)).ShouldNotBeNull();
         return new PlantedExaminationEvent<ExaminationExhausted>(exhausted, loaded, stream.Count, Now.AddMinutes(-10));
     }
 

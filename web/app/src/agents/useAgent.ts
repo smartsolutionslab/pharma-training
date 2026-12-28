@@ -3,7 +3,7 @@ import { onScopeDispose, ref, shallowRef } from 'vue';
 import { z } from 'zod';
 import { ApiError } from '@/api/baseApi';
 import { codeMessage, errorMessage, type ErrorMessage } from '@/i18n/errorText';
-import { connectAgent } from './connectAgent';
+import { connectAgent, startThread } from './connectAgent';
 
 /**
  * A call the agent asked the user to confirm (D18, D22): the interrupt the run ended with, joined with the tool call it
@@ -81,7 +81,9 @@ function cancelled(interrupts: readonly Interrupt[]): Responses {
  * context. A run that ends asking to confirm a call leaves it in `confirmations` until the user confirms or declines it,
  * sends another message, which cancels it, or starts over, which forgets it (D18, D22). A host without a model
  * (model-not-configured, as a refusal or an error event) leaves the conversation `unavailable`, with the catalog's text
- * for it, and takes no further run. Call it in a component's setup: the conversation ends with the component.
+ * for it, and takes no further run. `send` answers false when the host refused the run before anything came back; the
+ * message is then out of the conversation again, or every later run would be refused for it too. Call it in a component's
+ * setup: the conversation ends with the component.
  */
 export function useAgent(name: string, state?: () => unknown) {
   const agent = connectAgent(name);
@@ -118,11 +120,12 @@ export function useAgent(name: string, state?: () => unknown) {
 
   /**
    * Runs the agent with the conversation as it is and, after a run that ended in interrupts, their answers in `resume`.
-   * A run the host refuses changes nothing, so a confirmation it answered stays to be answered again.
+   * A run the host refuses changes nothing, so a confirmation it answered stays to be answered again; it answers false
+   * then, and true otherwise.
    */
   async function run(resume?: ResumeEntry[]) {
     if (unavailable.value) {
-      return;
+      return true;
     }
     failure.value = undefined;
     runFailed = false;
@@ -141,12 +144,14 @@ export function useAgent(name: string, state?: () => unknown) {
         // An interrupt the panel cannot ask about: shown as a failure, and cancelled with the next message.
         failure.value = codeMessage(undefined, 'agents.failed');
       }
+      return true;
     } catch (error) {
       if (error instanceof ApiError && error.failureCode === modelNotConfigured) {
         withoutModel();
-        return;
+        return true;
       }
       failure.value = errorMessage(error, 'agents.failed');
+      return false;
     } finally {
       running.value = false;
     }
@@ -154,11 +159,17 @@ export function useAgent(name: string, state?: () => unknown) {
 
   async function send(text: string) {
     if (unavailable.value) {
-      return;
+      return true;
     }
     const pending = agent.pendingInterrupts;
-    agent.addMessage({ id: randomUUID(), role: 'user', content: text });
-    await run(pending.length > 0 ? buildResumeArray(pending, cancelled(pending)) : undefined);
+    const id = randomUUID();
+    agent.addMessage({ id, role: 'user', content: text });
+    const ended = await run(pending.length > 0 ? buildResumeArray(pending, cancelled(pending)) : undefined);
+    if (ended || agent.messages.at(-1)?.id !== id) {
+      return true;
+    }
+    agent.setMessages(agent.messages.slice(0, -1));
+    return false;
   }
 
   /** Answers the confirmation of one call, approved or not, and cancels any other interrupt the run ended with. */
@@ -198,11 +209,16 @@ export function useAgent(name: string, state?: () => unknown) {
     if (running.value) {
       return;
     }
-    agent.setMessages([]);
+    startThread(agent);
     agent.pendingInterrupts = [];
     confirmations.value = [];
     failure.value = undefined;
   }
 
   return { messages, confirmations, running, failure, unavailable, send, confirm, decline, restart };
+}
+
+/** The message that comes back to the field, before what the user typed there while it was on its way. */
+export function putBack(message: string, typed: string) {
+  return typed ? `${message}\n${typed}` : message;
 }

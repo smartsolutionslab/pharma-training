@@ -21,7 +21,7 @@
     <Compile Include="../Modules/Editorial.Tests/CourseVersions/CourseVersionDrafts.cs" Link="Editorial/CourseVersionDrafts.cs" />
     <Compile Include="../Modules/Editorial.Tests/CourseVersions/FakeBlobUrls.cs" Link="Editorial/FakeBlobUrls.cs" />
     <Compile Include="../Modules/Organisation.Tests/ResultAssertions.cs" Link="Organisation/ResultAssertions.cs" />
-    <Compile Include="../Fakes/*.cs" Link="Fakes/%(Filename)%(Extension)" />
+    <ProjectReference Include="../Fakes/Fakes.csproj" />
   </ItemGroup>
 
 </Project>

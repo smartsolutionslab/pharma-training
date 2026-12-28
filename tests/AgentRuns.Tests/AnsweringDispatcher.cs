@@ -1,0 +1,43 @@
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using Microsoft.Extensions.AI;
+
+namespace SmartSolutionsLab.PharmaTraining.AgentRuns.Tests;
+
+/// <summary>
+/// Answers every run with its reasoning and one word, as a reasoning model does, and keeps the runs it was sent: a
+/// refused run is not among them.
+/// </summary>
+public sealed class AnsweringDispatcher : IDispatcher
+{
+    public const string Reasoning = "The user wants a number.";
+
+    private readonly List<object> runs = [];
+
+    public IReadOnlyList<object> Runs => runs;
+
+    public Task<TResult> SendAsync<TResult>(
+        ICommand<TResult> command,
+        CancellationToken cancellationToken) =>
+        throw new InvalidOperationException("An agent run sends no command.");
+
+    public Task<TResult> QueryAsync<TResult>(
+        IQuery<TResult> query,
+        CancellationToken cancellationToken)
+    {
+        runs.Add(query);
+        object answer = Answer();
+        return Task.FromResult((TResult)answer);
+    }
+
+    private static Result<IAsyncEnumerable<ChatResponseUpdate>> Answer()
+    {
+        var reasoning = new TextReasoningContent(Reasoning);
+        ChatResponseUpdate[] updates =
+        [
+            new ChatResponseUpdate(ChatRole.Assistant, [reasoning]),
+            new ChatResponseUpdate(ChatRole.Assistant, "Counted."),
+        ];
+        var stream = updates.ToAsyncEnumerable();
+        return new Result<IAsyncEnumerable<ChatResponseUpdate>>(stream);
+    }
+}

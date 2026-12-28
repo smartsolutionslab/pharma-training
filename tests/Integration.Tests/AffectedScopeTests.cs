@@ -21,13 +21,13 @@ public class AffectedScopeTests
     /// (README, AGENTS, web/Dockerfile, the OpenAPI document, App, an index) between quotes, the way a test that reads
     /// a file does: it would then count as reading it, and every change to that file would run this class.
     /// </summary>
-    private const string Readme = "README" + ".md";
+    private const string Readme = "READ" + "ME.md";
 
-    private const string Agents = "AGENTS" + ".md";
+    private const string Agents = "AGEN" + "TS.md";
 
-    private const string Adr = "docs/adr/0001-first" + ".md";
+    private const string Adr = "docs/adr/0001-" + "first.md";
 
-    private const string Guide = "docs/guide" + ".md";
+    private const string Guide = "docs/gui" + "de.md";
 
     private const string BillingInvoice = "src/Modules/Billing/Billing.Domain/Invoice.cs";
 
@@ -131,7 +131,7 @@ public class AffectedScopeTests
     [InlineData("10: a class in a folder of the integration tests", "tests/Integration.Tests/Sub/XTests.cs", Full)]
     [InlineData("5: a module's page", "web/app/src/modules/billing/BillingPage.vue", """scope=partial web=true e2e=true modules=["Billing"]""")]
     [InlineData("6: an end-to-end spec", "web/app/e2e/billing.spec.ts", """scope=partial web=true e2e=true e2e-specs=["web/app/e2e/billing.spec.ts"]""")]
-    [InlineData("8: a spec in a folder of e2e/", "web/app/e2e/sub/x.spec.ts", "scope=partial web=true e2e=true " + BothSpecs)]
+    [InlineData("8: a spec in a folder of e2e/", "web/app/e2e/sub/x.spec.ts", """scope=partial web=true e2e=true e2e-specs=["web/app/e2e/billing.spec.ts","web/app/e2e/shell.spec.ts","web/app/e2e/sub/x.spec.ts"]""")]
     [InlineData("7: the OpenAPI document", OpenApi, "scope=partial web=true")]
     [InlineData("8: the web app's shell", AppShell, "scope=partial web=true e2e=true " + BothSpecs)]
     [InlineData("8: a file directly in modules/", ModulesIndex, "scope=partial web=true e2e=true " + BothSpecs)]
@@ -424,13 +424,35 @@ public class AffectedScopeTests
         run.Error.ShouldContain("affected.sh: web/app/e2e/shell.spec.ts: ", Case.Sensitive, run.ToString());
     }
 
+    /// <summary>The search for readers splits at these characters, so it would never find such a file's name. A module's files,
+    /// not documents: this file would read every document of a folder it quotes.</summary>
+    [Theory]
+    [InlineData("src/Modules/Billing/a'b.cs", @"src/Modules/Billing/a\'b.cs")]
+    [InlineData("src/Modules/Billing/a`b.cs", @"src/Modules/Billing/a\`b.cs")]
+    [InlineData("src/Modules/Billing/a\"b.cs", @"src/Modules/Billing/a\""b.cs")]
+    [InlineData(@"src/Modules/Billing/a\b.cs", @"src/Modules/Billing/a\\b.cs")]
+    [InlineData("src/Modules/Billing/a?b.cs", @"src/Modules/Billing/a\?b.cs")]
+    [InlineData("src/Modules/Billing/a#b.cs", "src/Modules/Billing/a#b.cs")]
+    [InlineData("src/Modules/Billing/a;b.cs", @"src/Modules/Billing/a\;b.cs")]
+    public async Task A_path_with_a_character_the_search_for_readers_splits_at_runs_everything(
+        string path,
+        string logged)
+    {
+        var run = await AffectedAsync(repository => ChangeAsync(repository, path), "HEAD^1");
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        run.Output.ShouldBe(Lines(Full), run.ToString());
+        run.Error.ShouldContain($"affected.sh: {logged}: full", Case.Sensitive, run.ToString());
+    }
+
+    /// <summary>A pull request without a change is not what the table was written for.</summary>
     [Fact]
-    public async Task A_pull_request_that_changes_nothing_runs_nothing()
+    public async Task A_pull_request_that_changes_nothing_runs_everything()
     {
         var run = await AffectedAsync(_ => Task.CompletedTask, "HEAD^1");
 
         run.ExitCode.ShouldBe(0, run.ToString());
-        run.Output.ShouldBe(Lines(None), run.ToString());
+        run.Output.ShouldBe(Lines(Full), run.ToString());
     }
 
     [Fact]

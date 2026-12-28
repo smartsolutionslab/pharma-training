@@ -1,4 +1,4 @@
-import { HttpAgent } from '@ag-ui/client';
+import { HttpAgent, randomUUID } from '@ag-ui/client';
 import { ApiError } from '@/api/baseApi';
 import { accessToken } from '@/auth/accessToken';
 
@@ -24,4 +24,10 @@ export function connectAgent(name: string) {
       return response;
     },
   });
+}
+
+/** Empties the conversation with the agent and gives it a new thread. */
+export function startThread(agent: HttpAgent) {
+  agent.threadId = randomUUID();
+  agent.setMessages([]);
 }

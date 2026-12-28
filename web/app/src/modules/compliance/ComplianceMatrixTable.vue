@@ -112,7 +112,7 @@ const cellClass = 'border-b px-3 py-2 align-top';
       tabindex="0"
       :aria-busy="busy || undefined"
       :aria-describedby="summary === undefined ? undefined : summaryId"
-      class="max-h-[70vh] overflow-auto rounded-md border focus-visible:ring-3 focus-visible:ring-ring/50 outline-none"
+      class="max-h-[70vh] overflow-auto rounded-md border focus-visible:ring-3 focus-visible:ring-ring outline-none"
     >
       <div v-if="pending" aria-hidden="true" class="flex flex-col gap-2 p-4">
         <div v-for="row in 3" :key="row" class="flex gap-4">

@@ -25,7 +25,7 @@ public class DueDateReachTests
     [Fact]
     public void A_due_date_changed_to_more_than_ten_years_ahead_is_refused()
     {
-        var assignment = Assign(DueDate.On(CalendarDate.From(Today.Value.AddDays(30)))).Value;
+        var assignment = Assign(DueDate.On(CalendarDate.From(Today.Value.AddDays(30)))).ShouldSucceed();
 
         var changed = assignment.ChangeDueDate(
             DueDate.On(CalendarDate.From(Today.Value.AddYears(10).AddDays(1))),

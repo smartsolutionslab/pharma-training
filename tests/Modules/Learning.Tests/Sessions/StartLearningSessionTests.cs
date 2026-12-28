@@ -468,5 +468,5 @@ public class StartLearningSessionTests
     private async Task<LearningSession> LoadAsync(Guid id) =>
         (await sessions.LoadAsync<LearningSession>(
             LearningSessionId.From(id),
-            TestContext.Current.CancellationToken)).Value;
+            TestContext.Current.CancellationToken)).ShouldNotBeNull();
 }

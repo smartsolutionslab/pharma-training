@@ -60,7 +60,7 @@ public class AssignmentMappingsTests
             EndOfMarch,
             null,
             Manager,
-            Timestamp.From(Monday)).Value;
+            Timestamp.From(Monday)).ShouldSucceed();
 
         var dto = assignment.ToDto();
 
@@ -89,7 +89,7 @@ public class AssignmentMappingsTests
             EndOfMarch,
             RecurrenceInterval.Yearly,
             Manager,
-            Timestamp.From(Monday)).Value;
+            Timestamp.From(Monday)).ShouldSucceed();
         var started = Monday.AddHours(1);
         var completed = Monday.AddHours(2);
         assignment.MarkStarted(Timestamp.From(started));
@@ -160,7 +160,7 @@ public class AssignmentMappingsTests
             EndOfMarch,
             null,
             Manager,
-            Timestamp.From(Monday)).Value;
+            Timestamp.From(Monday)).ShouldSucceed();
         (assignment.ChangeDueDate(EndOfApril, Manager, null, Timestamp.From(Monday.AddDays(1))) is Unit).ShouldBeTrue();
         (assignment.Cancel(
             Anna,

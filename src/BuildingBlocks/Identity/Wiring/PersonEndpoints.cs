@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Identity;
 
 namespace Microsoft.AspNetCore.Builder;
@@ -11,21 +10,36 @@ public static class PersonEndpoints
         where TBuilder : IEndpointConventionBuilder
     {
         /// <summary>
-        /// Requires the caller's token to name a person (<see cref="SubjectClaims.SubjectId"/>) and to meet the default
-        /// policy, checked by authorization before the endpoint binds its parameters. Every module's group requires it.
+        /// Requires the caller's token to name a person (<see cref="SubjectClaims.SubjectId"/>) and to meet the
+        /// project's default policy, checked by authorization before the endpoint binds its parameters. Every module's
+        /// group requires it; an endpoint mapped with <c>AllowApplications()</c> admits an application's own token too.
+        /// The policy provider is asked for the default once, when the host builds its endpoints.
         /// </summary>
         public TBuilder RequireAPerson()
         {
-            // ASP.NET Core leaves the default policy out once an endpoint carries a policy object, so this one includes it.
-            builder.Add(endpoint =>
+            // Finally runs after the endpoint's own conventions, so AllowApplications() has been said by then.
+            // ASP.NET Core leaves the default policy out once an endpoint carries a policy object: include it.
+            builder.Finally(endpoint =>
             {
-                var options = endpoint.ApplicationServices.GetRequiredService<IOptions<AuthorizationOptions>>();
-                endpoint.Metadata.Add(
-                    new AuthorizationPolicyBuilder(options.Value.DefaultPolicy)
-                        .AddRequirements(TokenNamesAPerson.Instance)
-                        .Build());
+                var policies = endpoint.ApplicationServices.GetRequiredService<IAuthorizationPolicyProvider>();
+                var byDefault = policies.GetDefaultPolicyAsync().GetAwaiter().GetResult();
+                var requirement = endpoint.Metadata.OfType<ApplicationsAllowed>().Any()
+                    ? TokenNamesAPerson.OrAnApplication
+                    : TokenNamesAPerson.Instance;
+                endpoint.Metadata.Add(new AuthorizationPolicyBuilder(byDefault).AddRequirements(requirement).Build());
             });
             return builder.RequireAuthorization();
         }
+    }
+
+    extension(RouteHandlerBuilder endpoint)
+    {
+        /// <summary>
+        /// Admits an application's own token (<see cref="SubjectClaims.IsApplication"/>) to this one endpoint of a
+        /// group that requires a person; the default policy and the endpoint's own still apply. An application is no
+        /// person, so such an endpoint does not take the module's caller. It is said per endpoint: a group has no such
+        /// method.
+        /// </summary>
+        public RouteHandlerBuilder AllowApplications() => endpoint.WithMetadata(ApplicationsAllowed.Instance);
     }
 }

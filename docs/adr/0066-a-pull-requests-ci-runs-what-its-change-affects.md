@@ -1,10 +1,12 @@
 # 0066: A pull request's CI runs what its change affects
 
-**Status:** Accepted (#782). `.github/scripts/affected.sh` is built here ahead of the generator, under the name and path
+**Status:** Accepted (#782). `.github/scripts/affected.sh` was built here ahead of the generator, under the name and path
 smartsolutionslab/software-fabric#980 gives it (U6 of [docs/plans/fabric-alignment.md](../plans/fabric-alignment.md)).
-The release that carries software-fabric#980 replaces it, and this ADR's job wiring with it. Amended for #838: a pull
+Amended for #747 (owner, 2026-12): since fabric 0.14.0 the script is the generator's, whose header holds the table, and
+this ADR's table and rules are written as it works; the job wiring, the traits and `integration-shard.sh` stay the
+project's. Amended for #838: a pull
 request against another branch than the default one runs everything. Amended for #784: the integration tests run the
-classes a change needs; their traits have the names software-fabric#984 proposes, ahead of the generator. Amended for
+classes a change needs; their traits have the names the generator uses since software-fabric#984. Amended for
 #786: a changed end-to-end spec reaches the web app's checks too (row 6), and `frontend` and `e2e` follow the scope
 ([ADR 0068](0068-the-web-checks-follow-the-scope.md)).
 
@@ -52,7 +54,7 @@ new one and a deletion counts too. For each changed path the first row that matc
 
 | # | Changed path | backend | web | e2e | adds to |
 |---|---|---|---|---|---|
-| 0 | any path that holds a control character | full | | | |
+| 0 | any path that holds a control character or one of `"`, `'`, `` ` ``, `\`, `?`, `#`, `;` | full | | | |
 | 1 | `src/Modules/<M>/…` | true | | true | `modules` += M |
 | 2 | `src/Services/<M>/…` | true | | true | `modules` += M |
 | 3 | `tests/Modules/<M>.Tests/…` | true | | | `modules` += M |
@@ -68,26 +70,34 @@ new one and a deletion counts too. For each changed path the first row that matc
   line that starts with `::` is a workflow command. A path that holds any ASCII control character (a newline, a
   carriage return, a tab, an escape, the rest of 0x01 to 0x1F, or 0x7F) makes the run full, whatever row it would
   otherwise match. The script prints every path the way `printf %q` writes it (`$'docs/a\n::warning::x.md'`), a plain
-  path as it is, so no raw control character reaches the log and no line of it starts with `::`.
+  path as it is, so no raw control character reaches the log and no line of it starts with `::`. The other characters
+  of the row are those the search for readers splits at: it would never find such a file's name.
 - **Row 10** covers shared code and everything unknown: a file directly in `src/Modules/`, a module folder with no
   module at `HEAD` (deleted or renamed), the integration tests' helpers, `shard-weights.txt` and project file, other
   test projects, `src/Kernel`, `BuildingBlocks*`, `Contracts`, `Host`, `Edge`, `AppHost`, `ServiceDefaults`,
   `MigrationRunner`, `DemoSeeder`, `tests/Fakes`, `Directory.*`, `global.json`, `.config/`, `.github/`, `.claude/`,
   `build/`, `.editorconfig`, `fabric.yaml` and anything under `docs/` that is not Markdown.
-- **Rows 7 to 9: a test may read what no build compiles.** For every changed path of these rows, the script searches
-  the test sources at `HEAD` for the ones that read it, and what they run adds to the row's own flags: a reader under
-  `tests/` sets `backend`, a spec under `web/app/e2e/` sets `e2e` and joins `e2e-specs`, any other web test sets `web`,
-  and every reader joins `doc-tests`. The output keeps its name, but `doc-tests` lists the tests that read any changed
-  file outside the code rows, not only Markdown. Today a .NET test reads `web/Dockerfile`
+- **A test may read what no build compiles.** For a changed path of rows 1 to 9 the script searches the sources at
+  `HEAD` for the ones that read it, and what they run adds to the row's own flags: a reader under `tests/` sets
+  `backend`, a spec under `web/app/e2e/` sets `e2e` and joins `e2e-specs`, any other web test sets `web`, and every such
+  reader joins `doc-tests`. Rows 1 to 4 look for readers in `web/` alone, and rows 5 and 6 outside it, since the row
+  runs its own half whole. A source that is no test makes the run full for a document, which is then part of what is
+  built; for any other file it selects what the reader's own folder does. The output keeps its name, but `doc-tests` lists the tests that read any changed
+  file, not only Markdown. Today a .NET test reads `web/Dockerfile`
   (`WebBuildRunsOnTheNodeItShips`, `AppHostEdgeTests`), `web/.dockerignore` (`AppHostEdgeTests`), the error codes'
   export (`ErrorCodesExportTests`, `ErrorCodeCatalog`), `web/app/openapi.json` (`OpenApiDocumentTests`,
   DemoSeeder.Tests) and `README.md`. `web/pnpm-lock.yaml` (`AppHostEdgeTests`) and `web/app/index.html` (Edge.Tests,
   which writes its own) are only named in quotes, and select their tests all the same. None reads `AGENTS.md`,
-  `CLAUDE.md` or an ADR, so a change to one runs nothing.
-- **How a test reads a file.** A test source is a tracked file under `tests/`, or a tracked `web/**/*.test.ts` or
-  `web/**/*.spec.ts`, at `HEAD`. It reads a file when it holds the file's name between matching quotes (`"name"`,
-  `'name'`, `` `name` ``), or after a `/` and before one of them (`"docs/name"`). A mention anywhere else, in a comment
-  or a message (`(AGENTS.md)`, `docs/adr/0059`), is not a read.
+  `CLAUDE.md` or an ADR.
+- **How a source reads a file.** It holds the file's name between quotes, alone or at the end of a path (`"name"`,
+  `"docs/name"`), or a pattern that fits it (`"*.md"`). A document is also read by a source that quotes its extension
+  (`".md"`), and by a test that quotes one of its folders (`"docs"`) or lists every file (`"*"`). A mention anywhere
+  else, in a comment or a message (`(AGENTS.md)`, `docs/adr/0059`), is not a read. The script's header names what it
+  cannot see.
+- **A change to one ADR runs nothing (owner, #747).** So no test here quotes `".md"` or lists every file with `"*"`
+  unless it reads documents: `AzureIdentityStaysInStorage` lists the kinds of file it checks, `PublishedBicep` lists its
+  folder without a pattern, and `AffectedScopeTests` spells its documents' names in pieces. A test added later that
+  quotes one starts `unit` for every document; narrow it the same way.
 - **Rows 1 and 2 set `e2e`, row 3 does not:** a module's end-to-end specs see its code change, not a change to its unit
   tests alone.
 - **Row 6 sets `web` too** (#786): `frontend` lints, formats and type-checks the specs and checks their tags, so a pull
@@ -114,8 +124,8 @@ doc-tests=["tests/Architecture.Tests/Rules/ReadmeRule.cs"]
 - A list names only files at `HEAD`: a deleted test file still sets its row's flag but lists nothing, since a test
   filter that matches no test fails.
 - **`full`** sets every flag, lists every module at `HEAD` and leaves the other three lists empty, so a consumer reads
-  `scope` first. **`none`** means no path selected anything (Markdown no test reads, or an empty diff): every flag
-  false, every list empty. Anything else is **`partial`**.
+  `scope` first. **`none`** means no path selected anything (Markdown no test reads): every flag false, every list
+  empty. An empty diff is a full run: a pull request without a change is not what the table was written for. Anything else is **`partial`**.
 - On stderr the script names every changed path, written as `printf %q` writes it, and what it selects
   (`affected.sh: <path>: <what it selects>`), and why a run is full. The `changes` job's log shows it.
 - `--full` selects everything without a diff. Any other argument, none or two exit 2 with the usage; a base that is not
@@ -233,7 +243,8 @@ script on a merge made as GitHub makes a pull request's merge ref.
   on every lockfile update; so do `web/app/index.html`, quoted by Edge.Tests, and a README under `web/`
   (`web/app/e2e/fixtures/README.md`), since two .NET tests read the root `README.md`; and a test that reads the root
   `README.md` also runs for `docs/domain/README.md`. That is accepted: a run that does more is safe. A test that names
-  a file without reading it spells the name in pieces (`"README" + ".md"`), as `AffectedScopeTests` does.
+  a file without reading it spells the name in pieces (`"READ" + "ME.md"`), as `AffectedScopeTests` does. The eight
+  documents under `docs/specs/` run the web checks, since `web/app/src/e2e.test.ts`, the generator's, quotes `'specs'`.
 - **`web/app/openapi.json` runs its readers,** `OpenApiDocumentTests` and DemoSeeder.Tests, so a hand edit to it alone
   sets `backend` too.
 - `.claude/**` counts as full under row 10. A narrower row is possible later.
@@ -254,6 +265,10 @@ script on a merge made as GitHub makes a pull request's merge ref.
 - **Diffing against `origin/<base>` or the event's `base.sha`:** see `changes` above.
 - **Running the pull request's own `affected.sh`:** a pull request that breaks the script, or changes a row, would
   decide its own scope with it, and could run less than it needs.
+- **Sharding with the generator's `integration-shards.sh`:** a decision of its own; fabric 0.14.0 brings the script, and
+  no job calls it. `integration-shard.sh` selects changed
+  classes one by one and maps a helper to the classes that use it ([ADR
+  0067](0067-the-format-check-and-the-coverage-gate-follow-the-scope.md)).
 - **Searching for readers of Markdown alone:** a change to `web/Dockerfile`, `web/.dockerignore`, the error codes'
   export or `web/app/openapi.json` would leave the .NET tests that read it unrun.
 - **A `labeled` trigger for `ci:full`:** every other label added to a pull request would cancel its running CI.

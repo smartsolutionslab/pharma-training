@@ -331,7 +331,7 @@ public class GetComplianceMatrixTests
             Timestamp.From(new DateTimeOffset(2026, 11, 20, 23, 30, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
         var followUp = first.FollowUp(
             AssignmentId.New(),
-            Timestamp.From(new DateTimeOffset(2026, 11, 20, 23, 31, 0, TimeSpan.Zero))).Value;
+            Timestamp.From(new DateTimeOffset(2026, 11, 20, 23, 31, 0, TimeSpan.Zero))).ShouldNotBeNull();
         assignments.Stored.Add(followUp);
 
         var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
@@ -854,7 +854,7 @@ public class GetComplianceMatrixTests
             DueDate.From(dueDate),
             recurrence,
             Manager,
-            at ?? Earlier).Value;
+            at ?? Earlier).ShouldSucceed();
         assignments.Stored.Add(assignment);
         return assignment;
     }

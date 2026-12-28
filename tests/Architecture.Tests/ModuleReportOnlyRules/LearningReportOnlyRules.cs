@@ -5,6 +5,8 @@ public sealed class LearningReportOnlyRules : IModuleReportOnlyRules
 {
     public IReadOnlyList<(string Rule, string Release)> EnforcedFrom { get; } =
     [
+        ("LearningModelsHoldNoPrimitives", "0.15.0"),
         ("LearningOnlyMappingsBuildDtos", "0.13.0"),
+        ("LearningQueriesHoldNoPrimitives", "0.15.0"),
     ];
 }

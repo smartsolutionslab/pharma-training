@@ -10,7 +10,8 @@ namespace SmartSolutionsLab.PharmaTraining.Host.Agents;
 /// approval is read from the run's <c>resume</c> alone, never from a message or the state: each entry is a tool
 /// approval (<c>resolved</c>, with <c>approved</c> and the <c>toolCall</c>'s id, name and object of arguments) or a cancellation
 /// (<c>cancelled</c>, with <c>metadata.toolCallId</c>), names an open call, answers no call another entry answers, and
-/// together they answer every open call; otherwise the run is refused as <see cref="AgentConfirmationInvalid"/>. An
+/// together they answer every open call; otherwise the run is refused as <see cref="AgentConfirmationInvalid"/>, and a
+/// cancellation that names no call as <see cref="AgentRunContentUnsupported"/>, as anything else the host does not take. An
 /// approval whose name or arguments (as JSON values) differ from its open call's is refused as
 /// <see cref="AgentConfirmationMismatch"/>; a decline runs nothing, so its name and arguments are not compared and it
 /// is never confirmed. A run without <c>resume</c> passes as before, its open calls answered as
@@ -37,6 +38,11 @@ public static class AgentConfirmations
         Dictionary<string, Answer> answers = [with(StringComparer.Ordinal)];
         foreach (var entry in entries)
         {
+            if (entry.Status == ResumeStatus.Cancelled && CancelledCall(entry) is null)
+            {
+                return new AgentRunContentUnsupported();
+            }
+
             if (Read(entry) is not { } answer || !open.ContainsKey(answer.CallId))
             {
                 return new AgentConfirmationInvalid();
@@ -132,11 +138,7 @@ public static class AgentConfirmations
     {
         if (entry.Status == ResumeStatus.Cancelled)
         {
-            if (entry.Metadata is not { ValueKind: JsonValueKind.Object } metadata
-                || Text(metadata, "toolCallId") is not { Length: > 0 } cancelled)
-            {
-                return null;
-            }
+            if (CancelledCall(entry) is not { } cancelled) return null;
 
             var cancellation = new Answer(
                 entry,
@@ -171,6 +173,13 @@ public static class AgentConfirmations
             arguments.Clone());
         return answer;
     }
+
+    /// <summary>The id of the call a cancellation names, or none when it names no call.</summary>
+    private static string? CancelledCall(AGUIResume entry) =>
+        entry.Metadata is { ValueKind: JsonValueKind.Object } metadata
+        && Text(metadata, "toolCallId") is { Length: > 0 } callId
+            ? callId
+            : null;
 
     private static string? Text(
         JsonElement element,

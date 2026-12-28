@@ -1,9 +1,14 @@
-# 0067: The format check and the coverage gate follow the scope, ahead of the generator
+# 0067: The format check and the coverage gate follow the scope
 
-**Status:** Accepted (#785, in two parts). Ahead of the generator under D2 of
+**Status:** Accepted (#785, in two parts); fabric 0.14.0 replaced the parts taken ahead of it (#747). They were ahead of
+the generator under D2 of
 [ADR 0066](0066-a-pull-requests-ci-runs-what-its-change-affects.md): `format.sh` and the code style that goes with it
 are smartsolutionslab/software-fabric#981, `test.sh` is #982, #984 and #985 there, `coverage-gate.proj` #982 and #1102.
-The release that carries them replaces this ADR (#747).
+`format.sh`, `test.sh`, `coverage-gate.proj` and
+`.editorconfig` are the generator's now, unchanged, and [base-core](fabric/base-core.md) and
+[the xUnit ADR](fabric/backend-test-framework-xunit-v3.md) decide them. What stays the project's: `unit` as a job of its
+own with its `test-selection`, the shards, the gate's step in `backend`, and the step that fails for a module without a
+report.
 
 ## Context
 
@@ -47,10 +52,9 @@ The release that carries them replaces this ADR (#747).
   on a full run, runs every project. Those that start the AppHost (`Rag.Tests`, `AdvisoryLocks.Tests`) run alone, after
   the others.
 - **The project keeps its own shards and its own gate step.** `test.sh`'s `--shards`, `--plan`, `--part <i>/<n>` and
-  `--part gate` call the generator's `integration-shards.sh`, which is not taken: `integration-shard.sh` selects changed
+  `--part gate` call the generator's `integration-shards.sh`, which no job here uses: `integration-shard.sh` selects changed
   classes one by one, maps helpers to the classes that use them, and reads the project's measured weights (ADR 0066).
-  Without the script they fail rather than pass. `affected.sh` stays the project's own too, so a change to one ADR still
-  runs nothing (#747).
+  Switching to the generator's is a decision of its own.
 
 ## Consequences
 

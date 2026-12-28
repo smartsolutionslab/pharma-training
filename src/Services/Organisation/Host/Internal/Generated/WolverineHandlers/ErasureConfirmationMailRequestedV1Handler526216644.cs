@@ -43,13 +43,25 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var erasureConfirmationMailRequestedV1 = (SmartSolutionsLab.PharmaTraining.Contracts.Organisation.ErasureConfirmationMailRequestedV1)context.Envelope.Message;
 
-            SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ErasureConfirmationMailRequestedV1Consumer");
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ErasureConfirmationMailRequestedV1Consumer");
-            var erasureConfirmationMailRequestedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ErasureConfirmationMailRequestedV1Consumer(erasureStore, pharmacyStore, invitationRecipientStore, invitationSenderStore, organisationUnitOfWork, _mailSender, accounts, _timeProvider, _loggerOfErasureConfirmationMailRequestedV1Consumer);
-            
-            // The actual message execution
-            await erasureConfirmationMailRequestedV1Consumer.HandleAsync(erasureConfirmationMailRequestedV1, cancellation).ConfigureAwait(false);
+            var consumerEntry = SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.ConsumerEntry.Start(context.Runtime, "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ErasureConfirmationMailRequestedV1Consumer.HandleAsync(ErasureConfirmationMailRequestedV1)", "ErasureConfirmationMailRequestedV1Consumer", cancellation);
+            try
+            {
+                SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ErasureConfirmationMailRequestedV1Consumer");
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ErasureConfirmationMailRequestedV1Consumer");
+                var erasureConfirmationMailRequestedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Consumers.ErasureConfirmationMailRequestedV1Consumer(erasureStore, pharmacyStore, invitationRecipientStore, invitationSenderStore, organisationUnitOfWork, _mailSender, accounts, _timeProvider, _loggerOfErasureConfirmationMailRequestedV1Consumer);
+                
+                // The actual message execution
+                await erasureConfirmationMailRequestedV1Consumer.HandleAsync(erasureConfirmationMailRequestedV1, cancellation).ConfigureAwait(false);
+            }
+            catch (System.Exception consumerException) when (consumerEntry.Threw(consumerException))
+            {
+                throw;
+            }
+            finally
+            {
+                consumerEntry.Dispose();
+            }
         }
     }
 

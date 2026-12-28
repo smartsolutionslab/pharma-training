@@ -5,6 +5,8 @@ public sealed class CatalogReportOnlyRules : IModuleReportOnlyRules
 {
     public IReadOnlyList<(string Rule, string Release)> EnforcedFrom { get; } =
     [
+        ("CatalogModelsHoldNoPrimitives", "0.15.0"),
         ("CatalogOnlyMappingsBuildDtos", "0.13.0"),
+        ("CatalogQueriesHoldNoPrimitives", "0.15.0"),
     ];
 }

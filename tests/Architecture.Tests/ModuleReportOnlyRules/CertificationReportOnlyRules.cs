@@ -5,6 +5,8 @@ public sealed class CertificationReportOnlyRules : IModuleReportOnlyRules
 {
     public IReadOnlyList<(string Rule, string Release)> EnforcedFrom { get; } =
     [
+        ("CertificationModelsHoldNoPrimitives", "0.15.0"),
         ("CertificationOnlyMappingsBuildDtos", "0.13.0"),
+        ("CertificationQueriesHoldNoPrimitives", "0.15.0"),
     ];
 }

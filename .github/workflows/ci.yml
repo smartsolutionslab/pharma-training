@@ -74,13 +74,13 @@ jobs:
           # Assigned first: inside the if's condition below, a failed call would not stop the step.
           labels="$(gh api "repos/$REPOSITORY/pulls/$PULL_REQUEST" --jq '.labels[].name')"
           if grep -qxF ci:full <<<"$labels"; then
-            echo "::notice title=ci:full::The pull request is labelled ci:full; every job runs."
             echo "full=true" >> "$GITHUB_OUTPUT"
           else
             echo "full=false" >> "$GITHUB_OUTPUT"
           fi
       # A pull request is scoped by the base branch's affected.sh, run on the merge ref: a change to the script takes
-      # effect for the pull requests after it is merged. Only full=false, exactly, lets a pull request go partial, and
+      # effect for the pull requests after it is merged. Whatever keeps it from deciding (HEAD is no merge, the base has
+      # no script, the script fails) makes the run full. Only full=false, exactly, lets a pull request go partial, and
       # only against the default branch: CI does not run again when a pull request stacked on another one is given a new
       # base, and only the default branch's script was reviewed.
       - id: affected
@@ -91,17 +91,22 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          if [ "$EVENT" != pull_request ] || [ "$FULL" != false ]; then
+          full() {
+            echo "::notice title=changes::Everything runs: $1"
             bash .github/scripts/affected.sh --full > "$RUNNER_TEMP/affected"
+          }
+          if [ "$EVENT" != pull_request ]; then
+            full "the run is not a pull request's."
+          elif [ "$FULL" != false ]; then
+            full "the pull request is labelled ci:full."
           elif [ -z "$BASE_REF" ] || [ "$BASE_REF" != "$DEFAULT_BRANCH" ]; then
-            echo "::notice title=changes::Everything runs: the pull request's base is not the default branch."
-            bash .github/scripts/affected.sh --full > "$RUNNER_TEMP/affected"
-          elif git cat-file -e HEAD^1:.github/scripts/affected.sh 2> /dev/null; then
-            git show HEAD^1:.github/scripts/affected.sh > "$RUNNER_TEMP/affected-base.sh"
-            bash "$RUNNER_TEMP/affected-base.sh" HEAD^1 > "$RUNNER_TEMP/affected"
-          else
-            echo "::notice title=changes::HEAD^1, the base branch, holds no .github/scripts/affected.sh; every job runs."
-            bash .github/scripts/affected.sh --full > "$RUNNER_TEMP/affected"
+            full "the pull request's base is not the default branch."
+          elif ! git rev-parse --verify --quiet "HEAD^2^{commit}" > /dev/null; then
+            full "HEAD is not the merge of the pull request and its base branch."
+          elif ! git show HEAD^1:.github/scripts/affected.sh > "$RUNNER_TEMP/affected.sh"; then
+            full "the base branch has no .github/scripts/affected.sh."
+          elif ! bash "$RUNNER_TEMP/affected.sh" HEAD^1 > "$RUNNER_TEMP/affected"; then
+            full "the base branch's .github/scripts/affected.sh failed."
           fi
           cat "$RUNNER_TEMP/affected"
           cat "$RUNNER_TEMP/affected" >> "$GITHUB_OUTPUT"

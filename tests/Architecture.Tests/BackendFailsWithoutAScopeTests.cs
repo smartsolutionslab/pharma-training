@@ -61,14 +61,15 @@ public class BackendFailsWithoutAScopeTests
               - name: The scope was computed
                 env:
                   CHANGES: ${{ needs.changes.result }}
-                run: test "$CHANGES" = success
+                run: if [ "$CHANGES" != success ]; then exit 1; fi
               - name: Coverage gate
                 if: needs.changes.outputs.backend == 'true'
                 run: dotnet msbuild coverage-gate.proj
         """;
 
     /// <summary>
-    /// A repository whose HEAD^1 and HEAD hold a stand-in for affected.sh, which says whether it was asked for a full
+    /// A repository whose HEAD merges a change into its base, HEAD^1, as a pull request's merge ref does, and holds a
+    /// stand-in for affected.sh, which says whether it was asked for a full
     /// run or for a diff to a base.
     /// </summary>
     private const string TwoCommits = """
@@ -77,7 +78,11 @@ public class BackendFailsWithoutAScopeTests
         echo 'if [ "$1" = --full ]; then echo scope=full; else echo "scope=partial of $1"; fi' > .github/scripts/affected.sh
         git add --all
         git -c user.name=Test -c user.email=test@example.invalid commit --quiet --message base
+        base="$(git rev-parse HEAD)"
         git -c user.name=Test -c user.email=test@example.invalid commit --quiet --allow-empty --message change
+        change="$(git rev-parse HEAD)"
+        git reset --quiet --hard "$base"
+        git -c user.name=Test -c user.email=test@example.invalid merge --quiet --no-ff --message merge "$change"
         """;
 
     [Fact]

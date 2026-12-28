@@ -8,7 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examination
 /// <see cref="For"/> derives from the session, so two concurrent first openings collide on one stream (docs/adr/0012).
 /// An empty Guid is never one.
 /// </summary>
-public sealed record ExaminationId : IValueObject<Guid>, IAggregateId
+public sealed record ExaminationId : IValueObject<Guid>, IAggregateIdentifier
 {
     // Assessment's namespace for derived examination ids (RFC 9562, section 5.8). It must never change: every stored
     // examination's id was derived with it.

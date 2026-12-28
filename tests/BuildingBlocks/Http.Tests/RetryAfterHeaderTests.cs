@@ -209,6 +209,7 @@ public class RetryAfterHeaderTests
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Services.AddSingleton<TimeProvider>(new FakeTimeProvider(Now));
+        builder.Services.AddAuthorization();
         await using var app = builder.Build();
         new RetryLaterModule().MapEndpoints(app);
         var endpoint = ((IEndpointRouteBuilder)app).DataSources
