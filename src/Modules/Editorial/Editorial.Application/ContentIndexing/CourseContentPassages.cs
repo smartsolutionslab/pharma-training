@@ -37,9 +37,10 @@ public static class CourseContentPassages
             foreach (var piece in Pieces(text))
             {
                 number++;
-                passages.Add(new CourseContentPassage(
-                    $"course/{version.Course.Value:N}/version/{version.Id.Value:N}/chapter/{chapter.Id.Value:N}/{number}",
-                    $"{header}{ParagraphSeparator}{piece}"));
+                var key = PassageKey.From(
+                    $"course/{version.Course.Value:N}/version/{version.Id.Value:N}/chapter/{chapter.Id.Value:N}/{number}");
+                var passage = new CourseContentPassage(key, PassageText.From($"{header}{ParagraphSeparator}{piece}"));
+                passages.Add(passage);
             }
         }
 

@@ -209,23 +209,24 @@ public class EditorialThumbnailTests(AspireFixture aspire)
     }
 
     [Fact]
-    public async Task An_unknown_version_and_the_empty_guid_are_not_found_on_every_route()
+    public async Task An_unknown_version_is_not_found_and_the_empty_guid_is_invalid_input_on_every_route()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
 
-        foreach (var id in new[] { Guid.CreateVersion7(), Guid.Empty })
+        (Guid Id, HttpStatusCode Status, string Code)[] cases =
+        [
+            (Guid.CreateVersion7(), HttpStatusCode.NotFound, "editorial.course-version-not-found"),
+            (Guid.Empty, HttpStatusCode.BadRequest, "invalid-argument"),
+        ];
+        foreach (var (id, status, code) in cases)
         {
             using (var requested = await client.PostAsJsonAsync(
                 VersionPath(id, "thumbnail-uploads"),
                 new { type = "Png" },
                 cancellationToken))
             {
-                await ShouldBeRefusedAsync(
-                    requested,
-                    HttpStatusCode.NotFound,
-                    "editorial.course-version-not-found",
-                    cancellationToken);
+                await ShouldBeRefusedAsync(requested, status, code, cancellationToken);
             }
 
             using (var set = await SetThumbnailAsync(
@@ -234,19 +235,11 @@ public class EditorialThumbnailTests(AspireFixture aspire)
                 $"course-versions/{id:D}/thumbnails/{Guid.CreateVersion7():D}.png",
                 cancellationToken))
             {
-                await ShouldBeRefusedAsync(
-                    set,
-                    HttpStatusCode.NotFound,
-                    "editorial.course-version-not-found",
-                    cancellationToken);
+                await ShouldBeRefusedAsync(set, status, code, cancellationToken);
             }
 
             using var removed = await client.DeleteAsync(VersionPath(id, "thumbnail"), cancellationToken);
-            await ShouldBeRefusedAsync(
-                removed,
-                HttpStatusCode.NotFound,
-                "editorial.course-version-not-found",
-                cancellationToken);
+            await ShouldBeRefusedAsync(removed, status, code, cancellationToken);
         }
     }
 

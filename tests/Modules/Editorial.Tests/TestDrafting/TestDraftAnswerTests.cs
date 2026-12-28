@@ -15,16 +15,16 @@ public class TestDraftAnswerTests
     {
         var version = TestDraftVersions.WithTextChapters(3, "Händehygiene");
         (version.AddChapter(Chapter.OfPdf(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Merkblatt"),
             BlobReference.From("chapters/merkblatt.pdf"),
             PdfTextExtraction.NoText,
-            null)) is ChapterId).ShouldBeTrue();
-        var flaechen = ChapterId.New();
+            null)) is ChapterIdentifier).ShouldBeTrue();
+        var flaechen = ChapterIdentifier.New();
         (version.AddChapter(Chapter.OfText(
             flaechen,
             ChapterTitle.From("Flächen"),
-            MarkdownText.From("Rezepturtisch und Waage täglich."))) is ChapterId).ShouldBeTrue();
+            MarkdownText.From("Rezepturtisch und Waage täglich."))) is ChapterIdentifier).ShouldBeTrue();
         var haende = TestDraftVersions.TextChapterIds(version)[0];
         var request = TestDraftRequest.For(version).ShouldSucceed();
         var answer = Answer(
@@ -216,16 +216,20 @@ public class TestDraftAnswerTests
         result.ShouldSucceed().ShouldAllBe(question => question.Chapter == request.Chapters[0].Id);
     }
 
-    internal static TestDraftAnswer Answer(params TestDraftAnswerQuestion[] questions) => new(questions);
+    internal static TestDraftAnswer Answer(params TestDraftAnswerQuestionDto[] questions) => new(questions);
 
-    internal static TestDraftAnswerQuestion Question(
+    internal static TestDraftAnswerQuestionDto Question(
         int chapter,
         TestDraftAnswerType type,
         string text,
         params (string Text, bool Correct)[] options) =>
-        new(chapter, type, text, [.. options.Select(option => new TestDraftAnswerOption(option.Text, option.Correct))]);
+        new(
+            chapter,
+            type,
+            text,
+            [.. options.Select(option => new TestDraftAnswerOptionDto(option.Text, option.Correct))]);
 
-    internal static TestDraftAnswerQuestion Sound(int chapter) =>
+    internal static TestDraftAnswerQuestionDto Sound(int chapter) =>
         Question(
             chapter,
             TestDraftAnswerType.SingleChoice,
@@ -240,7 +244,7 @@ public class TestDraftAnswerTests
         params string[] chapters) =>
         TestDraftRequest.For(TestDraftVersions.WithTextChapters(questions, chapters)).ShouldSucceed();
 
-    private static TestDraftAnswerQuestion WithOptions(int count) =>
+    private static TestDraftAnswerQuestionDto WithOptions(int count) =>
         Question(
             1,
             TestDraftAnswerType.MultipleChoice,

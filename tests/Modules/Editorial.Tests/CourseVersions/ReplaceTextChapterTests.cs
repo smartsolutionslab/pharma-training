@@ -14,8 +14,11 @@ public class ReplaceTextChapterTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = DraftWithChapter(out var first);
-        var second = ChapterId.New();
-        (version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
+        var second = ChapterIdentifier.New();
+        (version.AddChapter(TextChapter(
+            second,
+            "Flächendesinfektion",
+            "Wischen.")) is ChapterIdentifier).ShouldBeTrue();
         store.Stored.Add(version);
 
         var replaced = await Handler(store).HandleAsync(
@@ -35,7 +38,7 @@ public class ReplaceTextChapterTests
         var store = new InMemoryCourseVersionStore();
 
         var replaced = await Handler(store).HandleAsync(
-            Command(CourseVersionId.New(), ChapterId.New()),
+            Command(CourseVersionIdentifier.New(), ChapterIdentifier.New()),
             TestContext.Current.CancellationToken);
 
         replaced.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
@@ -51,7 +54,7 @@ public class ReplaceTextChapterTests
         store.Stored.Add(version);
 
         var replaced = await Handler(store).HandleAsync(
-            Command(version.Id, ChapterId.New()),
+            Command(version.Id, ChapterIdentifier.New()),
             TestContext.Current.CancellationToken);
 
         replaced.ShouldBeRefused().Code.ShouldBe("editorial.chapter-not-found");
@@ -101,8 +104,8 @@ public class ReplaceTextChapterTests
     private static ReplaceTextChapterHandler Handler(InMemoryCourseVersionStore store) => new(store, store);
 
     private static ReplaceTextChapter Command(
-        CourseVersionId version,
-        ChapterId chapter) =>
+        CourseVersionIdentifier version,
+        ChapterIdentifier chapter) =>
         new(
             version,
             chapter,

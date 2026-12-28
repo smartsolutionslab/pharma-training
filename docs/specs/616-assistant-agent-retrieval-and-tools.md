@@ -677,6 +677,15 @@ outside a panel run (the endpoint, D20), the command is unchanged.
   again with it. A read that spans pharmacies without naming one (all my courses everywhere) is outside what the bound
   can see; such a tool needs its own decision.
 
+> **Amended by #731 (2026-12-28).** The queries, their interfaces and `AssistantRun` take value objects:
+> `PharmacyIdentifier` for a pharmacy (D11, D13, D24), `SearchQuestion` and `AssistantQuestion` for a question, whose
+> limits they now hold. What the model sees of the tools is unchanged (`QueryToolSchemaTests`), and a blank or too long
+> question still fails `assistant.invalid-question`. An empty Guid can no longer reach a use case: a pharmacy that is no
+> identifier, the empty Guid or no Guid at all, answers 400 `invalid-argument` at every endpoint, `POST
+> /assistant/answers` included, where the empty Guid used to count as none, and a tool called with the empty Guid is
+> told that its arguments are not valid. The panel's `state` reads as before: a `pharmacyId` that is no pharmacy selects
+> none.
+
 ## 4. Questions for the owner
 
 Q1–Q3 were answered by the owner on 2026-12-06

@@ -18,7 +18,7 @@ public class PdfChapterTextTests
     public void A_pdf_chapter_with_text_keeps_its_extraction_and_its_text(PdfTextExtraction extraction)
     {
         var chapter = Chapter.OfPdf(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Merkblatt"),
             BlobReference.From("course-versions/a/merkblatt.pdf"),
             extraction,
@@ -34,7 +34,7 @@ public class PdfChapterTextTests
     public void A_pdf_chapter_without_text_keeps_no_text()
     {
         var chapter = Chapter.OfPdf(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Scan"),
             BlobReference.From("course-versions/a/scan.pdf"),
             PdfTextExtraction.NoText,
@@ -49,7 +49,7 @@ public class PdfChapterTextTests
     {
         Should.Throw<GuardException>(() =>
             Chapter.OfPdf(
-                ChapterId.New(),
+                ChapterIdentifier.New(),
                 ChapterTitle.From("Scan"),
                 BlobReference.From("course-versions/a/scan.pdf"),
                 PdfTextExtraction.NoText,
@@ -63,7 +63,7 @@ public class PdfChapterTextTests
     {
         Should.Throw<GuardException>(() =>
             Chapter.OfPdf(
-                ChapterId.New(),
+                ChapterIdentifier.New(),
                 ChapterTitle.From("Merkblatt"),
                 BlobReference.From("course-versions/a/merkblatt.pdf"),
                 extraction,
@@ -73,9 +73,9 @@ public class PdfChapterTextTests
     [Fact]
     public void Text_and_video_chapters_have_no_extraction()
     {
-        var text = TextChapter(ChapterId.New());
+        var text = TextChapter(ChapterIdentifier.New());
         var video = Chapter.OfVideo(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Vorführung"),
             BlobReference.From("course-versions/a/demo.mp4"),
             VideoDuration.From(90));
@@ -96,11 +96,11 @@ public class PdfChapterTextTests
         var published = PublishedWithPdf(extraction, text);
 
         var next = published.DraftNext(
-            CourseVersionId.New(),
+            CourseVersionIdentifier.New(),
             Author,
-            ChapterId.New,
-            QuestionId.New,
-            AnswerOptionId.New).ShouldSucceed();
+            ChapterIdentifier.New,
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New).ShouldSucceed();
 
         var copied = next.Chapters.Single(chapter => chapter.Kind == ChapterKind.Pdf);
         copied.Extraction.ShouldBe(extraction);
@@ -112,13 +112,13 @@ public class PdfChapterTextTests
     public void A_pdf_chapter_replaced_by_a_text_chapter_drops_its_extraction_and_text()
     {
         var version = Draft();
-        var chapter = ChapterId.New();
+        var chapter = ChapterIdentifier.New();
         (version.AddChapter(Chapter.OfPdf(
             chapter,
             ChapterTitle.From("Merkblatt"),
             BlobReference.From("course-versions/a/merkblatt.pdf"),
             PdfTextExtraction.Complete,
-            Extracted)) is ChapterId).ShouldBeTrue();
+            Extracted)) is ChapterIdentifier).ShouldBeTrue();
 
         (version.ReplaceChapter(TextChapter(chapter, "Merkblatt", "Jetzt als Text."), Author) is Unit).ShouldBeTrue();
 
@@ -133,13 +133,13 @@ public class PdfChapterTextTests
     public void A_pdf_chapter_replaced_by_a_video_drops_its_extraction_and_text()
     {
         var version = Draft();
-        var chapter = ChapterId.New();
+        var chapter = ChapterIdentifier.New();
         (version.AddChapter(Chapter.OfPdf(
             chapter,
             ChapterTitle.From("Merkblatt"),
             BlobReference.From("course-versions/a/merkblatt.pdf"),
             PdfTextExtraction.Truncated,
-            Extracted)) is ChapterId).ShouldBeTrue();
+            Extracted)) is ChapterIdentifier).ShouldBeTrue();
 
         (version.ReplaceChapter(
             Chapter.OfVideo(
@@ -158,13 +158,13 @@ public class PdfChapterTextTests
     public void A_pdf_chapter_replaced_by_another_pdf_takes_the_new_ones_extraction()
     {
         var version = Draft();
-        var chapter = ChapterId.New();
+        var chapter = ChapterIdentifier.New();
         (version.AddChapter(Chapter.OfPdf(
             chapter,
             ChapterTitle.From("Merkblatt"),
             BlobReference.From("course-versions/a/merkblatt.pdf"),
             PdfTextExtraction.Complete,
-            Extracted)) is ChapterId).ShouldBeTrue();
+            Extracted)) is ChapterIdentifier).ShouldBeTrue();
 
         (version.ReplaceChapter(
             Chapter.OfPdf(
@@ -186,15 +186,18 @@ public class PdfChapterTextTests
     {
         var version = DraftWithChapter(out var chapter);
         (version.AddChapter(Chapter.OfPdf(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Merkblatt"),
             BlobReference.From("course-versions/a/merkblatt.pdf"),
             extraction,
-            text)) is ChapterId).ShouldBeTrue();
+            text)) is ChapterIdentifier).ShouldBeTrue();
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var question = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
         (version.SubmitForReview(Author) is Unit).ShouldBeTrue();

@@ -3,26 +3,26 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.AskTheAssistant;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.TalkToTheAssistant;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
 using Microsoft.Extensions.AI;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Tests;
 
 /// <summary>
-/// The bound of an agent's run (<see cref="AssistantRun"/>, #662, #684). The run itself reads the empty Guid as no
-/// pharmacy, so no caller that starts one has to remember to. A run that is never started allows every pharmacy, so
-/// every handler that builds an agent takes the request's run, to start it before the agent runs.
+/// The bound of an agent's run (<see cref="AssistantRun"/>, #662, #684). A run that is never started allows every
+/// pharmacy, so every handler that builds an agent takes the request's run, to start it before the agent runs.
 /// </summary>
 public sealed class AssistantRunTests
 {
     [Fact]
-    public void A_run_started_with_the_empty_guid_selects_no_pharmacy()
+    public void A_run_started_without_a_pharmacy_allows_none()
     {
         var run = new AssistantRun();
 
-        run.StartAgentRun(Guid.Empty);
+        run.StartAgentRun(null);
 
-        run.Allows(Guid.Empty).ShouldBeFalse("the empty Guid names no pharmacy, so a run started with it selects none");
-        run.Allows(Guid.CreateVersion7()).ShouldBeFalse("a run that selected no pharmacy allows none");
+        var pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+        run.Allows(pharmacy).ShouldBeFalse("a run that selected no pharmacy allows none");
     }
 
     [Fact]

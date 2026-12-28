@@ -3,6 +3,7 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Api;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.SearchCourseContent;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Questions;
 using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
@@ -26,7 +27,7 @@ public class SearchCourseContentTests
         await using var scope = services.CreateAsyncScope();
 
         var result = await scope.ServiceProvider.GetRequiredService<IDispatcher>().QueryAsync(
-            new SearchCourseContent(question),
+            new SearchCourseContent(SearchQuestion.From(question)),
             TestContext.Current.CancellationToken);
 
         var error = result.ShouldBeRefused();
@@ -42,7 +43,8 @@ public class SearchCourseContentTests
         await using var services = Services(courseContent);
         await using var scope = services.CreateAsyncScope();
 
-        var searchCourseContent = new SearchCourseContent(new string('a', 1001));
+        var question = SearchQuestion.From(new string('a', 1001));
+        var searchCourseContent = new SearchCourseContent(question);
         var result = await scope.ServiceProvider.GetRequiredService<IDispatcher>().QueryAsync(
             searchCourseContent,
             TestContext.Current.CancellationToken);

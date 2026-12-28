@@ -136,19 +136,22 @@ public class EditorialNextVersionTests(AspireFixture aspire)
     }
 
     [Fact]
-    public async Task Next_of_an_unknown_version_is_not_found()
+    public async Task Next_of_an_unknown_version_is_not_found_and_of_the_empty_guid_invalid_input()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
 
-        foreach (var id in new[] { Guid.CreateVersion7(), Guid.Empty })
+        (Guid Id, HttpStatusCode Status, string Code)[] cases =
+        [
+            (Guid.CreateVersion7(), HttpStatusCode.NotFound, "editorial.course-version-not-found"),
+            (Guid.Empty, HttpStatusCode.BadRequest, "invalid-argument"),
+        ];
+        foreach (var (id, status, code) in cases)
         {
             using var response = await client.PostAsync(NextOf(id), null, cancellationToken);
 
-            response.StatusCode.ShouldBe(
-                HttpStatusCode.NotFound,
-                $"POST {NextOf(id)} answered {(int)response.StatusCode}.");
-            (await CodeOfAsync(response, cancellationToken)).ShouldBe("editorial.course-version-not-found");
+            response.StatusCode.ShouldBe(status, $"POST {NextOf(id)} answered {(int)response.StatusCode}.");
+            (await CodeOfAsync(response, cancellationToken)).ShouldBe(code);
         }
     }
 

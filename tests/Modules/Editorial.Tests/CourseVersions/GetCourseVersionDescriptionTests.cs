@@ -18,7 +18,7 @@ public class GetCourseVersionDescriptionTests
         store.Stored.Add(version);
 
         var read = await Handler(store).HandleAsync(
-            new GetCourseVersion(version.Id.Value),
+            new GetCourseVersion(version.Id),
             TestContext.Current.CancellationToken);
 
         read.ShouldSucceed().Description.ShouldBe("Was die Apotheke täglich für saubere Hände tut.\nZweiter Absatz.");
@@ -32,7 +32,7 @@ public class GetCourseVersionDescriptionTests
         store.Stored.Add(version);
 
         var read = await Handler(store).HandleAsync(
-            new GetCourseVersion(version.Id.Value),
+            new GetCourseVersion(version.Id),
             TestContext.Current.CancellationToken);
 
         read.ShouldSucceed().Description.ShouldBeNull();

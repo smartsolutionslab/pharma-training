@@ -15,17 +15,17 @@ internal sealed class StubCourseContentIndex(IReadOnlyList<FoundCourseContent> h
     public List<(string Question, int Count)> Searches { get; } = [];
 
     public Task ReplaceCourseAsync(
-        CourseId course,
+        CourseIdentifier course,
         IReadOnlyList<CourseContentPassage> passages,
         CancellationToken cancellationToken) =>
         throw new InvalidOperationException("A search replaces nothing.");
 
     public Task<IReadOnlyList<FoundCourseContent>> SearchPublishedAsync(
-        string question,
-        int count,
+        SearchQuestion question,
+        SearchCount count,
         CancellationToken cancellationToken)
     {
-        Searches.Add((question, count));
+        Searches.Add((question.Value, count.Value));
         return Task.FromResult(Hits);
     }
 }

@@ -16,7 +16,7 @@ public static class CourseVersionChanges
         /// <summary>Loads the version for update, runs <paramref name="change"/> on it and commits the change.</summary>
         public Task<Result<TValue>> ChangeAsync<TValue>(
             IEditorialUnitOfWork unitOfWork,
-            CourseVersionId id,
+            CourseVersionIdentifier id,
             Func<CourseVersion, Result<TValue>> change,
             CancellationToken cancellationToken)
             where TValue : notnull
@@ -36,7 +36,7 @@ public static class CourseVersionChanges
         /// </summary>
         public async Task<Result<TValue>> ChangeAsync<TValue>(
             IEditorialUnitOfWork unitOfWork,
-            CourseVersionId id,
+            CourseVersionIdentifier id,
             Func<CourseVersion, Task<Result<TValue>>> change,
             CancellationToken cancellationToken)
             where TValue : notnull
@@ -47,14 +47,14 @@ public static class CourseVersionChanges
             Ensure.That(change).IsNotNull();
 
             var version = await versions.FindForUpdateAsync(id, cancellationToken);
-            if (version is null) return CourseVersionFailures.NotFound(id.Value);
+            if (version is null) return CourseVersionFailures.NotFound(id);
 
             return await change(version) switch
             {
                 ApiError error => error,
                 TValue value => await unitOfWork.TryCommitAsync(cancellationToken) switch
                 {
-                    LostRace race => CourseVersionFailures.LostRace(race, id.Value),
+                    LostRace race => CourseVersionFailures.LostRace(race, id),
                     Unit => value,
                 },
             };

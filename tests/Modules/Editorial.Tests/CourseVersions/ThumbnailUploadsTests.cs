@@ -16,7 +16,7 @@ public class ThumbnailUploadsTests
 {
     private const long TwoMiB = 2_097_152;
 
-    private static readonly CourseVersionId Version = CourseVersionId.New();
+    private static readonly CourseVersionIdentifier Version = CourseVersionIdentifier.New();
 
     private static readonly byte[] PngStart = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52];
 
@@ -80,7 +80,7 @@ public class ThumbnailUploadsTests
         Guid.TryParseExact(guid, "D", out var parsed).ShouldBeTrue(name);
         parsed.Version.ShouldBe(7);
         guid.ShouldBe(guid.ToLowerInvariant());
-        ThumbnailUploads.ContentTypeOf(type).ShouldBe(contentType);
+        ThumbnailUploads.ContentTypeOf(type).Value.ShouldBe(contentType);
         start.ShouldNotBeEmpty();
     }
 
@@ -131,7 +131,7 @@ public class ThumbnailUploadsTests
         var guid = Guid.CreateVersion7();
         var own = $"course-versions/{Version.Value:D}/thumbnails/{guid:D}.png";
         var name = pattern
-            .Replace("{other}", CourseVersionId.New().Value.ToString("D"), StringComparison.Ordinal)
+            .Replace("{other}", CourseVersionIdentifier.New().Value.ToString("D"), StringComparison.Ordinal)
             .Replace("{version}", Version.Value.ToString("D"), StringComparison.Ordinal)
             .Replace("{guid}", guid.ToString("D"), StringComparison.Ordinal)
             .Replace("{upper}", guid.ToString("D").ToUpperInvariant(), StringComparison.Ordinal)

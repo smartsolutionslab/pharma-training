@@ -20,7 +20,7 @@ internal static class FileChapters
     /// one is a bug.
     /// </summary>
     public static Chapter Of(
-        ChapterId id,
+        ChapterIdentifier id,
         ChapterTitle title,
         BlobReference file,
         VideoDuration? duration,

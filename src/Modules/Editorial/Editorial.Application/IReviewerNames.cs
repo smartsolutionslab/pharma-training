@@ -10,6 +10,6 @@ public interface IReviewerNames
 {
     /// <summary>Forgets the person's name on every question they approved and every return they made.</summary>
     Task ForgetAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken);
 }

@@ -14,11 +14,11 @@ public interface IErasedPersonStore
     /// anything of the person.
     /// </summary>
     Task HoldAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken);
 
     Task<bool> IsErasedAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken);
 
     void Add(ErasedPerson erased);

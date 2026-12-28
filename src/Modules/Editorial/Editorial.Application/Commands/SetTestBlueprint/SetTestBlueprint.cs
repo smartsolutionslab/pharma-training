@@ -9,6 +9,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// who changed it does not publish the version.
 /// </summary>
 public sealed record SetTestBlueprint(
-    CourseVersionId Version,
+    CourseVersionIdentifier Version,
     TestBlueprint Blueprint,
-    PersonId Editor) : ICommand<Result<Unit>>;
+    PersonIdentifier Editor) : ICommand<Result<Unit>>;

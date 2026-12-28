@@ -1,2 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- PdfExcerpt: the tests check where a PDF's text is cut, a helper only the module's model calls use. -->
+    <InternalsVisibleTo Include="Editorial.Tests" />
+  </ItemGroup>
+
 </Project>

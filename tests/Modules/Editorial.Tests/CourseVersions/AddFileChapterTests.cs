@@ -42,7 +42,7 @@ public class AddFileChapterTests
             TestContext.Current.CancellationToken);
 
         added.ShouldSucceed();
-        version.Chapters.Select(chapter => chapter.Id.Value).ShouldBe([first.Value, added.ShouldSucceed()]);
+        version.Chapters.Select(chapter => chapter.Id.Value).ShouldBe([first.Value, added.ShouldSucceed().Value]);
         var chapter = version.Chapters[1];
         chapter.Kind.ShouldBe(ChapterKind.Pdf);
         chapter.Title.ShouldBe(ChapterTitle.From("Hygieneplan"));
@@ -66,7 +66,7 @@ public class AddFileChapterTests
 
         added.ShouldSucceed();
         var chapter = version.Chapters.ShouldHaveSingleItem();
-        chapter.Id.Value.ShouldBe(added.ShouldSucceed());
+        chapter.Id.Value.ShouldBe(added.ShouldSucceed().Value);
         chapter.Kind.ShouldBe(ChapterKind.Video);
         chapter.File.ShouldBe(BlobReference.From(file));
         chapter.Duration.ShouldBe(VideoDuration.From(90));
@@ -208,7 +208,7 @@ public class AddFileChapterTests
             "editorial.file-in-use",
             HttpStatusCode.Conflict,
             "one blob is the file of one chapter of a version");
-        version.Chapters.ShouldHaveSingleItem().Id.Value.ShouldBe(first.ShouldSucceed());
+        version.Chapters.ShouldHaveSingleItem().Id.Value.ShouldBe(first.ShouldSucceed().Value);
         store.Commits.ShouldBe(1);
     }
 
@@ -288,7 +288,7 @@ public class AddFileChapterTests
     [Fact]
     public async Task A_version_that_does_not_exist_is_not_found()
     {
-        var unknown = CourseVersionId.New();
+        var unknown = CourseVersionIdentifier.New();
 
         var added = await Handler().HandleAsync(
             Command(unknown, ChapterKind.Pdf, IssuedName(unknown, ".pdf")),
@@ -331,9 +331,9 @@ public class AddFileChapterTests
         string extension)
     {
         var version = Draft();
-        var holder = ChapterId.New();
+        var holder = ChapterIdentifier.New();
         var file = BlobReference.From(IssuedName(version.Id, extension));
-        (version.AddChapter(FileChapter(holder, kind, file)) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(FileChapter(holder, kind, file)) is ChapterIdentifier).ShouldBeTrue();
         store.Stored.Add(version);
 
         var added = await Handler().HandleAsync(
@@ -396,7 +396,7 @@ public class AddFileChapterTests
 
         added.ShouldSucceed();
         var chapter = version.Chapters.ShouldHaveSingleItem();
-        chapter.Id.Value.ShouldBe(added.ShouldSucceed());
+        chapter.Id.Value.ShouldBe(added.ShouldSucceed().Value);
         chapter.Extraction.ShouldBe(PdfTextExtraction.NoText);
         chapter.ExtractedText.ShouldBeNull();
         store.Commits.ShouldBe(1);
@@ -493,7 +493,7 @@ public class AddFileChapterTests
     }
 
     internal static string IssuedName(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         string extension) =>
         $"course-versions/{version.Value:D}/{Guid.CreateVersion7():D}{extension}";
 
@@ -501,7 +501,7 @@ public class AddFileChapterTests
 
     /// <summary>A PDF or video chapter recorded on the aggregate itself, as a copy or an earlier add left it, whatever the storage holds.</summary>
     internal static Chapter FileChapter(
-        ChapterId id,
+        ChapterIdentifier id,
         ChapterKind kind,
         BlobReference file) =>
         kind == ChapterKind.Video
@@ -520,7 +520,7 @@ public class AddFileChapterTests
     }
 
     private static AddFileChapter Command(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         ChapterKind kind,
         string file,
         VideoDuration? duration = null) =>

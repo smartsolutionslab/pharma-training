@@ -142,7 +142,7 @@ public class ReturnToDraftTests
     public async Task A_version_that_does_not_exist_is_not_found()
     {
         var returned = await Handler().HandleAsync(
-            new ReturnToDraft(CourseVersionId.New(), Reviewer, ReviewersName, Reason),
+            new ReturnToDraft(CourseVersionIdentifier.New(), Reviewer, ReviewersName, Reason),
             TestContext.Current.CancellationToken);
 
         returned.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
@@ -163,7 +163,7 @@ public class ReturnToDraftTests
             new ReturnToDraft(version.Id, Reviewer, ReviewersName, Reason),
             TestContext.Current.CancellationToken);
 
-        returned.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        returned.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id));
         returned.ShouldBeRefused().Code.ShouldBe("editorial.course-version-changed");
         returned.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         store.Returns.ShouldBeEmpty();

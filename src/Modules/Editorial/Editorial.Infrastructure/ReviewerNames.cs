@@ -20,7 +20,7 @@ public sealed class ReviewerNames(EditorialDbContext context) : IReviewerNames
     private readonly EditorialDbContext context = context;
 
     public async Task ForgetAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();

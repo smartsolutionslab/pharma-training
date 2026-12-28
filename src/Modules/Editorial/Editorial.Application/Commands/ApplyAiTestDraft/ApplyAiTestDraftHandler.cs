@@ -47,10 +47,10 @@ public sealed class ApplyAiTestDraftHandler(
     private static Result<AppliedTestDraft> Apply(
         CourseVersion version,
         TestDraft draft) =>
-        version.ApplyAiTestDraft(draft.Questions, QuestionId.New, AnswerOptionId.New) switch
+        version.ApplyAiTestDraft(draft.Questions, QuestionIdentifier.New, AnswerOptionIdentifier.New) switch
         {
             DomainError refusal => CourseVersionFailures.From(refusal),
-            IReadOnlyList<QuestionId> questions => new AppliedTestDraft(
+            IReadOnlyList<QuestionIdentifier> questions => new AppliedTestDraft(
                 questions,
                 draft.LeftOutChapters,
                 draft.TruncatedChapters),

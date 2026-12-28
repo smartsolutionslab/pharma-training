@@ -80,7 +80,7 @@ public class SetThumbnailTests
     [Fact]
     public async Task A_version_that_does_not_exist_is_not_found()
     {
-        var id = CourseVersionId.New();
+        var id = CourseVersionIdentifier.New();
         var file = BlobReference.From($"course-versions/{id.Value:D}/thumbnails/{Guid.CreateVersion7():D}.png");
 
         var set = await Handler().HandleAsync(new SetThumbnail(id, file), TestContext.Current.CancellationToken);

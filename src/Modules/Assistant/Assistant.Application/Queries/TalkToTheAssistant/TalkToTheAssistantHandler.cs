@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Text.Json;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Agents;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
@@ -47,13 +49,12 @@ public sealed partial class TalkToTheAssistantHandler(
         JsonValueKind valueKind);
 
     /// <summary>The pharmacy the panel's state names, when it is an object whose pharmacyId is a non-empty Guid.</summary>
-    private Guid? SelectedPharmacy(JsonElement? state)
+    private PharmacyIdentifier? SelectedPharmacy(JsonElement? state)
     {
         if (state is not { ValueKind: JsonValueKind.Object } json) return null;
         if (!json.TryGetProperty(PharmacyProperty, out var value)) return null;
         if (value.ValueKind == JsonValueKind.String
-            && Guid.TryParse(value.GetString(), out var pharmacy)
-            && pharmacy != Guid.Empty)
+            && PharmacyIdentifier.TryParse(value.GetString(), CultureInfo.InvariantCulture, out var pharmacy))
         {
             return pharmacy;
         }

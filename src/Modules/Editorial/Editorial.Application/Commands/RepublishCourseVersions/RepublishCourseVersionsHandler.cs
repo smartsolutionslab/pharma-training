@@ -146,23 +146,22 @@ public sealed partial class RepublishCourseVersionsHandler(
         }
         finally
         {
-            Log(
-                command.Editor,
-                new RepublishedEvents(courseVersions, testDefinitions, fileReleases, retirements, thumbnailReleases),
-                completed);
+            Log(command.Editor, Sent(), completed);
         }
 
-        return new RepublishedEvents(
-            courseVersions,
-            testDefinitions,
-            fileReleases,
-            retirements,
-            thumbnailReleases).ToDto();
+        return Sent().ToDto();
+
+        RepublishedEvents Sent() => new(
+            EventCount.From(courseVersions),
+            EventCount.From(testDefinitions),
+            EventCount.From(fileReleases),
+            EventCount.From(retirements),
+            EventCount.From(thumbnailReleases));
     }
 
     /// <summary>The announced versions the store still finds, in the order listed, each loaded when asked for.</summary>
     private async IAsyncEnumerable<CourseVersion> LoadAsync(
-        IReadOnlyList<CourseVersionId> announced,
+        IReadOnlyList<CourseVersionIdentifier> announced,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         foreach (var id in announced)
@@ -178,7 +177,7 @@ public sealed partial class RepublishCourseVersionsHandler(
     /// prints them; a warning when the run failed or was cancelled before its end.
     /// </summary>
     private void Log(
-        PersonId editor,
+        PersonIdentifier editor,
         RepublishedEvents sent,
         bool completed)
     {

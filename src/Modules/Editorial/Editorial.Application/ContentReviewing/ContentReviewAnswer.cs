@@ -5,7 +5,7 @@ using System.Text;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.ContentReviewing;
 
 /// <summary>The model's answer to an AI content review, in the shape its JSON schema asks for: untrusted until checked.</summary>
-public sealed record ContentReviewAnswer(IReadOnlyList<ContentReviewAnswerHint> Hints)
+public sealed record ContentReviewAnswer(IReadOnlyList<ContentReviewAnswerHintDto> Hints)
 {
     /// <summary>The most hints one chapter may get, as the instruction asks.</summary>
     public const int MaxHintsPerChapter = 5;
@@ -28,7 +28,10 @@ public sealed record ContentReviewAnswer(IReadOnlyList<ContentReviewAnswerHint> 
             return Malformed(ContentReviewDefect.UnknownChapter);
         }
 
-        if (Hints.Any(hint => !IsShowable(hint.Text.Trim()))) return Malformed(ContentReviewDefect.InvalidHintText);
+        if (Hints.Any(hint => !HintText.TryFrom(hint.Text, out _)))
+        {
+            return Malformed(ContentReviewDefect.InvalidHintText);
+        }
 
         if (Hints.GroupBy(hint => hint.Chapter).Any(chapter => chapter.Count() > MaxHintsPerChapter))
         {
@@ -42,7 +45,7 @@ public sealed record ContentReviewAnswer(IReadOnlyList<ContentReviewAnswerHint> 
                 .Select(hint => new ContentHint(
                     request.Chapters[hint.Chapter - 1].Id,
                     Kind(hint.Kind),
-                    hint.Text.Trim())),
+                    HintText.From(hint.Text))),
         ];
 
         var contentReview = new ContentReview(
@@ -52,25 +55,6 @@ public sealed record ContentReviewAnswer(IReadOnlyList<ContentReviewAnswerHint> 
             request.TruncatedChapters);
         return contentReview;
     }
-
-    /// <summary>
-    /// Not blank, not too long, no nul, no control character but a line break or a tab, and no format character (bidi
-    /// overrides and isolates, zero-width characters), so a text of zero-width characters alone is refused too. Line and
-    /// paragraph separators, private-use and unassigned code points are refused as well: none belongs in a hint.
-    /// </summary>
-    private static bool IsShowable(string text) =>
-        text.Length > 0
-        && text.Length <= ContentHint.MaxTextLength
-        && !text.Contains('\0', StringComparison.Ordinal)
-        && text.EnumerateRunes().All(IsShowable);
-
-    private static bool IsShowable(Rune character) =>
-        character.Value is '\n' or '\r' or '\t'
-        || (!Rune.IsControl(character) && Rune.GetUnicodeCategory(character) is not (UnicodeCategory.Format
-            or UnicodeCategory.LineSeparator
-            or UnicodeCategory.ParagraphSeparator
-            or UnicodeCategory.PrivateUse
-            or UnicodeCategory.OtherNotAssigned));
 
     private static ContentHintKind Kind(ContentReviewAnswerKind kind) => kind switch
     {

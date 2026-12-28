@@ -16,7 +16,7 @@ public static class CourseContentMappings
                 found.Chapter.Value,
                 found.CourseTitle.Value,
                 found.ChapterTitle.Value,
-                found.Text);
+                found.Text.Value);
         }
     }
 

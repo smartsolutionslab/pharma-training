@@ -5,5 +5,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Content
 /// its number in the chapter; its text is a header line with the course and chapter title, a blank line and the piece.
 /// </summary>
 public sealed record CourseContentPassage(
-    string Key,
-    string Text);
+    PassageKey Key,
+    PassageText Text);

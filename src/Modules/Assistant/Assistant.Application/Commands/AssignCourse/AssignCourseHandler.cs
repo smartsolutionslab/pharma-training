@@ -35,7 +35,7 @@ public sealed class AssignCourseHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        if (!run.Allows(command.Pharmacy.Value)) return AssistantFailures.NotTheSelectedPharmacy();
+        if (!run.Allows(command.Pharmacy)) return AssistantFailures.NotTheSelectedPharmacy();
         if (!IsValid(command)) return AssistantFailures.InvalidAssignment();
 
         return await ResolveLearnersAsync(command, cancellationToken) switch

@@ -5,6 +5,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.PdfT
 /// <see cref="FewestParses"/> to <see cref="MostParses"/>, and how long one may run before it is answered as no text,
 /// from <see cref="ShortestTimeoutSeconds"/> to <see cref="LongestTimeoutSeconds"/> seconds.
 /// </summary>
+[HoldsPrimitives("The host's limits on reading PDFs, read from its settings (EditorialSettings): how many parses run at once and how long one may take.")]
 public sealed record PdfTextLimits
 {
     public const int FewestParses = 1;

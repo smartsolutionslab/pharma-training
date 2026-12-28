@@ -1,4 +1,5 @@
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 
@@ -7,7 +8,7 @@ public interface IMyAssignments
 {
     /// <summary>A page of the caller's open courses in the pharmacy, as Compliance pages them.</summary>
     Task<Result<PagedResult<AssistantOpenCourseDto>>> ListOpenCoursesAsync(
-        Guid pharmacy,
+        PharmacyIdentifier pharmacy,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken);

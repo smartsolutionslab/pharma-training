@@ -5,5 +5,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 
 /// <summary>An editor submits a complete draft for review; who submitted it is recorded.</summary>
 public sealed record SubmitForReview(
-    CourseVersionId Version,
-    PersonId Editor) : ICommand<Result<Unit>>;
+    CourseVersionIdentifier Version,
+    PersonIdentifier Editor) : ICommand<Result<Unit>>;

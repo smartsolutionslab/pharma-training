@@ -61,10 +61,10 @@ public static class CourseVersionFailures
 
     public static ApiError ThumbnailNotAccepted() => new ThumbnailNotAccepted();
 
-    public static ApiError NotFound(Guid id) => new CourseVersionNotFound(id);
+    public static ApiError NotFound(CourseVersionIdentifier id) => new CourseVersionNotFound(id);
 
     /// <summary>A save that lost a race: another change to the same version was saved since this one loaded it.</summary>
-    public static ApiError Changed(Guid id) => new CourseVersionChanged(id);
+    public static ApiError Changed(CourseVersionIdentifier id) => new CourseVersionChanged(id);
 
     /// <summary>Another save came at the same moment and PostgreSQL ended this one; try again.</summary>
     public static ApiError ConcurrentSave() => new EditorialConcurrentSave();
@@ -72,7 +72,7 @@ public static class CourseVersionFailures
     /// <summary>How a save of the course version lost a race.</summary>
     public static ApiError LostRace(
         LostRace race,
-        Guid id) => race switch
+        CourseVersionIdentifier id) => race switch
         {
             VersionMovedOn => Changed(id),
             SaveDeadlocked => ConcurrentSave(),
@@ -80,14 +80,6 @@ public static class CourseVersionFailures
 
     /// <summary>The version's successor already exists.</summary>
     public static ApiError NextVersionExists() => new NextVersionExists();
-
-    public static ApiError UnknownChapter(
-        Guid version,
-        Guid chapter) => new UnknownChapter(version, chapter);
-
-    public static ApiError UnknownQuestion(
-        Guid version,
-        Guid question) => new UnknownQuestion(version, question);
 
     public static ApiError InvalidQuestionCount() => new InvalidQuestionCount();
 

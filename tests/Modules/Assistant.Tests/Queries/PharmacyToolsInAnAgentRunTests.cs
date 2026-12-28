@@ -7,6 +7,8 @@ using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.Ask
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListMyOpenCourses;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListTeamOverdueCourses;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.TalkToTheAssistant;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Questions;
 using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
@@ -52,7 +54,7 @@ public sealed class PharmacyToolsInAnAgentRunTests
             1,
             10);
         myAssignments.ListOpenCoursesAsync(
-                Arg.Any<Guid>(),
+                Arg.Any<PharmacyIdentifier>(),
                 Arg.Any<Page>(),
                 Arg.Any<PageSize>(),
                 Arg.Any<CancellationToken>())
@@ -67,7 +69,7 @@ public sealed class PharmacyToolsInAnAgentRunTests
             4,
             new PagedResult<AssistantOverdueMemberDto>(assistantOverdueMemberDtos, 1, 1, 10));
         teamCompliance.ListOverdueCoursesAsync(
-                Arg.Any<Guid>(),
+                Arg.Any<PharmacyIdentifier>(),
                 Arg.Any<Page>(),
                 Arg.Any<PageSize>(),
                 Arg.Any<CancellationToken>())
@@ -76,8 +78,7 @@ public sealed class PharmacyToolsInAnAgentRunTests
 
     /// <summary>
     /// Each read tool with each panel state that selects no pharmacy, as in <c>AssignCourseInAnAgentRunTests</c>,
-    /// called for another pharmacy; and with the empty Guid's state, called for the empty Guid too, which it does not
-    /// select.
+    /// called for another pharmacy.
     /// </summary>
     public static TheoryData<string, string?, Guid> RunsWithoutAPharmacy { get; } = new()
     {
@@ -85,14 +86,12 @@ public sealed class PharmacyToolsInAnAgentRunTests
         { MyOpenCourses, "{}", Other },
         { MyOpenCourses, """{ "pharmacyId": "not a pharmacy" }""", Other },
         { MyOpenCourses, """{ "pharmacyId": "00000000-0000-0000-0000-000000000000" }""", Other },
-        { MyOpenCourses, """{ "pharmacyId": "00000000-0000-0000-0000-000000000000" }""", Guid.Empty },
         { MyOpenCourses, """{ "pharmacyId": 42 }""", Other },
         { MyOpenCourses, "[]", Other },
         { TeamOverdueCourses, null, Other },
         { TeamOverdueCourses, "{}", Other },
         { TeamOverdueCourses, """{ "pharmacyId": "not a pharmacy" }""", Other },
         { TeamOverdueCourses, """{ "pharmacyId": "00000000-0000-0000-0000-000000000000" }""", Other },
-        { TeamOverdueCourses, """{ "pharmacyId": "00000000-0000-0000-0000-000000000000" }""", Guid.Empty },
         { TeamOverdueCourses, """{ "pharmacyId": 42 }""", Other },
         { TeamOverdueCourses, "[]", Other },
     };
@@ -130,6 +129,21 @@ public sealed class PharmacyToolsInAnAgentRunTests
     [Theory]
     [InlineData(MyOpenCourses)]
     [InlineData(TeamOverdueCourses)]
+    public async Task A_call_for_the_empty_guid_is_no_valid_call_and_compliance_is_not_asked(string tool)
+    {
+        var result = await RunAsync(
+            tool,
+            """{ "pharmacyId": "00000000-0000-0000-0000-000000000000" }""",
+            Guid.Empty,
+            TestContext.Current.CancellationToken);
+
+        result.ShouldStartWith("The arguments are not a ");
+        AskedFor(tool).ShouldBeEmpty("Compliance is not asked for a pharmacy that cannot exist");
+    }
+
+    [Theory]
+    [InlineData(MyOpenCourses)]
+    [InlineData(TeamOverdueCourses)]
     public async Task A_call_for_the_selected_pharmacy_returns_compliances_page(string tool)
     {
         var result = await RunAsync(
@@ -150,11 +164,12 @@ public sealed class PharmacyToolsInAnAgentRunTests
         await using var scope = services.CreateAsyncScope();
         var dispatcher = scope.ServiceProvider.GetRequiredService<IDispatcher>();
 
+        var pharmacy = PharmacyIdentifier.From(Other);
         var open = await dispatcher.QueryAsync(
-            new ListMyOpenCourses(Other, Page.First, PageSize.Default),
+            new ListMyOpenCourses(pharmacy, Page.First, PageSize.Default),
             cancellationToken);
         var overdue = await dispatcher.QueryAsync(
-            new ListTeamOverdueCourses(Other, Page.First, PageSize.Default),
+            new ListTeamOverdueCourses(pharmacy, Page.First, PageSize.Default),
             cancellationToken);
 
         open.ShouldSucceed("the endpoint's caller names the pharmacy in the query string");
@@ -186,7 +201,7 @@ public sealed class PharmacyToolsInAnAgentRunTests
         }
 
         var answer = await answeringScope.ServiceProvider.GetRequiredService<IDispatcher>().QueryAsync(
-            new AskTheAssistant("Was kannst du?", null),
+            new AskTheAssistant(AssistantQuestion.From("Was kannst du?"), null),
             cancellationToken);
 
         updates.ShouldNotBeEmpty();
@@ -234,7 +249,7 @@ public sealed class PharmacyToolsInAnAgentRunTests
     private List<Guid> AskedFor(string tool)
     {
         var calls = tool == MyOpenCourses ? myAssignments.ReceivedCalls() : teamCompliance.ReceivedCalls();
-        return [.. calls.Select(call => (Guid)call.GetArguments()[0]!)];
+        return [.. calls.Select(call => ((PharmacyIdentifier)call.GetArguments()[0]!).Value)];
     }
 
     /// <summary>

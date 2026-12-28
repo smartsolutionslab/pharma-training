@@ -5,6 +5,9 @@ namespace Microsoft.Extensions.DependencyInjection;
 
 public static class EdgeModulesRegistration
 {
+    /// <summary>The edge, as service discovery names it.</summary>
+    private static readonly Uri Address = new("http://host");
+
     extension(IServiceCollection services)
     {
         /// <summary>
@@ -22,7 +25,7 @@ public static class EdgeModulesRegistration
             services.AddTransient<CallerTokenHandler>();
             services.AddHttpClient<ICourseContent, EdgeModules>(
                     EdgeModules.Client,
-                    client => client.BaseAddress = EdgeModules.Address)
+                    client => client.BaseAddress = Address)
                 .AddHttpMessageHandler<CallerTokenHandler>();
             services.AddHttpClient<IMyAssignments, EdgeModules>(EdgeModules.Client);
             services.AddHttpClient<ITeamCompliance, EdgeModules>(EdgeModules.Client);

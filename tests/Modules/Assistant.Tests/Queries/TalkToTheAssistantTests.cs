@@ -9,6 +9,8 @@ using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.Lis
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListTeamOverdueCourses;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.SearchCourseContent;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.TalkToTheAssistant;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Questions;
 using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
@@ -182,7 +184,7 @@ public class TalkToTheAssistantTests
             Planted);
         var courseContent = Substitute.For<ICourseContent>();
         Result<AssistantCourseContentDto> content = new AssistantCourseContentDto([passage]);
-        courseContent.SearchAsync("Wie lagere ich Insulin?", Arg.Any<CancellationToken>())
+        courseContent.SearchAsync(SearchQuestion.From("Wie lagere ich Insulin?"), Arg.Any<CancellationToken>())
             .Returns(content);
         using var caller = AgentCaller.SignedIn("developer", AgentCaller.Sending<SearchCourseContent>());
         var toolCallingChatClient = new ToolCallingChatClient(
@@ -230,7 +232,7 @@ public class TalkToTheAssistantTests
             "Insulin lagert ungeöffnet bei 2 bis 8 °C im Kühlschrank.");
         var courseContent = Substitute.For<ICourseContent>();
         Result<AssistantCourseContentDto> content = new AssistantCourseContentDto([passage]);
-        courseContent.SearchAsync("Wie lagere ich Insulin?", Arg.Any<CancellationToken>())
+        courseContent.SearchAsync(SearchQuestion.From("Wie lagere ich Insulin?"), Arg.Any<CancellationToken>())
             .Returns(content);
         using var caller = AgentCaller.SignedIn("developer", AgentCaller.Sending<SearchCourseContent>());
         var model = new ToolCallingChatClient(
@@ -246,7 +248,29 @@ public class TalkToTheAssistantTests
             result.ShouldBeOfType<JsonElement>().GetRawText(),
             JsonSerializerOptions.Web);
         found.ShouldNotBeNull().Passages.ShouldBe([passage]);
-        await courseContent.Received(1).SearchAsync("Wie lagere ich Insulin?", Arg.Any<CancellationToken>());
+        await courseContent.Received(1).SearchAsync(
+            SearchQuestion.From("Wie lagere ich Insulin?"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1001)]
+    public async Task A_search_nobody_can_ask_fails_with_its_code_and_editorial_is_not_asked(int length)
+    {
+        var courseContent = Substitute.For<ICourseContent>();
+        using var caller = AgentCaller.SignedIn("developer", AgentCaller.Sending<SearchCourseContent>());
+        var question = new string('a', length);
+        var model = new ToolCallingChatClient(
+            "search_course_content",
+            new Dictionary<string, object?> { ["question"] = question });
+        await using var services = Services(model, courseContent);
+
+        var updates = await TalkAsync(services, "Wie lagere ich Insulin?", TestContext.Current.CancellationToken);
+
+        var result = updates.SelectMany(update => update.Contents).OfType<FunctionResultContent>().Single().Result;
+        result.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("Failed: assistant.invalid-question: ");
+        await courseContent.DidNotReceiveWithAnyArgs().SearchAsync(default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -285,7 +309,7 @@ public class TalkToTheAssistantTests
             1,
             10);
         myAssignments.ListOpenCoursesAsync(
-                pharmacy,
+                PharmacyIdentifier.From(pharmacy),
                 Arg.Is<Page>(page => page.Value == 1),
                 Arg.Is<PageSize>(pageSize => pageSize.Value == 10),
                 Arg.Any<CancellationToken>())
@@ -310,7 +334,7 @@ public class TalkToTheAssistantTests
         found.Page.ShouldBe(1);
         found.PageSize.ShouldBe(10);
         await myAssignments.Received(1).ListOpenCoursesAsync(
-            pharmacy,
+            PharmacyIdentifier.From(pharmacy),
             Arg.Is<Page>(page => page.Value == 1),
             Arg.Is<PageSize>(pageSize => pageSize.Value == 10),
             Arg.Any<CancellationToken>());
@@ -331,7 +355,7 @@ public class TalkToTheAssistantTests
         var result = updates.SelectMany(update => update.Contents).OfType<FunctionResultContent>().Single().Result;
         result.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
         await myAssignments.DidNotReceiveWithAnyArgs().ListOpenCoursesAsync(
-            default,
+            default!,
             default!,
             default!,
             TestContext.Current.CancellationToken);
@@ -356,7 +380,7 @@ public class TalkToTheAssistantTests
             new PagedResult<AssistantOverdueMemberDto>(assistantOverdueMemberDtos, 2, 1, 10));
         var teamCompliance = Substitute.For<ITeamCompliance>();
         teamCompliance.ListOverdueCoursesAsync(
-                pharmacy,
+                PharmacyIdentifier.From(pharmacy),
                 Arg.Is<Page>(page => page.Value == 1),
                 Arg.Is<PageSize>(pageSize => pageSize.Value == 10),
                 Arg.Any<CancellationToken>())
@@ -385,7 +409,7 @@ public class TalkToTheAssistantTests
         member.Name.ShouldBe("Anna Berger");
         member.Courses.ShouldBe([course]);
         await teamCompliance.Received(1).ListOverdueCoursesAsync(
-            pharmacy,
+            PharmacyIdentifier.From(pharmacy),
             Arg.Is<Page>(page => page.Value == 1),
             Arg.Is<PageSize>(pageSize => pageSize.Value == 10),
             Arg.Any<CancellationToken>());
@@ -406,7 +430,7 @@ public class TalkToTheAssistantTests
         var result = updates.SelectMany(update => update.Contents).OfType<FunctionResultContent>().Single().Result;
         result.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
         await teamCompliance.DidNotReceiveWithAnyArgs().ListOverdueCoursesAsync(
-            default,
+            default!,
             default!,
             default!,
             TestContext.Current.CancellationToken);

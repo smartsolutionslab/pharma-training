@@ -15,6 +15,6 @@ public interface IPdfTextExtractor
     /// Cancellation propagates.
     /// </summary>
     Task<Result<PdfChapterText, PdfReadersBusy>> ExtractAsync(
-        Func<CancellationToken, Task<ReadOnlyMemory<byte>?>> read,
+        Func<CancellationToken, Task<PdfBytes?>> read,
         CancellationToken cancellationToken);
 }

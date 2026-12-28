@@ -1,6 +1,7 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.RequestChapterUpload;
 using Microsoft.AspNetCore.Builder;
@@ -25,8 +26,8 @@ public sealed class UploadEndpoints : IEndpoint
         // is refused with the module's code like a missing or undefined one, instead of the framework's bare 400. The
         // document describes it as EditorialUploadRequest, whose kind names exactly what is accepted: Pdf or Video.
         endpoints.MapPost(
-            "/course-versions/{id:guid}/uploads",
-            async (Guid id, HttpRequest http, IOptions<JsonOptions> json, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            "/course-versions/{id}/uploads",
+            async (CourseVersionIdentifier id, HttpRequest http, IOptions<JsonOptions> json, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
                 var request = await StrictJsonBody.ReadAsync<EditorialUploadRequest>(
                     http,
@@ -38,7 +39,7 @@ public sealed class UploadEndpoints : IEndpoint
                 }
 
                 return (await dispatcher.QueryAsync(
-                    new RequestChapterUpload(id, kind.ToEditorialChapterKind()),
+                    request.ToRequestChapterUpload(id),
                     cancellationToken)).ToHttpResult();
             })
         .Accepts<EditorialUploadRequest>("application/json")

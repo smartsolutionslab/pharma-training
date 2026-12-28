@@ -32,7 +32,7 @@ public class LearningCourseVersionContentRequestedV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         await dispatcher.Received(1).SendAsync(
-            Arg.Is<ICommand<Result<Unit>>>(command => command is ReleaseCourseVersionContent && ((ReleaseCourseVersionContent)command).Version == CourseVersionId.From(version)),
+            Arg.Is<ICommand<Result<Unit>>>(command => command is ReleaseCourseVersionContent && ((ReleaseCourseVersionContent)command).Version == CourseVersionIdentifier.From(version)),
             Arg.Any<CancellationToken>());
         dispatcher.ReceivedCalls().Count().ShouldBe(1);
     }

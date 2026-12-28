@@ -2,20 +2,21 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.Http;
-using Polly;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Questions;
+using Microsoft.AspNetCore.Http;
+using Polly;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Infrastructure.Edge;
 
 /// <summary>
-/// The other modules the assistant's tools reach, called through the edge (<see cref="Address"/>, by service discovery)
-/// as the caller (#616 D10, D11, D19, D20): <see cref="CallerTokenHandler"/> copies the bearer token of the HTTP request
-/// the agent runs in, and without one nothing is sent and the call fails <c>assistant.no-caller</c>. The reads are GETs,
-/// which the host's resilience pipeline retries; the one POST, assigning a course, gets one attempt, as every POST does.
-/// When the pipeline gives up (a timeout, an open circuit) the call fails as unavailable.
+/// The other modules the assistant's tools reach, called through the edge as the caller (#616 D10, D11, D19,
+/// D20): <see cref="CallerTokenHandler"/> copies the bearer token of the HTTP request the agent runs in, and without one
+/// nothing is sent and the call fails <c>assistant.no-caller</c>. The reads are GETs, which the host's resilience
+/// pipeline retries; the one POST, assigning a course, gets one attempt, as every POST does. When the pipeline gives up
+/// (a timeout, an open circuit) the call fails as unavailable.
 /// The owning module's JSON is read into records of the assistant's own, tolerant of fields it does not know and
 /// strict about those it needs, a null element of a list included; a signed thumbnail URL and a member's id are
 /// dropped. A failure of the owning module maps to a fixed <c>assistant.module-*</c> code; its own message is never
@@ -44,18 +45,15 @@ public sealed class EdgeModules(
     private readonly HttpClient http = http;
     private readonly IHttpContextAccessor accessor = accessor;
 
-    /// <summary>The edge, as service discovery names it.</summary>
-    public static Uri Address { get; } = new("http://host");
-
     public async Task<Result<AssistantCourseContentDto>> SearchAsync(
-        string question,
+        SearchQuestion question,
         CancellationToken cancellationToken)
     {
         Ensure.That(question).IsNotNull();
 
         var path = string.Create(
             CultureInfo.InvariantCulture,
-            $"/editorial/course-content/search?question={Uri.EscapeDataString(question)}&count={PassageCount}");
+            $"/editorial/course-content/search?question={Uri.EscapeDataString(question.Value)}&count={PassageCount}");
         return await GetAsync<SearchAnswer>(path, cancellationToken) switch
         {
             ApiError error => error,
@@ -64,17 +62,18 @@ public sealed class EdgeModules(
     }
 
     public async Task<Result<PagedResult<AssistantOpenCourseDto>>> ListOpenCoursesAsync(
-        Guid pharmacy,
+        PharmacyIdentifier pharmacy,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken)
     {
+        Ensure.That(pharmacy).IsNotNull();
         Ensure.That(page).IsNotNull();
         Ensure.That(pageSize).IsNotNull();
 
         var path = string.Create(
             CultureInfo.InvariantCulture,
-            $"/compliance/me/assignments?pharmacyId={pharmacy:D}&page={page.Value}&pageSize={pageSize.Value}");
+            $"/compliance/me/assignments?pharmacyId={pharmacy.Value:D}&page={page.Value}&pageSize={pageSize.Value}");
         return await GetAsync<AssignmentsAnswer>(path, cancellationToken) switch
         {
             ApiError error => error,
@@ -83,17 +82,18 @@ public sealed class EdgeModules(
     }
 
     public async Task<Result<AssistantTeamOverdueDto>> ListOverdueCoursesAsync(
-        Guid pharmacy,
+        PharmacyIdentifier pharmacy,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken)
     {
+        Ensure.That(pharmacy).IsNotNull();
         Ensure.That(page).IsNotNull();
         Ensure.That(pageSize).IsNotNull();
 
         var path = string.Create(
             CultureInfo.InvariantCulture,
-            $"/compliance/pharmacies/{pharmacy:D}/matrix?page={page.Value}&pageSize={pageSize.Value}");
+            $"/compliance/pharmacies/{pharmacy.Value:D}/matrix?page={page.Value}&pageSize={pageSize.Value}");
         return await GetAsync<MatrixAnswer>(path, cancellationToken) switch
         {
             ApiError error => error,
@@ -115,11 +115,7 @@ public sealed class EdgeModules(
         return await GetAsync<CoursesAnswer>(path, cancellationToken) switch
         {
             ApiError error => error,
-            CoursesAnswer courses => new PagedResult<AssistantCourseDto>(
-                [.. courses.Items.Select(course => course.ToAssistantCourseDto())],
-                courses.TotalCount,
-                courses.Page,
-                courses.PageSize),
+            CoursesAnswer courses => courses.ToAssistantCoursePage(),
         };
     }
 
@@ -139,11 +135,7 @@ public sealed class EdgeModules(
         return await GetAsync<MembersAnswer>(path, cancellationToken) switch
         {
             ApiError error => error,
-            MembersAnswer members => new PagedResult<PharmacyMember>(
-                [.. members.Items.Select(member => member.ToMember())],
-                members.TotalCount,
-                members.Page,
-                members.PageSize),
+            MembersAnswer members => members.ToPharmacyMemberPage(),
         };
     }
 
@@ -174,7 +166,7 @@ public sealed class EdgeModules(
         return answer switch
         {
             ApiError error => error,
-            AssignAnswer assigned => assigned.ToOutcome(),
+            AssignAnswer assigned => assigned.ToCourseAssignmentOutcome(),
         };
     }
 
@@ -189,21 +181,13 @@ public sealed class EdgeModules(
             courses.Add(assignment.ToAssistantOpenCourseDto(state));
         }
 
-        return new PagedResult<AssistantOpenCourseDto>(
-            courses,
-            assignments.TotalCount,
-            assignments.Page,
-            assignments.PageSize);
+        return assignments.ToAssistantOpenCoursePage(courses);
     }
 
     /// <summary>The matrix's page, keeping only the members' overdue courses, unless the matrix broke its contract.</summary>
     private static Result<AssistantTeamOverdueDto> TeamOverdue(MatrixAnswer matrix)
     {
-        var titles = new Dictionary<Guid, string>();
-        foreach (var course in matrix.Courses)
-        {
-            titles[course.CourseId] = course.Title;
-        }
+        var titles = matrix.ToCourseTitles();
 
         // A cell in a state Compliance does not name: the contract broke, before anything is taken for not overdue.
         var cells = matrix.Members.Items.SelectMany(member => member.Cells);
@@ -291,75 +275,4 @@ public sealed class EdgeModules(
             return AssistantFailures.ModuleUnavailable();
         }
     }
-
-    /// <summary>A page of the caller's assignments from Compliance.</summary>
-    private sealed record AssignmentsAnswer(
-        IReadOnlyList<AssignmentAnswer> Items,
-        int TotalCount,
-        int Page,
-        int PageSize) : IAnswer
-    {
-        public bool IsWhole => Items.All(assignment => assignment is not null);
-    }
-
-    /// <summary>A page of Catalog's courses.</summary>
-    private sealed record CoursesAnswer(
-        IReadOnlyList<CourseAnswer> Items,
-        int TotalCount,
-        int Page,
-        int PageSize) : IAnswer
-    {
-        public bool IsWhole => Items.All(course => course is not null && course.CourseId != Guid.Empty);
-    }
-
-    /// <summary>A page of a pharmacy's active members from Compliance.</summary>
-    private sealed record MembersAnswer(
-        IReadOnlyList<MemberAnswer> Items,
-        int TotalCount,
-        int Page,
-        int PageSize) : IAnswer
-    {
-        public bool IsWhole => Items.All(member => member is not null && member.PersonId != Guid.Empty);
-    }
-
-    /// <summary>A member of the pharmacy, without a name once erased (#115); the job function is not read.</summary>
-    private sealed record MemberAnswer(
-        Guid PersonId,
-        string? Name)
-    {
-        public PharmacyMember ToMember() => new(
-            PersonIdentifier.From(PersonId),
-            Name is null ? null : LearnerName.From(Name));
-    }
-
-    /// <summary>What Compliance's assign endpoint takes, its <c>AssignComplianceCourseRequest</c>'s JSON shape.</summary>
-    private sealed record AssignRequest(
-        Guid CourseId,
-        IReadOnlyList<Guid> PersonIds,
-        DateOnly DueDate,
-        int? RecurrenceMonths);
-
-    /// <summary>Compliance's outcome of an assignment, as far as the assistant reads it.</summary>
-    private sealed record AssignAnswer(
-        IReadOnlyList<AssignedAnswer> Assigned,
-        IReadOnlyList<RefusedAnswer> Refused) : IAnswer
-    {
-        public bool IsWhole =>
-            Assigned.All(assigned => assigned is not null && assigned.PersonId != Guid.Empty)
-            && Refused.All(refused => refused is not null && refused.PersonId != Guid.Empty);
-
-        public CourseAssignmentOutcome ToOutcome() => new(
-            [.. Assigned.Select(assigned => PersonIdentifier.From(assigned.PersonId))],
-            [.. Refused.Select(refused => new RefusedPerson(
-                PersonIdentifier.From(refused.PersonId),
-                RefusalCode.From(refused.Code)))]);
-    }
-
-    /// <summary>A person Compliance assigned; the assignment's id is not read.</summary>
-    private sealed record AssignedAnswer(Guid PersonId);
-
-    /// <summary>A person Compliance refused, with its code; its message is not passed on.</summary>
-    private sealed record RefusedAnswer(
-        Guid PersonId,
-        string Code);
 }

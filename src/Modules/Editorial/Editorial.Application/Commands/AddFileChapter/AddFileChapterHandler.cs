@@ -10,9 +10,9 @@ public sealed class AddFileChapterHandler(
     IEditorialUnitOfWork unitOfWork,
     IStoredBlobs blobs,
     IPdfTextExtractor extractor)
-    : ICommandHandler<AddFileChapter, Result<Guid>>
+    : ICommandHandler<AddFileChapter, Result<ChapterIdentifier>>
 {
-    public async Task<Result<Guid>> HandleAsync(
+    public async Task<Result<ChapterIdentifier>> HandleAsync(
         AddFileChapter command,
         CancellationToken cancellationToken)
     {
@@ -26,14 +26,14 @@ public sealed class AddFileChapterHandler(
             cancellationToken);
     }
 
-    private async Task<Result<Guid>> AddAsync(
+    private async Task<Result<ChapterIdentifier>> AddAsync(
         CourseVersion version,
         AddFileChapter command,
         CancellationToken cancellationToken)
     {
         // The version is checked before the storage is asked: a version that takes no chapter, or a file another chapter
         // of it already holds, needs no look at a blob.
-        var chapter = ChapterId.New();
+        var chapter = ChapterIdentifier.New();
         if (version.AcceptsFile(chapter, command.File).WithApiErrors() is ApiError refused) return refused;
 
         var accepted = await ChapterUploads.AcceptAsync(
@@ -49,10 +49,10 @@ public sealed class AddFileChapterHandler(
         };
     }
 
-    private async Task<Result<Guid>> AddAcceptedAsync(
+    private async Task<Result<ChapterIdentifier>> AddAcceptedAsync(
         CourseVersion version,
         AddFileChapter command,
-        ChapterId chapter,
+        ChapterIdentifier chapter,
         StoredBlob file,
         CancellationToken cancellationToken)
     {
@@ -66,14 +66,14 @@ public sealed class AddFileChapterHandler(
         };
     }
 
-    private static Result<Guid> Add(
+    private static Result<ChapterIdentifier> Add(
         CourseVersion version,
         AddFileChapter command,
-        ChapterId chapter,
+        ChapterIdentifier chapter,
         PdfChapterText? text) =>
         version.AddChapter(FileChapters.Of(chapter, command.Title, command.File, command.Duration, text)) switch
         {
             DomainError refusal => CourseVersionFailures.From(refusal),
-            ChapterId added => added.Value,
+            ChapterIdentifier added => added,
         };
 }

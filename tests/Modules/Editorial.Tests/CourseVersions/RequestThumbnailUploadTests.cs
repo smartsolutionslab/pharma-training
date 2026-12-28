@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
@@ -36,7 +37,7 @@ public class RequestThumbnailUploadTests
         store.Stored.Add(version);
 
         var answered = await Handler().HandleAsync(
-            new RequestThumbnailUpload(version.Id.Value, type),
+            new RequestThumbnailUpload(version.Id, type),
             TestContext.Current.CancellationToken);
 
         answered.ShouldSucceed();
@@ -64,10 +65,10 @@ public class RequestThumbnailUploadTests
         store.Stored.Add(version);
 
         var first = await Handler().HandleAsync(
-            new RequestThumbnailUpload(version.Id.Value, ThumbnailType.Png),
+            new RequestThumbnailUpload(version.Id, ThumbnailType.Png),
             TestContext.Current.CancellationToken);
         var second = await Handler().HandleAsync(
-            new RequestThumbnailUpload(version.Id.Value, ThumbnailType.Png),
+            new RequestThumbnailUpload(version.Id, ThumbnailType.Png),
             TestContext.Current.CancellationToken);
 
         second.ShouldSucceed().BlobName.ShouldNotBe(first.ShouldSucceed().BlobName);
@@ -83,7 +84,7 @@ public class RequestThumbnailUploadTests
         store.Stored.Add(version);
 
         var answered = await Handler().HandleAsync(
-            new RequestThumbnailUpload(version.Id.Value, (ThumbnailType)type),
+            new RequestThumbnailUpload(version.Id, (ThumbnailType)type),
             TestContext.Current.CancellationToken);
 
         AddFileChapterTests.ShouldBeRefused(
@@ -94,21 +95,14 @@ public class RequestThumbnailUploadTests
     }
 
     [Fact]
-    public async Task A_version_that_does_not_exist_and_the_empty_guid_are_not_found_and_nothing_is_signed()
+    public async Task A_version_that_does_not_exist_is_not_found_and_nothing_is_signed()
     {
         var unknown = await Handler().HandleAsync(
-            new RequestThumbnailUpload(Guid.CreateVersion7(), ThumbnailType.Png),
-            TestContext.Current.CancellationToken);
-        var empty = await Handler().HandleAsync(
-            new RequestThumbnailUpload(Guid.Empty, ThumbnailType.Png),
+            new RequestThumbnailUpload(CourseVersionIdentifier.New(), ThumbnailType.Png),
             TestContext.Current.CancellationToken);
 
         AddFileChapterTests.ShouldBeRefused(
             unknown.ShouldBeRefused(),
-            "editorial.course-version-not-found",
-            HttpStatusCode.NotFound);
-        AddFileChapterTests.ShouldBeRefused(
-            empty.ShouldBeRefused(),
             "editorial.course-version-not-found",
             HttpStatusCode.NotFound);
         urls.Uploads.ShouldBeEmpty();
@@ -124,7 +118,7 @@ public class RequestThumbnailUploadTests
         foreach (var version in new[] { inReview, published })
         {
             var answered = await Handler().HandleAsync(
-                new RequestThumbnailUpload(version.Id.Value, ThumbnailType.Png),
+                new RequestThumbnailUpload(version.Id, ThumbnailType.Png),
                 TestContext.Current.CancellationToken);
 
             AddFileChapterTests.ShouldBeRefused(

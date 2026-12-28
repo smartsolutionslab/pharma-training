@@ -18,7 +18,7 @@ public class LostRaceTests
     private readonly InMemoryCourseVersionStore store = new();
     private readonly IEditorialUnitOfWork lostRace = Substitute.For<IEditorialUnitOfWork>();
     private readonly CourseVersion version;
-    private readonly ChapterId chapter;
+    private readonly ChapterIdentifier chapter;
 
     public LostRaceTests()
     {
@@ -115,7 +115,7 @@ public class LostRaceTests
 
     private void ShouldBeChanged(ApiError error)
     {
-        error.ShouldBe(new CourseVersionChanged(version.Id.Value));
+        error.ShouldBe(new CourseVersionChanged(version.Id));
         error.Code.ShouldBe("editorial.course-version-changed");
         error.Status.ShouldBe(HttpStatusCode.Conflict);
     }

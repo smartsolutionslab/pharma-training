@@ -52,17 +52,17 @@ public class EditorialTestDraftTests(AspireFixture aspire)
         (await ReadAsync(client, id, cancellationToken)).ShouldBe(before);
     }
 
-    /// <summary>The endpoint refuses the empty id before it dispatches, so this is provable without a model.</summary>
+    /// <summary>The binding refuses the empty id before the endpoint runs, so this is provable without a model.</summary>
     [Fact]
-    public async Task An_empty_id_is_not_found()
+    public async Task An_empty_id_is_invalid_input()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
 
         using var response = await client.PostAsync(TestDraft(Guid.Empty), null, cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        (await CodeOfAsync(response, cancellationToken)).ShouldBe("editorial.course-version-not-found");
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await CodeOfAsync(response, cancellationToken)).ShouldBe("invalid-argument");
     }
 
     [Fact]

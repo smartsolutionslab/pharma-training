@@ -155,7 +155,7 @@ public sealed class AssistantEvalTests : IDisposable
     public async Task An_acting_question_reaches_the_model_with_the_selected_pharmacy_as_context(string question)
     {
         using var model = new FakeChatClient(NothingFound);
-        var pharmacy = $"selected-pharmacy: {AssistantExamples.Pharmacy:D}";
+        var pharmacy = $"selected-pharmacy: {AssistantExamples.Pharmacy.Value:D}";
 
         await AssistantUseCase().Answer(model, Example(question), TestContext.Current.CancellationToken);
 
@@ -603,7 +603,7 @@ public sealed class AssistantEvalTests : IDisposable
     /// <summary>The arguments of a tool that lists the first page for the examples' pharmacy.</summary>
     private static Dictionary<string, object?> PharmacyPage() => new()
     {
-        ["pharmacy"] = AssistantExamples.Pharmacy.ToString("D"),
+        ["pharmacy"] = AssistantExamples.Pharmacy.Value.ToString("D"),
         ["page"] = 1,
         ["pageSize"] = 20,
     };
@@ -617,7 +617,7 @@ public sealed class AssistantEvalTests : IDisposable
         IReadOnlyList<string> learners,
         string dueDate) => new()
         {
-            ["pharmacy"] = AssistantExamples.Pharmacy.ToString("D"),
+            ["pharmacy"] = AssistantExamples.Pharmacy.Value.ToString("D"),
             ["courseTitle"] = courseTitle,
             ["learners"] = learners,
             ["dueDate"] = dueDate,

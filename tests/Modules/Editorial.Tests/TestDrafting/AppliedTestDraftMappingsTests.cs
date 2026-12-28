@@ -10,11 +10,11 @@ public class AppliedTestDraftMappingsTests
     [Fact]
     public void An_applied_draft_maps_to_its_question_and_left_out_chapter_ids_in_order()
     {
-        var first = QuestionId.New();
-        var second = QuestionId.New();
-        var third = QuestionId.New();
-        var video = ChapterId.New();
-        var pdf = ChapterId.New();
+        var first = QuestionIdentifier.New();
+        var second = QuestionIdentifier.New();
+        var third = QuestionIdentifier.New();
+        var video = ChapterIdentifier.New();
+        var pdf = ChapterIdentifier.New();
 
         var dto = new AppliedTestDraft([third, first, second], [video, pdf], []).ToDto();
 
@@ -26,7 +26,7 @@ public class AppliedTestDraftMappingsTests
     [Fact]
     public void An_applied_draft_that_left_no_chapter_out_maps_to_an_empty_list_not_null()
     {
-        var question = QuestionId.New();
+        var question = QuestionIdentifier.New();
 
         var dto = new AppliedTestDraft([question], [], []).ToDto();
 
@@ -40,10 +40,10 @@ public class AppliedTestDraftMappingsTests
     [Fact]
     public void An_applied_draft_maps_the_chapters_it_drafted_from_cut_off_text_in_order()
     {
-        var question = QuestionId.New();
-        var video = ChapterId.New();
-        var first = ChapterId.New();
-        var second = ChapterId.New();
+        var question = QuestionIdentifier.New();
+        var video = ChapterIdentifier.New();
+        var first = ChapterIdentifier.New();
+        var second = ChapterIdentifier.New();
 
         var dto = new AppliedTestDraft([question], [video], [second, first]).ToDto();
 

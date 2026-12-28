@@ -46,11 +46,11 @@ public class ListCourseVersionsTests
         var store = new InMemoryCourseVersionStore();
         var first = Published("Hygiene 2027");
         var next = first.DraftNext(
-            CourseVersionId.New(),
+            CourseVersionIdentifier.New(),
             Author,
-            ChapterId.New,
-            QuestionId.New,
-            AnswerOptionId.New).ShouldSucceed();
+            ChapterIdentifier.New,
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New).ShouldSucceed();
         store.Stored.AddRange([first, Draft("Zytostatika"), next, Draft("Arbeitsschutz")]);
 
         var listed = await new ListCourseVersionsHandler(store).HandleAsync(

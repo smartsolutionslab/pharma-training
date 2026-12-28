@@ -107,7 +107,7 @@ public class RetireCourseVersionTests
     public async Task A_version_that_does_not_exist_is_not_found()
     {
         var retired = await Handler().HandleAsync(
-            new RetireCourseVersion(CourseVersionId.New(), Reviewer),
+            new RetireCourseVersion(CourseVersionIdentifier.New(), Reviewer),
             TestContext.Current.CancellationToken);
 
         retired.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
@@ -132,7 +132,7 @@ public class RetireCourseVersionTests
             new RetireCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        retired.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        retired.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id));
         retired.ShouldBeRefused().Code.ShouldBe("editorial.course-version-changed");
         retired.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         await lostRace.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());

@@ -37,11 +37,7 @@ public static class ContentReviewPrompt
     {
         Ensure.That(request).IsNotNull();
 
-        var chapters = PromptChapters.Block(request.Chapters.Select(chapter => new PromptChapter(
-            chapter.Number,
-            chapter.Title.Value,
-            SourceOf(chapter.Source),
-            chapter.Text)));
+        var chapters = PromptChapters.Block(request.Chapters.Select(chapter => chapter.ToPromptChapterDto()));
 
         var user = new StringBuilder()
             .Append(chapters)
@@ -50,12 +46,4 @@ public static class ContentReviewPrompt
 
         return [new ChatMessage(ChatRole.System, Instruction), new ChatMessage(ChatRole.User, user)];
     }
-
-    /// <summary>The source as the instruction names it.</summary>
-    private static string SourceOf(ContentReviewSource source) => source switch
-    {
-        ContentReviewSource.Text => "text",
-        ContentReviewSource.Pdf => "pdf",
-        _ => throw new UnreachableException($"No reviewed chapter's text comes from {source}."),
-    };
 }

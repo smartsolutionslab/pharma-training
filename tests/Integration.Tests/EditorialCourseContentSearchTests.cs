@@ -13,9 +13,10 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// role included, finds a published version's text chapter by a word only it holds, once Editorial's local request has
 /// indexed it; a draft's text is never found; after the version is retired its word is no longer found. A PDF chapter's
 /// extracted text is never found, not even from a passage indexed before #677, and a republish removes such a passage
-/// from the index. Without a token the edge answers 401, and a count above eight is a 400 with the module's code. The
-/// run gives Editorial the fixture's embeddings stand-in (D9), which embeds by word hashes, so a question of one word
-/// is near the passages that hold it, but not always nearest (#779): each word adds to the one of
+/// from the index. Without a token the edge answers 401, and a count above eight is a 400 with the module's code, as is
+/// a blank question, which is refused before its count is read. The run gives Editorial the fixture's embeddings
+/// stand-in (D9), which embeds by word hashes, so a question of one word is near the passages that hold it, but not
+/// always nearest (#779): each word adds to the one of
 /// <see cref="VectorTables.Dimensions"/> dimensions its hash picks, so another course's passage of fewer words that
 /// holds another word of that dimension lies nearer. The run's other courses hold such words by chance; each test
 /// indexes such a rival on purpose, before its own passage, and finds its own among the <see cref="Breadth"/> nearest
@@ -214,6 +215,19 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, body);
         (await CodeOfAsync(response, cancellationToken)).ShouldBe("editorial.invalid-search-count");
+    }
+
+    [Fact]
+    public async Task A_blank_question_gets_400_with_the_modules_code_before_its_count_is_read()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var visitor = await aspire.CreateHostClientAsync("visitor");
+
+        using var response = await visitor.GetAsync(SearchUri(" ", count: 9), cancellationToken);
+
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, body);
+        (await CodeOfAsync(response, cancellationToken)).ShouldBe("editorial.invalid-search-question");
     }
 
     private static async Task<Guid> AddTextChapterAsync(

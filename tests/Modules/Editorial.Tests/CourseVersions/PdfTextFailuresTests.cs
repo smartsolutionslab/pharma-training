@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using System.Net;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.PdfText;
 
@@ -14,7 +15,7 @@ public class PdfTextFailuresTests
     {
         var retryAt = new DateTimeOffset(2026, 11, 24, 9, 0, 5, TimeSpan.Zero);
 
-        var mapped = PdfTextFailures.From(new PdfReadersBusy(retryAt));
+        var mapped = PdfTextFailures.From(new PdfReadersBusy(Timestamp.From(retryAt)));
 
         mapped.Code.ShouldBe("editorial.pdf-readers-busy");
         mapped.Status.ShouldBe(HttpStatusCode.TooManyRequests);
@@ -25,9 +26,11 @@ public class PdfTextFailuresTests
     [Fact]
     public void The_busy_message_is_the_same_whenever_it_is_given()
     {
-        var pdfReadersBusy = new PdfReadersBusy(new DateTimeOffset(2026, 11, 24, 9, 0, 5, TimeSpan.Zero));
+        var earlier = Timestamp.From(new DateTimeOffset(2026, 11, 24, 9, 0, 5, TimeSpan.Zero));
+        var later = Timestamp.From(new DateTimeOffset(2027, 3, 1, 17, 30, 0, TimeSpan.Zero));
+        var pdfReadersBusy = new PdfReadersBusy(earlier);
         var early = PdfTextFailures.From(pdfReadersBusy);
-        var busy = new PdfReadersBusy(new DateTimeOffset(2027, 3, 1, 17, 30, 0, TimeSpan.Zero));
+        var busy = new PdfReadersBusy(later);
         var late = PdfTextFailures.From(busy);
 
         early.Message.ShouldBe(late.Message);

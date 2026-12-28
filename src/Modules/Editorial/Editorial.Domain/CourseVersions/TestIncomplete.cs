@@ -1,7 +1,7 @@
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 public sealed record TestIncomplete(
-    CourseVersionId Version,
+    CourseVersionIdentifier Version,
     QuestionCount Expected,
     QuestionCount Actual)
     : DomainError(

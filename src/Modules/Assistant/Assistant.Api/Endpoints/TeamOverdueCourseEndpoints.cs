@@ -1,6 +1,7 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListTeamOverdueCourses;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -20,9 +21,9 @@ public sealed class TeamOverdueCourseEndpoints : IEndpoint
         Ensure.That(endpoints).IsNotNull();
 
         endpoints.MapGet(
-            "/pharmacies/{pharmacyId:guid}/overdue-courses",
+            "/pharmacies/{pharmacyId}/overdue-courses",
             async (
-                Guid pharmacyId,
+                PharmacyIdentifier pharmacyId,
                 Page? page,
                 PageSize? pageSize,
                 IDispatcher dispatcher,

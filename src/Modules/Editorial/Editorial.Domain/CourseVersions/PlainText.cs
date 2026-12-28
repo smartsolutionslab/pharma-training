@@ -59,7 +59,7 @@ internal static class PlainText
     /// the variation selectors, a joiner only after a letter or mark, ending a word only after a virama, and a variation
     /// selector only right after a letter or a letter and its marks.
     /// </summary>
-    public static bool IsPlainName(string text)
+    internal static bool IsPlainName(string text)
     {
         if (!IsPlain(text, allowLineBreaksAndTabs: false, allowJoiners: true)) return false;
 
@@ -71,7 +71,7 @@ internal static class PlainText
                     index));
     }
 
-    public static bool IsPlain(
+    internal static bool IsPlain(
         string text,
         bool allowLineBreaksAndTabs) => IsPlain(text, allowLineBreaksAndTabs, allowJoiners: false);
 

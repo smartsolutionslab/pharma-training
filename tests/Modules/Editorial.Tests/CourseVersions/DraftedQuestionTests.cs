@@ -9,7 +9,7 @@ public class DraftedQuestionTests
     [Fact]
     public void A_draft_with_ten_answer_options_is_drafted()
     {
-        var draft = Drafted(ChapterId.New(), "Welche Flächen?", QuestionType.MultipleChoice, Options(10));
+        var draft = Drafted(ChapterIdentifier.New(), "Welche Flächen?", QuestionType.MultipleChoice, Options(10));
 
         draft.Options.Count.ShouldBe(10);
     }
@@ -18,7 +18,7 @@ public class DraftedQuestionTests
     public void A_draft_with_eleven_answer_options_is_refused()
     {
         Should.Throw<GuardException>(() => Drafted(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             "Welche Flächen?",
             QuestionType.MultipleChoice,
             Options(11)));
@@ -33,7 +33,7 @@ public class DraftedQuestionTests
         var draft = new DraftedQuestion(
             QuestionText.From("Welche Flächen?"),
             QuestionType.MultipleChoice,
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             options);
 
         options.Add((AnswerText.From("Fläche 11"), Correctness.Incorrect));

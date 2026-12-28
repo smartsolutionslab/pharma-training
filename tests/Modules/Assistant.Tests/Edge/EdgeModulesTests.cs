@@ -8,6 +8,8 @@ using Microsoft.Extensions.DependencyInjection;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Api;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Questions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Tests.Edge;
 
@@ -43,7 +45,7 @@ public sealed class EdgeModulesTests : IDisposable
         edge.Answer(HttpStatusCode.OK, """{"passages":[]}""");
 
         var result = await Modules<ICourseContent>(Signed("Bearer " + CallerToken)).SearchAsync(
-            "Wie lagere ich Insulin?",
+            SearchQuestion.From("Wie lagere ich Insulin?"),
             TestContext.Current.CancellationToken);
 
         result.ShouldSucceed();
@@ -65,7 +67,7 @@ public sealed class EdgeModulesTests : IDisposable
         edge.Answer(HttpStatusCode.OK, """{"items":[],"totalCount":0,"page":2,"pageSize":10}""");
 
         var result = await Modules<IMyAssignments>(Signed("Bearer " + CallerToken)).ListOpenCoursesAsync(
-            pharmacy,
+            PharmacyIdentifier.From(pharmacy),
             PageOf(2),
             SizeOf(10),
             TestContext.Current.CancellationToken);
@@ -88,7 +90,7 @@ public sealed class EdgeModulesTests : IDisposable
         edge.Answer(HttpStatusCode.OK, Matrix([], [], totalCount: 0));
 
         var result = await Modules<ITeamCompliance>(Signed("Bearer " + CallerToken)).ListOverdueCoursesAsync(
-            pharmacy,
+            PharmacyIdentifier.From(pharmacy),
             PageOf(3),
             SizeOf(25),
             TestContext.Current.CancellationToken);
@@ -118,7 +120,7 @@ public sealed class EdgeModulesTests : IDisposable
         };
 
         var result = await Modules<ICourseContent>(accessor).SearchAsync(
-            "Wie lagere ich Insulin?",
+            SearchQuestion.From("Wie lagere ich Insulin?"),
             TestContext.Current.CancellationToken);
 
         var error = result.ShouldBeRefused();
@@ -131,7 +133,7 @@ public sealed class EdgeModulesTests : IDisposable
     public async Task Without_a_request_listing_my_open_courses_sends_nothing_and_fails_as_no_caller()
     {
         var result = await Modules<IMyAssignments>(new FixedHttpContextAccessor(null)).ListOpenCoursesAsync(
-            Guid.CreateVersion7(),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             Page.First,
             PageSize.Default,
             TestContext.Current.CancellationToken);
@@ -145,7 +147,7 @@ public sealed class EdgeModulesTests : IDisposable
     public async Task Without_a_request_listing_the_teams_overdue_courses_sends_nothing_and_fails_as_no_caller()
     {
         var result = await Modules<ITeamCompliance>(new FixedHttpContextAccessor(null)).ListOverdueCoursesAsync(
-            Guid.CreateVersion7(),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             Page.First,
             PageSize.Default,
             TestContext.Current.CancellationToken);
@@ -176,7 +178,7 @@ public sealed class EdgeModulesTests : IDisposable
         edge.Answer(answered, Problem("editorial.something-of-its-own", "Editorial's own message, never passed on."));
 
         var result = await Modules<ICourseContent>(Signed("Bearer " + CallerToken)).SearchAsync(
-            "Wie lagere ich Insulin?",
+            SearchQuestion.From("Wie lagere ich Insulin?"),
             TestContext.Current.CancellationToken);
 
         var error = result.ShouldBeRefused();
@@ -195,7 +197,7 @@ public sealed class EdgeModulesTests : IDisposable
         edge.Fail(new HttpRequestException("Connection refused"));
 
         var result = await Modules<ICourseContent>(Signed("Bearer " + CallerToken)).SearchAsync(
-            "Wie lagere ich Insulin?",
+            SearchQuestion.From("Wie lagere ich Insulin?"),
             TestContext.Current.CancellationToken);
 
         var error = result.ShouldBeRefused();
@@ -210,7 +212,7 @@ public sealed class EdgeModulesTests : IDisposable
         edge.Fail(taskCanceledException);
 
         var result = await Modules<ICourseContent>(Signed("Bearer " + CallerToken)).SearchAsync(
-            "Wie lagere ich Insulin?",
+            SearchQuestion.From("Wie lagere ich Insulin?"),
             TestContext.Current.CancellationToken);
 
         var error = result.ShouldBeRefused();
@@ -223,7 +225,7 @@ public sealed class EdgeModulesTests : IDisposable
         edge.Answer(HttpStatusCode.Forbidden, Problem("compliance.capability-missing", "You may not view this team."));
 
         var result = await Modules<ITeamCompliance>(Signed("Bearer " + CallerToken)).ListOverdueCoursesAsync(
-            Guid.CreateVersion7(),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             Page.First,
             PageSize.Default,
             TestContext.Current.CancellationToken);
@@ -238,7 +240,7 @@ public sealed class EdgeModulesTests : IDisposable
         edge.Answer(HttpStatusCode.NotFound, Problem("compliance.pharmacy-not-found", "No such pharmacy."));
 
         var result = await Modules<IMyAssignments>(Signed("Bearer " + CallerToken)).ListOpenCoursesAsync(
-            Guid.CreateVersion7(),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             Page.First,
             PageSize.Default,
             TestContext.Current.CancellationToken);
@@ -266,7 +268,7 @@ public sealed class EdgeModulesTests : IDisposable
             """);
 
         var result = await Modules<ICourseContent>(Signed("Bearer " + CallerToken)).SearchAsync(
-            "Wie lagere ich Insulin?",
+            SearchQuestion.From("Wie lagere ich Insulin?"),
             TestContext.Current.CancellationToken);
 
         var value = result.ShouldSucceed();
@@ -294,7 +296,7 @@ public sealed class EdgeModulesTests : IDisposable
             """);
 
         var result = await Modules<IMyAssignments>(Signed("Bearer " + CallerToken)).ListOpenCoursesAsync(
-            Guid.CreateVersion7(),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             PageOf(2),
             SizeOf(1),
             TestContext.Current.CancellationToken);
@@ -327,7 +329,7 @@ public sealed class EdgeModulesTests : IDisposable
         edge.Answer(HttpStatusCode.OK, Assignments(answered));
 
         var result = await Modules<IMyAssignments>(Signed("Bearer " + CallerToken)).ListOpenCoursesAsync(
-            Guid.CreateVersion7(),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             Page.First,
             PageSize.Default,
             TestContext.Current.CancellationToken);
@@ -344,7 +346,7 @@ public sealed class EdgeModulesTests : IDisposable
         edge.Answer(HttpStatusCode.OK, Assignments(answered));
 
         var result = await Modules<IMyAssignments>(Signed("Bearer " + CallerToken)).ListOpenCoursesAsync(
-            Guid.CreateVersion7(),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             Page.First,
             PageSize.Default,
             TestContext.Current.CancellationToken);
@@ -373,7 +375,7 @@ public sealed class EdgeModulesTests : IDisposable
         edge.Answer(HttpStatusCode.OK, Matrix(courses, members, totalCount: 12, page: 2, pageSize: 2));
 
         var result = await Modules<ITeamCompliance>(Signed("Bearer " + CallerToken)).ListOverdueCoursesAsync(
-            Guid.CreateVersion7(),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             PageOf(2),
             SizeOf(2),
             TestContext.Current.CancellationToken);
@@ -416,7 +418,7 @@ public sealed class EdgeModulesTests : IDisposable
         edge.Answer(HttpStatusCode.OK, Matrix(courses, members, totalCount: 2));
 
         var result = await Modules<ITeamCompliance>(Signed("Bearer " + CallerToken)).ListOverdueCoursesAsync(
-            Guid.CreateVersion7(),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             Page.First,
             PageSize.Default,
             TestContext.Current.CancellationToken);
@@ -438,7 +440,7 @@ public sealed class EdgeModulesTests : IDisposable
         edge.Answer(HttpStatusCode.OK, Matrix([Column(insulin, "Insulin")], [row], totalCount: 1));
 
         var result = await Modules<ITeamCompliance>(Signed("Bearer " + CallerToken)).ListOverdueCoursesAsync(
-            Guid.CreateVersion7(),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             Page.First,
             PageSize.Default,
             TestContext.Current.CancellationToken);
@@ -459,7 +461,7 @@ public sealed class EdgeModulesTests : IDisposable
         edge.Answer(HttpStatusCode.OK, Matrix(courses, members, totalCount: 1));
 
         var result = await Modules<ITeamCompliance>(Signed("Bearer " + CallerToken)).ListOverdueCoursesAsync(
-            Guid.CreateVersion7(),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             Page.First,
             PageSize.Default,
             TestContext.Current.CancellationToken);
@@ -488,7 +490,7 @@ public sealed class EdgeModulesTests : IDisposable
         edge.Answer(HttpStatusCode.OK, Matrix(courses, members, totalCount: 1));
 
         var result = await Modules<ITeamCompliance>(Signed("Bearer " + CallerToken)).ListOverdueCoursesAsync(
-            Guid.CreateVersion7(),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             Page.First,
             PageSize.Default,
             TestContext.Current.CancellationToken);
@@ -511,7 +513,7 @@ public sealed class EdgeModulesTests : IDisposable
         edge.Answer(HttpStatusCode.OK, Matrix(courses, members, totalCount: 1));
 
         var result = await Modules<ITeamCompliance>(Signed("Bearer " + CallerToken)).ListOverdueCoursesAsync(
-            Guid.CreateVersion7(),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             Page.First,
             PageSize.Default,
             TestContext.Current.CancellationToken);
@@ -526,7 +528,7 @@ public sealed class EdgeModulesTests : IDisposable
         edge.Answer(HttpStatusCode.OK, """{"passages":[null]}""");
 
         var result = await Modules<ICourseContent>(Signed("Bearer " + CallerToken)).SearchAsync(
-            "Wie lagere ich Insulin?",
+            SearchQuestion.From("Wie lagere ich Insulin?"),
             TestContext.Current.CancellationToken);
 
         var error = result.ShouldBeRefused("the contract broke; a passage is never null");
@@ -539,7 +541,7 @@ public sealed class EdgeModulesTests : IDisposable
         edge.Answer(HttpStatusCode.OK, """{"items":[null],"totalCount":1,"page":1,"pageSize":20}""");
 
         var result = await Modules<IMyAssignments>(Signed("Bearer " + CallerToken)).ListOpenCoursesAsync(
-            Guid.CreateVersion7(),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             Page.First,
             PageSize.Default,
             TestContext.Current.CancellationToken);
@@ -566,7 +568,7 @@ public sealed class EdgeModulesTests : IDisposable
         edge.Answer(HttpStatusCode.OK, matrix);
 
         var result = await Modules<ITeamCompliance>(Signed("Bearer " + CallerToken)).ListOverdueCoursesAsync(
-            Guid.CreateVersion7(),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             Page.First,
             PageSize.Default,
             TestContext.Current.CancellationToken);

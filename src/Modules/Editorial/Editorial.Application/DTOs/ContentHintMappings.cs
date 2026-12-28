@@ -10,7 +10,7 @@ public static class ContentHintMappings
         public EditorialContentHintDto ToDto()
         {
             Ensure.That(hint).IsNotNull();
-            return new EditorialContentHintDto(hint.Chapter.Value, hint.Kind.ToDto(), hint.Text);
+            return new EditorialContentHintDto(hint.Chapter.Value, hint.Kind.ToDto(), hint.Text.Value);
         }
     }
 }

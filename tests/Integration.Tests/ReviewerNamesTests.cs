@@ -109,6 +109,6 @@ public class ReviewerNamesTests(AspireFixture aspire)
     {
         var options = new DbContextOptionsBuilder<EditorialDbContext>().UseNpgsql(connectionString).Options;
         await using var context = new EditorialDbContext(options, NoReactions.Dependencies());
-        await new ReviewerNames(context).ForgetAsync(PersonId.From(person), cancellationToken);
+        await new ReviewerNames(context).ForgetAsync(PersonIdentifier.From(person), cancellationToken);
     }
 }

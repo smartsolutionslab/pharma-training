@@ -6,5 +6,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
 public sealed record ThumbnailUpload(
     BlobName Name,
     BlobUrl Url,
-    string ContentType,
-    long MaxBytes);
+    UploadContentType ContentType,
+    UploadSize MaxBytes);

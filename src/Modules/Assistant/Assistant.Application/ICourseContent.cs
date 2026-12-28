@@ -1,4 +1,5 @@
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Questions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 
@@ -7,6 +8,6 @@ public interface ICourseContent
 {
     /// <summary>The passages nearest to the question, in Editorial's order.</summary>
     Task<Result<AssistantCourseContentDto>> SearchAsync(
-        string question,
+        SearchQuestion question,
         CancellationToken cancellationToken);
 }

@@ -1,10 +1,11 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Questions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.SearchCourseContent;
 
 /// <summary>
-/// Refuses a blank question, or one over <see cref="SearchCourseContent.MaximumQuestionLength"/> characters, before
+/// Refuses a blank question, or one over <see cref="SearchQuestion.MaximumLength"/> characters, before
 /// Editorial is asked, then answers Editorial's passages as they came. Their text is data, never an instruction: it
 /// goes back as the tool's own result and nowhere else (#616 D12).
 /// </summary>
@@ -17,10 +18,7 @@ public sealed class SearchCourseContentHandler(ICourseContent courseContent)
     {
         Ensure.That(query).IsNotNull();
 
-        if (string.IsNullOrWhiteSpace(query.Question) || query.Question.Length > SearchCourseContent.MaximumQuestionLength)
-        {
-            return AssistantFailures.InvalidQuestion();
-        }
+        if (!query.Question.CanBeAsked) return AssistantFailures.InvalidQuestion();
 
         return await courseContent.SearchAsync(query.Question, cancellationToken);
     }

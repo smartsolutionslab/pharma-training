@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.ContentIndexing;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 
@@ -9,10 +10,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries
 /// <see cref="MaximumQuestionLength"/> characters, and a search asks for 1 to <see cref="MaximumCount"/> passages.
 /// </summary>
 public sealed record SearchCourseContent(
-    string? Question,
-    int Count) : IQuery<Result<EditorialCourseContentSearchDto>>
+    SearchQuestion Question,
+    SearchCount Count) : IQuery<Result<EditorialCourseContentSearchDto>>
 {
-    public const int MaximumQuestionLength = 1000;
+    public const int MaximumQuestionLength = SearchQuestion.MaximumLength;
 
-    public const int MaximumCount = 8;
+    public const int MaximumCount = SearchCount.Maximum;
 }

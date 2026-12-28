@@ -48,7 +48,7 @@ public class RemoveThumbnailTests
     public async Task A_version_that_does_not_exist_is_not_found()
     {
         var removed = await Handler().HandleAsync(
-            new RemoveThumbnail(CourseVersionId.New()),
+            new RemoveThumbnail(CourseVersionIdentifier.New()),
             TestContext.Current.CancellationToken);
 
         AddFileChapterTests.ShouldBeRefused(

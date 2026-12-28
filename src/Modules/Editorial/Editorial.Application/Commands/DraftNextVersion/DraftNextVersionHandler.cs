@@ -14,26 +14,26 @@ public sealed class DraftNextVersionHandler(
     ICourseVersionStore versions,
     IErasedPersonStore erased,
     IEditorialUnitOfWork unitOfWork)
-    : ICommandHandler<DraftNextVersion, Result<Guid>>
+    : ICommandHandler<DraftNextVersion, Result<CourseVersionIdentifier>>
 {
     private readonly IErasedPersonStore erased = erased;
 
-    public async Task<Result<Guid>> HandleAsync(
+    public async Task<Result<CourseVersionIdentifier>> HandleAsync(
         DraftNextVersion command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
         var source = await versions.FindAsync(command.Version, cancellationToken);
-        if (source is null) return CourseVersionFailures.NotFound(command.Version.Value);
+        if (source is null) return CourseVersionFailures.NotFound(command.Version);
 
         var erasedReviewers = await ErasedReviewersAsync(source, cancellationToken);
         var drafted = source.DraftNext(
-            CourseVersionId.New(),
+            CourseVersionIdentifier.New(),
             command.Editor,
-            ChapterId.New,
-            QuestionId.New,
-            AnswerOptionId.New,
+            ChapterIdentifier.New,
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New,
             erasedReviewers);
         return drafted switch
         {
@@ -42,9 +42,9 @@ public sealed class DraftNextVersionHandler(
         };
     }
 
-    private async Task<Result<Guid>> SaveAsync(
+    private async Task<Result<CourseVersionIdentifier>> SaveAsync(
         CourseVersion next,
-        CourseVersionId source,
+        CourseVersionIdentifier source,
         CancellationToken cancellationToken)
     {
         var existing = await versions.FindByNumberAsync(next.Course, next.Number, cancellationToken);
@@ -54,7 +54,7 @@ public sealed class DraftNextVersionHandler(
         return await unitOfWork.TryCommitAsync(cancellationToken) switch
         {
             LostRace race => await LostAsync(race, next, source, cancellationToken),
-            Unit => next.Id.Value,
+            Unit => next.Id,
         };
     }
 
@@ -66,14 +66,14 @@ public sealed class DraftNextVersionHandler(
     private async Task<ApiError> LostAsync(
         LostRace race,
         CourseVersion next,
-        CourseVersionId source,
+        CourseVersionIdentifier source,
         CancellationToken cancellationToken)
     {
         await unitOfWork.RollbackAsync(cancellationToken);
         var concurrent = await versions.FindByNumberAsync(next.Course, next.Number, cancellationToken);
         if (concurrent is not null) return CourseVersionFailures.NextVersionExists();
 
-        return CourseVersionFailures.LostRace(race, source.Value);
+        return CourseVersionFailures.LostRace(race, source);
     }
 
     /// <summary>
@@ -82,16 +82,16 @@ public sealed class DraftNextVersionHandler(
     /// copy leaves their names out, and one that comes later waits for this commit and forgets the copied names too. The
     /// reviewers are held in the order of their ids, so two drafts holding the same reviewers cannot deadlock.
     /// </summary>
-    private async Task<IReadOnlySet<PersonId>> ErasedReviewersAsync(
+    private async Task<IReadOnlySet<PersonIdentifier>> ErasedReviewersAsync(
         CourseVersion source,
         CancellationToken cancellationToken)
     {
         var reviewers = source.Questions
             .Select(question => question.ReviewedBy)
-            .OfType<PersonId>()
+            .OfType<PersonIdentifier>()
             .Distinct()
             .OrderBy(reviewer => reviewer.Value);
-        HashSet<PersonId> erasedReviewers = [];
+        HashSet<PersonIdentifier> erasedReviewers = [];
         foreach (var reviewer in reviewers)
         {
             await erased.HoldAsync(reviewer, cancellationToken);

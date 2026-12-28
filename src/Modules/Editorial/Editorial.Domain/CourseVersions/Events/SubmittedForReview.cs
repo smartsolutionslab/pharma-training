@@ -4,5 +4,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersio
 
 [DeliberatelyUnhandled("Shown in the editorial inbox through a query; no reaction needed.")]
 public sealed record SubmittedForReview(
-    CourseVersionId Version,
-    PersonId SubmittedBy) : IDomainEvent;
+    CourseVersionIdentifier Version,
+    PersonIdentifier SubmittedBy) : IDomainEvent;
