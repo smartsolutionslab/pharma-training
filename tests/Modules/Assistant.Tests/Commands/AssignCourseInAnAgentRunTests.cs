@@ -127,6 +127,29 @@ public sealed class AssignCourseInAnAgentRunTests
             Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData("  ", "Anna Schmidt")]
+    [InlineData("Hygiene")]
+    [InlineData("Hygiene", "Anna Schmidt", " ")]
+    [InlineData("Hygiene", "Anna Schmidt", null)]
+    [InlineData("Hygiene", "Anna Schmidt", " anna  SCHMIDT")]
+    public async Task A_confirmed_call_that_names_nothing_to_assign_is_answered_as_an_invalid_assignment(
+        string courseTitle,
+        params string?[] learners)
+    {
+        var arguments = Arguments(Selected);
+        arguments["courseTitle"] = courseTitle;
+        arguments["learners"] = learners;
+
+        var result = await ConfirmedRunAsync(
+            $$"""{ "pharmacyId": "{{Selected}}" }""",
+            arguments,
+            TestContext.Current.CancellationToken);
+
+        result.ShouldStartWith("Failed: assistant.invalid-assignment: ");
+        await NothingWasReadOrAssignedAsync();
+    }
+
     [Fact]
     public async Task The_command_sent_outside_an_agent_run_assigns_in_the_pharmacy_it_names()
     {
@@ -185,11 +208,11 @@ public sealed class AssignCourseInAnAgentRunTests
     /// The conversation the host rebuilds for the run that carries the user's approval (#616 D18): the user's message,
     /// the model's call to <c>assign_course</c> as its approval request, and the approval.
     /// </summary>
-    private static List<ChatMessage> Approved(Guid pharmacy)
+    private static List<ChatMessage> Approved(Dictionary<string, object?> arguments)
     {
         var request = new ToolApprovalRequestContent(
             "approval-1",
-            new FunctionCallContent(CallId, ToolName, Arguments(pharmacy)));
+            new FunctionCallContent(CallId, ToolName, arguments));
         return
         [
             new ChatMessage(ChatRole.User, "Weise Anna Schmidt den Kurs Hygiene zu."),
@@ -202,20 +225,27 @@ public sealed class AssignCourseInAnAgentRunTests
     /// One run of the panel's agent with the given state, carrying an approved call to <c>assign_course</c> for the
     /// given pharmacy that the host confirmed in the caller's request; the tool's result as the model was given it.
     /// </summary>
-    private async Task<string> ConfirmedRunAsync(
+    private Task<string> ConfirmedRunAsync(
         string? state,
         Guid pharmacy,
+        CancellationToken cancellationToken) =>
+        ConfirmedRunAsync(state, Arguments(pharmacy), cancellationToken);
+
+    /// <summary>The same with the call's arguments as given.</summary>
+    private async Task<string> ConfirmedRunAsync(
+        string? state,
+        Dictionary<string, object?> arguments,
         CancellationToken cancellationToken)
     {
         using var caller = AgentCaller.SignedIn("developer", AgentCaller.Sending<AssignCourse>());
-        var model = new ToolCallingChatClient(ToolName, Arguments(pharmacy));
+        var model = new ToolCallingChatClient(ToolName, arguments);
         await using var services = Services(model);
         await using var scope = services.CreateAsyncScope();
         var request = new HttpContextAccessor().HttpContext.ShouldNotBeNull();
-        ConfirmedToolCalls.Confirm(request, CallId, ToolName, JsonSerializer.SerializeToElement(Arguments(pharmacy)));
+        ConfirmedToolCalls.Confirm(request, CallId, ToolName, JsonSerializer.SerializeToElement(arguments));
 
         var run = await scope.ServiceProvider.GetRequiredService<IDispatcher>().QueryAsync(
-            TalkToTheAssistant.Start(Approved(pharmacy), State(state)),
+            TalkToTheAssistant.Start(Approved(arguments), State(state)),
             cancellationToken);
 
         var stream = run.ShouldSucceed();
