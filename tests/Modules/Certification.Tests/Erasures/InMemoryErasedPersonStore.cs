@@ -44,7 +44,7 @@ internal sealed class InMemoryErasedPersonStore : IErasedPersonStore
 
     /// <summary>A person erased before the test, stored as if committed earlier.</summary>
     public void Tombstone(
-        PersonId person,
+        PersonIdentifier person,
         DateTimeOffset erasedAt) => Stored.Add(ErasedPerson.Of(person, Timestamp.From(erasedAt)));
 
     /// <summary>Runs while the hold is taken, as a concurrent erasure that committed just before it would.</summary>
@@ -57,7 +57,7 @@ internal sealed class InMemoryErasedPersonStore : IErasedPersonStore
     public bool RefusesNestedHolds { get; set; }
 
     public Task HoldAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         if (RefusesNestedHolds && holding)
@@ -72,7 +72,7 @@ internal sealed class InMemoryErasedPersonStore : IErasedPersonStore
     }
 
     public Task<bool> IsErasedAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         Journal.Add("is-erased");
@@ -81,10 +81,10 @@ internal sealed class InMemoryErasedPersonStore : IErasedPersonStore
 
     public void Add(ErasedPerson erased) => added.Add(erased);
 
-    public Task<IReadOnlyList<PersonId>> HoldingCertificatesAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<PersonIdentifier>> HoldingCertificatesAsync(CancellationToken cancellationToken)
     {
         Journal.Add("read-holders");
-        IReadOnlyList<PersonId> holders = [.. Stored
+        IReadOnlyList<PersonIdentifier> holders = [.. Stored
             .Select(erased => erased.Person)
             .Where(person => Certificates is not null && Certificates.Stored.Any(certificate => certificate.Holder == person))
             .Distinct()

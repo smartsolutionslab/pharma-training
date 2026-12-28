@@ -10,12 +10,12 @@ internal static class IssuedCertificates
 
     public static Certificate Yearly() =>
         Certificate.Issue(
-            CertificateId.New(),
-            AttemptId.From(Guid.CreateVersion7()),
-            PersonId.From(Guid.CreateVersion7()),
+            CertificateIdentifier.New(),
+            AttemptIdentifier.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             HolderName.From("Anna Berger"),
-            CourseId.From(Guid.CreateVersion7()),
-            CourseVersionId.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
             CourseTitle.From("Hygiene 2027"),
             CourseVersionNumber.From(1),
             RecurrenceInterval.Yearly,

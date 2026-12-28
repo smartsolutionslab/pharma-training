@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Certificates;
 
 /// <summary>A day of the calendar, without a time or a zone.</summary>
@@ -8,6 +10,22 @@ public sealed record CalendarDate : IValueObject<DateOnly>, IComparable<Calendar
     public DateOnly Value { get; }
 
     public static CalendarDate From(DateOnly value) => new(value);
+
+    /// <summary>Every day is one; it is here for <see cref="TryParse"/>.</summary>
+    public static bool TryFrom(
+        DateOnly value,
+        [NotNullWhen(true)] out CalendarDate? date)
+    {
+        date = new CalendarDate(value);
+        return true;
+    }
+
+    /// <summary>Binds a route or query value; the host answers 400 when it returns <see langword="false"/>.</summary>
+    public static bool TryParse(
+        string? value,
+        IFormatProvider? provider,
+        [NotNullWhen(true)] out CalendarDate? result) =>
+        ValueParsing.TryParse<DateOnly, CalendarDate>(value, provider, TryFrom, out result);
 
     public static bool operator <(
         CalendarDate left,

@@ -7,11 +7,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Courses;
 /// Certification's copy of a course version Editorial published: its course, number, title and how long a certificate for it
 /// stays valid. Editorial owns it; Certification stores it once, as it first arrived, and never changes it.
 /// </summary>
-public sealed class CourseVersion : Entity<CourseVersionId>
+public sealed class CourseVersion : Entity<CourseVersionIdentifier>
 {
     private CourseVersion(
-        CourseVersionId id,
-        CourseId course,
+        CourseVersionIdentifier id,
+        CourseIdentifier course,
         CourseVersionNumber number,
         CourseTitle title,
         RecurrenceInterval validity)
@@ -23,7 +23,7 @@ public sealed class CourseVersion : Entity<CourseVersionId>
         Validity = validity;
     }
 
-    public CourseId Course { get; }
+    public CourseIdentifier Course { get; }
 
     public CourseVersionNumber Number { get; }
 
@@ -32,8 +32,8 @@ public sealed class CourseVersion : Entity<CourseVersionId>
     public RecurrenceInterval Validity { get; }
 
     public static CourseVersion Published(
-        CourseVersionId id,
-        CourseId course,
+        CourseVersionIdentifier id,
+        CourseIdentifier course,
         CourseVersionNumber number,
         CourseTitle title,
         RecurrenceInterval validity)

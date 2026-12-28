@@ -1,6 +1,8 @@
 using System.Net;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
+using SmartSolutionsLab.PharmaTraining.Modules.Certification.Api;
+using SmartSolutionsLab.PharmaTraining.Modules.Certification.Api.Endpoints;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Commands.SetRetentionPeriod;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Certificates;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Memberships;
@@ -21,8 +23,8 @@ public class SetRetentionPeriodTests
 
     private readonly InMemoryMembershipStore memberships = new();
     private readonly InMemoryPharmacyRetentionStore retention = new();
-    private readonly PharmacyId pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private readonly PersonId manager = PersonId.From(Guid.CreateVersion7());
+    private readonly PharmacyIdentifier pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier manager = PersonIdentifier.From(Guid.CreateVersion7());
     private readonly FakeLogger<SetRetentionPeriodHandler> logger = new();
 
     [Fact]
@@ -61,7 +63,7 @@ public class SetRetentionPeriodTests
     [Fact]
     public async Task Someone_who_is_no_member_is_told_the_pharmacy_is_not_found_and_nothing_is_stored()
     {
-        Start(MembershipRole.Manager, PharmacyId.From(Guid.CreateVersion7()));
+        Start(MembershipRole.Manager, PharmacyIdentifier.From(Guid.CreateVersion7()));
 
         var result = await HandleAsync(7);
 
@@ -99,32 +101,6 @@ public class SetRetentionPeriodTests
         ShouldBeRefused(result, HttpStatusCode.Forbidden, "certification.capability-missing");
     }
 
-    [Fact]
-    public async Task A_caller_who_is_no_person_is_forbidden_and_nothing_is_stored()
-    {
-        Start(MembershipRole.Manager);
-
-        var result = await HandleAsync(pharmacy, 7, null);
-
-        ShouldBeRefused(result, HttpStatusCode.Forbidden, "certification.identity-incomplete");
-    }
-
-    [Fact]
-    public async Task The_empty_pharmacy_id_is_not_found_and_nothing_is_stored()
-    {
-        var result = await HandleAsync(null, 7, manager);
-
-        ShouldBeRefused(result, HttpStatusCode.NotFound, "certification.pharmacy-not-found");
-    }
-
-    [Fact]
-    public async Task A_caller_who_is_no_person_is_forbidden_before_the_pharmacy_is_looked_at()
-    {
-        var result = await HandleAsync(null, 7, null);
-
-        ShouldBeRefused(result, HttpStatusCode.Forbidden, "certification.identity-incomplete");
-    }
-
     [Theory]
     [InlineData(1)]
     [InlineData(31)]
@@ -155,31 +131,9 @@ public class SetRetentionPeriodTests
     [Theory]
     [InlineData(31)]
     [InlineData(null)]
-    public async Task A_caller_who_is_no_person_is_forbidden_whatever_the_period(int? years)
-    {
-        Start(MembershipRole.Manager);
-
-        var result = await HandleAsync(pharmacy, years, null);
-
-        ShouldBeRefused(result, HttpStatusCode.Forbidden, "certification.identity-incomplete");
-    }
-
-    [Theory]
-    [InlineData(31)]
-    [InlineData(null)]
-    public async Task The_empty_pharmacy_id_is_not_found_whatever_the_period(int? years)
-    {
-        var result = await HandleAsync(null, years, manager);
-
-        ShouldBeRefused(result, HttpStatusCode.NotFound, "certification.pharmacy-not-found");
-    }
-
-    [Theory]
-    [InlineData(31)]
-    [InlineData(null)]
     public async Task Someone_who_is_no_member_is_told_the_pharmacy_is_not_found_whatever_the_period(int? years)
     {
-        Start(MembershipRole.Manager, PharmacyId.From(Guid.CreateVersion7()));
+        Start(MembershipRole.Manager, PharmacyIdentifier.From(Guid.CreateVersion7()));
 
         var result = await HandleAsync(years);
 
@@ -264,27 +218,9 @@ public class SetRetentionPeriodTests
     [InlineData(7)]
     public async Task A_period_someone_who_is_no_member_sends_is_not_logged(int years)
     {
-        Start(MembershipRole.Manager, PharmacyId.From(Guid.CreateVersion7()));
+        Start(MembershipRole.Manager, PharmacyIdentifier.From(Guid.CreateVersion7()));
 
         await HandleAsync(years);
-
-        logger.Collector.GetSnapshot().ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task A_period_from_a_caller_who_is_no_person_is_not_logged()
-    {
-        Start(MembershipRole.Manager);
-
-        await HandleAsync(pharmacy, 7, null);
-
-        logger.Collector.GetSnapshot().ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task A_period_for_the_empty_pharmacy_id_is_not_logged()
-    {
-        await HandleAsync(null, 7, manager);
 
         logger.Collector.GetSnapshot().ShouldBeEmpty();
     }
@@ -303,23 +239,20 @@ public class SetRetentionPeriodTests
         logger.Collector.GetSnapshot().ShouldBeEmpty();
     }
 
-    private Task<Result<Unit>> HandleAsync(int? years) =>
-        HandleAsync(pharmacy, years, manager);
-
-    private Task<Result<Unit>> HandleAsync(
-        PharmacyId? where,
-        int? years,
-        PersonId? caller) =>
-        new SetRetentionPeriodHandler(memberships, retention, logger)
-            .HandleAsync(
-                new SetRetentionPeriod(where, RequestedRetentionYears.From(years), caller),
-                TestContext.Current.CancellationToken);
-
-    private MembershipId Start(
-        MembershipRole role,
-        PharmacyId? where = null)
+    /// <summary>As the endpoint sends it, from a request with these years.</summary>
+    private Task<Result<Unit>> HandleAsync(int? years)
     {
-        var id = MembershipId.From(Guid.CreateVersion7());
+        var request = new SetCertificationRetentionPeriodRequest(years);
+        var command = request.ToSetRetentionPeriod(pharmacy, new CertificationCaller(manager.Value));
+        return new SetRetentionPeriodHandler(memberships, retention, logger)
+            .HandleAsync(command, TestContext.Current.CancellationToken);
+    }
+
+    private MembershipIdentifier Start(
+        MembershipRole role,
+        PharmacyIdentifier? where = null)
+    {
+        var id = MembershipIdentifier.From(Guid.CreateVersion7());
         memberships.Memberships.Add(Membership.Started(
             id,
             manager,

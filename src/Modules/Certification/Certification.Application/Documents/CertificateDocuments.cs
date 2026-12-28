@@ -11,7 +11,7 @@ public static class CertificateDocuments
 {
     public const string ContentType = "application/pdf";
 
-    public static BlobName NameFor(CertificateId id)
+    public static BlobName NameFor(CertificateIdentifier id)
     {
         Ensure.That(id).IsNotNull();
         return BlobName.From($"certificates/{id.Value:D}.pdf");

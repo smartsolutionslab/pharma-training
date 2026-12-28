@@ -37,7 +37,7 @@ public sealed class CertificateExportArchive
     }
 
     /// <summary>The name the archive is downloaded under.</summary>
-    public string FileName => $"teilnahmebestaetigungen_{period.From}_{period.To}.zip";
+    public ExportFileName FileName => ExportFileName.From($"teilnahmebestaetigungen_{period.From}_{period.To}.zip");
 
     /// <summary>The certificates in the archive, in the order of the index.</summary>
     public IReadOnlyList<Certificate> Certificates { get; }
@@ -62,7 +62,7 @@ public sealed class CertificateExportArchive
         index.LastWriteTime = period.Start.Value;
         await using (var content = await index.OpenAsync(cancellationToken))
         {
-            await content.WriteAsync(CertificateExportIndex.Write(Certificates), cancellationToken);
+            await content.WriteAsync(CertificateExportIndex.Write(Certificates).ToMemory(), cancellationToken);
         }
 
         foreach (var certificate in Certificates)
@@ -70,7 +70,7 @@ public sealed class CertificateExportArchive
             if (CertificateExportIndex.StoredPdfOf(certificate) is not { } pdf) continue;
 
             var entry = archive.CreateEntry(
-                CertificateExportIndex.EntryNameFor(certificate.Id),
+                CertificateExportIndex.EntryNameFor(certificate.Id).Value,
                 CompressionLevel.Fastest);
             entry.LastWriteTime = certificate.IssuedAt.Value;
             await using var blob = await blobs.OpenReadAsync(pdf, cancellationToken);

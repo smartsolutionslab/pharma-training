@@ -1,10 +1,6 @@
-using System.Security.Claims;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
-using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application;
-using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Commands.SetRetentionPeriod;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.DTOs;
-using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Queries.GetRetentionPeriod;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Memberships;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -21,7 +17,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Api.Endpoints;
 /// </summary>
 public sealed class RetentionPeriodEndpoints : IEndpoint
 {
-    private const string Route = "/pharmacies/{id:guid}/retention-period";
+    private const string Route = "/pharmacies/{id}/retention-period";
 
     public void Map(IEndpointRouteBuilder endpoints)
     {
@@ -42,41 +38,25 @@ public sealed class RetentionPeriodEndpoints : IEndpoint
     }
 
     private static async Task<Results<Ok<CertificationRetentionPeriodDto>, ProblemHttpResult>> GetAsync(
-        Guid id,
-        ClaimsPrincipal user,
+        PharmacyIdentifier id,
+        CertificationCaller caller,
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        // A token naming no person is answered 403 identity-incomplete, as the handler answers the empty caller.
-        if (CertificationCaller.PersonOf(user) is not { } caller)
-        {
-            return CertificateFailures.IdentityIncomplete().ToProblem();
-        }
-
-        var query = new GetRetentionPeriod(id, caller.Value);
-        return (await dispatcher.QueryAsync(query, cancellationToken)).ToHttpResult();
+        var period = await dispatcher.QueryAsync(caller.ToGetRetentionPeriod(id), cancellationToken);
+        return period.ToHttpResult();
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> SetAsync(
-        Guid id,
+        PharmacyIdentifier id,
         SetCertificationRetentionPeriodRequest request,
-        ClaimsPrincipal user,
+        CertificationCaller caller,
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
         Ensure.That(request).IsNotNull();
-        var command = new SetRetentionPeriod(
-            PharmacyOf(id),
-            request.ToRequestedRetentionYears(),
-            CertificationCaller.PersonOf(user));
+
+        var command = request.ToSetRetentionPeriod(id, caller);
         return (await dispatcher.SendAsync(command, cancellationToken)).ToNoContentHttpResult();
-    }
-
-    /// <summary>The pharmacy the route names; the empty Guid names none, which the handler answers 404.</summary>
-    private static PharmacyId? PharmacyOf(Guid id)
-    {
-        if (id == Guid.Empty) return null;
-
-        return id.ToPharmacyId();
     }
 }

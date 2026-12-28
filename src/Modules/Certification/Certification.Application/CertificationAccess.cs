@@ -18,8 +18,8 @@ public static class CertificationAccess
     /// </summary>
     public static async Task<Result<Unit>> RequireAsync(
         IMembershipStore memberships,
-        PersonId person,
-        PharmacyId pharmacy,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy,
         Capability capability,
         CancellationToken cancellationToken)
     {
@@ -28,7 +28,7 @@ public static class CertificationAccess
         Ensure.That(pharmacy).IsNotNull();
 
         var roles = await memberships.ActiveRolesAsync(person, pharmacy, cancellationToken);
-        if (roles.Count == 0) return ExportFailures.PharmacyNotFound(pharmacy.Value);
+        if (roles.Count == 0) return ExportFailures.PharmacyNotFound(pharmacy);
 
         if (!roles.All(role => role.Grants(capability))) return ExportFailures.CapabilityMissing();
 

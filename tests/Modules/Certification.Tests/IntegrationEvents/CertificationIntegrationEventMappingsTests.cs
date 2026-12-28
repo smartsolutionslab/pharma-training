@@ -10,10 +10,10 @@ public class CertificationIntegrationEventMappingsTests
     [Fact]
     public void An_issued_certificate_maps_to_certificate_issued_v1_with_its_identities_instant_and_last_valid_day()
     {
-        var certificate = CertificateId.New();
-        var holder = PersonId.From(Guid.CreateVersion7());
-        var course = CourseId.From(Guid.CreateVersion7());
-        var version = CourseVersionId.From(Guid.CreateVersion7());
+        var certificate = CertificateIdentifier.New();
+        var holder = PersonIdentifier.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        var version = CourseVersionIdentifier.From(Guid.CreateVersion7());
         var issuedAt = Timestamp.From(new DateTimeOffset(2027, 3, 1, 23, 30, 0, TimeSpan.Zero));
         var validUntil = CalendarDate.From(new DateOnly(2028, 3, 2));
 

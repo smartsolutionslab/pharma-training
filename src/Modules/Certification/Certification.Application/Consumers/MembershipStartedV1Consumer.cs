@@ -29,10 +29,10 @@ public sealed partial class MembershipStartedV1Consumer(
         Ensure.That(message.MembershipId).IsNotEmpty();
         Ensure.That(message.PersonId).IsNotEmpty();
         Ensure.That(message.PharmacyId).IsNotEmpty();
-        ConsumerGuards.IsText(message.DisplayName, nameof(message.DisplayName), HolderName.MaxLength);
-        OrganisationRoles.Guard(message.Role, nameof(message.Role));
+        Ensure.That(message.DisplayName).IsNotNullOrWhiteSpace().HasMaxLength(HolderName.MaxLength).HasNoNulCharacter();
+        ConsumerGuards.IsKnown(message.Role);
 
-        var person = message.ToPersonId();
+        var person = message.ToPersonIdentifier();
         await erased.HoldAsync(person, cancellationToken);
         if (await erased.IsErasedAsync(person, cancellationToken))
         {
@@ -40,15 +40,15 @@ public sealed partial class MembershipStartedV1Consumer(
             return;
         }
 
-        var membership = message.ToMembershipId();
+        var membership = message.ToMembershipIdentifier();
         if (await memberships.ExistsAsync(membership, cancellationToken)) return;
 
         memberships.Add(Membership.Started(
             membership,
             person,
-            message.ToPharmacyId(),
+            message.ToPharmacyIdentifier(),
             message.ToHolderName(),
-            OrganisationRoles.ToRole(message.Role),
+            message.Role.ToMembershipRole(),
             message.ToTimestamp()));
         await unitOfWork.CommitAsync(cancellationToken);
     }

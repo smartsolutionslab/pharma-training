@@ -14,11 +14,11 @@ public interface IErasedPersonStore
     /// or passed-test event of theirs run one after the other. Call it before reading anything of the person.
     /// </summary>
     Task HoldAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken);
 
     Task<bool> IsErasedAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken);
 
     void Add(ErasedPerson erased);
@@ -27,5 +27,5 @@ public interface IErasedPersonStore
     /// Every erased person who still holds at least one certificate, in id order, read without tracking: the persons whose
     /// retained certificates the purge looks at again (#115, slice 5).
     /// </summary>
-    Task<IReadOnlyList<PersonId>> HoldingCertificatesAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<PersonIdentifier>> HoldingCertificatesAsync(CancellationToken cancellationToken);
 }

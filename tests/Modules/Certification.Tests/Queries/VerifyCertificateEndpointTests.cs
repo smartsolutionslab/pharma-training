@@ -82,14 +82,20 @@ public sealed class VerifyCertificateEndpointTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData("abc")]
-    [InlineData("   ")]
-    public async Task A_malformed_code_answers_the_same_404_and_never_400(string code)
+    [InlineData("", 1)]
+    [InlineData("abc", 1)]
+    [InlineData("   ", 1)]
+    [InlineData("k", 23)]
+    [InlineData("k", 65)]
+    public async Task A_malformed_code_answers_the_same_404_and_never_400(
+        string value,
+        int repeat)
     {
-        var answer = await GetAsync(code);
+        var answer = await GetAsync(string.Concat(Enumerable.Repeat(value, repeat)));
 
         answer.Status.ShouldBe((int)HttpStatusCode.NotFound);
         Code(answer).ShouldBe("certification.certificate-not-verifiable");
+        store.VerificationLookups.ShouldBe(0);
     }
 
     [Fact]

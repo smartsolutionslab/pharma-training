@@ -10,20 +10,20 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application;
 public interface IMembershipStore
 {
     Task<bool> ExistsAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         CancellationToken cancellationToken);
 
     void Add(Membership membership);
 
     Task<bool> IsEndedAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         CancellationToken cancellationToken);
 
     void Add(MembershipEnding ending);
 
     /// <summary>Whether a change of the membership at the version is stored.</summary>
     Task<bool> HasChangeAsync(
-        MembershipId membership,
+        MembershipIdentifier membership,
         MembershipVersion version,
         CancellationToken cancellationToken);
 
@@ -34,8 +34,8 @@ public interface IMembershipStore
     /// while the person has no such membership there.
     /// </summary>
     Task<IReadOnlyList<MembershipRole>> ActiveRolesAsync(
-        PersonId person,
-        PharmacyId pharmacy,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy,
         CancellationToken cancellationToken);
 
     /// <summary>
@@ -43,16 +43,16 @@ public interface IMembershipStore
     /// started at once; none while no membership of the person has arrived.
     /// </summary>
     Task<HolderName?> FindHolderNameAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken);
 
     /// <summary>Every membership of the person, ended or not, tracked, to forget the holder's name on it (#115).</summary>
     Task<IReadOnlyList<Membership>> OfPersonAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken);
 
     /// <summary>Every ending of the person's memberships (#115).</summary>
     Task<IReadOnlyList<MembershipEnding>> EndingsOfPersonAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken);
 }
