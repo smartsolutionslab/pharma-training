@@ -12,14 +12,14 @@ public class ExaminationTests
 
     /// <summary>A completion after the exhaustion at <see cref="Now"/>, which unlocks (#696).</summary>
     private static readonly Timestamp Later = Timestamp.From(Now.Value.AddMinutes(1));
-    private static readonly CourseVersionId Version = CourseVersionId.From(Guid.CreateVersion7());
-    private static readonly ChapterId Hygiene = ChapterId.From(Guid.CreateVersion7());
-    private static readonly ChapterId Gloves = ChapterId.From(Guid.CreateVersion7());
+    private static readonly CourseVersionIdentifier Version = CourseVersionIdentifier.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Hygiene = ChapterIdentifier.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Gloves = ChapterIdentifier.From(Guid.CreateVersion7());
 
     // Q1 single choice (Hygiene): A right. Q2 multiple choice (Gloves): B and C right.
-    private static readonly AnswerOptionId A = NewOption(), B = NewOption(), C = NewOption(), D = NewOption();
-    private static readonly QuestionVersionId Q1 = QuestionVersionId.From(Guid.CreateVersion7());
-    private static readonly QuestionVersionId Q2 = QuestionVersionId.From(Guid.CreateVersion7());
+    private static readonly AnswerOptionIdentifier A = NewOption(), B = NewOption(), C = NewOption(), D = NewOption();
+    private static readonly QuestionVersionIdentifier Q1 = QuestionVersionIdentifier.From(Guid.CreateVersion7());
+    private static readonly QuestionVersionIdentifier Q2 = QuestionVersionIdentifier.From(Guid.CreateVersion7());
 
     private static readonly DefinedQuestion[] Questions =
     [
@@ -45,7 +45,10 @@ public class ExaminationTests
         var examination = Open();
         StartAttempt(examination);
 
-        examination.StartAttempt(AttemptId.New(), [Q1, Q2], Now).Refusal.ShouldBeOfType<ExaminationNotUnlocked>();
+        examination.StartAttempt(
+            AttemptIdentifier.New(),
+            [Q1, Q2],
+            Now).Refusal.ShouldBeOfType<ExaminationNotUnlocked>();
     }
 
     [Fact]
@@ -90,7 +93,7 @@ public class ExaminationTests
     public void A_question_from_outside_the_attempt_is_refused()
     {
         var examination = Open();
-        examination.StartAttempt(AttemptId.New(), [Q1], Now);
+        examination.StartAttempt(AttemptIdentifier.New(), [Q1], Now);
 
         examination.Answer(Q2, [B], Answerables.Of(Definition), Now).Refusal.ShouldBeOfType<QuestionNotInAttempt>();
     }
@@ -117,7 +120,10 @@ public class ExaminationTests
         Fail(examination, wrong: Q1);
         Fail(examination, wrong: Q1);
 
-        examination.StartAttempt(AttemptId.New(), [Q1, Q2], Now).Refusal.ShouldBeOfType<ExaminationNotUnlocked>();
+        examination.StartAttempt(
+            AttemptIdentifier.New(),
+            [Q1, Q2],
+            Now).Refusal.ShouldBeOfType<ExaminationNotUnlocked>();
 
         (examination.Unlock(Later, Later) is Unit).ShouldBeTrue();
         StartAttempt(examination);
@@ -133,7 +139,10 @@ public class ExaminationTests
         examination.Answer(Q2, [B, C], Answerables.Of(Definition), Now);
         examination.Submit(Definition, Now);
 
-        examination.StartAttempt(AttemptId.New(), [Q1, Q2], Now).Refusal.ShouldBeOfType<ExaminationNotUnlocked>();
+        examination.StartAttempt(
+            AttemptIdentifier.New(),
+            [Q1, Q2],
+            Now).Refusal.ShouldBeOfType<ExaminationNotUnlocked>();
     }
 
     [Fact]
@@ -141,7 +150,7 @@ public class ExaminationTests
     {
         var examination = Open();
         StartAttempt(examination);
-        var other = Definition with { CourseVersion = CourseVersionId.From(Guid.CreateVersion7()) };
+        var other = Definition with { CourseVersion = CourseVersionIdentifier.From(Guid.CreateVersion7()) };
 
         examination.Submit(other, Now).Refusal.ShouldBeOfType<DefinitionOfAnotherVersion>();
     }
@@ -150,11 +159,11 @@ public class ExaminationTests
     public void Changing_the_callers_question_list_after_the_start_changes_neither_the_attempt_nor_its_event()
     {
         var examination = Open();
-        List<QuestionVersionId> shuffled = [Q2, Q1];
-        (examination.StartAttempt(AttemptId.New(), shuffled, Now) is AttemptId).ShouldBeTrue();
+        List<QuestionVersionIdentifier> shuffled = [Q2, Q1];
+        (examination.StartAttempt(AttemptIdentifier.New(), shuffled, Now) is AttemptIdentifier).ShouldBeTrue();
 
         shuffled.Reverse();
-        shuffled.Add(QuestionVersionId.From(Guid.CreateVersion7()));
+        shuffled.Add(QuestionVersionIdentifier.From(Guid.CreateVersion7()));
 
         examination.Attempts[^1].Questions.ShouldBe([Q2, Q1]);
         Pending(examination).OfType<AttemptStarted>().ShouldHaveSingleItem().Questions.ShouldBe([Q2, Q1]);
@@ -165,7 +174,7 @@ public class ExaminationTests
     {
         var examination = Open();
         StartAttempt(examination);
-        List<AnswerOptionId> chosen = [A];
+        List<AnswerOptionIdentifier> chosen = [A];
         (examination.Answer(Q1, chosen, Answerables.Of(Definition), Now) is Unit).ShouldBeTrue();
         (examination.Answer(Q2, [B, C], Answerables.Of(Definition), Now) is Unit).ShouldBeTrue();
 
@@ -180,9 +189,9 @@ public class ExaminationTests
     {
         var examination = Open();
         examination.CurrentAttempt.ShouldBeNull();
-        var attempt = AttemptId.New();
+        var attempt = AttemptIdentifier.New();
 
-        (examination.StartAttempt(attempt, [Q2, Q1], Now) is AttemptId).ShouldBeTrue();
+        (examination.StartAttempt(attempt, [Q2, Q1], Now) is AttemptIdentifier).ShouldBeTrue();
 
         var current = examination.CurrentAttempt.ShouldNotBeNull();
         current.Id.ShouldBe(attempt);
@@ -257,19 +266,19 @@ public class ExaminationTests
 
     private static Examination Open() =>
         Examination.Open(
-            ExaminationId.New(),
-            LearningSessionId.From(Guid.CreateVersion7()),
-            PersonId.From(Guid.CreateVersion7()),
-            CourseId.From(Guid.CreateVersion7()),
+            ExaminationIdentifier.New(),
+            LearningSessionIdentifier.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
             Version,
             Now);
 
     private static void StartAttempt(Examination examination) =>
-        (examination.StartAttempt(AttemptId.New(), [Q2, Q1], Now) is AttemptId).ShouldBeTrue();
+        (examination.StartAttempt(AttemptIdentifier.New(), [Q2, Q1], Now) is AttemptIdentifier).ShouldBeTrue();
 
     private static void Fail(
         Examination examination,
-        QuestionVersionId wrong)
+        QuestionVersionIdentifier wrong)
     {
         StartAttempt(examination);
         examination.Answer(Q1, wrong == Q1 ? [D] : [A], Answerables.Of(Definition), Now);
@@ -279,5 +288,5 @@ public class ExaminationTests
 
     private static IReadOnlyList<IDomainEvent> Pending(Examination examination) => ((IEventSourced)examination).PendingEvents;
 
-    private static AnswerOptionId NewOption() => AnswerOptionId.From(Guid.CreateVersion7());
+    private static AnswerOptionIdentifier NewOption() => AnswerOptionIdentifier.From(Guid.CreateVersion7());
 }

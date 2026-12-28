@@ -22,7 +22,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Attempts;
 /// </summary>
 public class ExaminationStartEndpointTests
 {
-    private const string StartPattern = "/examinations/{id:guid}/attempts";
+    private const string StartPattern = "/examinations/{id}/attempts";
 
     [Fact]
     public async Task A_submit_landing_between_the_start_and_its_read_still_answers_201_with_the_started_attempt()
@@ -32,7 +32,7 @@ public class ExaminationStartEndpointTests
 
         var (status, answer, location) = await StartAsync(
             fixture,
-            afterStart: async () => ((await fixture.SubmitAsync()) is AttemptId).ShouldBeTrue());
+            afterStart: async () => ((await fixture.SubmitAsync()) is AttemptIdentifier).ShouldBeTrue());
 
         status.ShouldBe((int)HttpStatusCode.Created, answer);
         fixture.Stream().OfType<AttemptSubmitted>().ShouldHaveSingleItem("the submit never landed between the start and its read");

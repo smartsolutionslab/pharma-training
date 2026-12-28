@@ -1,6 +1,7 @@
 using System.Text.Json;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations.Events;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Attempts;
@@ -26,16 +27,16 @@ internal sealed class InMemoryUnannouncedTestPasses : IUnannouncedTestPasses
     public HashSet<StoredTestPass> Unreachable { get; } = [];
 
     public Task<IReadOnlyList<UnannouncedEvent>> FindAsync(
-        DateTimeOffset storedFrom,
-        DateTimeOffset storedUntil,
-        long after,
-        int limit,
+        Timestamp storedFrom,
+        Timestamp storedUntil,
+        EventSequence after,
+        EventLimit limit,
         CancellationToken cancellationToken)
     {
-        Asked.Add(new Question(storedFrom, storedUntil, after, limit));
+        Asked.Add(new Question(storedFrom.Value, storedUntil.Value, after.Value, limit.Value));
         IReadOnlyList<UnannouncedEvent> found = [.. Stored.Select((stored, index) => Found(
             stored,
-            index + 1L)).Where(@event => @event.Sequence > after).Take(limit)];
+            index + 1L)).Where(@event => @event.Sequence > after.Value).Take(limit.Value)];
         return Task.FromResult(found);
     }
 

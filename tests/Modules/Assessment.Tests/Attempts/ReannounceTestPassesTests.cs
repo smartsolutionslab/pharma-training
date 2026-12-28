@@ -50,7 +50,7 @@ public class ReannounceTestPassesTests
 
         // The recording unit of work leaves the metadata to the real one, so the payloads compare as the mapping builds them.
         unitOfWork.Published.ShouldBe([older.Passed.ToIntegrationEvent(), newer.Passed.ToIntegrationEvent()]);
-        announced.Added.Select(marker => (marker.StreamId, marker.StreamVersion, marker.AnnouncedAt))
+        announced.Added.Select(marker => (marker.StreamId.Value, marker.StreamVersion.Value, marker.AnnouncedAt.Value))
             .ShouldBe([(older.Passed.Examination.Value, 6L, Now), (newer.Passed.Examination.Value, 11L, Now)]);
         unitOfWork.Commits.ShouldBe(2);
         steps.ShouldBe(
@@ -127,8 +127,8 @@ public class ReannounceTestPassesTests
         await PassAsync(Settings());
 
         var marker = announced.Added.ShouldHaveSingleItem();
-        marker.StreamId.ShouldBe(stream);
-        marker.StreamVersion.ShouldBe(3);
+        marker.StreamId.Value.ShouldBe(stream);
+        marker.StreamVersion.Value.ShouldBe(3);
         logger.Collector.GetSnapshot().ShouldContain(record => record.Level == LogLevel.Warning && record.Message.Contains(
             stream.ToString(),
             StringComparison.OrdinalIgnoreCase));
@@ -147,7 +147,7 @@ public class ReannounceTestPassesTests
 
         (passed is Unit).ShouldBeTrue();
         unitOfWork.Published.ShouldBe([older.Passed.ToIntegrationEvent(), newer.Passed.ToIntegrationEvent()]);
-        announced.Added.Select(marker => (marker.StreamId, marker.StreamVersion))
+        announced.Added.Select(marker => (marker.StreamId.Value, marker.StreamVersion.Value))
             .ShouldBe([(older.Passed.Examination.Value, 6L), (newer.Passed.Examination.Value, 11L)]);
         unitOfWork.Commits.ShouldBe(2);
         var skipped = logger.Collector.GetSnapshot()
@@ -176,7 +176,7 @@ public class ReannounceTestPassesTests
         var passed = await PassAsync(Settings());
 
         (passed is Unit).ShouldBeTrue();
-        announced.Added.ShouldHaveSingleItem().StreamVersion.ShouldBe(3);
+        announced.Added.ShouldHaveSingleItem().StreamVersion.Value.ShouldBe(3);
         var warnings = logger.Collector.GetSnapshot().Where(record => record.Level >= LogLevel.Warning).ToList();
         warnings.Count.ShouldBe(2);
         warnings.ShouldNotContain(record => record.Message.Contains(
@@ -209,7 +209,7 @@ public class ReannounceTestPassesTests
 
         (passed is Unit).ShouldBeTrue();
         unitOfWork.Published.ShouldBe([readable.Passed.ToIntegrationEvent()]);
-        announced.Added.ShouldHaveSingleItem().StreamVersion.ShouldBe(7);
+        announced.Added.ShouldHaveSingleItem().StreamVersion.Value.ShouldBe(7);
         unitOfWork.Commits.ShouldBe(1);
         unannounced.Asked.Select(question => question.After).ShouldBe([UnannouncedEvent.BeforeFirst, 3L]);
     }
@@ -311,14 +311,14 @@ public class ReannounceTestPassesTests
         long streamVersion,
         DateTimeOffset storedAt)
     {
-        var session = LearningSessionId.From(Guid.CreateVersion7());
+        var session = LearningSessionIdentifier.From(Guid.CreateVersion7());
         var passed = new ExaminationPassed(
-            ExaminationId.For(session),
+            ExaminationIdentifier.For(session),
             session,
-            PersonId.From(Guid.CreateVersion7()),
-            CourseId.From(Guid.CreateVersion7()),
-            CourseVersionId.From(Guid.CreateVersion7()),
-            AttemptId.New(),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
+            AttemptIdentifier.New(),
             ScorePercent.From(90),
             Timestamp.From(storedAt));
         return new StoredTestPass(passed, streamVersion, storedAt);

@@ -9,22 +9,22 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Attempts;
 public class AssessmentIntegrationEventMappingsTests
 {
     private static readonly Timestamp At = Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
-    private static readonly ChapterId Chapter = ChapterId.From(Guid.CreateVersion7());
-    private static readonly QuestionVersionId Question = QuestionVersionId.From(Guid.CreateVersion7());
-    private static readonly AnswerOptionId Right = AnswerOptionId.From(Guid.CreateVersion7());
-    private static readonly AnswerOptionId Wrong = AnswerOptionId.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Chapter = ChapterIdentifier.From(Guid.CreateVersion7());
+    private static readonly QuestionVersionIdentifier Question = QuestionVersionIdentifier.From(Guid.CreateVersion7());
+    private static readonly AnswerOptionIdentifier Right = AnswerOptionIdentifier.From(Guid.CreateVersion7());
+    private static readonly AnswerOptionIdentifier Wrong = AnswerOptionIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public void ExaminationPassed_maps_to_TestPassedV1_field_by_field()
     {
-        var session = LearningSessionId.From(Guid.CreateVersion7());
+        var session = LearningSessionIdentifier.From(Guid.CreateVersion7());
         var passed = new ExaminationPassed(
-            ExaminationId.For(session),
+            ExaminationIdentifier.For(session),
             session,
-            PersonId.From(Guid.CreateVersion7()),
-            CourseId.From(Guid.CreateVersion7()),
-            CourseVersionId.From(Guid.CreateVersion7()),
-            AttemptId.New(),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
+            AttemptIdentifier.New(),
             ScorePercent.From(90),
             Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero)));
 
@@ -60,7 +60,7 @@ public class AssessmentIntegrationEventMappingsTests
     public void A_passed_AttemptSubmitted_is_no_failure_to_announce()
     {
         var examination = Opened();
-        (examination.StartAttempt(AttemptId.New(), [Question], At) is AttemptId).ShouldBeTrue();
+        (examination.StartAttempt(AttemptIdentifier.New(), [Question], At) is AttemptIdentifier).ShouldBeTrue();
         (examination.Answer(Question, [Right], Answerables.Of(DefinitionOf(examination)), At) is Unit).ShouldBeTrue();
         examination.Submit(DefinitionOf(examination), At).Value.ShouldBe(AttemptOutcome.Passed);
 
@@ -86,13 +86,13 @@ public class AssessmentIntegrationEventMappingsTests
 
     private static Examination Opened()
     {
-        var session = LearningSessionId.From(Guid.CreateVersion7());
+        var session = LearningSessionIdentifier.From(Guid.CreateVersion7());
         return Examination.Open(
-            ExaminationId.For(session),
+            ExaminationIdentifier.For(session),
             session,
-            PersonId.From(Guid.CreateVersion7()),
-            CourseId.From(Guid.CreateVersion7()),
-            CourseVersionId.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
             At);
     }
 
@@ -103,10 +103,10 @@ public class AssessmentIntegrationEventMappingsTests
         return new(examination.CourseVersion, questions, ScorePercent.From(100), AttemptNumber.From(3));
     }
 
-    private static AttemptId Fail(Examination examination)
+    private static AttemptIdentifier Fail(Examination examination)
     {
-        var attempt = AttemptId.New();
-        (examination.StartAttempt(attempt, [Question], At) is AttemptId).ShouldBeTrue();
+        var attempt = AttemptIdentifier.New();
+        (examination.StartAttempt(attempt, [Question], At) is AttemptIdentifier).ShouldBeTrue();
         (examination.Answer(Question, [Wrong], Answerables.Of(DefinitionOf(examination)), At) is Unit).ShouldBeTrue();
         examination.Submit(DefinitionOf(examination), At).Value.ShouldBe(AttemptOutcome.Failed);
         return attempt;

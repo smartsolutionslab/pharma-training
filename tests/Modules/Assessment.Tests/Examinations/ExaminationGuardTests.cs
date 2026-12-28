@@ -12,14 +12,14 @@ public class ExaminationGuardTests
     public void An_attempt_without_questions_is_refused_before_it_starts()
     {
         var examination = Examination.Open(
-            ExaminationId.New(),
-            LearningSessionId.From(Guid.CreateVersion7()),
-            PersonId.From(Guid.CreateVersion7()),
-            CourseId.From(Guid.CreateVersion7()),
-            CourseVersionId.From(Guid.CreateVersion7()),
+            ExaminationIdentifier.New(),
+            LearningSessionIdentifier.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
             Now);
 
-        Should.Throw<GuardException>(() => examination.StartAttempt(AttemptId.New(), [], Now));
+        Should.Throw<GuardException>(() => examination.StartAttempt(AttemptIdentifier.New(), [], Now));
 
         ((IEventSourced)examination).PendingEvents.ShouldHaveSingleItem();
         examination.Status.ShouldBe(ExaminationStatus.Unlocked);

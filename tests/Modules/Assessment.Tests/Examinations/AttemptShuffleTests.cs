@@ -10,45 +10,45 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Examinations
 /// </summary>
 public class AttemptShuffleTests
 {
-    private static readonly AttemptId Pinned = AttemptId.From(Guid.Parse("0192f5d4-7c3a-7b2e-9a41-5e6f7d8c9b0a"));
-    private static readonly AttemptId Neighbour = AttemptId.From(Guid.Parse("0192f5d4-7c3a-7b2e-9a41-5e6f7d8c9b0b"));
+    private static readonly AttemptIdentifier Pinned = AttemptIdentifier.From(Guid.Parse("0192f5d4-7c3a-7b2e-9a41-5e6f7d8c9b0a"));
+    private static readonly AttemptIdentifier Neighbour = AttemptIdentifier.From(Guid.Parse("0192f5d4-7c3a-7b2e-9a41-5e6f7d8c9b0b"));
 
     [Fact]
     public void The_order_of_a_known_attempt_is_pinned()
     {
-        AttemptShuffle.Questions(Pinned, Numbered(QuestionVersionId.From, 1, 2, 3, 4, 5))
-            .ShouldBe(Numbered(QuestionVersionId.From, 2, 5, 4, 3, 1));
-        AttemptShuffle.Options(Pinned, Numbered(AnswerOptionId.From, 1, 2, 3, 4, 5))
-            .ShouldBe(Numbered(AnswerOptionId.From, 2, 5, 4, 3, 1));
+        AttemptShuffle.Questions(Pinned, Numbered(QuestionVersionIdentifier.From, 1, 2, 3, 4, 5))
+            .ShouldBe(Numbered(QuestionVersionIdentifier.From, 2, 5, 4, 3, 1));
+        AttemptShuffle.Options(Pinned, Numbered(AnswerOptionIdentifier.From, 1, 2, 3, 4, 5))
+            .ShouldBe(Numbered(AnswerOptionIdentifier.From, 2, 5, 4, 3, 1));
     }
 
     [Fact]
     public void Another_attempt_orders_the_same_items_differently()
     {
-        AttemptShuffle.Questions(Neighbour, Numbered(QuestionVersionId.From, 1, 2, 3, 4, 5))
-            .ShouldBe(Numbered(QuestionVersionId.From, 1, 4, 3, 5, 2));
-        AttemptShuffle.Options(Neighbour, Numbered(AnswerOptionId.From, 1, 2, 3, 4, 5))
-            .ShouldBe(Numbered(AnswerOptionId.From, 1, 4, 3, 5, 2));
+        AttemptShuffle.Questions(Neighbour, Numbered(QuestionVersionIdentifier.From, 1, 2, 3, 4, 5))
+            .ShouldBe(Numbered(QuestionVersionIdentifier.From, 1, 4, 3, 5, 2));
+        AttemptShuffle.Options(Neighbour, Numbered(AnswerOptionIdentifier.From, 1, 2, 3, 4, 5))
+            .ShouldBe(Numbered(AnswerOptionIdentifier.From, 1, 4, 3, 5, 2));
     }
 
     [Fact]
     public void The_order_does_not_depend_on_the_input_order()
     {
-        var items = Numbered(QuestionVersionId.From, 1, 2, 3, 4, 5);
-        List<QuestionVersionId> reversed = [.. items];
+        var items = Numbered(QuestionVersionIdentifier.From, 1, 2, 3, 4, 5);
+        List<QuestionVersionIdentifier> reversed = [.. items];
         reversed.Reverse();
 
         AttemptShuffle.Questions(Pinned, reversed).ShouldBe(AttemptShuffle.Questions(Pinned, items));
-        AttemptShuffle.Questions(Pinned, reversed).ShouldBe(Numbered(QuestionVersionId.From, 2, 5, 4, 3, 1));
+        AttemptShuffle.Questions(Pinned, reversed).ShouldBe(Numbered(QuestionVersionIdentifier.From, 2, 5, 4, 3, 1));
     }
 
     [Fact]
     public void The_order_is_a_permutation_of_the_items()
     {
-        List<AnswerOptionId> items = [.. Enumerable.Range(
+        List<AnswerOptionIdentifier> items = [.. Enumerable.Range(
             0,
-            10).Select(_ => AnswerOptionId.From(Guid.CreateVersion7()))];
-        var attempt = AttemptId.New();
+            10).Select(_ => AnswerOptionIdentifier.From(Guid.CreateVersion7()))];
+        var attempt = AttemptIdentifier.New();
 
         var ordered = AttemptShuffle.Options(attempt, items);
 
@@ -61,12 +61,12 @@ public class AttemptShuffleTests
     [Fact]
     public void Duplicate_items_are_refused()
     {
-        var question = QuestionVersionId.From(Guid.CreateVersion7());
-        var option = AnswerOptionId.From(Guid.CreateVersion7());
+        var question = QuestionVersionIdentifier.From(Guid.CreateVersion7());
+        var option = AnswerOptionIdentifier.From(Guid.CreateVersion7());
 
         Should.Throw<GuardException>(() => AttemptShuffle.Questions(
             Pinned,
-            [question, QuestionVersionId.From(Guid.CreateVersion7()), question]));
+            [question, QuestionVersionIdentifier.From(Guid.CreateVersion7()), question]));
         Should.Throw<GuardException>(() => AttemptShuffle.Options(Pinned, [option, option]));
     }
 

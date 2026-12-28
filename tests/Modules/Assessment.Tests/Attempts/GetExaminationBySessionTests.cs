@@ -21,7 +21,7 @@ public class GetExaminationBySessionTests
         var read = (await fixture.BySessionAsync()).ShouldSucceed();
 
         var expected = new AssessmentExaminationDto(
-            ExaminationId.For(fixture.Session).Value,
+            ExaminationIdentifier.For(fixture.Session).Value,
             fixture.Session.Value,
             fixture.Course.Value,
             fixture.Version.Value,
@@ -45,14 +45,13 @@ public class GetExaminationBySessionTests
         refusal.Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task An_unknown_or_empty_session_is_not_found(bool empty)
+    /// <summary>The empty Guid is no session at all: it does not bind, and the route answers 400 (the integration tests).</summary>
+    [Fact]
+    public async Task An_unknown_session_is_not_found()
     {
         await fixture.OpenAsync();
 
-        var read = await fixture.BySessionAsync(session: empty ? Guid.Empty : Guid.CreateVersion7());
+        var read = await fixture.BySessionAsync(session: Guid.CreateVersion7());
 
         var refusal = read.ShouldBeRefused();
         refusal.Code.ShouldBe("assessment.examination-not-found");

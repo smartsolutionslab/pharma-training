@@ -1,5 +1,6 @@
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadModels;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,7 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Infrastructure;
 public sealed class HandledContentCompletions(AssessmentDbContext context) : IHandledContentCompletions
 {
     public Task<bool> ContainsAsync(
-        Guid eventIdentifier,
+        IntegrationEventIdentifier eventIdentifier,
         CancellationToken cancellationToken) =>
         context.Set<HandledContentCompletion>().AnyAsync(
             handled => handled.EventIdentifier == eventIdentifier,

@@ -15,14 +15,14 @@ public class ExaminationExhaustionTests
     private static readonly Timestamp T3 = At(3);
     private static readonly Timestamp T4 = At(4);
     private static readonly Timestamp T7 = At(7);
-    private static readonly CourseVersionId Version = CourseVersionId.From(Guid.CreateVersion7());
-    private static readonly AnswerOptionId Right = AnswerOptionId.From(Guid.CreateVersion7());
-    private static readonly AnswerOptionId Wrong = AnswerOptionId.From(Guid.CreateVersion7());
-    private static readonly QuestionVersionId Question = QuestionVersionId.From(Guid.CreateVersion7());
+    private static readonly CourseVersionIdentifier Version = CourseVersionIdentifier.From(Guid.CreateVersion7());
+    private static readonly AnswerOptionIdentifier Right = AnswerOptionIdentifier.From(Guid.CreateVersion7());
+    private static readonly AnswerOptionIdentifier Wrong = AnswerOptionIdentifier.From(Guid.CreateVersion7());
+    private static readonly QuestionVersionIdentifier Question = QuestionVersionIdentifier.From(Guid.CreateVersion7());
 
     private static readonly DefinedQuestion[] Questions =
     [
-        new DefinedQuestion(Question, ChapterId.From(Guid.CreateVersion7()), [Right, Wrong], [Right]),
+        new DefinedQuestion(Question, ChapterIdentifier.From(Guid.CreateVersion7()), [Right, Wrong], [Right]),
     ];
 
     private static readonly TestDefinition Definition = new(
@@ -77,10 +77,10 @@ public class ExaminationExhaustionTests
 
     private static Examination Open() =>
         Examination.Open(
-            ExaminationId.New(),
-            LearningSessionId.From(Guid.CreateVersion7()),
-            PersonId.From(Guid.CreateVersion7()),
-            CourseId.From(Guid.CreateVersion7()),
+            ExaminationIdentifier.New(),
+            LearningSessionIdentifier.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
             Version,
             T0);
 
@@ -92,7 +92,7 @@ public class ExaminationExhaustionTests
         for (var hour = from; hour < from + 3; hour++)
         {
             var now = At(hour);
-            (examination.StartAttempt(AttemptId.New(), [Question], now) is AttemptId).ShouldBeTrue();
+            (examination.StartAttempt(AttemptIdentifier.New(), [Question], now) is AttemptIdentifier).ShouldBeTrue();
             (examination.Answer(Question, [Wrong], Answerables.Of(Definition), now) is Unit).ShouldBeTrue();
             examination.Submit(Definition, now).Value.ShouldBe(AttemptOutcome.Failed);
         }

@@ -1,5 +1,6 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Queries.GetStartedAttempt;
 
@@ -8,6 +9,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Querie
 /// the start answers (#697). Another person's examination is not found, like an unknown one.
 /// </summary>
 public sealed record GetStartedAttempt(
-    Guid ExaminationId,
-    Guid AttemptId,
-    Guid Learner) : IQuery<Result<AssessmentStartedAttemptDto>>;
+    ExaminationIdentifier ExaminationId,
+    AttemptIdentifier AttemptId,
+    PersonIdentifier Learner) : IQuery<Result<AssessmentStartedAttemptDto>>;

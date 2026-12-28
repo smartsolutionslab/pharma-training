@@ -4,14 +4,14 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Examinations
 
 public class TestDefinitionTests
 {
-    private static readonly ChapterId Hygiene = ChapterId.From(Guid.CreateVersion7());
-    private static readonly ChapterId Gloves = ChapterId.From(Guid.CreateVersion7());
-    private static readonly AnswerOptionId A = NewOption();
-    private static readonly AnswerOptionId B = NewOption();
-    private static readonly AnswerOptionId C = NewOption();
-    private static readonly AnswerOptionId D = NewOption();
-    private static readonly QuestionVersionId Single = QuestionVersionId.From(Guid.CreateVersion7());
-    private static readonly QuestionVersionId Multiple = QuestionVersionId.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Hygiene = ChapterIdentifier.From(Guid.CreateVersion7());
+    private static readonly ChapterIdentifier Gloves = ChapterIdentifier.From(Guid.CreateVersion7());
+    private static readonly AnswerOptionIdentifier A = NewOption();
+    private static readonly AnswerOptionIdentifier B = NewOption();
+    private static readonly AnswerOptionIdentifier C = NewOption();
+    private static readonly AnswerOptionIdentifier D = NewOption();
+    private static readonly QuestionVersionIdentifier Single = QuestionVersionIdentifier.From(Guid.CreateVersion7());
+    private static readonly QuestionVersionIdentifier Multiple = QuestionVersionIdentifier.From(Guid.CreateVersion7());
 
     // Single choice (Hygiene): A right. Multiple choice (Gloves): B and C right.
     private static readonly DefinedQuestion[] Questions =
@@ -21,7 +21,7 @@ public class TestDefinitionTests
     ];
 
     private static readonly TestDefinition Definition = new(
-        CourseVersionId.From(Guid.CreateVersion7()),
+        CourseVersionIdentifier.From(Guid.CreateVersion7()),
         Questions,
         ScorePercent.From(80),
         AttemptNumber.From(3));
@@ -62,5 +62,5 @@ public class TestDefinitionTests
         Definition.ChapterOf(Multiple).ShouldBe(Gloves);
     }
 
-    private static AnswerOptionId NewOption() => AnswerOptionId.From(Guid.CreateVersion7());
+    private static AnswerOptionIdentifier NewOption() => AnswerOptionIdentifier.From(Guid.CreateVersion7());
 }

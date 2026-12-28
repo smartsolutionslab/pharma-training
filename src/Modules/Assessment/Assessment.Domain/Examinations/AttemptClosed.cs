@@ -4,4 +4,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examination
 public sealed record AttemptClosed(
     ScorePercent Score,
     AttemptOutcome Outcome,
-    IReadOnlyList<ChapterId> FailedChapters) : AttemptState;
+    IReadOnlyList<ChapterIdentifier> FailedChapters) : AttemptState;
