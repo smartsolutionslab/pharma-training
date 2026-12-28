@@ -10,8 +10,6 @@ public static class ExaminationFailures
     /// <summary>No examination of the caller's by this id or session; another person's is answered alike.</summary>
     public static ApiError NotFound(ExaminationIdentifier id) => new ExaminationNotFound(id);
 
-    public static ApiError IdentityIncomplete() => new IdentityIncomplete();
-
     /// <summary>A write that lost the append race on the examination's stream; nothing of it was stored or announced.</summary>
     public static ApiError Changed(ExaminationIdentifier id) => new ExaminationChanged(id);
 
