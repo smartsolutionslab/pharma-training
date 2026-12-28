@@ -74,35 +74,42 @@ modules:
     module.ddd-depth: strict
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]
   editorial:
     module.style: ddd
     module.ddd-depth: strict
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]
   certification:
     module.style: ddd
     module.ddd-depth: strict
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]
   compliance:
     module.style: ddd
     module.ddd-depth: strict
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]
   learning:
     module.style: event-sourced
     module.event-store: marten
     module.ddd-depth: strict
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]
   assessment:
     module.style: event-sourced
     module.event-store: marten
     module.ddd-depth: strict
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]
   catalog:
     module.style: ddd
     module.ddd-depth: strict
     module.cqrs: logical
     module.communication: [integration-events]
+    removed-samples: [module-sample]
