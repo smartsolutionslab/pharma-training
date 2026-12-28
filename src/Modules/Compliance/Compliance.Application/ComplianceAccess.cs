@@ -28,7 +28,7 @@ public static class ComplianceAccess
         Ensure.That(pharmacy).IsNotNull();
 
         var memberships = await members.ActiveMembershipsAsync(person, pharmacy, cancellationToken);
-        if (memberships.Count == 0) return AssignmentFailures.PharmacyNotFound(pharmacy.Value);
+        if (memberships.Count == 0) return AssignmentFailures.PharmacyNotFound(pharmacy);
 
         if (!memberships.All(membership => membership.Grants(capability)))
         {
@@ -50,7 +50,7 @@ public static class ComplianceAccess
         Ensure.That(pharmacy).IsNotNull();
 
         var memberships = await members.ActiveMembershipsAsync(person, pharmacy, cancellationToken);
-        if (memberships.Count == 0) return AssignmentFailures.PharmacyNotFound(pharmacy.Value);
+        if (memberships.Count == 0) return AssignmentFailures.PharmacyNotFound(pharmacy);
 
         return Unit.Value;
     }

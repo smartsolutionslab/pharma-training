@@ -1,9 +1,7 @@
-using System.Security.Claims;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.DTOs;
-using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Queries.GetComplianceMatrix;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -28,34 +26,21 @@ public sealed class MatrixEndpoints : IEndpoint
     }
 
     private static async Task<Results<Ok<ComplianceMatrixDto>, ProblemHttpResult>> GetAsync(
-        Guid id,
+        PharmacyIdentifier id,
         Page? page,
         PageSize? pageSize,
         ComplianceJobFunction? jobFunction,
-        ClaimsPrincipal user,
+        ComplianceCaller caller,
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        if (ComplianceCaller.PersonOf(user) is not { } caller)
-        {
-            return AssignmentFailures.IdentityIncomplete().ToProblem();
-        }
-
-        // The empty Guid is no pharmacy Compliance holds; it is not found like any other.
-        if (id == Guid.Empty) return AssignmentFailures.PharmacyNotFound(id).ToProblem();
-
         // A number binds to the enum whether or not it names one; an undefined one is the caller's mistake, not a bug.
         if (jobFunction is { } asked && !Enum.IsDefined(asked))
         {
             return AssignmentFailures.InvalidJobFunction().ToProblem();
         }
 
-        var query = new GetComplianceMatrix(
-            id.ToPharmacyIdentifier(),
-            caller,
-            jobFunction?.ToDomain(),
-            page ?? Page.First,
-            pageSize ?? PageSize.Default);
+        var query = id.ToGetComplianceMatrix(caller, jobFunction, page ?? Page.First, pageSize ?? PageSize.Default);
         return (await dispatcher.QueryAsync(query, cancellationToken)).ToHttpResult();
     }
 }

@@ -58,14 +58,14 @@ public class AssignmentFailuresTests
     [Fact]
     public void An_assignment_the_pharmacy_does_not_have_is_not_found()
     {
-        var id = Guid.CreateVersion7();
+        var id = AssignmentIdentifier.New();
 
         var error = AssignmentFailures.AssignmentNotFound(id);
 
         error.Code.ShouldBe("compliance.assignment-not-found");
         error.Status.ShouldBe(HttpStatusCode.NotFound);
         error.Message.ShouldBe("This pharmacy has no such assignment.");
-        error.Message.ShouldNotContain(id.ToString());
+        error.Message.ShouldNotContain(id.Value.ToString());
     }
 
     [Fact]

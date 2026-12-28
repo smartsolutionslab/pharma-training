@@ -82,10 +82,10 @@ public sealed class AssignCourseHandler(
 
         if (await courses.FindCourseAsync(command.Course, cancellationToken) is not { } course)
         {
-            return AssignmentFailures.CourseNotFound(command.Course.Value);
+            return AssignmentFailures.CourseNotFound(command.Course);
         }
 
-        if (course.CurrentVersion() is null) return AssignmentFailures.CourseRetired(command.Course.Value);
+        if (course.CurrentVersion() is null) return AssignmentFailures.CourseRetired(command.Course);
 
         var held = await members.HoldMembershipsAsync(command.Pharmacy, learners, cancellationToken);
         if (held is LostRace lostHold) return AssignmentFailures.LostRace(lostHold);
@@ -104,7 +104,7 @@ public sealed class AssignCourseHandler(
         {
             if (!activeMembers.Contains(learner))
             {
-                refused.Add(new LearnerRefused(learner, AssignmentFailures.LearnerNotAMember(learner.Value)));
+                refused.Add(new LearnerRefused(learner, AssignmentFailures.LearnerNotAMember(learner)));
                 continue;
             }
 
