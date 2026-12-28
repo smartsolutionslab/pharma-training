@@ -24,11 +24,11 @@ public sealed class StartAttemptHandler(
         var loaded = await store.LoadAsync<Examination>(command.Examination, cancellationToken);
         if (loaded is not { } examination || examination.Learner != command.Learner)
         {
-            return ExaminationFailures.NotFound(command.Examination.Value);
+            return ExaminationFailures.NotFound(command.Examination);
         }
 
         var found = await copies.FindAsync(examination.CourseVersion, cancellationToken);
-        if (found is not { } copy) return ExaminationFailures.TestDefinitionMissing(examination.CourseVersion.Value);
+        if (found is not { } copy) return ExaminationFailures.TestDefinitionMissing(examination.CourseVersion);
 
         var attempt = AttemptIdentifier.New();
         var order = AttemptShuffle.Questions(
@@ -39,7 +39,7 @@ public sealed class StartAttemptHandler(
 
         await store.SaveAsync(examination, cancellationToken);
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved is LostRace race) return ExaminationFailures.LostRace(race, command.Examination.Value);
+        if (saved is LostRace race) return ExaminationFailures.LostRace(race, command.Examination);
 
         return attempt;
     }

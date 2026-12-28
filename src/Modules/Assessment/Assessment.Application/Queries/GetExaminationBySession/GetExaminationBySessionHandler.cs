@@ -6,7 +6,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Querie
 
 /// <summary>
 /// Loads the examination of the learning session by the id derived from it (ADR 0012), read only, with the version's
-/// copy if it has arrived. Another person's examination, an unknown session and the empty Guid are not found.
+/// copy if it has arrived. Another person's examination, and an unknown session are not found.
 /// </summary>
 public sealed class GetExaminationBySessionHandler(
     IAssessmentAggregateStore store,
@@ -19,14 +19,11 @@ public sealed class GetExaminationBySessionHandler(
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.SessionId == Guid.Empty) return ExaminationFailures.NotFound(query.SessionId);
-
-        var loaded = await store.LoadAsync<Examination>(
-            ExaminationIdentifier.For(LearningSessionIdentifier.From(query.SessionId)),
-            cancellationToken);
-        if (loaded is not { } examination || examination.Learner.Value != query.Learner)
+        var id = ExaminationIdentifier.For(query.SessionId);
+        var loaded = await store.LoadAsync<Examination>(id, cancellationToken);
+        if (loaded is not { } examination || examination.Learner != query.Learner)
         {
-            return ExaminationFailures.NotFound(query.SessionId);
+            return ExaminationFailures.NotFound(id);
         }
 
         var copy = await copies.FindAsync(examination.CourseVersion, cancellationToken);

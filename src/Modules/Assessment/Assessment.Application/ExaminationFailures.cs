@@ -8,12 +8,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application;
 public static class ExaminationFailures
 {
     /// <summary>No examination of the caller's by this id or session; another person's is answered alike.</summary>
-    public static ApiError NotFound(Guid id) => new ExaminationNotFound(id);
+    public static ApiError NotFound(ExaminationIdentifier id) => new ExaminationNotFound(id);
 
     public static ApiError IdentityIncomplete() => new IdentityIncomplete();
 
     /// <summary>A write that lost the append race on the examination's stream; nothing of it was stored or announced.</summary>
-    public static ApiError Changed(Guid id) => new ExaminationChanged(id);
+    public static ApiError Changed(ExaminationIdentifier id) => new ExaminationChanged(id);
 
     /// <summary>Another save came at the same moment and PostgreSQL ended this one; try again.</summary>
     public static ApiError ConcurrentSave() => new AssessmentConcurrentSave();
@@ -21,13 +21,14 @@ public static class ExaminationFailures
     /// <summary>How a save of the stream lost a race: a stream that moved on is the changed code, a deadlock a concurrent save.</summary>
     public static ApiError LostRace(
         LostRace race,
-        Guid id) => race switch
+        ExaminationIdentifier id) => race switch
         {
             VersionMovedOn => Changed(id),
             SaveDeadlocked => ConcurrentSave(),
         };
 
-    public static ApiError TestDefinitionMissing(Guid courseVersionId) => new TestDefinitionMissing(courseVersionId);
+    public static ApiError TestDefinitionMissing(CourseVersionIdentifier courseVersionId) =>
+        new TestDefinitionMissing(courseVersionId);
 
     /// <summary>
     /// The examination's own refusals: a step its state does not allow conflicts with it, a question outside the open

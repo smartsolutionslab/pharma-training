@@ -27,7 +27,7 @@ public sealed class AnswerQuestionHandler(
         var loaded = await store.LoadAsync<Examination>(command.Examination, cancellationToken);
         if (loaded is not { } examination || examination.Learner != command.Learner)
         {
-            return ExaminationFailures.NotFound(command.Examination.Value);
+            return ExaminationFailures.NotFound(command.Examination);
         }
 
         var copy = await copies.FindAsync(examination.CourseVersion, cancellationToken);
@@ -41,7 +41,7 @@ public sealed class AnswerQuestionHandler(
 
         await store.SaveAsync(examination, cancellationToken);
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved is LostRace race) return ExaminationFailures.LostRace(race, command.Examination.Value);
+        if (saved is LostRace race) return ExaminationFailures.LostRace(race, command.Examination);
 
         return Unit.Value;
     }

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
 
@@ -25,6 +26,21 @@ public sealed record ExaminationIdentifier : IValueObject<Guid>, IAggregateIdent
         Ensure.That(value).IsNotEmpty();
         return new ExaminationIdentifier(value);
     }
+
+    public static bool TryFrom(
+        Guid value,
+        [NotNullWhen(true)] out ExaminationIdentifier? id)
+    {
+        id = value == Guid.Empty ? null : new ExaminationIdentifier(value);
+        return id is not null;
+    }
+
+    /// <summary>Binds a route or query value; the host answers 400 when it returns <see langword="false"/>.</summary>
+    public static bool TryParse(
+        string? value,
+        IFormatProvider? provider,
+        [NotNullWhen(true)] out ExaminationIdentifier? result) =>
+        ValueParsing.TryParse<Guid, ExaminationIdentifier>(value, provider, TryFrom, out result);
 
     /// <summary>
     /// The id of the session's one examination: a name-based UUID version 8 (RFC 9562), the first 16 bytes of the

@@ -36,7 +36,7 @@ public sealed class SubmitAttemptHandler(
         var loaded = await store.LoadAsync<Examination>(command.Examination, cancellationToken);
         if (loaded is not { } examination || examination.Learner != command.Learner)
         {
-            return ExaminationFailures.NotFound(command.Examination.Value);
+            return ExaminationFailures.NotFound(command.Examination);
         }
 
         if (examination.CurrentAttempt is not { } current)
@@ -79,7 +79,7 @@ public sealed class SubmitAttemptHandler(
         }
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved is LostRace race) return ExaminationFailures.LostRace(race, command.Examination.Value);
+        if (saved is LostRace race) return ExaminationFailures.LostRace(race, command.Examination);
 
         return attempt;
     }

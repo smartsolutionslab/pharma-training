@@ -19,15 +19,13 @@ public sealed class GetAttemptResultHandler(
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.ExaminationId == Guid.Empty) return ExaminationFailures.NotFound(query.ExaminationId);
-
-        var loaded = await store.LoadAsync<Examination>(ExaminationIdentifier.From(query.ExaminationId), cancellationToken);
-        if (loaded is not { } examination || examination.Learner.Value != query.Learner)
+        var loaded = await store.LoadAsync<Examination>(query.ExaminationId, cancellationToken);
+        if (loaded is not { } examination || examination.Learner != query.Learner)
         {
             return ExaminationFailures.NotFound(query.ExaminationId);
         }
 
-        var attempt = examination.Attempts.SingleOrDefault(candidate => candidate.Id.Value == query.AttemptId);
+        var attempt = examination.Attempts.SingleOrDefault(candidate => candidate.Id == query.AttemptId);
         if (attempt is not { State: AttemptClosed closed }) return ExaminationFailures.NotFound(query.ExaminationId);
 
         var found = await copies.FindAsync(examination.CourseVersion, cancellationToken);

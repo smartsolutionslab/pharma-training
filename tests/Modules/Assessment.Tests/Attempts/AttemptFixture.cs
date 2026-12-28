@@ -220,26 +220,28 @@ internal sealed class AttemptFixture
         Guid? session = null,
         Guid? by = null) =>
         new GetExaminationBySessionHandler(Store, Copies).HandleAsync(
-            new GetExaminationBySession(session ?? Session.Value, by ?? Learner.Value),
+            new GetExaminationBySession(
+                LearningSessionIdentifier.From(session ?? Session.Value),
+                PersonIdentifier.From(by ?? Learner.Value)),
             Token);
 
     public Task<Result<AssessmentAttemptDto>> CurrentAttemptAsync(Guid? by = null) =>
         new GetCurrentAttemptHandler(Store, Copies).HandleAsync(
-            new GetCurrentAttempt(Examination.Value, by ?? Learner.Value),
+            new GetCurrentAttempt(Examination, PersonIdentifier.From(by ?? Learner.Value)),
             Token);
 
     public Task<Result<AssessmentStartedAttemptDto>> StartedAttemptAsync(
         AttemptIdentifier attempt,
         Guid? by = null) =>
         new GetStartedAttemptHandler(Views, Store, Copies).HandleAsync(
-            new GetStartedAttempt(Examination.Value, attempt.Value, by ?? Learner.Value),
+            new GetStartedAttempt(Examination, attempt, PersonIdentifier.From(by ?? Learner.Value)),
             Token);
 
     public Task<Result<AssessmentAttemptResultDto>> ResultAsync(
         AttemptIdentifier attempt,
         Guid? by = null) =>
         new GetAttemptResultHandler(Store, Copies).HandleAsync(
-            new GetAttemptResult(Examination.Value, attempt.Value, by ?? Learner.Value),
+            new GetAttemptResult(Examination, attempt, PersonIdentifier.From(by ?? Learner.Value)),
             Token);
 
     /// <summary>Starts an attempt, answers Q1 and Q2 as given and submits it, all through the use cases; the submit's result.</summary>

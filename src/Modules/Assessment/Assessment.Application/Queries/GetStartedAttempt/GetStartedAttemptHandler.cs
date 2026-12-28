@@ -23,17 +23,12 @@ public sealed class GetStartedAttemptHandler(
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.ExaminationId == Guid.Empty || query.AttemptId == Guid.Empty)
-        {
-            return ExaminationFailures.NotFound(query.ExaminationId);
-        }
-
-        var id = ExaminationIdentifier.From(query.ExaminationId);
+        var id = query.ExaminationId;
         var found = await views.FindAsync(id, cancellationToken);
         if (found is { Opened: true } view)
         {
-            var viewed = view.Attempts.Find(candidate => candidate.Id == query.AttemptId);
-            if (view.LearnerId != query.Learner || viewed is null)
+            var viewed = view.Attempts.Find(candidate => candidate.Id == query.AttemptId.Value);
+            if (view.LearnerId != query.Learner.Value || viewed is null)
             {
                 return ExaminationFailures.NotFound(query.ExaminationId);
             }
@@ -43,12 +38,12 @@ public sealed class GetStartedAttemptHandler(
         }
 
         var loaded = await store.LoadAsync<Examination>(id, cancellationToken);
-        if (loaded is not { } examination || examination.Learner.Value != query.Learner)
+        if (loaded is not { } examination || examination.Learner != query.Learner)
         {
             return ExaminationFailures.NotFound(query.ExaminationId);
         }
 
-        var attempt = examination.Attempts.FirstOrDefault(candidate => candidate.Id.Value == query.AttemptId);
+        var attempt = examination.Attempts.FirstOrDefault(candidate => candidate.Id == query.AttemptId);
         if (attempt is null) return ExaminationFailures.NotFound(query.ExaminationId);
 
         var replayedCopy = await CopyAsync(id, examination.CourseVersion, cancellationToken);

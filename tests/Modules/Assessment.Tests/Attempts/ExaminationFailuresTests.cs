@@ -52,7 +52,7 @@ public class ExaminationFailuresTests
     [Fact]
     public void An_unknown_examination_answers_404_with_its_code()
     {
-        var mapped = ExaminationFailures.NotFound(Examination.Value);
+        var mapped = ExaminationFailures.NotFound(Examination);
 
         mapped.Code.ShouldBe("assessment.examination-not-found");
         mapped.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -72,7 +72,7 @@ public class ExaminationFailuresTests
     [InlineData("40001")]
     public void A_deadlocked_save_is_a_concurrent_save_to_try_again(string sqlState)
     {
-        var error = ExaminationFailures.LostRace(LostRaces.Deadlocked(sqlState), Guid.CreateVersion7());
+        var error = ExaminationFailures.LostRace(LostRaces.Deadlocked(sqlState), ExaminationIdentifier.New());
 
         error.Code.ShouldBe("assessment.concurrent-save");
         error.Status.ShouldBe(System.Net.HttpStatusCode.Conflict);
@@ -83,6 +83,6 @@ public class ExaminationFailuresTests
     {
         ExaminationFailures.LostRace(
             LostRaces.VersionMovedOn(),
-            Guid.CreateVersion7()).Code.ShouldBe("assessment.examination-changed");
+            ExaminationIdentifier.New()).Code.ShouldBe("assessment.examination-changed");
     }
 }
