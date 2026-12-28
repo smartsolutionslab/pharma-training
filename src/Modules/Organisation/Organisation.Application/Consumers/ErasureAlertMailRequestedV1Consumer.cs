@@ -34,7 +34,7 @@ public sealed partial class ErasureAlertMailRequestedV1Consumer(
 
         if (settings.OwnerAddress is not { } ownerAddress)
         {
-            NoOwnerAddress(logger, message.RequestedBy);
+            NoOwnerAddress(logger, message.ErasureId);
             return;
         }
 
@@ -56,10 +56,10 @@ public sealed partial class ErasureAlertMailRequestedV1Consumer(
         TimeSpan window,
         Guid erasure);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "No owner address is set (Mail:OwnerAddress); the erasure alert for {Actor} is logged only.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No owner address is set (Mail:OwnerAddress); the alert about erasure {Erasure} is logged only.")]
     private static partial void NoOwnerAddress(
         ILogger logger,
-        Guid actor);
+        Guid erasure);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The mail server refused the owner's address for good; the alert about erasure {Erasure} is not mailed.")]
     private static partial void OwnerAddressRefused(
