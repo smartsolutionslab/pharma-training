@@ -15,7 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 /// </summary>
 public sealed class InvitationMailRowVersionTests : IDisposable
 {
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
 
     private readonly OrganisationDbContext context = new OrganisationDbContextFactory().CreateDbContext([]);
     private readonly Pharmacy pharmacy = TestPharmacies.Register(Owner);
@@ -100,7 +100,7 @@ public sealed class InvitationMailRowVersionTests : IDisposable
 
     private static InvitationToken NewToken() => InvitationToken.From(Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32)));
 
-    private Membership MembershipOf(MembershipId id) => pharmacy.Memberships.Single(membership => membership.Id == id);
+    private Membership MembershipOf(MembershipIdentifier id) => pharmacy.Memberships.Single(membership => membership.Id == id);
 
     private async Task BumpAsync() =>
         await new RowVersionBump().SavingChangesAsync(

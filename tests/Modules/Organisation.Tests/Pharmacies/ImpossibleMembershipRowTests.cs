@@ -10,8 +10,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 /// </summary>
 public class ImpossibleMembershipRowTests
 {
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly Timestamp Now = TestPharmacies.RegisteredAt.PlusDays(1);
 
     [Theory]
@@ -50,7 +50,7 @@ public class ImpossibleMembershipRowTests
     {
         var pharmacy = TestPharmacies.Register(Owner);
         Clear(pharmacy.Membership(TestPharmacies.Invite(pharmacy, "broken@example.org")), "InvitationExpiresAt");
-        var other = PersonId.From(Guid.CreateVersion7());
+        var other = PersonIdentifier.From(Guid.CreateVersion7());
         Clear(pharmacy.Membership(TestPharmacies.AddMember(pharmacy, other, MembershipRole.Employee)), "Person");
 
         var member = TestPharmacies.AddMember(pharmacy, Anna, MembershipRole.Employee);

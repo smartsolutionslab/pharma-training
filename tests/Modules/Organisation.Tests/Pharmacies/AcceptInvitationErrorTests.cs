@@ -12,7 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 /// </summary>
 public class AcceptInvitationErrorTests
 {
-    private static readonly PharmacyId Pharmacy = PharmacyId.New();
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.New();
 
     [Fact]
     public void A_link_the_pharmacy_does_not_hold_is_not_found_exactly_as_a_link_no_pharmacy_holds()
@@ -31,7 +31,7 @@ public class AcceptInvitationErrorTests
     [Fact]
     public void An_invitation_that_ran_out_is_gone()
     {
-        var mapped = Mapped(new InvitationExpired(Pharmacy, MembershipId.New()));
+        var mapped = Mapped(new InvitationExpired(Pharmacy, MembershipIdentifier.New()));
 
         mapped.Code.ShouldBe("organisation.invitation-expired");
         mapped.Status.ShouldBe(HttpStatusCode.Gone);
@@ -40,7 +40,7 @@ public class AcceptInvitationErrorTests
     [Fact]
     public void A_link_for_another_address_is_forbidden()
     {
-        var mapped = Mapped(new InvitationForAnotherAddress(Pharmacy, MembershipId.New()));
+        var mapped = Mapped(new InvitationForAnotherAddress(Pharmacy, MembershipIdentifier.New()));
 
         mapped.Code.ShouldBe("organisation.invitation-for-another-address");
         mapped.Status.ShouldBe(HttpStatusCode.Forbidden);
@@ -49,7 +49,7 @@ public class AcceptInvitationErrorTests
     [Fact]
     public void A_person_already_active_in_the_pharmacy_is_a_conflict()
     {
-        var mapped = Mapped(new PersonAlreadyMember(Pharmacy, PersonId.From(Guid.CreateVersion7())));
+        var mapped = Mapped(new PersonAlreadyMember(Pharmacy, PersonIdentifier.From(Guid.CreateVersion7())));
 
         mapped.Code.ShouldBe("organisation.person-already-member");
         mapped.Status.ShouldBe(HttpStatusCode.Conflict);
@@ -60,20 +60,22 @@ public class AcceptInvitationErrorTests
     {
         // No discard arm: a fifth case makes this switch non-exhaustive, which the Release build refuses.
         Case(new InvitationNotFound(Pharmacy)).ShouldBe("not found");
-        Case(new InvitationExpired(Pharmacy, MembershipId.New())).ShouldBe("expired");
-        Case(new InvitationForAnotherAddress(Pharmacy, MembershipId.New())).ShouldBe("another address");
-        Case(new PersonAlreadyMember(Pharmacy, PersonId.From(Guid.CreateVersion7()))).ShouldBe("already member");
+        Case(new InvitationExpired(Pharmacy, MembershipIdentifier.New())).ShouldBe("expired");
+        Case(new InvitationForAnotherAddress(Pharmacy, MembershipIdentifier.New())).ShouldBe("another address");
+        Case(new PersonAlreadyMember(
+            Pharmacy,
+            PersonIdentifier.From(Guid.CreateVersion7()))).ShouldBe("already member");
     }
 
     [Fact]
     public void The_pharmacy_answers_a_refused_accept_with_the_union()
     {
-        var pharmacy = TestPharmacies.Register(PersonId.From(Guid.CreateVersion7()));
+        var pharmacy = TestPharmacies.Register(PersonIdentifier.From(Guid.CreateVersion7()));
         var unknown = InvitationToken.From(Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32)));
 
         var accepted = Refusal(pharmacy.AcceptInvitation(
             unknown,
-            PersonId.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             DisplayName.From("Anna Berger"),
             EmailAddress.From("anna@example.org"),
             TestPharmacies.RegisteredAt));

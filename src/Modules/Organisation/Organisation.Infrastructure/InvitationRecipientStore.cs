@@ -48,7 +48,7 @@ public sealed class InvitationRecipientStore(OrganisationDbContext context) : II
     }
 
     public async Task RemoveAsync(
-        InvitationRecipientId id,
+        InvitationRecipientIdentifier id,
         CancellationToken cancellationToken)
     {
         Ensure.That(id).IsNotNull();

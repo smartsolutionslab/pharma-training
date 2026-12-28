@@ -20,14 +20,14 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Erasures;
 /// </summary>
 public class AccountDeletionRequestedV1ConsumerTests
 {
-    private static readonly PersonId Support = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Support = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly DateTimeOffset Start = new(2027, 5, 3, 10, 0, 0, TimeSpan.Zero);
 
     private readonly InMemoryPharmacyStore store = new();
     private readonly IAccounts accounts = Substitute.For<IAccounts>();
     private readonly FakeTimeProvider time = new(Start);
     private readonly FakeLogger<AccountDeletionRequestedV1Consumer> logger = new();
-    private readonly PersonId person = PersonId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier person = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task The_account_is_deleted_and_the_keycloak_step_recorded_at_now()
@@ -100,7 +100,7 @@ public class AccountDeletionRequestedV1ConsumerTests
         var erasure = Forgotten();
         accounts.FindAsync(
             person,
-            Arg.Any<CancellationToken>()).Returns(AnAccount() with { IsServiceAccount = true });
+            Arg.Any<CancellationToken>()).Returns(AnAccount() with { Kind = AccountKind.Service });
 
         await Consumer().HandleAsync(
             new AccountDeletionRequestedV1(erasure.Id.Value, person.Value),
@@ -121,7 +121,7 @@ public class AccountDeletionRequestedV1ConsumerTests
         var erasure = Forgotten();
         accounts.FindAsync(
             person,
-            Arg.Any<CancellationToken>()).Returns(AnAccount() with { HoldsStaffRole = true });
+            Arg.Any<CancellationToken>()).Returns(AnAccount() with { Kind = AccountKind.Staff });
 
         await Consumer().HandleAsync(
             new AccountDeletionRequestedV1(erasure.Id.Value, person.Value),
@@ -142,23 +142,6 @@ public class AccountDeletionRequestedV1ConsumerTests
         logged.Message.ShouldContain("staff");
         logged.Message.ShouldNotContain(person.Value.ToString());
         logged.Message.ShouldNotContain("account@example.org");
-    }
-
-    [Fact]
-    public async Task A_staff_service_account_is_logged_once()
-    {
-        var erasure = Forgotten();
-        accounts.FindAsync(
-            person,
-            Arg.Any<CancellationToken>()).Returns(AnAccount() with { IsServiceAccount = true, HoldsStaffRole = true });
-
-        await Consumer().HandleAsync(
-            new AccountDeletionRequestedV1(erasure.Id.Value, person.Value),
-            TestContext.Current.CancellationToken);
-
-        await accounts.DidNotReceiveWithAnyArgs().DeleteAsync(default!, TestContext.Current.CancellationToken);
-        erasure.HasCompleted(ErasureModule.Keycloak).ShouldBeFalse();
-        logger.Collector.GetSnapshot().ShouldHaveSingleItem().Level.ShouldBe(LogLevel.Error);
     }
 
     [Theory]
@@ -226,8 +209,7 @@ public class AccountDeletionRequestedV1ConsumerTests
 
     private static Account AnAccount() => new(
         EmailAddress.From("account@example.org"),
-        IsServiceAccount: false,
-        HoldsStaffRole: false);
+        AccountKind.Personal);
 
     private AccountDeletionRequestedV1Consumer Consumer() => new(store, accounts, store, time, logger);
 
@@ -237,7 +219,7 @@ public class AccountDeletionRequestedV1ConsumerTests
     /// </summary>
     private Erasure Forgotten()
     {
-        var erasure = Erasure.Request(ErasureId.New(), person, Support, Timestamp.From(Start));
+        var erasure = Erasure.Request(ErasureIdentifier.New(), person, Support, Timestamp.From(Start));
         erasure.ConfirmationHandled(ErasureConfirmation.Mailed, Timestamp.From(Start));
         erasure.CompleteStep(ErasureModule.Organisation, Timestamp.From(Start));
         store.StoredErasures.Add(erasure);

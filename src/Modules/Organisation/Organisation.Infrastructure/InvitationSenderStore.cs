@@ -24,7 +24,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure;
 public sealed class InvitationSenderStore(OrganisationDbContext context) : IInvitationSenderStore
 {
     public async Task<Result<InvitationSender, LostRace>> LoadForMailAsync(
-        PersonId id,
+        PersonIdentifier id,
         Timestamp now,
         CancellationToken cancellationToken)
     {
@@ -47,7 +47,7 @@ public sealed class InvitationSenderStore(OrganisationDbContext context) : IInvi
     }
 
     public async Task RemoveAsync(
-        PersonId id,
+        PersonIdentifier id,
         CancellationToken cancellationToken)
     {
         Ensure.That(id).IsNotNull();

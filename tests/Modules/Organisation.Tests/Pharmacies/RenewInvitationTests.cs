@@ -22,9 +22,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 public class RenewInvitationTests
 {
     private static readonly DateTimeOffset Start = new(2027, 4, 1, 8, 0, 0, TimeSpan.Zero);
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Ben = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Ben = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly EmailAddress Invitee = EmailAddress.From("invitee@example.org");
 
     [Theory]
@@ -36,7 +36,7 @@ public class RenewInvitationTests
         var pharmacy = TestPharmacies.Register(Owner);
         var old = Token();
         var invitation = pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             Invitee,
             JobFunction.Pta,
             MembershipRole.Employee,
@@ -121,7 +121,7 @@ public class RenewInvitationTests
             TestPharmacies.Register(Owner, "Markt-Apotheke").Stored(store),
             "elsewhere@example.org");
         var handler = Handler(store);
-        List<MembershipId> notOpenHere = [TestPharmacies.FounderOf(pharmacy), ended, revoked, MembershipId.New(), elsewhere];
+        List<MembershipIdentifier> notOpenHere = [TestPharmacies.FounderOf(pharmacy), ended, revoked, MembershipIdentifier.New(), elsewhere];
 
         foreach (var membership in notOpenHere)
         {
@@ -191,7 +191,7 @@ public class RenewInvitationTests
         var store = new InMemoryPharmacyStore();
         var pharmacy = TestPharmacies.Register(Owner);
         var invitation = pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             Invitee,
             JobFunction.Pta,
             MembershipRole.Employee,
@@ -231,19 +231,19 @@ public class RenewInvitationTests
         var store = new InMemoryPharmacyStore();
         var pharmacy = TestPharmacies.Register(Owner);
         var invitation = pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             Invitee,
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
             InvitationMailLimits.Default).ShouldSucceed();
         (pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             EmailAddress.From("second@example.org"),
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start.AddDays(3)),
-            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipIdentifier).ShouldBeTrue();
         pharmacy.Stored(store);
         var logger = new FakeLogger<RenewInvitationHandler>();
 
@@ -277,7 +277,7 @@ public class RenewInvitationTests
         var pharmacy = TestPharmacies.Register(Owner);
         var requestedAt = Start.AddHours(1);
         var invitation = pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             Invitee,
             JobFunction.Pta,
             MembershipRole.Employee,
@@ -317,7 +317,7 @@ public class RenewInvitationTests
         var capOfOne = new InvitationMailLimits(RenewCooldown.From(TimeSpan.FromMinutes(10)), DailyMailCap.From(1));
         var pharmacy = TestPharmacies.Register(Owner);
         var invitation = pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             Invitee,
             JobFunction.Pta,
             MembershipRole.Employee,
@@ -353,7 +353,7 @@ public class RenewInvitationTests
         var store = new InMemoryPharmacyStore();
         var pharmacy = TestPharmacies.Register(Owner);
         var invitation = pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             Invitee,
             JobFunction.Pta,
             MembershipRole.Employee,
@@ -385,7 +385,7 @@ public class RenewInvitationTests
         var store = new InMemoryPharmacyStore();
         var pharmacy = TestPharmacies.Register(Owner);
         var invitation = pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             Invitee,
             JobFunction.Pta,
             MembershipRole.Employee,
@@ -423,7 +423,7 @@ public class RenewInvitationTests
         var pharmacy = TestPharmacies.Register(Owner);
         TestPharmacies.AddMember(pharmacy, Anna, MembershipRole.Manager);
         var invitation = pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             Invitee,
             JobFunction.Pta,
             MembershipRole.Employee,
@@ -439,7 +439,7 @@ public class RenewInvitationTests
         sender.Id.ShouldBe(Anna, "the renewal counted on who invited, not on who renewed");
         sender.MailsThatDay.Value.ShouldBe(1);
         var recipient = store.StoredRecipients.ShouldHaveSingleItem("the renewal stored no recipient");
-        recipient.Id.ShouldBe(InvitationRecipientId.For(Invitee));
+        recipient.Id.ShouldBe(InvitationRecipientIdentifier.For(Invitee));
         recipient.LastMailedAt.ShouldBe(Timestamp.From(Start.AddMinutes(10)));
     }
 
@@ -449,7 +449,7 @@ public class RenewInvitationTests
         var store = new InMemoryPharmacyStore();
         var pharmacy = TestPharmacies.Register(Owner);
         var invitation = pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             Invitee,
             JobFunction.Pta,
             MembershipRole.Employee,
@@ -476,7 +476,7 @@ public class RenewInvitationTests
         var store = new InMemoryPharmacyStore();
         var pharmacy = TestPharmacies.Register(Owner);
         var invitation = pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             Invitee,
             JobFunction.Pta,
             MembershipRole.Employee,
@@ -515,7 +515,7 @@ public class RenewInvitationTests
         var store = new InMemoryPharmacyStore();
         var pharmacy = TestPharmacies.Register(Owner);
         var invitation = pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             Invitee,
             JobFunction.Pta,
             MembershipRole.Employee,
@@ -538,7 +538,7 @@ public class RenewInvitationTests
         var store = new InMemoryPharmacyStore();
         var pharmacy = TestPharmacies.Register(Owner);
         var invitation = pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             Invitee,
             JobFunction.Pta,
             MembershipRole.Employee,
@@ -564,13 +564,17 @@ public class RenewInvitationTests
     public async Task Renewing_an_invitation_to_an_address_whose_erasure_is_pending_is_refused()
     {
         var store = new InMemoryPharmacyStore();
-        var erased = PersonId.From(Guid.CreateVersion7());
+        var erased = PersonIdentifier.From(Guid.CreateVersion7());
         var pharmacy = TestPharmacies.Register(Owner);
         var former = AcceptAs(pharmacy, erased, Invitee);
         (pharmacy.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)) is Unit).ShouldBeTrue();
         var invitation = TestPharmacies.Invite(pharmacy, Invitee.Value, TestPharmacies.RegisteredAt.PlusDays(2));
         pharmacy.Stored(store);
-        store.StoredErasures.Add(Erasure.Request(ErasureId.New(), erased, Anna, Timestamp.From(Start.AddMinutes(-5))));
+        store.StoredErasures.Add(Erasure.Request(
+            ErasureIdentifier.New(),
+            erased,
+            Anna,
+            Timestamp.From(Start.AddMinutes(-5))));
         var version = pharmacy.Membership(invitation).InvitationVersion;
 
         var refused = await Handler(store).HandleAsync(
@@ -617,7 +621,7 @@ public class RenewInvitationTests
         var store = new InMemoryPharmacyStore();
         var pharmacy = TestPharmacies.Register(Owner);
         var invitation = pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             Invitee,
             JobFunction.Pta,
             MembershipRole.Employee,
@@ -655,20 +659,20 @@ public class RenewInvitationTests
     }
 
     /// <summary>Invites the address and lets the person accept with it, so they are an active member holding that address.</summary>
-    private static MembershipId AcceptAs(
+    private static MembershipIdentifier AcceptAs(
         Pharmacy pharmacy,
-        PersonId person,
+        PersonIdentifier person,
         EmailAddress address)
     {
         var token = Token();
-        var membership = MembershipId.New();
+        var membership = MembershipIdentifier.New();
         (pharmacy.Invite(
             membership,
             address,
             JobFunction.Pta,
             MembershipRole.Employee,
             TestPharmacies.RegisteredAt,
-            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipIdentifier).ShouldBeTrue();
         (pharmacy.IssueInvitationLink(membership, token, TestPharmacies.RegisteredAt) is Timestamp).ShouldBeTrue();
         (pharmacy.AcceptInvitation(
             token,

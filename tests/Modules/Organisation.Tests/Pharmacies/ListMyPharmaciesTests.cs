@@ -8,8 +8,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 public class ListMyPharmaciesTests
 {
     private static readonly Timestamp Now = Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly EmailAddress AnnaMail = EmailAddress.From("anna@example.org");
 
     [Fact]
@@ -21,7 +21,7 @@ public class ListMyPharmaciesTests
             store.Stored.Add(Register(name, Owner));
         }
 
-        store.Stored.Add(Register("Andere Apotheke", PersonId.From(Guid.CreateVersion7())));
+        store.Stored.Add(Register("Andere Apotheke", PersonIdentifier.From(Guid.CreateVersion7())));
 
         var page = await new ListMyPharmaciesHandler(store)
             .HandleAsync(new ListMyPharmacies(Owner, PageOf(2), PageSizeOf(2)), TestContext.Current.CancellationToken);
@@ -103,11 +103,11 @@ public class ListMyPharmaciesTests
 
     private static Pharmacy Register(
         string name,
-        PersonId founder) =>
+        PersonIdentifier founder) =>
         Pharmacy.Register(
-            PharmacyId.New(),
+            PharmacyIdentifier.New(),
             PharmacyName.From(name),
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             founder,
             DisplayName.From("Olaf Owner"),
             EmailAddress.From("owner@example.com"),
@@ -117,19 +117,19 @@ public class ListMyPharmaciesTests
     private static InvitationToken Invite(Pharmacy pharmacy)
     {
         var token = InvitationToken.From(RandomNumberGenerator.GetHexString(64));
-        var membership = MembershipId.New();
+        var membership = MembershipIdentifier.New();
         (pharmacy.Invite(
             membership,
             AnnaMail,
             JobFunction.Pta,
             MembershipRole.Employee,
             Now,
-            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipIdentifier).ShouldBeTrue();
         (pharmacy.IssueInvitationLink(membership, token, Now) is Timestamp).ShouldBeTrue();
         return token;
     }
 
-    private static MembershipId Join(Pharmacy pharmacy)
+    private static MembershipIdentifier Join(Pharmacy pharmacy)
     {
         var token = Invite(pharmacy);
         (pharmacy.AcceptInvitation(token, Anna, DisplayName.From("Anna Berger"), AnnaMail, Now) is Unit).ShouldBeTrue();

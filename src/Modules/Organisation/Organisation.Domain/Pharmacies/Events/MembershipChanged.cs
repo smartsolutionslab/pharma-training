@@ -4,9 +4,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacie
 
 [DeliberatelyUnhandled("The command that changes the membership announces it to other modules as MembershipChangedV1; nothing in Organisation reacts.")]
 public sealed record MembershipChanged(
-    PharmacyId Pharmacy,
-    MembershipId Membership,
-    PersonId Person,
+    PharmacyIdentifier Pharmacy,
+    MembershipIdentifier Membership,
+    PersonIdentifier Person,
     DisplayName Name,
     JobFunction JobFunction,
     MembershipRole Role,

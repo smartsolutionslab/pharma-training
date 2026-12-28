@@ -9,8 +9,8 @@ internal static class AccountDeletionRequestedV1Mappings
 {
     extension(AccountDeletionRequestedV1 message)
     {
-        public ErasureId ToErasureId() => ErasureId.From(message.ErasureId);
+        public ErasureIdentifier ToErasureIdentifier() => ErasureIdentifier.From(message.ErasureId);
 
-        public PersonId ToPersonId() => PersonId.From(message.PersonId);
+        public PersonIdentifier ToPersonIdentifier() => PersonIdentifier.From(message.PersonId);
     }
 }

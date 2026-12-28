@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 
@@ -15,7 +16,7 @@ public static class ErasureFailures
         LastManagerCannotLeave => LastManager(),
     };
 
-    public static ApiError NotFound(Guid id) => new ErasureNotFound(id);
+    public static ApiError NotFound(ErasureIdentifier id) => new ErasureNotFound(id);
 
     /// <summary>Keycloak still has an account for the erased person, so the step <c>keycloak</c> is not recorded (#559).</summary>
     public static ApiError AccountExists() => new ErasureAccountExists();

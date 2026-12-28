@@ -50,7 +50,7 @@ public sealed class ErasureConfiguration : IEntityTypeConfiguration<Erasure>
             steps.RacesOnlyOnItsOwnKey();
             steps.ToTable("erasure_steps");
             steps.WithOwner().HasForeignKey(ErasureId);
-            steps.Property<ErasureId>(ErasureId).HasColumnName("erasure_id");
+            steps.Property<ErasureIdentifier>(ErasureId).HasColumnName("erasure_id");
             steps.Property(step => step.Module).HasColumnName("module").HasMaxLength(ErasureModule.MaxLength).IsRequired();
             steps.Property(step => step.CompletedAt).HasColumnName("completed_at").IsRequired();
             steps.HasKey(ErasureId, nameof(ErasureStep.Module));

@@ -24,5 +24,9 @@ public static class StaffRoles
     private static readonly HashSet<string> All = [Support, Editor, Manager];
 
     /// <summary>Whether the realm role is a staff role; Keycloak's role names are compared as they are, case and all.</summary>
-    public static bool Includes(string role) => All.Contains(role);
+    public static bool Includes(RealmRole role)
+    {
+        Ensure.That(role).IsNotNull();
+        return All.Contains(role.Value);
+    }
 }

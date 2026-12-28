@@ -6,15 +6,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Erasures;
 /// <summary>The erasure log's entry: requested by support, its confirmation handled once, each module's step recorded once.</summary>
 public class ErasureTests
 {
-    private static readonly PersonId Support = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Person = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Support = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Person = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly Timestamp RequestedAt =
         Timestamp.From(new DateTimeOffset(2027, 5, 3, 10, 0, 0, TimeSpan.Zero));
 
     [Fact]
     public void A_requested_erasure_is_pending_with_no_steps()
     {
-        var id = ErasureId.New();
+        var id = ErasureIdentifier.New();
 
         var erasure = Erasure.Request(id, Person, Support, RequestedAt);
 
@@ -30,7 +30,7 @@ public class ErasureTests
     [Fact]
     public void A_requested_erasure_holds_its_person_while_pending()
     {
-        var erasure = Erasure.Request(ErasureId.New(), Person, Support, RequestedAt);
+        var erasure = Erasure.Request(ErasureIdentifier.New(), Person, Support, RequestedAt);
 
         erasure.Person.ShouldBe(Person);
     }
@@ -45,7 +45,7 @@ public class ErasureTests
     [InlineData(ErasureConfirmation.Refused)]
     public void Handling_the_confirmation_keeps_the_person_until_the_accounts_step(ErasureConfirmation confirmation)
     {
-        var erasure = Erasure.Request(ErasureId.New(), Person, Support, RequestedAt);
+        var erasure = Erasure.Request(ErasureIdentifier.New(), Person, Support, RequestedAt);
 
         erasure.ConfirmationHandled(confirmation, RequestedAt.PlusDays(1));
 
@@ -56,7 +56,7 @@ public class ErasureTests
     [Fact]
     public void Completing_the_accounts_step_forgets_the_person()
     {
-        var erasure = Erasure.Request(ErasureId.New(), Person, Support, RequestedAt);
+        var erasure = Erasure.Request(ErasureIdentifier.New(), Person, Support, RequestedAt);
         erasure.ConfirmationHandled(ErasureConfirmation.Mailed, RequestedAt.PlusDays(1));
 
         erasure.CompleteStep(ErasureModule.Keycloak, RequestedAt.PlusDays(2));
@@ -73,7 +73,7 @@ public class ErasureTests
     [InlineData("certification")]
     public void Completing_another_step_keeps_the_person(string module)
     {
-        var erasure = Erasure.Request(ErasureId.New(), Person, Support, RequestedAt);
+        var erasure = Erasure.Request(ErasureIdentifier.New(), Person, Support, RequestedAt);
         erasure.ConfirmationHandled(ErasureConfirmation.Mailed, RequestedAt.PlusDays(1));
 
         erasure.CompleteStep(ErasureModule.From(module), RequestedAt.PlusDays(2));
@@ -84,7 +84,7 @@ public class ErasureTests
     [Fact]
     public void A_confirmation_handled_again_stays_as_it_was()
     {
-        var erasure = Erasure.Request(ErasureId.New(), Person, Support, RequestedAt);
+        var erasure = Erasure.Request(ErasureIdentifier.New(), Person, Support, RequestedAt);
         erasure.ConfirmationHandled(ErasureConfirmation.Mailed, RequestedAt.PlusDays(1));
 
         erasure.ConfirmationHandled(ErasureConfirmation.NoAddress, RequestedAt.PlusDays(2));
@@ -96,7 +96,7 @@ public class ErasureTests
     [Fact]
     public void A_step_completed_twice_is_recorded_once()
     {
-        var erasure = Erasure.Request(ErasureId.New(), Person, Support, RequestedAt);
+        var erasure = Erasure.Request(ErasureIdentifier.New(), Person, Support, RequestedAt);
 
         erasure.CompleteStep(ErasureModule.Organisation, RequestedAt.PlusDays(1));
         erasure.CompleteStep(ErasureModule.Organisation, RequestedAt.PlusDays(2));
@@ -109,7 +109,7 @@ public class ErasureTests
     [Fact]
     public void Steps_of_different_modules_are_each_recorded()
     {
-        var erasure = Erasure.Request(ErasureId.New(), Person, Support, RequestedAt);
+        var erasure = Erasure.Request(ErasureIdentifier.New(), Person, Support, RequestedAt);
 
         erasure.CompleteStep(ErasureModule.Organisation, RequestedAt.PlusDays(1));
         erasure.CompleteStep(ErasureModule.From("compliance"), RequestedAt.PlusDays(2));
@@ -120,7 +120,7 @@ public class ErasureTests
     [Fact]
     public void The_confirmation_is_handled_once()
     {
-        var erasure = Erasure.Request(ErasureId.New(), Person, Support, RequestedAt);
+        var erasure = Erasure.Request(ErasureIdentifier.New(), Person, Support, RequestedAt);
 
         erasure.ConfirmationHandled(ErasureConfirmation.Mailed, RequestedAt.PlusDays(1));
         erasure.ConfirmationHandled(ErasureConfirmation.NoAddress, RequestedAt.PlusDays(2));
@@ -163,7 +163,7 @@ public class ErasureTests
     [Fact]
     public void HasCompleted_is_true_once_the_step_is_recorded_and_false_before()
     {
-        var erasure = Erasure.Request(ErasureId.New(), Person, Support, RequestedAt);
+        var erasure = Erasure.Request(ErasureIdentifier.New(), Person, Support, RequestedAt);
         erasure.CompleteStep(ErasureModule.Organisation, RequestedAt.PlusDays(1));
 
         erasure.HasCompleted(ErasureModule.Keycloak).ShouldBeFalse("the keycloak step is not recorded yet");
@@ -178,9 +178,16 @@ public class ErasureTests
     [Fact]
     public void An_erasure_id_is_never_empty()
     {
-        Should.Throw<GuardException>(() => ErasureId.From(Guid.Empty));
+        Should.Throw<GuardException>(() => ErasureIdentifier.From(Guid.Empty));
         var id = Guid.CreateVersion7();
-        ErasureId.From(id).Value.ShouldBe(id);
-        ErasureId.New().ShouldNotBe(ErasureId.New());
+        ErasureIdentifier.From(id).Value.ShouldBe(id);
+        ErasureIdentifier.New().ShouldNotBe(ErasureIdentifier.New());
+    }
+
+    [Fact]
+    public void A_count_of_requested_erasures_is_never_negative()
+    {
+        RequestedErasureCount.From(0).Next().ShouldBe(RequestedErasureCount.From(1));
+        Should.Throw<GuardException>(() => RequestedErasureCount.From(-1));
     }
 }

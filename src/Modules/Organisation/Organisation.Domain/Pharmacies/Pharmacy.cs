@@ -7,7 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacie
 /// A pharmacy with its memberships. They live inside the aggregate because two rules need all of them at once:
 /// there is always at least one active manager, and a person or address is active or invited at most once.
 /// </summary>
-public sealed class Pharmacy : AggregateRoot<PharmacyId>
+public sealed class Pharmacy : AggregateRoot<PharmacyIdentifier>
 {
     /// <summary>How long an invitation link works.</summary>
     public const int InvitationValidityDays = 14;
@@ -21,7 +21,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     private readonly List<Membership> memberships = [];
 
     private Pharmacy(
-        PharmacyId id,
+        PharmacyIdentifier id,
         PharmacyName name,
         Timestamp registeredAt)
         : base(id)
@@ -44,10 +44,10 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
 
     /// <summary>The person who registers the pharmacy becomes its first manager at once.</summary>
     public static Pharmacy Register(
-        PharmacyId id,
+        PharmacyIdentifier id,
         PharmacyName name,
-        MembershipId founderMembership,
-        PersonId founder,
+        MembershipIdentifier founderMembership,
+        PersonIdentifier founder,
         DisplayName founderName,
         EmailAddress founderEmail,
         JobFunction founderJobFunction,
@@ -88,8 +88,8 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     /// (<see cref="IssueInvitationLink"/>), so no token exists before the mail is sent. Its mail counts toward the
     /// pharmacy's daily cap, which refuses it once reached.
     /// </summary>
-    public Result<MembershipId, InviteError> Invite(
-        MembershipId id,
+    public Result<MembershipIdentifier, InviteError> Invite(
+        MembershipIdentifier id,
         EmailAddress email,
         JobFunction jobFunction,
         MembershipRole role,
@@ -124,7 +124,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     /// the invitation's latest mail request, and once the pharmacy's daily cap is reached.
     /// </summary>
     public Result<Unit, RenewInvitationError> RenewInvitation(
-        MembershipId membership,
+        MembershipIdentifier membership,
         Timestamp now,
         InvitationMailLimits limits)
     {
@@ -159,7 +159,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     /// version, which keep working, up to <see cref="MaxInvitationLinksPerVersion"/>. Answers its expiry.
     /// </summary>
     public Result<Timestamp, IssueInvitationLinkError> IssueInvitationLink(
-        MembershipId membership,
+        MembershipIdentifier membership,
         InvitationToken token,
         Timestamp now)
     {
@@ -188,7 +188,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     /// revoked since) is already gone: nothing changes then.
     /// </summary>
     public Result<Unit, OpenInvitationError> WithdrawInvitationLink(
-        MembershipId membership,
+        MembershipIdentifier membership,
         InvitationToken token)
     {
         Ensure.That(membership).IsNotNull();
@@ -212,7 +212,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     /// again. A version that is no longer the open one (renewed, accepted or revoked since) is refused.
     /// </summary>
     public Result<Unit, OpenInvitationError> RecordInvitationMailed(
-        MembershipId membership,
+        MembershipIdentifier membership,
         InvitationVersion version)
     {
         Ensure.That(membership).IsNotNull();
@@ -235,7 +235,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     /// <param name="now">The moment of accepting.</param>
     public Result<Unit, AcceptInvitationError> AcceptInvitation(
         InvitationToken token,
-        PersonId person,
+        PersonIdentifier person,
         DisplayName name,
         EmailAddress email,
         Timestamp now)
@@ -266,7 +266,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
         return Unit.Value;
     }
 
-    public Result<Unit, OpenInvitationError> RevokeInvitation(MembershipId membership)
+    public Result<Unit, OpenInvitationError> RevokeInvitation(MembershipIdentifier membership)
     {
         Ensure.That(membership).IsNotNull();
 
@@ -281,7 +281,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     }
 
     public Result<Unit, MembershipChangeError> EndMembership(
-        MembershipId membership,
+        MembershipIdentifier membership,
         Timestamp now)
     {
         Ensure.That(membership).IsNotNull();
@@ -303,7 +303,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     }
 
     public Result<Unit, MembershipChangeError> ChangeMembership(
-        MembershipId membership,
+        MembershipIdentifier membership,
         JobFunction jobFunction,
         MembershipRole role)
     {
@@ -334,7 +334,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     /// nothing.
     /// </summary>
     public Result<Unit, ErasureReleaseError> ReleaseForErasure(
-        PersonId person,
+        PersonIdentifier person,
         IReadOnlyCollection<EmailAddress> addresses,
         Timestamp now)
     {
@@ -368,7 +368,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     /// <see cref="LastManagerCannotLeave"/> while they are its last active manager. An erasure checks every pharmacy it
     /// touches first, so a refusal in one leaves the others as they were too.
     /// </summary>
-    public Result<Unit, ErasureReleaseError> MayReleaseForErasure(PersonId person)
+    public Result<Unit, ErasureReleaseError> MayReleaseForErasure(PersonIdentifier person)
     {
         Ensure.That(person).IsNotNull();
 
@@ -386,8 +386,8 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     /// only where the person is or was a member (#513): elsewhere it changes nothing and answers none. Another person's
     /// membership is never touched, even one holding one of the addresses.
     /// </summary>
-    public IReadOnlyList<MembershipId> ForgetPerson(
-        PersonId person,
+    public IReadOnlyList<MembershipIdentifier> ForgetPerson(
+        PersonIdentifier person,
         IReadOnlyCollection<EmailAddress> addresses)
     {
         Ensure.That(person).IsNotNull();
@@ -395,7 +395,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
 
         if (!memberships.Any(m => m.IsOf(person))) return [];
 
-        List<MembershipId> skipped = [];
+        List<MembershipIdentifier> skipped = [];
         foreach (var membership in memberships.Where(m => m.IsOf(person) || m.InvitesOneOf(addresses)))
         {
             if (!membership.Forget())
@@ -408,7 +408,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     }
 
     /// <summary>The person's active membership here, if they have one.</summary>
-    public Membership? ActiveMembershipOf(PersonId person)
+    public Membership? ActiveMembershipOf(PersonIdentifier person)
     {
         Ensure.That(person).IsNotNull();
 
@@ -422,7 +422,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     /// one: it is not trusted, so the invitation may be renewed, and the caller reports it.
     /// </summary>
     public Timestamp? InvitationRequestedBeyondCooldown(
-        MembershipId membership,
+        MembershipIdentifier membership,
         Timestamp now,
         RenewCooldown cooldown)
     {
@@ -450,7 +450,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
         return UtcDay.BeyondTomorrow(now, InvitationMailDay);
     }
 
-    private Membership? Find(MembershipId id) => memberships.SingleOrDefault(m => m.Id == id);
+    private Membership? Find(MembershipIdentifier id) => memberships.SingleOrDefault(m => m.Id == id);
 
     /// <summary>The start of the day after the counted one when its mails have reached the cap; none while another may be sent.</summary>
     private Timestamp? DailyCapReached(

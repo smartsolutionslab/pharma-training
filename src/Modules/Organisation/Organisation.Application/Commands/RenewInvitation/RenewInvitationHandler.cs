@@ -28,7 +28,7 @@ public sealed class RenewInvitationHandler(
 
         if (await pharmacies.LoadAsync(command.Pharmacy, cancellationToken) is not { } pharmacy)
         {
-            return PharmacyFailures.NotFound(command.Pharmacy.Value);
+            return PharmacyFailures.NotFound(command.Pharmacy);
         }
 
         var access = pharmacy.Require(command.By, Capability.ManageMembers);
@@ -43,7 +43,7 @@ public sealed class RenewInvitationHandler(
             if (held is LostRace lostHold)
             {
                 await unitOfWork.RollbackAsync(cancellationToken);
-                return PharmacyFailures.LostRace(lostHold, command.Pharmacy.Value);
+                return PharmacyFailures.LostRace(lostHold, command.Pharmacy);
             }
 
             if (await erasures.IsPendingForAddressAsync(command.Pharmacy, address, cancellationToken))
@@ -103,7 +103,7 @@ public sealed class RenewInvitationHandler(
         {
             // TryCommitAsync only answers the lost race; ending the transaction, with its holds, is the handler's (#538's review).
             await unitOfWork.RollbackAsync(cancellationToken);
-            return PharmacyFailures.LostRace(lostSave, command.Pharmacy.Value);
+            return PharmacyFailures.LostRace(lostSave, command.Pharmacy);
         }
 
         return Unit.Value;

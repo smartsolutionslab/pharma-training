@@ -34,39 +34,19 @@ public sealed class InvitationEndpoints : IEndpoint
         Ensure.That(endpoints).IsNotNull();
 
         endpoints.MapGet(
-            "/pharmacies/{id:guid}/invitations",
-            async (Guid id, Page? page, PageSize? pageSize, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            "/pharmacies/{id}/invitations",
+            async (PharmacyIdentifier id, Page? page, PageSize? pageSize, OrganisationCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (CallerClaims.PersonOf(user) is not { } person)
-                {
-                    return PharmacyFailures.IdentityIncomplete().ToProblem();
-                }
-
-                if (Unknown(id) is { } unknown) return unknown.ToProblem();
-
-                var query = new ListPharmacyInvitations(
-                    id.ToPharmacyId(),
-                    person,
-                    page ?? Page.First,
-                    pageSize ?? PageSize.Default);
+                var query = caller.ToListPharmacyInvitations(id, page ?? Page.First, pageSize ?? PageSize.Default);
                 return (await dispatcher.QueryAsync(query, cancellationToken)).ToHttpResult();
             }).RequireAuthorization();
 
         endpoints.MapPost(
-            "/pharmacies/{id:guid}/invitations",
-            async (Guid id, InviteOrganisationMemberRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            "/pharmacies/{id}/invitations",
+            async (PharmacyIdentifier id, InviteOrganisationMemberRequest request, OrganisationCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
                 // The invitation has no resource of its own: its location is the pharmacy that holds it.
                 string Location(Guid membership) => $"/organisation/pharmacies/{id}";
-
-                // What the caller got wrong is refused before it becomes a value object, whose factory would throw on it.
-                if (CallerClaims.PersonOf(user) is not { } person)
-                {
-                    return PharmacyFailures.IdentityIncomplete().ToProblem();
-                }
-
-                // An empty id names nothing: answered as not found before anything else, as renew and revoke do.
-                if (Unknown(id) is { } unknown) return unknown.ToProblem();
 
                 if (!request.TryToEmailAddress(out var email)) return PharmacyFailures.InvalidEmail().ToProblem();
 
@@ -75,44 +55,26 @@ public sealed class InvitationEndpoints : IEndpoint
 
                 if (!Enum.IsDefined(request.Role)) return PharmacyFailures.InvalidMembershipRole().ToProblem();
 
-                var command = new InviteMember(
-                    id.ToPharmacyId(),
-                    person,
-                    email,
-                    request.JobFunction.ToDomain(),
-                    request.Role.ToDomain());
-                return (await dispatcher.SendAsync(command, cancellationToken)).ToCreatedHttpResult(Location);
+                var command = request.ToInviteMember(id, caller, email);
+                var invited = await dispatcher.SendAsync(command, cancellationToken);
+                return invited.ToCreatedHttpResult(membership => membership.Value, Location);
             }).RequireAuthorization()
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         endpoints.MapPost(
-            "/pharmacies/{id:guid}/invitations/{membershipId:guid}/renew",
-            async (Guid id, Guid membershipId, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            "/pharmacies/{id}/invitations/{membershipId}/renew",
+            async (PharmacyIdentifier id, MembershipIdentifier membershipId, OrganisationCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (CallerClaims.PersonOf(user) is not { } person)
-                {
-                    return PharmacyFailures.IdentityIncomplete().ToProblem();
-                }
-
-                if (Unknown(id, membershipId) is { } unknown) return unknown.ToProblem();
-
-                var command = new RenewInvitation(id.ToPharmacyId(), membershipId.ToMembershipId(), person);
+                var command = caller.ToRenewInvitation(id, membershipId);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
             }).RequireAuthorization()
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         endpoints.MapDelete(
-            "/pharmacies/{id:guid}/invitations/{membershipId:guid}",
-            async (Guid id, Guid membershipId, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            "/pharmacies/{id}/invitations/{membershipId}",
+            async (PharmacyIdentifier id, MembershipIdentifier membershipId, OrganisationCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (CallerClaims.PersonOf(user) is not { } person)
-                {
-                    return PharmacyFailures.IdentityIncomplete().ToProblem();
-                }
-
-                if (Unknown(id, membershipId) is { } unknown) return unknown.ToProblem();
-
-                var command = new RevokeInvitation(id.ToPharmacyId(), membershipId.ToMembershipId(), person);
+                var command = caller.ToRevokeInvitation(id, membershipId);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
             }).RequireAuthorization();
 
@@ -128,31 +90,10 @@ public sealed class InvitationEndpoints : IEndpoint
                     return PharmacyFailures.InvalidInvitationToken().ToProblem();
                 }
 
-                // The verified address is the only proof that the caller is the invitee; the use case refuses an unverified one.
-                var email = caller.ToAccountEmail(CallerClaims.HasVerifiedEmail(user));
-                var command = new AcceptInvitation(token, caller.Person, caller.Name, email);
-                return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
+                var command = caller.ToAcceptInvitation(token, CallerClaims.HasVerifiedEmail(user));
+                var accepted = await dispatcher.SendAsync(command, cancellationToken);
+                return accepted.ToHttpResult(pharmacy => pharmacy.Value);
             }).RequireAuthorization()
             .RequireUserRateLimit(OrganisationLimits.AcceptInvitation);
-    }
-
-    /// <summary>An empty id names nothing: answered as not found before its factory would refuse it.</summary>
-    private static ApiError? Unknown(Guid pharmacy)
-    {
-        if (pharmacy == Guid.Empty) return PharmacyFailures.NotFound(pharmacy);
-
-        return null;
-    }
-
-    /// <summary>An empty id names nothing: answered as not found before its factory would refuse it.</summary>
-    private static ApiError? Unknown(
-        Guid pharmacy,
-        Guid membership)
-    {
-        if (Unknown(pharmacy) is { } unknown) return unknown;
-
-        if (membership == Guid.Empty) return PharmacyFailures.OpenInvitationNotFound(membership);
-
-        return null;
     }
 }

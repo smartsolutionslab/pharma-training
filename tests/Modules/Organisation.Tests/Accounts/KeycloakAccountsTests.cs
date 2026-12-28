@@ -28,7 +28,7 @@ public sealed class KeycloakAccountsTests : IDisposable
     private static readonly Guid ServiceAccount = Guid.CreateVersion7();
 
     private readonly RecordingHandler handler = new();
-    private readonly PersonId person = PersonId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier person = PersonIdentifier.From(Guid.CreateVersion7());
 
     public void Dispose() => handler.Dispose();
 
@@ -87,8 +87,7 @@ public sealed class KeycloakAccountsTests : IDisposable
         clientRoles.Authorization.ShouldBe($"Bearer {Token}");
         found.ShouldNotBeNull("Keycloak answered the user");
         found.VerifiedAddress.ShouldBe(EmailAddress.From("account@example.org"));
-        found.IsServiceAccount.ShouldBeFalse();
-        found.HoldsStaffRole.ShouldBeFalse("the realm's default roles are no staff role");
+        found.Kind.ShouldBe(AccountKind.Personal, "the realm's default roles are no staff role");
     }
 
     [Fact]
@@ -148,7 +147,7 @@ public sealed class KeycloakAccountsTests : IDisposable
         var found = await Accounts().FindAsync(person, TestContext.Current.CancellationToken);
 
         found.ShouldNotBeNull("Keycloak answered the user");
-        found.IsServiceAccount.ShouldBeTrue();
+        found.Kind.ShouldBe(AccountKind.Service);
     }
 
     /// <summary>
@@ -168,7 +167,20 @@ public sealed class KeycloakAccountsTests : IDisposable
         var found = await Accounts().FindAsync(person, TestContext.Current.CancellationToken);
 
         found.ShouldNotBeNull("Keycloak answered the user");
-        found.IsServiceAccount.ShouldBeTrue();
+        found.Kind.ShouldBe(AccountKind.Service);
+    }
+
+    [Fact]
+    public async Task A_service_account_that_holds_a_staff_role_stays_a_service_account()
+    {
+        handler.Answer(TokenMinted());
+        handler.Answer(HttpStatusCode.OK, User(email: null, emailVerified: false, serviceAccountClientId: ClientId));
+        AnswerRoles(Roles("support"));
+
+        var found = await Accounts().FindAsync(person, TestContext.Current.CancellationToken);
+
+        found.ShouldNotBeNull("Keycloak answered the user");
+        found.Kind.ShouldBe(AccountKind.Service);
     }
 
     [Theory]
@@ -184,7 +196,7 @@ public sealed class KeycloakAccountsTests : IDisposable
         var found = await Accounts().FindAsync(person, TestContext.Current.CancellationToken);
 
         found.ShouldNotBeNull("Keycloak answered the user");
-        found.IsServiceAccount.ShouldBeFalse();
+        found.Kind.ShouldBe(AccountKind.Personal);
     }
 
     [Theory]
@@ -200,8 +212,7 @@ public sealed class KeycloakAccountsTests : IDisposable
         var found = await Accounts().FindAsync(person, TestContext.Current.CancellationToken);
 
         found.ShouldNotBeNull("Keycloak answered the user");
-        found.HoldsStaffRole.ShouldBeTrue($"the realm role {role} is a staff role");
-        found.IsServiceAccount.ShouldBeFalse();
+        found.Kind.ShouldBe(AccountKind.Staff, $"the realm role {role} is a staff role");
     }
 
     [Theory]
@@ -218,7 +229,7 @@ public sealed class KeycloakAccountsTests : IDisposable
         var found = await Accounts().FindAsync(person, TestContext.Current.CancellationToken);
 
         found.ShouldNotBeNull("Keycloak answered the user");
-        found.HoldsStaffRole.ShouldBeFalse();
+        found.Kind.ShouldBe(AccountKind.Personal);
     }
 
     [Theory]
@@ -274,7 +285,7 @@ public sealed class KeycloakAccountsTests : IDisposable
         var found = await Accounts().FindAsync(person, TestContext.Current.CancellationToken);
 
         found.ShouldNotBeNull("Keycloak answered the user");
-        found.HoldsStaffRole.ShouldBeTrue($"the realm-management role {role} administers the realm");
+        found.Kind.ShouldBe(AccountKind.Staff, $"the realm-management role {role} administers the realm");
         handler.Requests[3].Uri.ShouldBe(ServiceAccountUri);
         handler.Requests[4].Uri.ShouldBe(ServiceAccountMappingsUri);
         handler.Requests[5].Uri.ShouldBe(ClientRolesUri);

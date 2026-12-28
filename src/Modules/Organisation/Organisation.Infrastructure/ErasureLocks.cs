@@ -11,23 +11,23 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure;
 public static class ErasureLocks
 {
     /// <summary>Held by an erasure request, an acceptance and a registration of the person.</summary>
-    public static string PersonKey(PersonId person)
+    public static ErasureLockKey PersonKey(PersonIdentifier person)
     {
         Ensure.That(person).IsNotNull();
-        return $"organisation.erasure-person:{person.Value:D}";
+        return ErasureLockKey.From($"organisation.erasure-person:{person.Value:D}");
     }
 
     /// <summary>Held by an erasure request of the address's person and by an invitation or renewal to the address.</summary>
-    public static string AddressKey(EmailAddress address)
+    public static ErasureLockKey AddressKey(EmailAddress address)
     {
         Ensure.That(address).IsNotNull();
-        return $"organisation.erasure-address:{InvitationRecipientId.For(address).Value:D}";
+        return ErasureLockKey.From($"organisation.erasure-address:{InvitationRecipientIdentifier.For(address).Value:D}");
     }
 
     /// <summary>Held by an erasure request before its requester's erasures are counted (#514's review).</summary>
-    public static string RequesterKey(PersonId requestedBy)
+    public static ErasureLockKey RequesterKey(PersonIdentifier requestedBy)
     {
         Ensure.That(requestedBy).IsNotNull();
-        return $"organisation.erasure-requester:{requestedBy.Value:D}";
+        return ErasureLockKey.From($"organisation.erasure-requester:{requestedBy.Value:D}");
     }
 }

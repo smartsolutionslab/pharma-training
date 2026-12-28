@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure;
 
@@ -100,10 +101,10 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
         using var http = keycloak.Identity();
         var accounts = await AccountsAsync(http, cancellationToken);
 
-        var found = await accounts.FindAsync(PersonId.From(subject), cancellationToken);
+        var found = await accounts.FindAsync(PersonIdentifier.From(subject), cancellationToken);
 
         found.ShouldNotBeNull("the token's subject is a user of the realm, the client's service account");
-        found.IsServiceAccount.ShouldBeTrue("an erasure naming the client's service account must not delete it");
+        found.Kind.ShouldBe(AccountKind.Service, "an erasure naming the client's service account must not delete it");
         (await keycloak.UserStatusAsync(subject, cancellationToken)).ShouldBe(HttpStatusCode.OK);
     }
 
@@ -133,13 +134,12 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
             using var http = keycloak.Identity();
             var accounts = await AccountsAsync(http, cancellationToken);
 
-            var found = await accounts.FindAsync(PersonId.From(user), cancellationToken);
+            var found = await accounts.FindAsync(PersonIdentifier.From(user), cancellationToken);
 
             found.ShouldNotBeNull("the user exists in the realm");
-            found.HoldsStaffRole.ShouldBe(
-                delegated,
+            found.Kind.ShouldBe(
+                delegated ? AccountKind.Staff : AccountKind.Personal,
                 "a realm-management client role, and only one, marks a delegated realm administrator");
-            found.IsServiceAccount.ShouldBeFalse();
         }
         finally
         {

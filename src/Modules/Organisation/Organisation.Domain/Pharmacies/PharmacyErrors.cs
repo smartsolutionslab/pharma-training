@@ -8,54 +8,54 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacie
 public static class PharmacyErrors
 {
     public static InviteError AlreadyMemberOrInvited(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         EmailAddress email) => new AlreadyMemberOrInvited(pharmacy, email);
 
     public static NoOpenInvitation NoOpenInvitation(
-        PharmacyId pharmacy,
-        MembershipId membership) => new NoOpenInvitation(pharmacy, membership);
+        PharmacyIdentifier pharmacy,
+        MembershipIdentifier membership) => new NoOpenInvitation(pharmacy, membership);
 
     /// <summary>Issuing a link for an invitation that has run out; accepting one is <see cref="AcceptedAfterExpiry"/>.</summary>
     public static InvitationExpired InvitationExpired(
-        PharmacyId pharmacy,
-        MembershipId membership) => new InvitationExpired(pharmacy, membership);
+        PharmacyIdentifier pharmacy,
+        MembershipIdentifier membership) => new InvitationExpired(pharmacy, membership);
 
     /// <summary>Issuing a link for an invitation version that holds <see cref="Pharmacy.MaxInvitationLinksPerVersion"/> already.</summary>
     public static IssueInvitationLinkError InvitationLinkLimitReached(
-        PharmacyId pharmacy,
-        MembershipId membership) => new InvitationLinkLimitReached(pharmacy, membership);
+        PharmacyIdentifier pharmacy,
+        MembershipIdentifier membership) => new InvitationLinkLimitReached(pharmacy, membership);
 
     /// <summary>Renewing an invitation within its cooldown, before <paramref name="retryAt"/>, refused at <paramref name="refusedAt"/>.</summary>
     public static RenewInvitationError InvitationRenewedTooSoon(
-        PharmacyId pharmacy,
-        MembershipId membership,
+        PharmacyIdentifier pharmacy,
+        MembershipIdentifier membership,
         Timestamp retryAt,
         Timestamp refusedAt) => new InvitationRenewedTooSoon(pharmacy, membership, retryAt, refusedAt);
 
     /// <summary>Requesting an invitation mail beyond the pharmacy's daily cap, before <paramref name="retryAt"/>, refused at <paramref name="refusedAt"/>.</summary>
     public static TooManyInvitationsToday TooManyInvitationsToday(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         Timestamp retryAt,
         Timestamp refusedAt) => new TooManyInvitationsToday(pharmacy, retryAt, refusedAt);
 
-    public static AcceptInvitationError InvitationNotFound(PharmacyId pharmacy) => new InvitationNotFound(pharmacy);
+    public static AcceptInvitationError InvitationNotFound(PharmacyIdentifier pharmacy) => new InvitationNotFound(pharmacy);
 
     /// <summary>Accepting an invitation that has run out: the same <see cref="Pharmacies.InvitationExpired"/>, as one of accept's refusals.</summary>
     public static AcceptInvitationError AcceptedAfterExpiry(
-        PharmacyId pharmacy,
-        MembershipId membership) => new InvitationExpired(pharmacy, membership);
+        PharmacyIdentifier pharmacy,
+        MembershipIdentifier membership) => new InvitationExpired(pharmacy, membership);
 
     public static AcceptInvitationError InvitationForAnotherAddress(
-        PharmacyId pharmacy,
-        MembershipId membership) => new InvitationForAnotherAddress(pharmacy, membership);
+        PharmacyIdentifier pharmacy,
+        MembershipIdentifier membership) => new InvitationForAnotherAddress(pharmacy, membership);
 
     public static AcceptInvitationError PersonAlreadyMember(
-        PharmacyId pharmacy,
-        PersonId person) => new PersonAlreadyMember(pharmacy, person);
+        PharmacyIdentifier pharmacy,
+        PersonIdentifier person) => new PersonAlreadyMember(pharmacy, person);
 
     public static MembershipChangeError NoActiveMembership(
-        PharmacyId pharmacy,
-        MembershipId membership) => new NoActiveMembership(pharmacy, membership);
+        PharmacyIdentifier pharmacy,
+        MembershipIdentifier membership) => new NoActiveMembership(pharmacy, membership);
 
-    public static LastManagerCannotLeave LastManagerCannotLeave(PharmacyId pharmacy) => new(pharmacy);
+    public static LastManagerCannotLeave LastManagerCannotLeave(PharmacyIdentifier pharmacy) => new(pharmacy);
 }

@@ -39,36 +39,29 @@ public sealed class PharmacyEndpoints : IEndpoint
                 }
 
                 // Only a verified address may found a pharmacy; the use case refuses an unverified one.
-                var email = caller.ToAccountEmail(CallerClaims.HasVerifiedEmail(user));
-                var command = new RegisterPharmacy(name, jobFunction.ToDomain(), caller.Person, caller.Name, email);
-                return (await dispatcher.SendAsync(command, cancellationToken)).ToCreatedHttpResult(Location);
+                var command = caller.ToRegisterPharmacy(
+                    name,
+                    jobFunction.ToDomain(),
+                    CallerClaims.HasVerifiedEmail(user));
+                var registered = await dispatcher.SendAsync(command, cancellationToken);
+                return registered.ToCreatedHttpResult(pharmacy => pharmacy.Value, Location);
             }).RequireAuthorization();
 
         endpoints.MapGet(
             "/pharmacies/mine",
-            async (Page? page, PageSize? pageSize, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            async (Page? page, PageSize? pageSize, OrganisationCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (CallerClaims.PersonOf(user) is not { } person)
-                {
-                    return PharmacyFailures.IdentityIncomplete().ToProblem();
-                }
-
                 return (await dispatcher.QueryAsync(
-                    new ListMyPharmacies(person, page ?? Page.First, pageSize ?? PageSize.Default),
+                    caller.ToListMyPharmacies(page ?? Page.First, pageSize ?? PageSize.Default),
                     cancellationToken)).ToHttpResult();
             }).RequireAuthorization();
 
         endpoints.MapGet(
-            "/pharmacies/{id:guid}",
-            async (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            "/pharmacies/{id}",
+            async (PharmacyIdentifier id, OrganisationCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (CallerClaims.PersonOf(user) is not { } person)
-                {
-                    return PharmacyFailures.IdentityIncomplete().ToProblem();
-                }
-
                 return (await dispatcher.QueryAsync(
-                    new GetMyPharmacy(id, person),
+                    caller.ToGetMyPharmacy(id),
                     cancellationToken)).ToHttpResult();
             }).RequireAuthorization();
     }

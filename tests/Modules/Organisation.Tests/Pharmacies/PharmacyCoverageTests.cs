@@ -8,8 +8,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 public class PharmacyCoverageTests
 {
     private static readonly Timestamp Now = Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly EmailAddress AnnaMail = EmailAddress.From("anna@example.org");
     private static readonly DisplayName AnnaName = DisplayName.From("Anna Berger");
 
@@ -28,8 +28,8 @@ public class PharmacyCoverageTests
     [Fact]
     public void Registering_raises_that_the_pharmacy_was_registered_and_that_the_founder_started_now()
     {
-        var id = PharmacyId.New();
-        var founderMembership = MembershipId.New();
+        var id = PharmacyIdentifier.New();
+        var founderMembership = MembershipIdentifier.New();
         var name = PharmacyName.From("Stadt-Apotheke");
 
         var pharmacy = Pharmacy.Register(
@@ -142,12 +142,12 @@ public class PharmacyCoverageTests
         pharmacy.RevokeInvitation(Invite(pharmacy, AnnaMail));
 
         (pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             AnnaMail,
             JobFunction.Pta,
             MembershipRole.Employee,
             Now,
-            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipIdentifier).ShouldBeTrue();
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public class PharmacyCoverageTests
             Now,
             InvitationMailLimits.Default).ShouldBeRefused().Value.ShouldBeOfType<NoOpenInvitation>();
         pharmacy.RenewInvitation(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             Now,
             InvitationMailLimits.Default).ShouldBeRefused().Value.ShouldBeOfType<NoOpenInvitation>();
     }
@@ -203,7 +203,9 @@ public class PharmacyCoverageTests
         var pharmacy = Register();
         var invited = Invite(pharmacy, AnnaMail);
 
-        pharmacy.EndMembership(MembershipId.New(), Now).ShouldBeRefused().Value.ShouldBeOfType<NoActiveMembership>();
+        pharmacy.EndMembership(
+            MembershipIdentifier.New(),
+            Now).ShouldBeRefused().Value.ShouldBeOfType<NoActiveMembership>();
         pharmacy.EndMembership(invited, Now).ShouldBeRefused().Value.ShouldBeOfType<NoActiveMembership>();
     }
 
@@ -266,7 +268,7 @@ public class PharmacyCoverageTests
         var pharmacy = Register();
 
         pharmacy.ChangeMembership(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             JobFunction.Pta,
             MembershipRole.Employee).ShouldBeRefused().Value.ShouldBeOfType<NoActiveMembership>();
     }
@@ -287,7 +289,7 @@ public class PharmacyCoverageTests
         var pharmacy = Register();
 
         pharmacy.ActiveMembershipOf(Owner).ShouldNotBeNull().ShouldBe(pharmacy.Memberships.Single());
-        pharmacy.ActiveMembershipOf(PersonId.From(Guid.CreateVersion7())).ShouldBeNull();
+        pharmacy.ActiveMembershipOf(PersonIdentifier.From(Guid.CreateVersion7())).ShouldBeNull();
     }
 
     [Fact]
@@ -300,8 +302,8 @@ public class PharmacyCoverageTests
     [Fact]
     public void Each_domain_error_names_its_own_code()
     {
-        var pharmacy = PharmacyId.New();
-        var membership = MembershipId.New();
+        var pharmacy = PharmacyIdentifier.New();
+        var membership = MembershipIdentifier.New();
         List<DomainError> errors =
         [
             new AlreadyMemberOrInvited(pharmacy, AnnaMail),
@@ -320,9 +322,9 @@ public class PharmacyCoverageTests
 
     private static Pharmacy Register() =>
         Pharmacy.Register(
-            PharmacyId.New(),
+            PharmacyIdentifier.New(),
             PharmacyName.From("Stadt-Apotheke Schwarzenfeld"),
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             Owner,
             DisplayName.From("Inhaberin"),
             EmailAddress.From("chefin@example.org"),
@@ -330,14 +332,14 @@ public class PharmacyCoverageTests
             Now);
 
     /// <summary>Invites the address; with a token, its mail has issued that link too.</summary>
-    private static MembershipId Invite(
+    private static MembershipIdentifier Invite(
         Pharmacy pharmacy,
         EmailAddress email,
         InvitationToken? token = null,
         MembershipRole role = MembershipRole.Employee)
     {
         var membership = pharmacy.Invite(
-            MembershipId.New(),
+            MembershipIdentifier.New(),
             email,
             JobFunction.Pta,
             role,
@@ -351,7 +353,7 @@ public class PharmacyCoverageTests
         return membership;
     }
 
-    private static MembershipId Join(
+    private static MembershipIdentifier Join(
         Pharmacy pharmacy,
         MembershipRole role = MembershipRole.Employee)
     {

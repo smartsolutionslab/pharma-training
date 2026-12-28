@@ -33,7 +33,7 @@ public sealed partial class EditorialErasureCompletedV1Consumer(
             unitOfWork,
             time,
             ErasureModule.Editorial,
-            message.ToErasureId(),
+            message.ToErasureIdentifier(),
             cancellationToken);
         if (!recorded)
         {
