@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using static SmartSolutionsLab.PharmaTraining.Integration.Tests.SentEvents;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -619,8 +620,6 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         Guid courseId,
         Guid courseVersionId) => new(courseId, courseVersionId, NewMetadata());
 
-    private static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
-
     private Task SendAsync<T>(
         string type,
         T message,
@@ -766,28 +765,6 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
             published.Metadata.EventIdentifier,
             published.Metadata.OccurredAt,
             cancellationToken);
-
-    private sealed record EventMetadata(
-        Guid EventIdentifier,
-        DateTimeOffset OccurredAt);
-
-    private sealed record SentChapter(
-        Guid ChapterId,
-        int Position,
-        string Title,
-        string Kind,
-        int? VideoDurationSeconds,
-        string? Text,
-        string? File);
-
-    private sealed record PublishedEvent(
-        Guid CourseId,
-        Guid CourseVersionId,
-        int VersionNumber,
-        string Title,
-        int ValidityMonths,
-        IReadOnlyList<SentChapter> Chapters,
-        EventMetadata Metadata);
 
     private sealed record PublishedV2Event(
         Guid CourseId,

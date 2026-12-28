@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Npgsql;
+using static SmartSolutionsLab.PharmaTraining.Integration.Tests.SentEvents;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -404,7 +405,7 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
         return answer.Assigned.ShouldHaveSingleItem().AssignmentId;
     }
 
-    private static MembershipEvent Started(
+    private static StartedEvent Started(
         Guid personId,
         Guid pharmacyId,
         string displayName,
@@ -450,7 +451,7 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
     {
         IReadOnlyList<SentChapter> chapters =
         [
-            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+            TextChapter(),
         ];
 
         return new(
@@ -471,7 +472,7 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
     {
         IReadOnlyList<SentChapter> chapters =
         [
-            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+            TextChapter(),
         ];
 
         return new(
@@ -603,9 +604,9 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
 
     private sealed record Setting(
         Guid Pharmacy,
-        MembershipEvent Manager,
-        MembershipEvent EmployeeA,
-        MembershipEvent EmployeeB);
+        StartedEvent Manager,
+        StartedEvent EmployeeA,
+        StartedEvent EmployeeB);
 
     private sealed record Course(
         Guid Id,
@@ -642,20 +643,6 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
 
     private sealed record Problem(string Code);
 
-    private sealed record EventMetadata(
-        Guid EventIdentifier,
-        DateTimeOffset OccurredAt);
-
-    private sealed record MembershipEvent(
-        Guid MembershipId,
-        Guid PersonId,
-        Guid PharmacyId,
-        string DisplayName,
-        string JobFunction,
-        string Role,
-        DateTimeOffset StartedAt,
-        EventMetadata Metadata);
-
     private sealed record SessionEvent(
         Guid SessionId,
         Guid PersonId,
@@ -671,15 +658,6 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
         DateTimeOffset IssuedAt,
         DateOnly ValidUntil,
         EventMetadata Metadata);
-
-    private sealed record SentChapter(
-        Guid ChapterId,
-        int Position,
-        string Title,
-        string Kind,
-        int? VideoDurationSeconds,
-        string? Text,
-        string? File);
 
     private sealed record PublishedV2Event(
         Guid CourseId,
@@ -700,13 +678,4 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
         string CourseTitle,
         string? Description,
         Uri? ThumbnailUrl);
-
-    private sealed record PublishedEvent(
-        Guid CourseId,
-        Guid CourseVersionId,
-        int VersionNumber,
-        string Title,
-        int ValidityMonths,
-        IReadOnlyList<SentChapter> Chapters,
-        EventMetadata Metadata);
 }

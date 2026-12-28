@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Rag;
 using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.EditorialWorkflow;
+using static SmartSolutionsLab.PharmaTraining.Integration.Tests.SentEvents;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -262,7 +263,7 @@ public class AssistantAnswersTests(AspireFixture aspire)
         answer.Refused.ShouldBeEmpty(body);
     }
 
-    private static MembershipEvent Started(
+    private static StartedEvent Started(
         Guid personId,
         Guid pharmacyId,
         string displayName,
@@ -339,7 +340,7 @@ public class AssistantAnswersTests(AspireFixture aspire)
         var title = $"Hygiene {Guid.CreateVersion7()}";
         IReadOnlyList<SentChapter> chapters =
         [
-            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+            TextChapter(),
         ];
         var announcement = await CourseVersionClaimChecks.AnnouncedAsync(
             aspire,
@@ -403,27 +404,4 @@ public class AssistantAnswersTests(AspireFixture aspire)
     private sealed record RefusedLearner(
         Guid PersonId,
         string Code);
-
-    private sealed record EventMetadata(
-        Guid EventIdentifier,
-        DateTimeOffset OccurredAt);
-
-    private sealed record MembershipEvent(
-        Guid MembershipId,
-        Guid PersonId,
-        Guid PharmacyId,
-        string DisplayName,
-        string JobFunction,
-        string Role,
-        DateTimeOffset StartedAt,
-        EventMetadata Metadata);
-
-    private sealed record SentChapter(
-        Guid ChapterId,
-        int Position,
-        string Title,
-        string Kind,
-        int? VideoDurationSeconds,
-        string? Text,
-        string? File);
 }

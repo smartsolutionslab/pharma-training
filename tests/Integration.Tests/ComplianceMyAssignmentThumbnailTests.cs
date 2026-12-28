@@ -98,7 +98,7 @@ public class ComplianceMyAssignmentThumbnailTests(AspireFixture aspire)
     private static DateOnly DayInGermany(DateTimeOffset instant) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, GermanTime.Value).DateTime);
 
-    private static MembershipEvent Started(
+    private static StartedEvent Started(
         Guid personId,
         Guid pharmacyId,
         string displayName,
@@ -195,20 +195,6 @@ public class ComplianceMyAssignmentThumbnailTests(AspireFixture aspire)
             await Task.Delay(PollInterval, cancellationToken);
         }
     }
-
-    private sealed record EventMetadata(
-        Guid EventIdentifier,
-        DateTimeOffset OccurredAt);
-
-    private sealed record MembershipEvent(
-        Guid MembershipId,
-        Guid PersonId,
-        Guid PharmacyId,
-        string DisplayName,
-        string JobFunction,
-        string Role,
-        DateTimeOffset StartedAt,
-        EventMetadata Metadata);
 
     private sealed record AssignmentAnswer(IReadOnlyList<AssignedLearner> Assigned);
 

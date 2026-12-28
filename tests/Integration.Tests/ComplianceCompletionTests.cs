@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Npgsql;
+using static SmartSolutionsLab.PharmaTraining.Integration.Tests.SentEvents;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -174,32 +175,6 @@ public class ComplianceCompletionTests(AspireFixture aspire)
         return answer.Assigned.ShouldHaveSingleItem().AssignmentId;
     }
 
-    private static StartedEvent Started(
-        Guid personId,
-        Guid pharmacyId,
-        string displayName,
-        string jobFunction,
-        string role) =>
-        new(
-            Guid.CreateVersion7(),
-            personId,
-            pharmacyId,
-            displayName,
-            jobFunction,
-            role,
-            TimeProvider.System.GetUtcNow(),
-            NewMetadata());
-
-    private static PublishedEvent Published(Guid courseId)
-    {
-        IReadOnlyList<SentChapter> chapters =
-        [
-            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
-        ];
-
-        return new(courseId, Guid.CreateVersion7(), 1, $"Hygiene {Guid.CreateVersion7()}", 24, chapters, NewMetadata());
-    }
-
     private static IssuedEvent Issued(
         Guid personId,
         PublishedEvent course,
@@ -212,8 +187,6 @@ public class ComplianceCompletionTests(AspireFixture aspire)
             issuedAt,
             DateOnly.FromDateTime(issuedAt.UtcDateTime).AddMonths(24),
             NewMetadata());
-
-    private static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
 
     /// <summary>A pharmacy of its own in Compliance: developer as its manager, employee-a and employee-b as its employees.</summary>
     private async Task<Setting> PharmacyAsync(CancellationToken cancellationToken)
@@ -302,38 +275,6 @@ public class ComplianceCompletionTests(AspireFixture aspire)
         string Status,
         Guid? CertificateId,
         DateTimeOffset? CompletedAt);
-
-    private sealed record EventMetadata(
-        Guid EventIdentifier,
-        DateTimeOffset OccurredAt);
-
-    private sealed record StartedEvent(
-        Guid MembershipId,
-        Guid PersonId,
-        Guid PharmacyId,
-        string DisplayName,
-        string JobFunction,
-        string Role,
-        DateTimeOffset StartedAt,
-        EventMetadata Metadata);
-
-    private sealed record SentChapter(
-        Guid ChapterId,
-        int Position,
-        string Title,
-        string Kind,
-        int? VideoDurationSeconds,
-        string? Text,
-        string? File);
-
-    private sealed record PublishedEvent(
-        Guid CourseId,
-        Guid CourseVersionId,
-        int VersionNumber,
-        string Title,
-        int ValidityMonths,
-        IReadOnlyList<SentChapter> Chapters,
-        EventMetadata Metadata);
 
     private sealed record IssuedEvent(
         Guid CertificateId,

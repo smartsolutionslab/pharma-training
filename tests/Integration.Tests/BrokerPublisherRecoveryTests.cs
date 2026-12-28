@@ -92,18 +92,4 @@ public class BrokerPublisherRecoveryTests(AspireFixture aspire)
         timeout.CancelAfter(TimeSpan.FromMinutes(2));
         await aspire.App.ResourceNotifications.WaitForResourceHealthyAsync(ComplianceResource, timeout.Token);
     }
-
-    private sealed record EventMetadata(
-        Guid EventIdentifier,
-        DateTimeOffset OccurredAt);
-
-    private sealed record StartedEvent(
-        Guid MembershipId,
-        Guid PersonId,
-        Guid PharmacyId,
-        string DisplayName,
-        string JobFunction,
-        string Role,
-        DateTimeOffset StartedAt,
-        EventMetadata Metadata);
 }

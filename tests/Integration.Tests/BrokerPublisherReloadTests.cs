@@ -1,3 +1,5 @@
+using static SmartSolutionsLab.PharmaTraining.Integration.Tests.SentEvents;
+
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>
@@ -107,7 +109,7 @@ public class BrokerPublisherReloadTests(AspireFixture aspire)
     {
         IReadOnlyList<SentChapter> chapters =
         [
-            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+            TextChapter(),
         ];
 
         return new(
@@ -136,26 +138,4 @@ public class BrokerPublisherReloadTests(AspireFixture aspire)
             published.Metadata.EventIdentifier,
             published.Metadata.OccurredAt,
             cancellationToken);
-
-    private sealed record EventMetadata(
-        Guid EventIdentifier,
-        DateTimeOffset OccurredAt);
-
-    private sealed record SentChapter(
-        Guid ChapterId,
-        int Position,
-        string Title,
-        string Kind,
-        int? VideoDurationSeconds,
-        string? Text,
-        string? File);
-
-    private sealed record PublishedEvent(
-        Guid CourseId,
-        Guid CourseVersionId,
-        int VersionNumber,
-        string Title,
-        int ValidityMonths,
-        IReadOnlyList<SentChapter> Chapters,
-        EventMetadata Metadata);
 }
