@@ -158,7 +158,8 @@ public static class AssistantExamples
     ];
 
     /// <summary>The pharmacy selected in the app for the acting questions; the fake Compliance knows no other.</summary>
-    public static Guid Pharmacy { get; } = Guid.Parse("0193f2a4-6b1c-7e2d-8f3a-4b5c6d7e8f90");
+    public static PharmacyIdentifier Pharmacy { get; } =
+        PharmacyIdentifier.From(Guid.Parse("0193f2a4-6b1c-7e2d-8f3a-4b5c6d7e8f90"));
 
     public static IReadOnlyList<EvalExample> All { get; } =
     [

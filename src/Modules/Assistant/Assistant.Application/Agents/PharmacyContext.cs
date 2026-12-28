@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Agents;
 
@@ -10,21 +11,21 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Agents;
 public static class PharmacyContext
 {
     /// <summary>
-    /// The conversation with the pharmacy's context message before it, when there is a pharmacy and it is not the empty
-    /// Guid; the conversation alone otherwise.
+    /// The conversation with the pharmacy's context message before it, when there is a pharmacy; the conversation alone
+    /// otherwise.
     /// </summary>
     public static IReadOnlyList<ChatMessage> Before(
-        Guid? pharmacy,
+        PharmacyIdentifier? pharmacy,
         IEnumerable<ChatMessage> conversation)
     {
         Ensure.That(conversation).IsNotNull();
 
         List<ChatMessage> messages = [];
-        if (pharmacy is { } selected && selected != Guid.Empty)
+        if (pharmacy is not null)
         {
             messages.Add(new ChatMessage(
                 ChatRole.User,
-                $"<context>\nselected-pharmacy: {selected:D}\n</context>"));
+                $"<context>\nselected-pharmacy: {pharmacy.Value:D}\n</context>"));
         }
 
         messages.AddRange(conversation);

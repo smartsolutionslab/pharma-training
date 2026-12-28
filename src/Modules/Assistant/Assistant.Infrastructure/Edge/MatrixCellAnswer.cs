@@ -1,6 +1,7 @@
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Infrastructure.Edge;
 
 /// <summary>A cell of a member's row: the course, its state and its due date.</summary>
+[HoldsPrimitives("Compliance's JSON for a cell of the matrix; MatrixCellAnswerMappings reads it.")]
 internal sealed record MatrixCellAnswer(
     Guid CourseId,
     string State,

@@ -6,6 +6,8 @@ using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.AskTheAssistant;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListMyOpenCourses;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.SearchCourseContent;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Questions;
 using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
@@ -78,12 +80,12 @@ public class AskTheAssistantTests
         var hands = Passage(hygiene, "Hygiene", "Händedesinfektion");
         var courseContent = Substitute.For<ICourseContent>();
         Result<AssistantCourseContentDto> coolingContent = new AssistantCourseContentDto([storing, transport]);
-        courseContent.SearchAsync("Insulin", Arg.Any<CancellationToken>())
+        courseContent.SearchAsync(SearchQuestion.From("Insulin"), Arg.Any<CancellationToken>())
             .Returns(coolingContent);
-        courseContent.SearchAsync("Ausfall", Arg.Any<CancellationToken>())
+        courseContent.SearchAsync(SearchQuestion.From("Ausfall"), Arg.Any<CancellationToken>())
             .Returns(new Result<AssistantCourseContentDto>(AssistantFailures.ModuleUnavailable()));
         Result<AssistantCourseContentDto> hygieneContent = new AssistantCourseContentDto([transportAgain, hands, storing]);
-        courseContent.SearchAsync("Hygiene", Arg.Any<CancellationToken>())
+        courseContent.SearchAsync(SearchQuestion.From("Hygiene"), Arg.Any<CancellationToken>())
             .Returns(hygieneContent);
         var pharmacy = Guid.CreateVersion7();
         AssistantOpenCourseDto open = new(
@@ -98,7 +100,7 @@ public class AskTheAssistantTests
             1,
             10);
         myAssignments.ListOpenCoursesAsync(
-                pharmacy,
+                PharmacyIdentifier.From(pharmacy),
                 Arg.Any<Page>(),
                 Arg.Any<PageSize>(),
                 Arg.Any<CancellationToken>())
@@ -136,9 +138,9 @@ public class AskTheAssistantTests
             new AssistantAnswerSourceDto(hygiene, hands.ChapterId, "Hygiene", "Händedesinfektion"),
         ];
         value.Sources.ShouldBe(expected);
-        await courseContent.Received(3).SearchAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await courseContent.Received(3).SearchAsync(Arg.Any<SearchQuestion>(), Arg.Any<CancellationToken>());
         await myAssignments.Received(1).ListOpenCoursesAsync(
-            pharmacy,
+            PharmacyIdentifier.From(pharmacy),
             Arg.Any<Page>(),
             Arg.Any<PageSize>(),
             Arg.Any<CancellationToken>());
@@ -269,9 +271,12 @@ public class AskTheAssistantTests
         CancellationToken cancellationToken,
         Guid? pharmacy = null)
     {
+        var query = new AskTheAssistant(
+            AssistantQuestion.From(question),
+            pharmacy is { } selected ? PharmacyIdentifier.From(selected) : null);
         await using var scope = services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<IDispatcher>().QueryAsync(
-            new AskTheAssistant(question, pharmacy),
+            query,
             cancellationToken);
     }
 }

@@ -26,7 +26,7 @@ public sealed class CourseContentEndpoints : IEndpoint
                 question is null
                     ? AssistantFailures.InvalidQuestion().ToProblem()
                     : (await dispatcher.QueryAsync(
-                        new SearchCourseContent(question),
+                        question.ToSearchCourseContent(),
                         cancellationToken)).ToHttpResult())
             .RequireAuthorization()
             .Sends<SearchCourseContent>();

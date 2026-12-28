@@ -3,6 +3,8 @@ using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Api;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.AskTheAssistant;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Questions;
 using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
@@ -60,24 +62,6 @@ public class AskTheAssistantContextTests
         request.ShouldAllBe(message => !message.Text.Contains("<context>"));
     }
 
-    [Fact]
-    public async Task The_empty_guid_puts_no_context_message()
-    {
-        using var model = new FakeChatClient("Gern.");
-        await using var services = Services(model);
-
-        await AskAsync(
-            services,
-            "Welche Kurse muss ich noch abschließen?",
-            Guid.Empty,
-            TestContext.Current.CancellationToken);
-
-        var request = model.Requests.ShouldHaveSingleItem();
-        request.Where(message => message.Role != ChatRole.System).Select(message => message.Text).ShouldBe(
-            ["Welche Kurse muss ich noch abschließen?"]);
-        request.ShouldAllBe(message => !message.Text.Contains("<context>"));
-    }
-
     /// <summary>What a request told the model as its instructions: the options' instructions and every system message.</summary>
     private static string SystemText(
         IReadOnlyList<ChatMessage> request,
@@ -109,9 +93,12 @@ public class AskTheAssistantContextTests
         Guid? pharmacy,
         CancellationToken cancellationToken)
     {
+        var query = new AskTheAssistant(
+            AssistantQuestion.From(question),
+            pharmacy is { } selected ? PharmacyIdentifier.From(selected) : null);
         await using var scope = services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<IDispatcher>().QueryAsync(
-            new AskTheAssistant(question, pharmacy),
+            query,
             cancellationToken);
     }
 }

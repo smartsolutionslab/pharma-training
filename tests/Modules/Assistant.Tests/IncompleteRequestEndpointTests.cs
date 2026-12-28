@@ -24,7 +24,7 @@ public sealed class IncompleteRequestEndpointTests : IAsyncDisposable
 {
     private const string Search = "/assistant/course-content";
     private const string Answers = "/assistant/answers";
-    private const string Assignments = "/assistant/pharmacies/{pharmacyId:guid}/assignments";
+    private const string Assignments = "/assistant/pharmacies/{pharmacyId}/assignments";
 
     private readonly FakeChatClient model = new("unused");
     private readonly ICourseContent courseContent = Substitute.For<ICourseContent>();

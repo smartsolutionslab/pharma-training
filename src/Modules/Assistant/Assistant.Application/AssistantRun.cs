@@ -1,3 +1,5 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
+
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 
 /// <summary>
@@ -14,21 +16,24 @@ public sealed class AssistantRun
 {
     private bool inAgentRun;
 
-    private Guid? selectedPharmacy;
+    private PharmacyIdentifier? selectedPharmacy;
 
     /// <summary>
-    /// Records that this request runs an agent, the panel's or a question's, with the pharmacy it selected. The empty
-    /// Guid names no pharmacy, so a run started with it selects none.
+    /// Records that this request runs an agent, the panel's or a question's, with the pharmacy it selected, if any.
     /// </summary>
-    public void StartAgentRun(Guid? pharmacy)
+    public void StartAgentRun(PharmacyIdentifier? pharmacy)
     {
         inAgentRun = true;
-        selectedPharmacy = pharmacy == Guid.Empty ? null : pharmacy;
+        selectedPharmacy = pharmacy;
     }
 
     /// <summary>
     /// Whether a use case may act in the pharmacy: always outside an agent's run, and in one only for the pharmacy it
     /// selected.
     /// </summary>
-    public bool Allows(Guid pharmacy) => !inAgentRun || selectedPharmacy == pharmacy;
+    public bool Allows(PharmacyIdentifier pharmacy)
+    {
+        Ensure.That(pharmacy).IsNotNull();
+        return !inAgentRun || selectedPharmacy == pharmacy;
+    }
 }
