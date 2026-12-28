@@ -34,7 +34,6 @@ public class CourseThumbnailsTests
         ThumbnailType type,
         string contentType)
     {
-        CourseThumbnails.ContentTypeOf(type).ShouldBe(contentType);
         CourseThumbnails.ReadHeadersFor(type).ShouldBe(BlobReadHeaders.Attachment(contentType));
         CourseThumbnails.ReadHeadersFor(type).Disposition.ShouldBe(BlobDisposition.Attachment);
     }
@@ -44,7 +43,6 @@ public class CourseThumbnailsTests
     [InlineData(99)]
     public void An_undefined_type_has_no_content_type_name_or_headers(int type)
     {
-        Should.Throw<UnreachableException>(() => CourseThumbnails.ContentTypeOf((ThumbnailType)type));
         Should.Throw<UnreachableException>(() => CourseThumbnails.NameFor(Version, (ThumbnailType)type));
         Should.Throw<UnreachableException>(() => CourseThumbnails.ReadHeadersFor((ThumbnailType)type));
     }
@@ -86,7 +84,7 @@ public class CourseThumbnailsTests
 
         var url = await urls.SignReadUrlAsync(Version, type, TestContext.Current.CancellationToken);
 
-        url.ShouldBe(signed.Url);
+        url.ShouldBe(signed);
         await urls.Received(1).CreateReadUrlAsync(
             BlobName.From($"course-versions/{Version.Value:D}/thumbnail.{extension}"),
             BlobUrlLifetime.From(BlobUrlLifetime.Maximum),

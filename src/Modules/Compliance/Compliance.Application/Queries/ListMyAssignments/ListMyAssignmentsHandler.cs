@@ -93,7 +93,8 @@ public sealed class ListMyAssignmentsHandler(
             cancellationToken);
         foreach (var thumbnail in thumbnails)
         {
-            signed[thumbnail.Id] = await urls.SignReadUrlAsync(thumbnail.Id, thumbnail.Type, cancellationToken);
+            var url = await urls.SignReadUrlAsync(thumbnail.Id, thumbnail.Type, cancellationToken);
+            signed[thumbnail.Id] = url.Url;
         }
 
         return signed;
