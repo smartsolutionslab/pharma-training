@@ -6,7 +6,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Courses;
 /// <summary>#698: how long a completion stays valid is the course's rule, not the matrix's.</summary>
 public class CourseValidityTests
 {
-    private readonly CourseId course = CourseId.From(Guid.CreateVersion7());
+    private readonly CourseIdentifier course = CourseIdentifier.From(Guid.CreateVersion7());
 
     [Theory]
     [InlineData("2027-03-01T10:00:00+01:00", 24, "2029-03-01")]
@@ -49,7 +49,7 @@ public class CourseValidityTests
     {
         var published = PublishedCourse.Of(course, [Version(1, 12)], []).ShouldNotBeNull();
 
-        published.ValidityOf(CourseVersionId.From(Guid.CreateVersion7()))
+        published.ValidityOf(CourseVersionIdentifier.From(Guid.CreateVersion7()))
             .ShouldBe(ValidityMonths.From(12));
     }
 
@@ -57,7 +57,7 @@ public class CourseValidityTests
         int number,
         int months) =>
         CourseVersion.Published(
-            CourseVersionId.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
             course,
             VersionNumber.From(number),
             CourseTitle.From("Kühlkette"),

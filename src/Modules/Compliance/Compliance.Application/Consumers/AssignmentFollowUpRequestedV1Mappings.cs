@@ -8,6 +8,6 @@ internal static class AssignmentFollowUpRequestedV1Mappings
 {
     extension(AssignmentFollowUpRequestedV1 message)
     {
-        public AssignmentId ToAssignmentId() => AssignmentId.From(message.AssignmentId);
+        public AssignmentIdentifier ToAssignmentIdentifier() => AssignmentIdentifier.From(message.AssignmentId);
     }
 }

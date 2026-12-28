@@ -10,12 +10,12 @@ internal static class LearningSessionStartedV1Mappings
 {
     extension(LearningSessionStartedV1 message)
     {
-        public LearningSessionId ToLearningSessionId() => LearningSessionId.From(message.SessionId);
+        public LearningSessionIdentifier ToLearningSessionIdentifier() => LearningSessionIdentifier.From(message.SessionId);
 
-        public PersonId ToPersonId() => PersonId.From(message.PersonId);
+        public PersonIdentifier ToPersonIdentifier() => PersonIdentifier.From(message.PersonId);
 
-        public CourseId ToCourseId() => CourseId.From(message.CourseId);
+        public CourseIdentifier ToCourseIdentifier() => CourseIdentifier.From(message.CourseId);
 
-        public CourseVersionId ToCourseVersionId() => CourseVersionId.From(message.CourseVersionId);
+        public CourseVersionIdentifier ToCourseVersionIdentifier() => CourseVersionIdentifier.From(message.CourseVersionId);
     }
 }

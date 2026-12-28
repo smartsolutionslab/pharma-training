@@ -39,9 +39,9 @@ public sealed class CertificateIssuedV1Consumer(
         Ensure.That(message.CourseVersionId).IsNotEmpty();
         Ensure.That(message.IssuedAt).Satisfies(at => at != default, "must be set.");
 
-        var certificate = message.ToCertificateId();
-        var person = message.ToPersonId();
-        var course = message.ToCourseId();
+        var certificate = message.ToCertificateIdentifier();
+        var person = message.ToPersonIdentifier();
+        var course = message.ToCourseIdentifier();
         var issuedAt = message.ToTimestamp();
         var kept = false;
         if (!await progress.HasCertificateAsync(certificate, cancellationToken))
@@ -50,7 +50,7 @@ public sealed class CertificateIssuedV1Consumer(
                 certificate,
                 person,
                 course,
-                message.ToCourseVersionId(),
+                message.ToCourseVersionIdentifier(),
                 issuedAt));
             kept = true;
         }

@@ -18,7 +18,7 @@ public class ErasedMembershipConsumersTests
     private static readonly DateTimeOffset ErasedAt = new(2027, 2, 1, 9, 0, 0, TimeSpan.Zero);
 
     private readonly InMemoryMemberStore store = new();
-    private readonly PersonId person = PersonId.From(Guid.CreateVersion7());
+    private readonly PersonIdentifier person = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task A_started_membership_of_an_erased_person_is_dropped_and_logged_without_the_name()
@@ -160,7 +160,7 @@ public class ErasedMembershipConsumersTests
             Arg.Any<CancellationToken>());
     }
 
-    private async Task EraseAsync(PersonId erased)
+    private async Task EraseAsync(PersonIdentifier erased)
     {
         store.Add(ErasedPerson.Of(erased, Timestamp.From(ErasedAt)));
         await store.CommitAsync(TestContext.Current.CancellationToken);

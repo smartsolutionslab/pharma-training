@@ -6,18 +6,18 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Courses;
 /// That Editorial retired a course version. Kept apart from the <see cref="CourseVersion"/>, so it is stored even when
 /// it arrives before the version it retires.
 /// </summary>
-public sealed class CourseVersionRetirement : Entity<CourseVersionId>
+public sealed class CourseVersionRetirement : Entity<CourseVersionIdentifier>
 {
     private CourseVersionRetirement(
-        CourseVersionId id,
-        CourseId course)
+        CourseVersionIdentifier id,
+        CourseIdentifier course)
         : base(id) => Course = course;
 
-    public CourseId Course { get; }
+    public CourseIdentifier Course { get; }
 
     public static CourseVersionRetirement Of(
-        CourseVersionId id,
-        CourseId course)
+        CourseVersionIdentifier id,
+        CourseIdentifier course)
     {
         Ensure.That(id).IsNotNull();
         Ensure.That(course).IsNotNull();

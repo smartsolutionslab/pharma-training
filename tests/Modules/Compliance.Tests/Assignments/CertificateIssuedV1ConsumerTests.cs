@@ -20,16 +20,16 @@ public class CertificateIssuedV1ConsumerTests
     private static readonly DateTimeOffset AssignedAt = new(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1));
     private static readonly DateTimeOffset IssuedAt = new(2027, 3, 10, 14, 0, 0, TimeSpan.FromHours(1));
     private static readonly DueDate Due = DueDate.From(new DateOnly(2027, 3, 31));
-    private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Manager = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task One_certificate_completes_the_learners_assignments_in_two_pharmacies_and_announces_each()
     {
         var store = new InMemoryAssignmentStore();
-        var learner = PersonId.From(Guid.CreateVersion7());
-        var course = CourseId.From(Guid.CreateVersion7());
-        var inA = Stored(store, learner, PharmacyId.From(Guid.CreateVersion7()), course, AssignedAt);
-        var inB = Stored(store, learner, PharmacyId.From(Guid.CreateVersion7()), course, AssignedAt);
+        var learner = PersonIdentifier.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        var inA = Stored(store, learner, PharmacyIdentifier.From(Guid.CreateVersion7()), course, AssignedAt);
+        var inB = Stored(store, learner, PharmacyIdentifier.From(Guid.CreateVersion7()), course, AssignedAt);
         var certificateId = Guid.CreateVersion7();
 
         await Consumer(store).HandleAsync(
@@ -39,7 +39,7 @@ public class CertificateIssuedV1ConsumerTests
         foreach (var assignment in new[] { inA, inB })
         {
             assignment.Status.ShouldBe(AssignmentStatus.Completed);
-            var completion = new CompletedWith(CertificateId.From(certificateId), Timestamp.From(IssuedAt));
+            var completion = new CompletedWith(CertificateIdentifier.From(certificateId), Timestamp.From(IssuedAt));
             assignment.Completion.ShouldBe(completion);
         }
 
@@ -63,9 +63,9 @@ public class CertificateIssuedV1ConsumerTests
     public async Task An_in_progress_assignment_is_completed_like_an_open_one()
     {
         var store = new InMemoryAssignmentStore();
-        var learner = PersonId.From(Guid.CreateVersion7());
-        var course = CourseId.From(Guid.CreateVersion7());
-        var assignment = Stored(store, learner, PharmacyId.From(Guid.CreateVersion7()), course, AssignedAt);
+        var learner = PersonIdentifier.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        var assignment = Stored(store, learner, PharmacyIdentifier.From(Guid.CreateVersion7()), course, AssignedAt);
         assignment.MarkStarted(Timestamp.From(AssignedAt.AddDays(2)));
         var certificateId = Guid.CreateVersion7();
 
@@ -74,7 +74,7 @@ public class CertificateIssuedV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         assignment.Status.ShouldBe(AssignmentStatus.Completed);
-        assignment.Completion.ShouldBeOfType<CompletedWith>().Certificate.ShouldBe(CertificateId.From(certificateId));
+        assignment.Completion.ShouldBeOfType<CompletedWith>().Certificate.ShouldBe(CertificateIdentifier.From(certificateId));
         Completions(store).ShouldHaveSingleItem().AssignmentId.ShouldBe(assignment.Id.Value);
         store.Commits.ShouldBe(1);
     }
@@ -83,9 +83,9 @@ public class CertificateIssuedV1ConsumerTests
     public async Task A_certificate_issued_before_the_assignment_leaves_it_open_and_announces_nothing()
     {
         var store = new InMemoryAssignmentStore();
-        var learner = PersonId.From(Guid.CreateVersion7());
-        var course = CourseId.From(Guid.CreateVersion7());
-        var assignment = Stored(store, learner, PharmacyId.From(Guid.CreateVersion7()), course, AssignedAt);
+        var learner = PersonIdentifier.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        var assignment = Stored(store, learner, PharmacyIdentifier.From(Guid.CreateVersion7()), course, AssignedAt);
 
         await Consumer(store).HandleAsync(
             CertificateEvents.Issued(learner.Value, course.Value, AssignedAt.AddMinutes(-1)),
@@ -101,10 +101,15 @@ public class CertificateIssuedV1ConsumerTests
     public async Task Only_the_assignment_made_before_the_certificate_is_completed()
     {
         var store = new InMemoryAssignmentStore();
-        var learner = PersonId.From(Guid.CreateVersion7());
-        var course = CourseId.From(Guid.CreateVersion7());
-        var before = Stored(store, learner, PharmacyId.From(Guid.CreateVersion7()), course, AssignedAt);
-        var after = Stored(store, learner, PharmacyId.From(Guid.CreateVersion7()), course, IssuedAt.AddHours(1));
+        var learner = PersonIdentifier.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        var before = Stored(store, learner, PharmacyIdentifier.From(Guid.CreateVersion7()), course, AssignedAt);
+        var after = Stored(
+            store,
+            learner,
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
+            course,
+            IssuedAt.AddHours(1));
 
         await Consumer(store).HandleAsync(
             CertificateEvents.Issued(learner.Value, course.Value, IssuedAt),
@@ -129,9 +134,9 @@ public class CertificateIssuedV1ConsumerTests
         bool late)
     {
         var store = new InMemoryAssignmentStore();
-        var learner = PersonId.From(Guid.CreateVersion7());
-        var course = CourseId.From(Guid.CreateVersion7());
-        Stored(store, learner, PharmacyId.From(Guid.CreateVersion7()), course, AssignedAt);
+        var learner = PersonIdentifier.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        Stored(store, learner, PharmacyIdentifier.From(Guid.CreateVersion7()), course, AssignedAt);
         var at = DateTimeOffset.Parse(issuedAt, CultureInfo.InvariantCulture);
 
         await Consumer(store).HandleAsync(
@@ -148,10 +153,10 @@ public class CertificateIssuedV1ConsumerTests
     {
         var store = new InMemoryAssignmentStore();
         var consumer = Consumer(store);
-        var learner = PersonId.From(Guid.CreateVersion7());
-        var course = CourseId.From(Guid.CreateVersion7());
-        var inA = Stored(store, learner, PharmacyId.From(Guid.CreateVersion7()), course, AssignedAt);
-        var inB = Stored(store, learner, PharmacyId.From(Guid.CreateVersion7()), course, AssignedAt);
+        var learner = PersonIdentifier.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        var inA = Stored(store, learner, PharmacyIdentifier.From(Guid.CreateVersion7()), course, AssignedAt);
+        var inB = Stored(store, learner, PharmacyIdentifier.From(Guid.CreateVersion7()), course, AssignedAt);
         var issued = CertificateEvents.Issued(learner.Value, course.Value, IssuedAt);
 
         await consumer.HandleAsync(issued, TestContext.Current.CancellationToken);
@@ -168,9 +173,9 @@ public class CertificateIssuedV1ConsumerTests
     {
         var store = new InMemoryAssignmentStore();
         var consumer = Consumer(store);
-        var learner = PersonId.From(Guid.CreateVersion7());
-        var course = CourseId.From(Guid.CreateVersion7());
-        var assignment = Stored(store, learner, PharmacyId.From(Guid.CreateVersion7()), course, AssignedAt);
+        var learner = PersonIdentifier.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        var assignment = Stored(store, learner, PharmacyIdentifier.From(Guid.CreateVersion7()), course, AssignedAt);
         var issued = CertificateEvents.Issued(learner.Value, course.Value, IssuedAt);
 
         await consumer.HandleAsync(issued, TestContext.Current.CancellationToken);
@@ -178,7 +183,7 @@ public class CertificateIssuedV1ConsumerTests
             issued with { Metadata = new EventMetadata(Guid.CreateVersion7(), IssuedAt) },
             TestContext.Current.CancellationToken);
 
-        assignment.Completion.ShouldBeOfType<CompletedWith>().Certificate.ShouldBe(CertificateId.From(issued.CertificateId));
+        assignment.Completion.ShouldBeOfType<CompletedWith>().Certificate.ShouldBe(CertificateIdentifier.From(issued.CertificateId));
         Completions(store).ShouldHaveSingleItem().AssignmentId.ShouldBe(assignment.Id.Value);
         store.Commits.ShouldBe(1);
     }
@@ -189,9 +194,9 @@ public class CertificateIssuedV1ConsumerTests
         var store = new InMemoryAssignmentStore();
         var progress = new InMemoryLearnerProgressStore();
         var consumer = Consumer(store, progress);
-        var learner = PersonId.From(Guid.CreateVersion7());
-        var course = CourseId.From(Guid.CreateVersion7());
-        var assignment = Stored(store, learner, PharmacyId.From(Guid.CreateVersion7()), course, AssignedAt);
+        var learner = PersonIdentifier.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        var assignment = Stored(store, learner, PharmacyIdentifier.From(Guid.CreateVersion7()), course, AssignedAt);
         var first = Guid.CreateVersion7();
         var second = Guid.CreateVersion7();
 
@@ -202,7 +207,7 @@ public class CertificateIssuedV1ConsumerTests
             CertificateEvents.Issued(second, learner.Value, course.Value, IssuedAt.AddDays(1)),
             TestContext.Current.CancellationToken);
 
-        assignment.Completion.ShouldBe(new CompletedWith(CertificateId.From(first), Timestamp.From(IssuedAt)));
+        assignment.Completion.ShouldBe(new CompletedWith(CertificateIdentifier.From(first), Timestamp.From(IssuedAt)));
         Completions(store).ShouldHaveSingleItem().CertificateId.ShouldBe(first);
         progress.Certificates.Select(certificate => certificate.Id.Value).ShouldBe([first, second], ignoreOrder: true);
         store.Commits.ShouldBe(2);
@@ -212,12 +217,12 @@ public class CertificateIssuedV1ConsumerTests
     public async Task Assignments_of_another_course_another_person_or_cancelled_ones_are_left_alone()
     {
         var store = new InMemoryAssignmentStore();
-        var learner = PersonId.From(Guid.CreateVersion7());
-        var course = CourseId.From(Guid.CreateVersion7());
-        var pharmacy = PharmacyId.From(Guid.CreateVersion7());
-        var otherCourse = Stored(store, learner, pharmacy, CourseId.From(Guid.CreateVersion7()), AssignedAt);
-        var otherPerson = Stored(store, PersonId.From(Guid.CreateVersion7()), pharmacy, course, AssignedAt);
-        var cancelled = Stored(store, learner, PharmacyId.From(Guid.CreateVersion7()), course, AssignedAt);
+        var learner = PersonIdentifier.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        var pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+        var otherCourse = Stored(store, learner, pharmacy, CourseIdentifier.From(Guid.CreateVersion7()), AssignedAt);
+        var otherPerson = Stored(store, PersonIdentifier.From(Guid.CreateVersion7()), pharmacy, course, AssignedAt);
+        var cancelled = Stored(store, learner, PharmacyIdentifier.From(Guid.CreateVersion7()), course, AssignedAt);
         (cancelled.Cancel(
             Manager,
             ChangeReason.From("Versehen"),
@@ -244,15 +249,20 @@ public class CertificateIssuedV1ConsumerTests
     {
         var store = new InMemoryAssignmentStore();
         var progress = new InMemoryLearnerProgressStore();
-        var course = CourseId.From(Guid.CreateVersion7());
-        Stored(store, PersonId.From(Guid.CreateVersion7()), PharmacyId.From(Guid.CreateVersion7()), course, AssignedAt);
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        Stored(
+            store,
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
+            course,
+            AssignedAt);
         var issued = CertificateEvents.Issued(Guid.CreateVersion7(), course.Value, IssuedAt);
 
         await Consumer(store, progress).HandleAsync(issued, TestContext.Current.CancellationToken);
 
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(1);
-        progress.Certificates.ShouldHaveSingleItem().Id.ShouldBe(CertificateId.From(issued.CertificateId));
+        progress.Certificates.ShouldHaveSingleItem().Id.ShouldBe(CertificateIdentifier.From(issued.CertificateId));
     }
 
     [Theory]
@@ -263,9 +273,9 @@ public class CertificateIssuedV1ConsumerTests
     public async Task An_event_with_an_empty_identifier_is_refused_by_name(string field)
     {
         var store = new InMemoryAssignmentStore();
-        var learner = PersonId.From(Guid.CreateVersion7());
-        var course = CourseId.From(Guid.CreateVersion7());
-        var assignment = Stored(store, learner, PharmacyId.From(Guid.CreateVersion7()), course, AssignedAt);
+        var learner = PersonIdentifier.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        var assignment = Stored(store, learner, PharmacyIdentifier.From(Guid.CreateVersion7()), course, AssignedAt);
         var issued = CertificateEvents.Issued(learner.Value, course.Value, IssuedAt);
         var empty = field switch
         {
@@ -290,9 +300,9 @@ public class CertificateIssuedV1ConsumerTests
     public async Task An_event_without_an_issue_time_is_refused()
     {
         var store = new InMemoryAssignmentStore();
-        var learner = PersonId.From(Guid.CreateVersion7());
-        var course = CourseId.From(Guid.CreateVersion7());
-        var assignment = Stored(store, learner, PharmacyId.From(Guid.CreateVersion7()), course, AssignedAt);
+        var learner = PersonIdentifier.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
+        var assignment = Stored(store, learner, PharmacyIdentifier.From(Guid.CreateVersion7()), course, AssignedAt);
         var issued = CertificateEvents.Issued(learner.Value, course.Value, IssuedAt) with { IssuedAt = default };
 
         var refused = await Should.ThrowAsync<GuardException>(() => Consumer(store).HandleAsync(
@@ -327,13 +337,13 @@ public class CertificateIssuedV1ConsumerTests
 
     private static Assignment Stored(
         InMemoryAssignmentStore store,
-        PersonId learner,
-        PharmacyId pharmacy,
-        CourseId course,
+        PersonIdentifier learner,
+        PharmacyIdentifier pharmacy,
+        CourseIdentifier course,
         DateTimeOffset assignedAt)
     {
         var assignment = Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             learner,
             pharmacy,
             course,

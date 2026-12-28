@@ -12,44 +12,44 @@ public interface IAssignmentStore
 {
     /// <summary>The assignment, whatever its status or pharmacy, read without tracking.</summary>
     Task<Assignment?> ReadAsync(
-        AssignmentId assignment,
+        AssignmentIdentifier assignment,
         CancellationToken cancellationToken);
 
     /// <summary>Whether an assignment that follows up this one is stored, whatever its status.</summary>
     Task<bool> HasFollowUpAsync(
-        AssignmentId assignment,
+        AssignmentIdentifier assignment,
         CancellationToken cancellationToken);
 
     /// <summary>Every assignment in the pharmacy, whatever its status or learner, without its history, for a query.</summary>
     Task<IReadOnlyList<AssignmentRecord>> InPharmacyAsync(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         CancellationToken cancellationToken);
 
     /// <summary>Which of the learners already have an open or in-progress assignment of the course in the pharmacy.</summary>
-    Task<IReadOnlySet<PersonId>> ActiveLearnersAsync(
-        PharmacyId pharmacy,
-        CourseId course,
-        IReadOnlyCollection<PersonId> learners,
+    Task<IReadOnlySet<PersonIdentifier>> ActiveLearnersAsync(
+        PharmacyIdentifier pharmacy,
+        CourseIdentifier course,
+        IReadOnlyCollection<PersonIdentifier> learners,
         CancellationToken cancellationToken);
 
     /// <summary>The learner's open or in-progress assignments of the course in every pharmacy, tracked so a commit saves their changes.</summary>
     Task<IReadOnlyList<Assignment>> ActiveOfLearnerAsync(
-        PersonId learner,
-        CourseId course,
+        PersonIdentifier learner,
+        CourseIdentifier course,
         CancellationToken cancellationToken);
 
     void Add(Assignment assignment);
 
     /// <summary>The assignment if it belongs to the pharmacy, tracked so a commit saves its changes.</summary>
     Task<Assignment?> FindInPharmacyAsync(
-        PharmacyId pharmacy,
-        AssignmentId assignment,
+        PharmacyIdentifier pharmacy,
+        AssignmentIdentifier assignment,
         CancellationToken cancellationToken);
 
     /// <summary>The assignment if it belongs to the pharmacy, read without tracking.</summary>
     Task<Assignment?> ReadInPharmacyAsync(
-        PharmacyId pharmacy,
-        AssignmentId assignment,
+        PharmacyIdentifier pharmacy,
+        AssignmentIdentifier assignment,
         CancellationToken cancellationToken);
 
     /// <summary>
@@ -58,18 +58,18 @@ public interface IAssignmentStore
     /// <see cref="ReadActiveOfLearnerInPharmacyAsync"/> instead.
     /// </summary>
     Task<IReadOnlyList<Assignment>> ActiveOfLearnerInPharmacyAsync(
-        PersonId learner,
-        PharmacyId pharmacy,
+        PersonIdentifier learner,
+        PharmacyIdentifier pharmacy,
         CancellationToken cancellationToken);
 
     /// <summary>The learner's open or in-progress assignments in the pharmacy, every course, without their history, for a query.</summary>
     Task<IReadOnlyList<AssignmentRecord>> ReadActiveOfLearnerInPharmacyAsync(
-        PersonId learner,
-        PharmacyId pharmacy,
+        PersonIdentifier learner,
+        PharmacyIdentifier pharmacy,
         CancellationToken cancellationToken);
 
     /// <summary>The learner's open or in-progress assignments in every pharmacy, every course, tracked so a commit saves their changes.</summary>
     Task<IReadOnlyList<Assignment>> ActiveOfLearnerInEveryPharmacyAsync(
-        PersonId learner,
+        PersonIdentifier learner,
         CancellationToken cancellationToken);
 }

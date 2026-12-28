@@ -59,7 +59,7 @@ public sealed class GetComplianceMatrixHandler(
             [.. inPharmacy.Select(assignment => assignment.Course).Distinct()],
             cancellationToken);
 
-        List<CertificateId> completedBy =
+        List<CertificateIdentifier> completedBy =
         [
             .. inPharmacy
                 .Select(assignment => assignment.Completion)

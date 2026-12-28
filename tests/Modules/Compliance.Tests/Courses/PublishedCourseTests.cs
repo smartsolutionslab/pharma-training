@@ -4,7 +4,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Courses;
 
 public class PublishedCourseTests
 {
-    private readonly CourseId course = CourseId.From(Guid.CreateVersion7());
+    private readonly CourseIdentifier course = CourseIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public void A_course_none_of_whose_versions_has_arrived_is_no_published_course() =>
@@ -15,7 +15,7 @@ public class PublishedCourseTests
         PublishedCourse.Of(
             course,
             [],
-            [Retirement(CourseVersionId.From(Guid.CreateVersion7()))]).ShouldBeNull();
+            [Retirement(CourseVersionIdentifier.From(Guid.CreateVersion7()))]).ShouldBeNull();
 
     [Fact]
     public void A_course_with_one_version_has_it_as_its_latest_and_current_version()
@@ -82,7 +82,7 @@ public class PublishedCourseTests
         var published = PublishedCourse.Of(
             course,
             [first],
-            [Retirement(CourseVersionId.From(Guid.CreateVersion7()))]).ShouldNotBeNull();
+            [Retirement(CourseVersionIdentifier.From(Guid.CreateVersion7()))]).ShouldNotBeNull();
 
         published.State.ShouldBe(PublishedCourseState.Available);
         published.CurrentVersion().ShouldNotBeNull().ShouldBeSameAs(first);
@@ -122,8 +122,8 @@ public class PublishedCourseTests
     public void A_version_of_another_course_is_refused()
     {
         var other = CourseVersion.Published(
-            CourseVersionId.From(Guid.CreateVersion7()),
-            CourseId.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
             VersionNumber.From(1),
             CourseTitle.From("Hygiene"),
             ValidityMonths.From(12));
@@ -135,8 +135,8 @@ public class PublishedCourseTests
     public void A_retirement_of_another_course_is_refused()
     {
         var other = CourseVersionRetirement.Of(
-            CourseVersionId.From(Guid.CreateVersion7()),
-            CourseId.From(Guid.CreateVersion7()));
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()));
 
         Should.Throw<GuardException>(() => PublishedCourse.Of(course, [Version(1, "Kühlkette")], [other]));
     }
@@ -145,11 +145,12 @@ public class PublishedCourseTests
         int number,
         string title) =>
         CourseVersion.Published(
-            CourseVersionId.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
             course,
             VersionNumber.From(number),
             CourseTitle.From(title),
             ValidityMonths.From(24));
 
-    private CourseVersionRetirement Retirement(CourseVersionId version) => CourseVersionRetirement.Of(version, course);
+    private CourseVersionRetirement Retirement(CourseVersionIdentifier version) =>
+        CourseVersionRetirement.Of(version, course);
 }

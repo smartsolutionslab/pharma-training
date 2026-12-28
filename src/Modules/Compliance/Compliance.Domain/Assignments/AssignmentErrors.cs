@@ -14,15 +14,15 @@ public static class AssignmentErrors
     public static AssignmentError DueDateTooFar(DueDate dueDate) => new DueDateTooFar(dueDate);
 
     public static AssignmentError NotActive(
-        AssignmentId assignment,
+        AssignmentIdentifier assignment,
         AssignmentStatus status) => new AssignmentNotActive(assignment, status);
 
     public static AssignmentError CertificatePredatesAssignment(
-        AssignmentId assignment,
-        CertificateId certificate) =>
+        AssignmentIdentifier assignment,
+        CertificateIdentifier certificate) =>
         new CertificatePredatesAssignment(assignment, certificate);
 
     public static DomainError AlreadyActive(
-        PersonId learner,
-        CourseId course) => new AssignmentAlreadyActive(learner, course);
+        PersonIdentifier learner,
+        CourseIdentifier course) => new AssignmentAlreadyActive(learner, course);
 }

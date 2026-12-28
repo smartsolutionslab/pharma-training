@@ -9,21 +9,21 @@ internal static class ComplianceMembers
     private const string DefaultName = "Ada Lovelace";
 
     /// <summary>A membership that started in the pharmacy with the role, name and job function, at version 1.</summary>
-    public static Task<MembershipId> StartAsync(
+    public static Task<MembershipIdentifier> StartAsync(
         InMemoryMemberStore store,
-        PersonId person,
-        PharmacyId pharmacy,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy,
         MembershipRole role,
         string name = DefaultName,
         JobFunction jobFunction = JobFunction.Pta) =>
-        StartAsync(store, MembershipId.From(Guid.CreateVersion7()), person, pharmacy, role, name, jobFunction);
+        StartAsync(store, MembershipIdentifier.From(Guid.CreateVersion7()), person, pharmacy, role, name, jobFunction);
 
     /// <summary>The membership with this id that started in the pharmacy with the role, name and job function, at version 1.</summary>
-    public static async Task<MembershipId> StartAsync(
+    public static async Task<MembershipIdentifier> StartAsync(
         InMemoryMemberStore store,
-        MembershipId membership,
-        PersonId person,
-        PharmacyId pharmacy,
+        MembershipIdentifier membership,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy,
         MembershipRole role,
         string name = DefaultName,
         JobFunction jobFunction = JobFunction.Pta)
@@ -36,9 +36,9 @@ internal static class ComplianceMembers
     /// <summary>A change of the membership to the role, name and job function, at the version.</summary>
     public static async Task ChangeAsync(
         InMemoryMemberStore store,
-        MembershipId membership,
-        PersonId person,
-        PharmacyId pharmacy,
+        MembershipIdentifier membership,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy,
         int version,
         MembershipRole role,
         string name = DefaultName,
@@ -58,9 +58,9 @@ internal static class ComplianceMembers
     /// <summary>The ending of the membership.</summary>
     public static async Task EndAsync(
         InMemoryMemberStore store,
-        MembershipId membership,
-        PersonId person,
-        PharmacyId pharmacy)
+        MembershipIdentifier membership,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy)
     {
         store.Add(MembershipEnding.Of(membership, person, pharmacy));
         await store.CommitAsync(TestContext.Current.CancellationToken);

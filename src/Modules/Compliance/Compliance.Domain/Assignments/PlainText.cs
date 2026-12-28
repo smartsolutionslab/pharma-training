@@ -15,7 +15,7 @@ internal static class PlainText
     private const int ZeroWidthNonJoiner = 0x200C;
     private const int ZeroWidthJoiner = 0x200D;
 
-    public static bool IsPlain(
+    internal static bool IsPlain(
         string text,
         bool allowLineBreaksAndTabs,
         bool allowJoiners = false)

@@ -48,7 +48,7 @@ public sealed class ChangeAssignmentDueDateHandler(
         }
 
         var found = await assignments.FindInPharmacyAsync(command.Pharmacy, command.Assignment, cancellationToken);
-        if (found is not { } assignment) return AssignmentFailures.AssignmentNotFound(command.Assignment.Value);
+        if (found is not { } assignment) return AssignmentFailures.AssignmentNotFound(command.Assignment);
 
         var mayManage = await ComplianceAccess.MayManageAsync(
             members,

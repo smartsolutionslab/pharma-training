@@ -14,24 +14,12 @@ public static class CourseThumbnails
 {
     /// <summary>Where Compliance keeps its copy of the version's thumbnail.</summary>
     public static BlobName NameFor(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         ThumbnailType type)
     {
         Ensure.That(version).IsNotNull();
         return BlobName.From($"course-versions/{version.Value:D}/thumbnail{ExtensionOf(type)}");
     }
-
-    /// <summary>
-    /// The content type the thumbnail is served with: the recorded type's, never the copied blob's property, since
-    /// Editorial accepted the upload only with one of these types.
-    /// </summary>
-    public static string ContentTypeOf(ThumbnailType type) => type switch
-    {
-        ThumbnailType.Png => "image/png",
-        ThumbnailType.Jpeg => "image/jpeg",
-        ThumbnailType.Webp => "image/webp",
-        _ => throw new UnreachableException($"Thumbnail type {(int)type} is not defined."),
-    };
 
     /// <summary>The headers a read URL on the copy is signed with: the type's content type, as an attachment.</summary>
     public static BlobReadHeaders ReadHeadersFor(ThumbnailType type) => BlobReadHeaders.Attachment(ContentTypeOf(type));
@@ -48,21 +36,32 @@ public static class CourseThumbnails
     extension(IBlobUrls urls)
     {
         /// <summary>A read URL on Compliance's copy, for the longest a signed URL lives (15 minutes).</summary>
-        public async Task<Uri> SignReadUrlAsync(
-            CourseVersionId version,
+        public async Task<BlobUrl> SignReadUrlAsync(
+            CourseVersionIdentifier version,
             ThumbnailType type,
             CancellationToken cancellationToken)
         {
             Ensure.That(urls).IsNotNull();
 
-            var url = await urls.CreateReadUrlAsync(
+            return await urls.CreateReadUrlAsync(
                 NameFor(version, type),
                 BlobUrlLifetime.From(BlobUrlLifetime.Maximum),
                 ReadHeadersFor(type),
                 cancellationToken);
-            return url.Url;
         }
     }
+
+    /// <summary>
+    /// The content type the thumbnail is served with: the recorded type's, never the copied blob's property, since
+    /// Editorial accepted the upload only with one of these types.
+    /// </summary>
+    private static string ContentTypeOf(ThumbnailType type) => type switch
+    {
+        ThumbnailType.Png => "image/png",
+        ThumbnailType.Jpeg => "image/jpeg",
+        ThumbnailType.Webp => "image/webp",
+        _ => throw new UnreachableException($"Thumbnail type {(int)type} is not defined."),
+    };
 
     private static string ExtensionOf(ThumbnailType type) => type switch
     {

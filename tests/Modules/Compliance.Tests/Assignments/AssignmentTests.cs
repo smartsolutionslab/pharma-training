@@ -15,10 +15,10 @@ public class AssignmentTests
 {
     private static readonly Timestamp Monday =
         Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1)));
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
-    private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private static readonly CourseId Hygiene = CourseId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Manager = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private static readonly CourseIdentifier Hygiene = CourseIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public void An_assignment_starts_open_and_announces_itself()
@@ -171,7 +171,7 @@ public class AssignmentTests
         var assignment = Assign(DueInDays(30), RecurrenceInterval.Yearly).ShouldSucceed();
         assignment.Complete(Certificate(), Later(10));
 
-        var next = assignment.FollowUp(AssignmentId.New(), Later(10)).ShouldNotBeNull();
+        var next = assignment.FollowUp(AssignmentIdentifier.New(), Later(10)).ShouldNotBeNull();
 
         next.DueDate.ShouldBe(DueDate.On(Day(10).Plus(RecurrenceInterval.Yearly)));
         next.Status.ShouldBe(AssignmentStatus.Open);
@@ -183,7 +183,7 @@ public class AssignmentTests
         var assignment = Assign(DueInDays(30)).ShouldSucceed();
         assignment.Complete(Certificate(), Later(10));
 
-        assignment.FollowUp(AssignmentId.New(), Later(10)).ShouldBeNull();
+        assignment.FollowUp(AssignmentIdentifier.New(), Later(10)).ShouldBeNull();
     }
 
     [Fact]
@@ -192,7 +192,7 @@ public class AssignmentTests
         var assignment = Assign(DueInDays(30), RecurrenceInterval.Yearly).ShouldSucceed();
         assignment.Complete(Certificate(), Later(10));
 
-        var next = assignment.FollowUp(AssignmentId.New(), Later(10)).ShouldNotBeNull();
+        var next = assignment.FollowUp(AssignmentIdentifier.New(), Later(10)).ShouldNotBeNull();
 
         next.Follows.ShouldBe(assignment.Id);
         assignment.Follows.ShouldBeNull();
@@ -205,7 +205,7 @@ public class AssignmentTests
         assignment.Complete(Certificate(), Later(10));
 
         // Compliance's clock behind Certification's: the follow-up is taken a day before the certificate was issued.
-        var next = assignment.FollowUp(AssignmentId.New(), Later(9)).ShouldNotBeNull();
+        var next = assignment.FollowUp(AssignmentIdentifier.New(), Later(9)).ShouldNotBeNull();
 
         next.AssignedAt.ShouldBe(Later(10));
     }
@@ -216,7 +216,7 @@ public class AssignmentTests
         var assignment = Assign(DueInDays(30), RecurrenceInterval.Yearly).ShouldSucceed();
         var certificate = Certificate();
         assignment.Complete(certificate, Later(10));
-        var next = assignment.FollowUp(AssignmentId.New(), Later(10)).ShouldNotBeNull();
+        var next = assignment.FollowUp(AssignmentIdentifier.New(), Later(10)).ShouldNotBeNull();
 
         var completed = next.Complete(certificate, Later(10));
 
@@ -231,7 +231,7 @@ public class AssignmentTests
     {
         var assignment = Assign(DueInDays(30), RecurrenceInterval.Yearly).ShouldSucceed();
         assignment.Complete(Certificate(), Later(10));
-        var next = assignment.FollowUp(AssignmentId.New(), Later(10)).ShouldNotBeNull();
+        var next = assignment.FollowUp(AssignmentIdentifier.New(), Later(10)).ShouldNotBeNull();
 
         (next.Complete(Certificate(), Later(11)) is Unit).ShouldBeTrue();
 
@@ -254,7 +254,7 @@ public class AssignmentTests
         var at = Timestamp.From(DateTimeOffset.Parse(completedAt, CultureInfo.InvariantCulture));
         assignment.Complete(Certificate(), at);
 
-        var next = assignment.FollowUp(AssignmentId.New(), at).ShouldNotBeNull();
+        var next = assignment.FollowUp(AssignmentIdentifier.New(), at).ShouldNotBeNull();
 
         next.DueDate.ShouldBe(DueDate.From(DateOnly.Parse(due, CultureInfo.InvariantCulture)));
     }
@@ -262,7 +262,7 @@ public class AssignmentTests
     private static Result<Assignment, AssignmentError> Assign(
         DueDate dueDate,
         RecurrenceInterval? recurrence = null) =>
-        Assignment.Assign(AssignmentId.New(), Anna, Pharmacy, Hygiene, dueDate, recurrence, Manager, Monday);
+        Assignment.Assign(AssignmentIdentifier.New(), Anna, Pharmacy, Hygiene, dueDate, recurrence, Manager, Monday);
 
     private static DueDate DueInDays(int days) => DueDate.On(Day(days));
 
@@ -273,5 +273,5 @@ public class AssignmentTests
 
     private static Timestamp Later(int days) => Timestamp.From(Monday.Value.AddDays(days));
 
-    private static CertificateId Certificate() => CertificateId.From(Guid.CreateVersion7());
+    private static CertificateIdentifier Certificate() => CertificateIdentifier.From(Guid.CreateVersion7());
 }

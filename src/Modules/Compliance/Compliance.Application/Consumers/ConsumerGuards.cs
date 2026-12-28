@@ -7,7 +7,7 @@ internal static class ConsumerGuards
     /// Text that is there, not blank, no longer than the publisher allows, and holding no NUL character, which
     /// PostgreSQL refuses.
     /// </summary>
-    public static void IsText(
+    internal static void IsText(
         string value,
         string name,
         int maxLength) =>

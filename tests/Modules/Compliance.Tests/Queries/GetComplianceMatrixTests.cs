@@ -27,10 +27,10 @@ public class GetComplianceMatrixTests
     private static readonly Timestamp Earlier = Timestamp.From(new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero));
     private static readonly DateOnly InThreeWeeks = new(2026, 12, 15);
     private static readonly DateOnly LastFriday = new(2026, 11, 20);
-    private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
-    private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Berta = PersonId.From(Guid.CreateVersion7());
+    private static readonly PharmacyIdentifier Pharmacy = PharmacyIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Manager = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Anna = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Berta = PersonIdentifier.From(Guid.CreateVersion7());
 
     private readonly InMemoryMemberStore members = new();
     private readonly InMemoryAssignmentStore assignments = new();
@@ -43,7 +43,7 @@ public class GetComplianceMatrixTests
     {
         await TeamAsync();
 
-        var result = await MatrixAsync(PersonId.From(Guid.CreateVersion7()));
+        var result = await MatrixAsync(PersonIdentifier.From(Guid.CreateVersion7()));
 
         var error = result.ShouldBeRefused();
         error.Code.ShouldBe("compliance.pharmacy-not-found");
@@ -90,7 +90,7 @@ public class GetComplianceMatrixTests
         Course("Nie zugewiesen");
         Assigned(Anna, hygiene, InThreeWeeks);
         Assigned(Berta, firstAid, InThreeWeeks);
-        Assigned(Anna, elsewhere, InThreeWeeks, PharmacyId.From(Guid.CreateVersion7()));
+        Assigned(Anna, elsewhere, InThreeWeeks, PharmacyIdentifier.From(Guid.CreateVersion7()));
 
         var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
@@ -183,7 +183,7 @@ public class GetComplianceMatrixTests
             MembershipRole.Manager,
             "Mara Manager",
             JobFunction.Pharmacist);
-        var erased = PersonId.From(Guid.CreateVersion7());
+        var erased = PersonIdentifier.From(Guid.CreateVersion7());
         await ComplianceMembers.StartAsync(
             members,
             erased,
@@ -248,11 +248,11 @@ public class GetComplianceMatrixTests
         var overdue = Assigned(Anna, Course("C überfällig"), new DateOnly(2026, 11, 22));
         var completed = Assigned(Anna, Course("D abgeschlossen"), InThreeWeeks);
         (completed.Complete(
-            CertificateId.From(Guid.CreateVersion7()),
+            CertificateIdentifier.From(Guid.CreateVersion7()),
             Timestamp.From(new DateTimeOffset(2026, 11, 10, 10, 0, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
         var completedLate = Assigned(Anna, Course("E verspätet"), new DateOnly(2026, 11, 1));
         (completedLate.Complete(
-            CertificateId.From(Guid.CreateVersion7()),
+            CertificateIdentifier.From(Guid.CreateVersion7()),
             Timestamp.From(new DateTimeOffset(2026, 11, 4, 23, 30, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
 
         var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
@@ -327,10 +327,10 @@ public class GetComplianceMatrixTests
         var hygiene = Course("Hygiene");
         var first = Assigned(Anna, hygiene, new DateOnly(2026, 11, 25), recurrence: RecurrenceInterval.Yearly);
         (first.Complete(
-            CertificateId.From(Guid.CreateVersion7()),
+            CertificateIdentifier.From(Guid.CreateVersion7()),
             Timestamp.From(new DateTimeOffset(2026, 11, 20, 23, 30, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
         var followUp = first.FollowUp(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             Timestamp.From(new DateTimeOffset(2026, 11, 20, 23, 31, 0, TimeSpan.Zero))).ShouldNotBeNull();
         assignments.Stored.Add(followUp);
 
@@ -361,7 +361,7 @@ public class GetComplianceMatrixTests
         var hygiene = Course("Hygiene");
         var completed = Assigned(Anna, hygiene, InThreeWeeks);
         (completed.Complete(
-            CertificateId.From(Guid.CreateVersion7()),
+            CertificateIdentifier.From(Guid.CreateVersion7()),
             Timestamp.From(new DateTimeOffset(2026, 11, 10, 10, 0, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
         var reassignedAt = Timestamp.From(new DateTimeOffset(2026, 11, 12, 10, 0, 0, TimeSpan.Zero));
         var cancelled = Assigned(Anna, hygiene, InThreeWeeks, at: reassignedAt);
@@ -413,11 +413,11 @@ public class GetComplianceMatrixTests
             "Berta Braun",
             JobFunction.Pka);
         await ComplianceMembers.EndAsync(members, bertaMembership, Berta, Pharmacy);
-        var clara = PersonId.From(Guid.CreateVersion7());
+        var clara = PersonIdentifier.From(Guid.CreateVersion7());
         var ids = InOrder(Guid.CreateVersion7(), Guid.CreateVersion7());
         await ComplianceMembers.StartAsync(
             members,
-            MembershipId.From(ids[1]),
+            MembershipIdentifier.From(ids[1]),
             clara,
             Pharmacy,
             MembershipRole.Employee,
@@ -425,7 +425,7 @@ public class GetComplianceMatrixTests
             JobFunction.Trainee);
         await ComplianceMembers.StartAsync(
             members,
-            MembershipId.From(ids[0]),
+            MembershipIdentifier.From(ids[0]),
             clara,
             Pharmacy,
             MembershipRole.Employee,
@@ -468,7 +468,7 @@ public class GetComplianceMatrixTests
         Assigned(Berta, hygiene, LastFriday);
         var completed = Assigned(Manager, hygiene, InThreeWeeks);
         (completed.Complete(
-            CertificateId.From(Guid.CreateVersion7()),
+            CertificateIdentifier.From(Guid.CreateVersion7()),
             Timestamp.From(new DateTimeOffset(2026, 11, 10, 10, 0, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
         var expired = Assigned(
             Anna,
@@ -476,7 +476,7 @@ public class GetComplianceMatrixTests
             new DateOnly(2025, 10, 15),
             at: Timestamp.From(new DateTimeOffset(2025, 9, 1, 8, 0, 0, TimeSpan.Zero)));
         (expired.Complete(
-            CertificateId.From(Guid.CreateVersion7()),
+            CertificateIdentifier.From(Guid.CreateVersion7()),
             Timestamp.From(new DateTimeOffset(2025, 10, 1, 10, 0, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
 
         var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
@@ -521,7 +521,7 @@ public class GetComplianceMatrixTests
             new DateOnly(2025, 12, 31),
             at: Timestamp.From(new DateTimeOffset(2025, 11, 1, 8, 0, 0, TimeSpan.Zero)));
         (completed.Complete(
-            CertificateId.From(Guid.CreateVersion7()),
+            CertificateIdentifier.From(Guid.CreateVersion7()),
             Timestamp.From(DateTimeOffset.Parse(
                 completedAt,
                 System.Globalization.CultureInfo.InvariantCulture))) is Unit).ShouldBeTrue();
@@ -541,7 +541,7 @@ public class GetComplianceMatrixTests
         await TeamAsync();
         var hygiene = Course("Hygiene", 24);
         courses.Versions.Add(CourseVersion.Published(
-            CourseVersionId.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
             hygiene,
             VersionNumber.From(2),
             CourseTitle.From("Hygiene"),
@@ -552,7 +552,7 @@ public class GetComplianceMatrixTests
             new DateOnly(2026, 4, 30),
             at: Timestamp.From(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero)));
         (completed.Complete(
-            CertificateId.From(Guid.CreateVersion7()),
+            CertificateIdentifier.From(Guid.CreateVersion7()),
             Timestamp.From(new DateTimeOffset(2026, 4, 1, 10, 0, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
 
         var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
@@ -569,7 +569,7 @@ public class GetComplianceMatrixTests
         var hygiene = Course("Hygiene", 24);
         var first = courses.Versions.Single(version => version.Course == hygiene).Id;
         courses.Versions.Add(CourseVersion.Published(
-            CourseVersionId.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
             hygiene,
             VersionNumber.From(2),
             CourseTitle.From("Hygiene"),
@@ -589,7 +589,7 @@ public class GetComplianceMatrixTests
         var hygiene = Course("Hygiene", 6);
         var first = courses.Versions.Single(version => version.Course == hygiene).Id;
         courses.Versions.Add(CourseVersion.Published(
-            CourseVersionId.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
             hygiene,
             VersionNumber.From(2),
             CourseTitle.From("Hygiene"),
@@ -608,12 +608,12 @@ public class GetComplianceMatrixTests
         await TeamAsync();
         var hygiene = Course("Hygiene", 24);
         courses.Versions.Add(CourseVersion.Published(
-            CourseVersionId.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
             hygiene,
             VersionNumber.From(2),
             CourseTitle.From("Hygiene"),
             ValidityMonths.From(6)));
-        CompletedOn(Anna, hygiene, CourseVersionId.From(Guid.CreateVersion7()));
+        CompletedOn(Anna, hygiene, CourseVersionIdentifier.From(Guid.CreateVersion7()));
 
         var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
@@ -625,12 +625,12 @@ public class GetComplianceMatrixTests
     {
         await TeamAsync();
         var hygiene = Course("Hygiene");
-        PersonId[] learners = [Anna, Berta, Manager];
+        PersonIdentifier[] learners = [Anna, Berta, Manager];
         foreach (var learner in learners)
         {
             (Assigned(learner, hygiene, InThreeWeeks)
                 .Complete(
-                    CertificateId.From(Guid.CreateVersion7()),
+                    CertificateIdentifier.From(Guid.CreateVersion7()),
                     Timestamp.From(new DateTimeOffset(2026, 11, 10, 10, 0, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
         }
 
@@ -659,7 +659,7 @@ public class GetComplianceMatrixTests
         started.MarkStarted(Timestamp.From(new DateTimeOffset(2026, 10, 2, 8, 0, 0, TimeSpan.Zero)));
         var completed = Assigned(Berta, firstAid, InThreeWeeks);
         (completed.Complete(
-            CertificateId.From(Guid.CreateVersion7()),
+            CertificateIdentifier.From(Guid.CreateVersion7()),
             Timestamp.From(new DateTimeOffset(2026, 11, 10, 10, 0, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
 
         var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
@@ -737,7 +737,7 @@ public class GetComplianceMatrixTests
         await TeamAsync();
         var hygiene = Course("Hygiene");
         Assigned(Anna, hygiene, InThreeWeeks);
-        Assigned(Anna, CourseId.From(Guid.CreateVersion7()), LastFriday);
+        Assigned(Anna, CourseIdentifier.From(Guid.CreateVersion7()), LastFriday);
 
         var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
@@ -755,7 +755,7 @@ public class GetComplianceMatrixTests
 
     private static ComplianceMatrixRowDto RowOf(
         ComplianceMatrixDto matrix,
-        PersonId person) =>
+        PersonIdentifier person) =>
         matrix.Members.Items.Single(row => row.PersonId == person.Value);
 
     private static Page PageOf(int value) =>
@@ -803,13 +803,13 @@ public class GetComplianceMatrixTests
     }
 
     /// <summary>A course Compliance holds version 1 of, under the title, valid for the months given (12 unless said).</summary>
-    private CourseId Course(
+    private CourseIdentifier Course(
         string title,
         int validityMonths = 12)
     {
-        var course = CourseId.From(Guid.CreateVersion7());
+        var course = CourseIdentifier.From(Guid.CreateVersion7());
         courses.Versions.Add(CourseVersion.Published(
-            CourseVersionId.From(Guid.CreateVersion7()),
+            CourseVersionIdentifier.From(Guid.CreateVersion7()),
             course,
             VersionNumber.From(1),
             CourseTitle.From(title),
@@ -822,12 +822,12 @@ public class GetComplianceMatrixTests
     /// for the version given.
     /// </summary>
     private void CompletedOn(
-        PersonId learner,
-        CourseId course,
-        CourseVersionId version)
+        PersonIdentifier learner,
+        CourseIdentifier course,
+        CourseVersionIdentifier version)
     {
         var completedAt = Timestamp.From(new DateTimeOffset(2026, 4, 1, 10, 0, 0, TimeSpan.Zero));
-        var certificate = CertificateId.From(Guid.CreateVersion7());
+        var certificate = CertificateIdentifier.From(Guid.CreateVersion7());
         var assignment = Assigned(
             learner,
             course,
@@ -839,15 +839,15 @@ public class GetComplianceMatrixTests
 
     /// <summary>An assignment of the course to the learner, stored as it is assigned; the caller moves it on.</summary>
     private Assignment Assigned(
-        PersonId learner,
-        CourseId course,
+        PersonIdentifier learner,
+        CourseIdentifier course,
         DateOnly dueDate,
-        PharmacyId? pharmacy = null,
+        PharmacyIdentifier? pharmacy = null,
         Timestamp? at = null,
         RecurrenceInterval? recurrence = null)
     {
         var assignment = Assignment.Assign(
-            AssignmentId.New(),
+            AssignmentIdentifier.New(),
             learner,
             pharmacy ?? Pharmacy,
             course,
@@ -860,7 +860,7 @@ public class GetComplianceMatrixTests
     }
 
     private Task<Result<ComplianceMatrixDto>> MatrixAsync(
-        PersonId by,
+        PersonIdentifier by,
         JobFunction? jobFunction = null,
         Page? page = null,
         PageSize? pageSize = null,

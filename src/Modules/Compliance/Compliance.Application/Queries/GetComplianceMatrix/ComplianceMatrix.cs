@@ -90,10 +90,10 @@ public sealed class ComplianceMatrix
     }
 
     private static List<ComplianceMatrixCell> CellsOf(
-        PersonId person,
+        PersonIdentifier person,
         IReadOnlyList<PublishedCourse> columns,
-        ILookup<(PersonId Learner, CourseId Course), AssignmentRecord> byLearnerAndCourse,
-        IReadOnlyDictionary<CertificateId, CourseVersionId> certifiedVersions,
+        ILookup<(PersonIdentifier Learner, CourseIdentifier Course), AssignmentRecord> byLearnerAndCourse,
+        IReadOnlyDictionary<CertificateIdentifier, CourseVersionIdentifier> certifiedVersions,
         CalendarDate today)
     {
         List<ComplianceMatrixCell> cells = [];

@@ -16,8 +16,8 @@ public static class LearnerTestLock
         IComplianceUnitOfWork unitOfWork,
         TimeProvider time,
         IntegrationEvent message,
-        PersonId learner,
-        CourseId course,
+        PersonIdentifier learner,
+        CourseIdentifier course,
         Action<Assignment, Timestamp> step,
         CancellationToken cancellationToken)
     {

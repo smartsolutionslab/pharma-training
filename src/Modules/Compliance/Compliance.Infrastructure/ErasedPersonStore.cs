@@ -18,7 +18,7 @@ public sealed class ErasedPersonStore(ComplianceDbContext context) : IErasedPers
     /// open; the unit of work commits it). It ends with the transaction, committed or rolled back.
     /// </summary>
     public async Task HoldAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();
@@ -35,7 +35,7 @@ public sealed class ErasedPersonStore(ComplianceDbContext context) : IErasedPers
     }
 
     public Task<bool> IsErasedAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken) =>
         context.Set<ErasedPerson>().AnyAsync(erased => erased.Person == person, cancellationToken);
 

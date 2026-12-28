@@ -34,9 +34,9 @@ public class MembershipChangedV1ConsumerTests
                 TestContext.Current.CancellationToken);
 
         var change = store.Changes.ShouldHaveSingleItem();
-        change.Membership.ShouldBe(MembershipId.From(membershipId));
-        change.Person.ShouldBe(PersonId.From(personId));
-        change.Pharmacy.ShouldBe(PharmacyId.From(pharmacyId));
+        change.Membership.ShouldBe(MembershipIdentifier.From(membershipId));
+        change.Person.ShouldBe(PersonIdentifier.From(personId));
+        change.Pharmacy.ShouldBe(PharmacyIdentifier.From(pharmacyId));
         change.Version.ShouldBe(MembershipVersion.From(2));
         change.Name.ShouldBe(MemberName.From("Ada Byron"));
         change.JobFunction.ShouldBe(JobFunction.Pka);
@@ -119,7 +119,7 @@ public class MembershipChangedV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         store.Changes.Count.ShouldBe(2);
-        store.Changes.ShouldAllBe(change => change.Membership == MembershipId.From(membershipId));
+        store.Changes.ShouldAllBe(change => change.Membership == MembershipIdentifier.From(membershipId));
         store.Changes.Select(change => change.Version).ShouldBe(
             [MembershipVersion.From(2), MembershipVersion.From(3)],
             ignoreOrder: true);
@@ -158,9 +158,9 @@ public class MembershipChangedV1ConsumerTests
                 MembershipEvents.Started(membershipId, personId, pharmacyId, "Ada"),
                 TestContext.Current.CancellationToken);
 
-        store.Changes.ShouldHaveSingleItem().Membership.ShouldBe(MembershipId.From(membershipId));
+        store.Changes.ShouldHaveSingleItem().Membership.ShouldBe(MembershipIdentifier.From(membershipId));
         var member = store.Members.ShouldHaveSingleItem();
-        member.Id.ShouldBe(MembershipId.From(membershipId));
+        member.Id.ShouldBe(MembershipIdentifier.From(membershipId));
         member.Role.ShouldBe(MembershipRole.Employee);
         store.Commits.ShouldBe(2);
     }

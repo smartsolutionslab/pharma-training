@@ -7,12 +7,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
 /// role. Organisation owns it; Compliance stores it once, as it first arrived, and changes it only to forget the name when the person is erased (#115). Whether it has ended
 /// is a <see cref="MembershipEnding"/> of its own.
 /// </summary>
-public sealed class Member : Entity<MembershipId>
+public sealed class Member : Entity<MembershipIdentifier>
 {
     private Member(
-        MembershipId id,
-        PersonId person,
-        PharmacyId pharmacy,
+        MembershipIdentifier id,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy,
         MemberName name,
         JobFunction jobFunction,
         MembershipRole role)
@@ -25,9 +25,9 @@ public sealed class Member : Entity<MembershipId>
         Role = role;
     }
 
-    public PersonId Person { get; }
+    public PersonIdentifier Person { get; }
 
-    public PharmacyId Pharmacy { get; }
+    public PharmacyIdentifier Pharmacy { get; }
 
     /// <summary>The name as it arrived; null once the person is erased (#115).</summary>
     public MemberName? Name { get; private set; }
@@ -37,9 +37,9 @@ public sealed class Member : Entity<MembershipId>
     public MembershipRole Role { get; }
 
     public static Member Started(
-        MembershipId id,
-        PersonId person,
-        PharmacyId pharmacy,
+        MembershipIdentifier id,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy,
         MemberName name,
         JobFunction jobFunction,
         MembershipRole role)

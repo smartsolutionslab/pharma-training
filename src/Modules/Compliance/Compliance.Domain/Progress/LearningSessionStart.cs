@@ -9,13 +9,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Progress;
 /// Compliance's copy of a session Learning started: whose, of which course and version, and when. Learning owns it;
 /// Compliance stores it once, as it first arrived, and never changes it (docs/adr/0028).
 /// </summary>
-public sealed class LearningSessionStart : Entity<LearningSessionId>
+public sealed class LearningSessionStart : Entity<LearningSessionIdentifier>
 {
     private LearningSessionStart(
-        LearningSessionId id,
-        PersonId learner,
-        CourseId course,
-        CourseVersionId version,
+        LearningSessionIdentifier id,
+        PersonIdentifier learner,
+        CourseIdentifier course,
+        CourseVersionIdentifier version,
         Timestamp startedAt)
         : base(id)
     {
@@ -25,19 +25,19 @@ public sealed class LearningSessionStart : Entity<LearningSessionId>
         StartedAt = startedAt;
     }
 
-    public PersonId Learner { get; }
+    public PersonIdentifier Learner { get; }
 
-    public CourseId Course { get; }
+    public CourseIdentifier Course { get; }
 
-    public CourseVersionId Version { get; }
+    public CourseVersionIdentifier Version { get; }
 
     public Timestamp StartedAt { get; }
 
     public static LearningSessionStart Of(
-        LearningSessionId id,
-        PersonId learner,
-        CourseId course,
-        CourseVersionId version,
+        LearningSessionIdentifier id,
+        PersonIdentifier learner,
+        CourseIdentifier course,
+        CourseVersionIdentifier version,
         Timestamp startedAt)
     {
         Ensure.That(id).IsNotNull();

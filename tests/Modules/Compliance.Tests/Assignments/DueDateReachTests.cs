@@ -29,7 +29,7 @@ public class DueDateReachTests
 
         var changed = assignment.ChangeDueDate(
             DueDate.On(CalendarDate.From(Today.Value.AddYears(10).AddDays(1))),
-            PersonId.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             null,
             Monday);
 
@@ -50,12 +50,12 @@ public class DueDateReachTests
 
     private static Result<Assignment, AssignmentError> Assign(DueDate dueDate) =>
         Assignment.Assign(
-            AssignmentId.New(),
-            PersonId.From(Guid.CreateVersion7()),
-            PharmacyId.From(Guid.CreateVersion7()),
-            CourseId.From(Guid.CreateVersion7()),
+            AssignmentIdentifier.New(),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(Guid.CreateVersion7()),
             dueDate,
             null,
-            PersonId.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             Monday);
 }

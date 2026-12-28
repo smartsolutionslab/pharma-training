@@ -4,5 +4,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Comman
 
 /// <summary>The learner was not assigned the course, for the reason.</summary>
 public sealed record LearnerRefused(
-    PersonId Learner,
+    PersonIdentifier Learner,
     ApiError Reason);

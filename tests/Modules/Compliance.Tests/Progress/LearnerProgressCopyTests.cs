@@ -16,7 +16,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Progress;
 public class LearnerProgressCopyTests
 {
     private static readonly DateTimeOffset Monday = new(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1));
-    private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Manager = PersonIdentifier.From(Guid.CreateVersion7());
 
     private readonly InMemoryAssignmentStore store = new();
     private readonly InMemoryLearnerProgressStore progress = new();
@@ -31,10 +31,10 @@ public class LearnerProgressCopyTests
         await StartedConsumer().HandleAsync(started, TestContext.Current.CancellationToken);
 
         var kept = progress.Starts.ShouldHaveSingleItem();
-        kept.Id.ShouldBe(LearningSessionId.From(started.SessionId));
-        kept.Learner.ShouldBe(PersonId.From(anna));
-        kept.Course.ShouldBe(CourseId.From(hygiene));
-        kept.Version.ShouldBe(CourseVersionId.From(started.CourseVersionId));
+        kept.Id.ShouldBe(LearningSessionIdentifier.From(started.SessionId));
+        kept.Learner.ShouldBe(PersonIdentifier.From(anna));
+        kept.Course.ShouldBe(CourseIdentifier.From(hygiene));
+        kept.Version.ShouldBe(CourseVersionIdentifier.From(started.CourseVersionId));
         kept.StartedAt.ShouldBe(Timestamp.From(At(2)));
         store.Commits.ShouldBe(1);
     }
@@ -47,7 +47,7 @@ public class LearnerProgressCopyTests
 
         await StartedConsumer().HandleAsync(started, TestContext.Current.CancellationToken);
 
-        progress.Starts.ShouldHaveSingleItem().Id.ShouldBe(LearningSessionId.From(started.SessionId));
+        progress.Starts.ShouldHaveSingleItem().Id.ShouldBe(LearningSessionIdentifier.From(started.SessionId));
         assignment.Status.ShouldBe(AssignmentStatus.InProgress);
         store.Commits.ShouldBe(1);
     }
@@ -60,7 +60,7 @@ public class LearnerProgressCopyTests
         await StartedConsumer().HandleAsync(started, TestContext.Current.CancellationToken);
         await StartedConsumer().HandleAsync(started, TestContext.Current.CancellationToken);
 
-        progress.Starts.ShouldHaveSingleItem().Id.ShouldBe(LearningSessionId.From(started.SessionId));
+        progress.Starts.ShouldHaveSingleItem().Id.ShouldBe(LearningSessionIdentifier.From(started.SessionId));
         store.Commits.ShouldBe(1);
     }
 
@@ -72,10 +72,10 @@ public class LearnerProgressCopyTests
         await CertificateConsumer().HandleAsync(issued, TestContext.Current.CancellationToken);
 
         var kept = progress.Certificates.ShouldHaveSingleItem();
-        kept.Id.ShouldBe(CertificateId.From(issued.CertificateId));
-        kept.Learner.ShouldBe(PersonId.From(anna));
-        kept.Course.ShouldBe(CourseId.From(hygiene));
-        kept.Version.ShouldBe(CourseVersionId.From(issued.CourseVersionId));
+        kept.Id.ShouldBe(CertificateIdentifier.From(issued.CertificateId));
+        kept.Learner.ShouldBe(PersonIdentifier.From(anna));
+        kept.Course.ShouldBe(CourseIdentifier.From(hygiene));
+        kept.Version.ShouldBe(CourseVersionIdentifier.From(issued.CourseVersionId));
         kept.IssuedAt.ShouldBe(Timestamp.From(At(5)));
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(1);
@@ -104,7 +104,7 @@ public class LearnerProgressCopyTests
         await CertificateConsumer().HandleAsync(issued, TestContext.Current.CancellationToken);
         await CertificateConsumer().HandleAsync(issued, TestContext.Current.CancellationToken);
 
-        progress.Certificates.ShouldHaveSingleItem().Id.ShouldBe(CertificateId.From(issued.CertificateId));
+        progress.Certificates.ShouldHaveSingleItem().Id.ShouldBe(CertificateIdentifier.From(issued.CertificateId));
         store.Commits.ShouldBe(1);
     }
 
@@ -151,10 +151,10 @@ public class LearnerProgressCopyTests
         Guid course)
     {
         var assignment = Assignment.Assign(
-            AssignmentId.New(),
-            PersonId.From(learner),
-            PharmacyId.From(Guid.CreateVersion7()),
-            CourseId.From(course),
+            AssignmentIdentifier.New(),
+            PersonIdentifier.From(learner),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
+            CourseIdentifier.From(course),
             DueDate.On(CalendarDate.From(new DateOnly(2027, 3, 31))),
             null,
             Manager,

@@ -35,7 +35,7 @@ public sealed class AssignmentConfiguration : IEntityTypeConfiguration<Assignmen
         // The completion's two columns are the aggregate's own; everything else reads Completion.
         builder.Ignore(assignment => assignment.Completion);
         builder.Property<Timestamp?>("CompletedAt").HasColumnName("completed_at");
-        builder.Property<CertificateId?>("Certificate").HasColumnName("certificate_id");
+        builder.Property<CertificateIdentifier?>("Certificate").HasColumnName("certificate_id");
         builder.Property(assignment => assignment.Follows).HasColumnName("follows_assignment_id");
 
         // EF Core refuses a complex collection typed IReadOnlyList, so the history is mapped through its backing field,

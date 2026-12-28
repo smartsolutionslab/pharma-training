@@ -8,8 +8,8 @@ internal static class CourseVersionRetiredV1Mappings
 {
     extension(CourseVersionRetiredV1 message)
     {
-        public CourseVersionId ToCourseVersionId() => CourseVersionId.From(message.CourseVersionId);
+        public CourseVersionIdentifier ToCourseVersionIdentifier() => CourseVersionIdentifier.From(message.CourseVersionId);
 
-        public CourseId ToCourseId() => CourseId.From(message.CourseId);
+        public CourseIdentifier ToCourseIdentifier() => CourseIdentifier.From(message.CourseId);
     }
 }

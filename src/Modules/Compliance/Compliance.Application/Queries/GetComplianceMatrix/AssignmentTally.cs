@@ -7,12 +7,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Querie
 /// and how many open. The compliance rate is the share of compliant cells; without a cell there is no rate.
 /// </summary>
 public sealed record AssignmentTally(
-    int Assignments,
-    int Compliant,
-    int Overdue,
-    int Open)
+    AssignmentCount Assignments,
+    AssignmentCount Compliant,
+    AssignmentCount Overdue,
+    AssignmentCount Open)
 {
-    public double? ComplianceRate => Assignments == 0 ? null : (double)Compliant / Assignments;
+    public ComplianceRate? ComplianceRate => ComplianceRate.Of(Compliant, Assignments);
 
     public static AssignmentTally Of(
         IEnumerable<ComplianceMatrixCell> cells,
@@ -45,9 +45,9 @@ public sealed record AssignmentTally(
         }
 
         return new AssignmentTally(
-            assignments,
-            compliant,
-            overdue,
-            open);
+            AssignmentCount.From(assignments),
+            AssignmentCount.From(compliant),
+            AssignmentCount.From(overdue),
+            AssignmentCount.From(open));
     }
 }

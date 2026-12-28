@@ -1,16 +1,16 @@
 namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Courses;
 
 /// <summary>A course's identity, as Editorial minted it. An empty Guid is never one.</summary>
-public sealed record CourseId : IValueObject<Guid>
+public sealed record CourseIdentifier : IValueObject<Guid>
 {
-    private CourseId(Guid value) => Value = value;
+    private CourseIdentifier(Guid value) => Value = value;
 
     public Guid Value { get; }
 
-    public static CourseId From(Guid value)
+    public static CourseIdentifier From(Guid value)
     {
         Ensure.That(value).IsNotEmpty();
-        return new CourseId(value);
+        return new CourseIdentifier(value);
     }
 
     public override string ToString() => Value.ToString();

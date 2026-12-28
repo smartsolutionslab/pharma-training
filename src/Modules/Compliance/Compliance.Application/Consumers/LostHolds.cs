@@ -12,7 +12,7 @@ internal static class LostHolds
     extension(LostRace race)
     {
         /// <summary>The SqlState PostgreSQL ended the hold with; a hold never answers a row version that moved on.</summary>
-        public string SqlState() => race switch
+        internal string SqlState() => race switch
         {
             SaveDeadlocked deadlocked => deadlocked.SqlState,
             VersionMovedOn => throw new UnreachableException("A hold answered a row version that moved on."),

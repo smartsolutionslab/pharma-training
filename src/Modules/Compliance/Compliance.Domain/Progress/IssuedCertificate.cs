@@ -9,13 +9,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Progress;
 /// Compliance's copy of a certificate Certification issued: whose, of which course and version, and when. Certification
 /// owns it; Compliance stores it once, as it first arrived, and never changes it (docs/adr/0028).
 /// </summary>
-public sealed class IssuedCertificate : Entity<CertificateId>
+public sealed class IssuedCertificate : Entity<CertificateIdentifier>
 {
     private IssuedCertificate(
-        CertificateId id,
-        PersonId learner,
-        CourseId course,
-        CourseVersionId version,
+        CertificateIdentifier id,
+        PersonIdentifier learner,
+        CourseIdentifier course,
+        CourseVersionIdentifier version,
         Timestamp issuedAt)
         : base(id)
     {
@@ -25,19 +25,19 @@ public sealed class IssuedCertificate : Entity<CertificateId>
         IssuedAt = issuedAt;
     }
 
-    public PersonId Learner { get; }
+    public PersonIdentifier Learner { get; }
 
-    public CourseId Course { get; }
+    public CourseIdentifier Course { get; }
 
-    public CourseVersionId Version { get; }
+    public CourseVersionIdentifier Version { get; }
 
     public Timestamp IssuedAt { get; }
 
     public static IssuedCertificate Of(
-        CertificateId id,
-        PersonId learner,
-        CourseId course,
-        CourseVersionId version,
+        CertificateIdentifier id,
+        PersonIdentifier learner,
+        CourseIdentifier course,
+        CourseVersionIdentifier version,
         Timestamp issuedAt)
     {
         Ensure.That(id).IsNotNull();

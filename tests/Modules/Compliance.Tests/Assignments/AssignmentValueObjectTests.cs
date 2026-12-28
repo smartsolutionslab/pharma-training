@@ -9,23 +9,23 @@ public class AssignmentValueObjectTests
     [Fact]
     public void An_empty_guid_is_no_assignment_id()
     {
-        Should.Throw<GuardException>(() => AssignmentId.From(Guid.Empty));
+        Should.Throw<GuardException>(() => AssignmentIdentifier.From(Guid.Empty));
     }
 
     [Fact]
     public void An_empty_guid_is_no_certificate_id()
     {
-        Should.Throw<GuardException>(() => CertificateId.From(Guid.Empty));
+        Should.Throw<GuardException>(() => CertificateIdentifier.From(Guid.Empty));
     }
 
     [Fact]
     public void A_new_assignment_id_is_a_version_7_guid()
     {
-        var id = AssignmentId.New();
+        var id = AssignmentIdentifier.New();
 
         id.Value.Version.ShouldBe(7);
-        id.ShouldBe(AssignmentId.From(id.Value));
-        id.ShouldNotBe(AssignmentId.New());
+        id.ShouldBe(AssignmentIdentifier.From(id.Value));
+        id.ShouldNotBe(AssignmentIdentifier.New());
     }
 
     [Fact]

@@ -8,9 +8,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
 public sealed class MembershipChange
 {
     private MembershipChange(
-        MembershipId membership,
-        PersonId person,
-        PharmacyId pharmacy,
+        MembershipIdentifier membership,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy,
         MembershipVersion version,
         MemberName name,
         JobFunction jobFunction,
@@ -25,11 +25,11 @@ public sealed class MembershipChange
         Role = role;
     }
 
-    public MembershipId Membership { get; }
+    public MembershipIdentifier Membership { get; }
 
-    public PersonId Person { get; }
+    public PersonIdentifier Person { get; }
 
-    public PharmacyId Pharmacy { get; }
+    public PharmacyIdentifier Pharmacy { get; }
 
     public MembershipVersion Version { get; }
 
@@ -42,9 +42,9 @@ public sealed class MembershipChange
 
     /// <summary>A change at a version after the start; the start itself is version 1 and arrives as a <see cref="Member"/>.</summary>
     public static MembershipChange Of(
-        MembershipId membership,
-        PersonId person,
-        PharmacyId pharmacy,
+        MembershipIdentifier membership,
+        PersonIdentifier person,
+        PharmacyIdentifier pharmacy,
         MembershipVersion version,
         MemberName name,
         JobFunction jobFunction,

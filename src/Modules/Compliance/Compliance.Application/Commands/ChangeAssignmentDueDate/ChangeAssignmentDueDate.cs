@@ -6,9 +6,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Comman
 
 /// <summary>A member who may assign courses in the pharmacy moves one of its assignments to another due date, perhaps saying why.</summary>
 public sealed record ChangeAssignmentDueDate(
-    PharmacyId Pharmacy,
-    AssignmentId Assignment,
+    PharmacyIdentifier Pharmacy,
+    AssignmentIdentifier Assignment,
     DueDate DueDate,
     ChangeReason? Reason,
-    PersonId By)
+    PersonIdentifier By)
     : ICommand<Result<Unit>>;

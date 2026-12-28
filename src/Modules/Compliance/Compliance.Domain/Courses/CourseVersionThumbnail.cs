@@ -7,17 +7,17 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Courses;
 /// is there, so it means the image can be read. Kept apart from the <see cref="CourseVersion"/>, as a retirement is, so
 /// it is stored even when the thumbnail arrives before the version (docs/adr/0051).
 /// </summary>
-public sealed class CourseVersionThumbnail : Entity<CourseVersionId>
+public sealed class CourseVersionThumbnail : Entity<CourseVersionIdentifier>
 {
     private CourseVersionThumbnail(
-        CourseVersionId id,
+        CourseVersionIdentifier id,
         ThumbnailType type)
         : base(id) => Type = type;
 
     public ThumbnailType Type { get; }
 
     public static CourseVersionThumbnail Of(
-        CourseVersionId id,
+        CourseVersionIdentifier id,
         ThumbnailType type)
     {
         Ensure.That(id).IsNotNull();

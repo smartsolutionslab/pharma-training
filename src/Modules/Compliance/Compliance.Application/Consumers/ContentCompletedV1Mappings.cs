@@ -9,8 +9,8 @@ internal static class ContentCompletedV1Mappings
 {
     extension(ContentCompletedV1 message)
     {
-        public PersonId ToPersonId() => PersonId.From(message.PersonId);
+        public PersonIdentifier ToPersonIdentifier() => PersonIdentifier.From(message.PersonId);
 
-        public CourseId ToCourseId() => CourseId.From(message.CourseId);
+        public CourseIdentifier ToCourseIdentifier() => CourseIdentifier.From(message.CourseId);
     }
 }
