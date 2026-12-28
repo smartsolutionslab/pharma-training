@@ -8,7 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Attempts;
 /// <summary>How the examination's refusals reach the learner: every case of the domain's union mapped to its status, and the module's own.</summary>
 public class ExaminationFailuresTests
 {
-    private static readonly ExaminationId Examination = ExaminationId.New();
+    private static readonly ExaminationIdentifier Examination = ExaminationIdentifier.New();
 
     [Fact]
     public void An_examination_that_is_not_unlocked_answers_409_with_its_code()
@@ -33,7 +33,7 @@ public class ExaminationFailuresTests
     {
         var mapped = ExaminationFailures.From(new QuestionNotInAttempt(
             Examination,
-            QuestionVersionId.From(Guid.CreateVersion7())));
+            QuestionVersionIdentifier.From(Guid.CreateVersion7())));
 
         mapped.Code.ShouldBe("assessment.question-not-in-attempt");
         mapped.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -46,13 +46,13 @@ public class ExaminationFailuresTests
         Should.Throw<InvalidOperationException>(() =>
             ExaminationFailures.From(new DefinitionOfAnotherVersion(
                 Examination,
-                CourseVersionId.From(Guid.CreateVersion7()))));
+                CourseVersionIdentifier.From(Guid.CreateVersion7()))));
     }
 
     [Fact]
     public void An_unknown_examination_answers_404_with_its_code()
     {
-        var mapped = ExaminationFailures.NotFound(Examination.Value);
+        var mapped = ExaminationFailures.NotFound(Examination);
 
         mapped.Code.ShouldBe("assessment.examination-not-found");
         mapped.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -72,7 +72,7 @@ public class ExaminationFailuresTests
     [InlineData("40001")]
     public void A_deadlocked_save_is_a_concurrent_save_to_try_again(string sqlState)
     {
-        var error = ExaminationFailures.LostRace(LostRaces.Deadlocked(sqlState), Guid.CreateVersion7());
+        var error = ExaminationFailures.LostRace(LostRaces.Deadlocked(sqlState), ExaminationIdentifier.New());
 
         error.Code.ShouldBe("assessment.concurrent-save");
         error.Status.ShouldBe(System.Net.HttpStatusCode.Conflict);
@@ -83,6 +83,6 @@ public class ExaminationFailuresTests
     {
         ExaminationFailures.LostRace(
             LostRaces.VersionMovedOn(),
-            Guid.CreateVersion7()).Code.ShouldBe("assessment.examination-changed");
+            ExaminationIdentifier.New()).Code.ShouldBe("assessment.examination-changed");
     }
 }

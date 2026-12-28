@@ -1,4 +1,3 @@
-using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadModels;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations.Events;
 using Marten.Events.Aggregation;
@@ -106,6 +105,6 @@ public sealed class ExaminationViewProjection : SingleStreamProjection<Examinati
 
     private static ExaminationAttemptView? AttemptOf(
         ExaminationView view,
-        AttemptId attempt) =>
+        AttemptIdentifier attempt) =>
         view.Attempts.Find(candidate => candidate.Id == attempt.Value);
 }

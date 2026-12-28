@@ -70,7 +70,7 @@ public class StartAttemptTests
     public async Task Starting_while_an_attempt_is_open_is_refused()
     {
         await fixture.OpenAsync();
-        ((await fixture.StartAsync()) is AttemptId).ShouldBeTrue();
+        ((await fixture.StartAsync()) is AttemptIdentifier).ShouldBeTrue();
         var saves = fixture.Saves;
 
         var again = await fixture.StartAsync();
@@ -128,7 +128,7 @@ public class StartAttemptTests
     {
         await fixture.OpenAsync();
 
-        var started = await fixture.StartAsync(by: PersonId.From(Guid.CreateVersion7()));
+        var started = await fixture.StartAsync(by: PersonIdentifier.From(Guid.CreateVersion7()));
 
         var refusal = started.ShouldBeRefused();
         refusal.Code.ShouldBe("assessment.examination-not-found");
@@ -142,7 +142,7 @@ public class StartAttemptTests
     {
         await fixture.OpenAsync();
 
-        var started = await fixture.StartAsync(examination: ExaminationId.New());
+        var started = await fixture.StartAsync(examination: ExaminationIdentifier.New());
 
         var refusal = started.ShouldBeRefused();
         refusal.Code.ShouldBe("assessment.examination-not-found");
@@ -169,7 +169,7 @@ public class StartAttemptTests
     {
         await fixture.OpenAsync();
         var first = (await fixture.StartAsync()).ShouldSucceed();
-        ((await fixture.SubmitAsync()) is AttemptId).ShouldBeTrue();
+        ((await fixture.SubmitAsync()) is AttemptIdentifier).ShouldBeTrue();
 
         var second = (await fixture.StartAsync()).ShouldSucceed();
 

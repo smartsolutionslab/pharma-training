@@ -1,3 +1,5 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
+
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadModels;
 
 /// <summary>
@@ -6,9 +8,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadMo
 /// </summary>
 public sealed class HandledContentCompletion
 {
-    public Guid EventIdentifier { get; set; }
+    public required IntegrationEventIdentifier EventIdentifier { get; set; }
 
-    public Guid SessionId { get; set; }
+    public required LearningSessionIdentifier SessionId { get; set; }
 
-    public DateTimeOffset HandledAt { get; set; }
+    public required Timestamp HandledAt { get; set; }
 }

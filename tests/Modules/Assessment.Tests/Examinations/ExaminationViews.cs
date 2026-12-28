@@ -1,5 +1,4 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
-using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadModels;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations.Events;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Infrastructure.EventStore;
 

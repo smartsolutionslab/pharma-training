@@ -5,7 +5,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examination
 /// never put on a response.
 /// </summary>
 public sealed record DefinedQuestion(
-    QuestionVersionId Question,
-    ChapterId Chapter,
-    IReadOnlyList<AnswerOptionId> Options,
-    IReadOnlyList<AnswerOptionId> CorrectOptions);
+    QuestionVersionIdentifier Question,
+    ChapterIdentifier Chapter,
+    IReadOnlyList<AnswerOptionIdentifier> Options,
+    IReadOnlyList<AnswerOptionIdentifier> CorrectOptions);

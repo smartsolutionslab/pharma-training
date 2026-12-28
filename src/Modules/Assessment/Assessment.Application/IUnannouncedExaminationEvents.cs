@@ -1,5 +1,6 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application;
 
@@ -19,10 +20,10 @@ public interface IUnannouncedExaminationEvents<TEvent>
     /// <paramref name="limit"/>; their data is not read.
     /// </summary>
     Task<IReadOnlyList<UnannouncedEvent>> FindAsync(
-        DateTimeOffset storedFrom,
-        DateTimeOffset storedUntil,
-        long after,
-        int limit,
+        Timestamp storedFrom,
+        Timestamp storedUntil,
+        EventSequence after,
+        EventLimit limit,
         CancellationToken cancellationToken);
 
     /// <summary>

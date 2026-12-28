@@ -16,12 +16,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Examinations
 public class ExaminationEventSerialisationTests
 {
     private static readonly Timestamp At = Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
-    private static readonly ExaminationId Examination = ExaminationId.New();
-    private static readonly LearningSessionId Session = LearningSessionId.From(Guid.CreateVersion7());
-    private static readonly PersonId Learner = PersonId.From(Guid.CreateVersion7());
-    private static readonly CourseId Course = CourseId.From(Guid.CreateVersion7());
-    private static readonly CourseVersionId Version = CourseVersionId.From(Guid.CreateVersion7());
-    private static readonly AttemptId Attempt = AttemptId.New();
+    private static readonly ExaminationIdentifier Examination = ExaminationIdentifier.New();
+    private static readonly LearningSessionIdentifier Session = LearningSessionIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Learner = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly CourseIdentifier Course = CourseIdentifier.From(Guid.CreateVersion7());
+    private static readonly CourseVersionIdentifier Version = CourseVersionIdentifier.From(Guid.CreateVersion7());
+    private static readonly AttemptIdentifier Attempt = AttemptIdentifier.New();
 
     [Theory]
     [InlineData(nameof(ExaminationOpened))]
@@ -132,9 +132,9 @@ public class ExaminationEventSerialisationTests
         return options.Serializer();
     }
 
-    private static QuestionVersionId NewQuestion() => QuestionVersionId.From(Guid.CreateVersion7());
+    private static QuestionVersionIdentifier NewQuestion() => QuestionVersionIdentifier.From(Guid.CreateVersion7());
 
-    private static AnswerOptionId NewOption() => AnswerOptionId.From(Guid.CreateVersion7());
+    private static AnswerOptionIdentifier NewOption() => AnswerOptionIdentifier.From(Guid.CreateVersion7());
 
-    private static ChapterId NewChapter() => ChapterId.From(Guid.CreateVersion7());
+    private static ChapterIdentifier NewChapter() => ChapterIdentifier.From(Guid.CreateVersion7());
 }

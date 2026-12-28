@@ -10,12 +10,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application;
 public interface ITestDefinitionCopies
 {
     Task<bool> ExistsAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken);
 
     /// <summary>The version's copy as stored, its questions and each question's options in position order; none until it has arrived.</summary>
     Task<TestDefinitionCopy?> FindAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         CancellationToken cancellationToken);
 
     /// <summary>Adds the copy; committing the module's unit of work stores it.</summary>

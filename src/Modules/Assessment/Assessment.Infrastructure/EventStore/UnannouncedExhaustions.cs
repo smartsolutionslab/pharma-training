@@ -1,6 +1,7 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventStore;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations.Events;
 using Marten;
 
@@ -18,19 +19,19 @@ public sealed class UnannouncedExhaustions(IDocumentStore store) : IUnannouncedE
     public const string SweptEventType = "examination_exhausted";
 
     public Task<IReadOnlyList<UnannouncedEvent>> FindAsync(
-        DateTimeOffset storedFrom,
-        DateTimeOffset storedUntil,
-        long after,
-        int limit,
+        Timestamp storedFrom,
+        Timestamp storedUntil,
+        EventSequence after,
+        EventLimit limit,
         CancellationToken cancellationToken) =>
         UnannouncedEvents.FindAsync(
             store,
             AssessmentAggregateStore.Schema,
             SweptEventType,
-            storedFrom,
-            storedUntil,
-            after,
-            limit,
+            storedFrom.Value,
+            storedUntil.Value,
+            after.Value,
+            limit.Value,
             cancellationToken);
 
     public Task<StoredExaminationEvent<ExaminationExhausted>> LoadAsync(

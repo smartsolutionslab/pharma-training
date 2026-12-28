@@ -1,6 +1,7 @@
 using SmartSolutionsLab.PharmaTraining.Contracts;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadModels;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Consumers;
 
@@ -18,10 +19,10 @@ internal sealed class InMemoryHandledContentCompletions(InMemoryAssessmentAggreg
     public void ThrowOnNextCommit() => throwOnNextCommit = true;
 
     /// <summary>Removes the identifier's marker, as a marker whose commit failed on every retry.</summary>
-    public void Forget(Guid eventIdentifier) => Handled.RemoveAll(row => row.EventIdentifier == eventIdentifier);
+    public void Forget(Guid eventIdentifier) => Handled.RemoveAll(row => row.EventIdentifier.Value == eventIdentifier);
 
     public Task<bool> ContainsAsync(
-        Guid eventIdentifier,
+        IntegrationEventIdentifier eventIdentifier,
         CancellationToken cancellationToken) =>
         Task.FromResult(Handled.Any(handled => handled.EventIdentifier == eventIdentifier));
 

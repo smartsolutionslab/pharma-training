@@ -6,6 +6,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examination
 /// the aggregate does not keep the definition (#696).
 /// </summary>
 public sealed record AnswerableQuestion(
-    QuestionVersionId Question,
+    QuestionVersionIdentifier Question,
     QuestionChoice Choice,
-    IReadOnlyList<AnswerOptionId> Options);
+    IReadOnlyList<AnswerOptionIdentifier> Options);

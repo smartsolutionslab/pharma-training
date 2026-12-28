@@ -5,5 +5,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Comman
 
 /// <summary>The learner submits the open attempt of their own examination; the server scores it.</summary>
 public sealed record SubmitAttempt(
-    ExaminationId Examination,
-    PersonId Learner) : ICommand<Result<AttemptId>>;
+    ExaminationIdentifier Examination,
+    PersonIdentifier Learner) : ICommand<Result<AttemptIdentifier>>;

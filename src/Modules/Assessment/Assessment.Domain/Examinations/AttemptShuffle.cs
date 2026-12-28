@@ -11,18 +11,18 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examination
 /// </summary>
 public static class AttemptShuffle
 {
-    public static IReadOnlyList<QuestionVersionId> Questions(
-        AttemptId attempt,
-        IEnumerable<QuestionVersionId> questions) =>
+    public static IReadOnlyList<QuestionVersionIdentifier> Questions(
+        AttemptIdentifier attempt,
+        IEnumerable<QuestionVersionIdentifier> questions) =>
         Order(attempt, questions, question => question.Value);
 
-    public static IReadOnlyList<AnswerOptionId> Options(
-        AttemptId attempt,
-        IEnumerable<AnswerOptionId> options) =>
+    public static IReadOnlyList<AnswerOptionIdentifier> Options(
+        AttemptIdentifier attempt,
+        IEnumerable<AnswerOptionIdentifier> options) =>
         Order(attempt, options, option => option.Value);
 
     private static List<T> Order<T>(
-        AttemptId attempt,
+        AttemptIdentifier attempt,
         IEnumerable<T> items,
         Func<T, Guid> valueOf)
         where T : notnull

@@ -1,4 +1,5 @@
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadModels;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application;
 
@@ -6,7 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application;
 public interface IHandledContentCompletions
 {
     Task<bool> ContainsAsync(
-        Guid eventIdentifier,
+        IntegrationEventIdentifier eventIdentifier,
         CancellationToken cancellationToken);
 
     /// <summary>Records the event as handled; committing the module's unit of work stores it.</summary>

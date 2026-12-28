@@ -6,15 +6,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examination
 /// never sent to the frontend.
 /// </summary>
 public sealed record TestDefinition(
-    CourseVersionId CourseVersion,
+    CourseVersionIdentifier CourseVersion,
     IReadOnlyList<DefinedQuestion> Questions,
     ScorePercent PassingScore,
     AttemptNumber MaxAttempts)
 {
     /// <summary>A question counts as right only if exactly the correct options were chosen (single and multiple choice).</summary>
     public AnswerVerdict Judge(
-        QuestionVersionId question,
-        IReadOnlyCollection<AnswerOptionId> chosen)
+        QuestionVersionIdentifier question,
+        IReadOnlyCollection<AnswerOptionIdentifier> chosen)
     {
         Ensure.That(question).IsNotNull();
         Ensure.That(chosen).IsNotNull();
@@ -23,5 +23,5 @@ public sealed record TestDefinition(
         return defined.CorrectOptions.ToHashSet().SetEquals(chosen) ? AnswerVerdict.Right : AnswerVerdict.Wrong;
     }
 
-    public ChapterId ChapterOf(QuestionVersionId question) => Questions.Single(candidate => candidate.Question == question).Chapter;
+    public ChapterIdentifier ChapterOf(QuestionVersionIdentifier question) => Questions.Single(candidate => candidate.Question == question).Chapter;
 }

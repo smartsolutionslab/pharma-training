@@ -13,9 +13,9 @@ public sealed class StartAttemptHandler(
     ITestDefinitionCopies copies,
     IAssessmentUnitOfWork unitOfWork,
     TimeProvider time)
-    : ICommandHandler<StartAttempt, Result<AttemptId>>
+    : ICommandHandler<StartAttempt, Result<AttemptIdentifier>>
 {
-    public async Task<Result<AttemptId>> HandleAsync(
+    public async Task<Result<AttemptIdentifier>> HandleAsync(
         StartAttempt command,
         CancellationToken cancellationToken)
     {
@@ -24,22 +24,20 @@ public sealed class StartAttemptHandler(
         var loaded = await store.LoadAsync<Examination>(command.Examination, cancellationToken);
         if (loaded is not { } examination || examination.Learner != command.Learner)
         {
-            return ExaminationFailures.NotFound(command.Examination.Value);
+            return ExaminationFailures.NotFound(command.Examination);
         }
 
         var found = await copies.FindAsync(examination.CourseVersion, cancellationToken);
-        if (found is not { } copy) return ExaminationFailures.TestDefinitionMissing(examination.CourseVersion.Value);
+        if (found is not { } copy) return ExaminationFailures.TestDefinitionMissing(examination.CourseVersion);
 
-        var attempt = AttemptId.New();
-        var order = AttemptShuffle.Questions(
-            attempt,
-            copy.Questions.Select(question => QuestionVersionId.From(question.QuestionId)));
+        var attempt = AttemptIdentifier.New();
+        var order = AttemptShuffle.Questions(attempt, copy.Questions.Select(question => question.QuestionId));
         var started = examination.StartAttempt(attempt, order, Timestamp.From(time.GetUtcNow()));
         if (started is ExaminationError refusal) return ExaminationFailures.From(refusal);
 
         await store.SaveAsync(examination, cancellationToken);
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved is LostRace race) return ExaminationFailures.LostRace(race, command.Examination.Value);
+        if (saved is LostRace race) return ExaminationFailures.LostRace(race, command.Examination);
 
         return attempt;
     }
