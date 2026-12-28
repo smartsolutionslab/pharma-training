@@ -20,6 +20,14 @@ public static partial class UniqueConstraintResponses
     }
 
     /// <summary>
+    /// Matched on the database's error code anywhere among the inner exceptions, never on the exception type alone:
+    /// <see cref="DbUpdateConcurrencyException"/> is a <see cref="DbUpdateException"/> too, and a lost update is not a
+    /// duplicate key. EF Core wraps the provider's exception on SaveChanges; raw SQL throws it unwrapped. The use cases'
+    /// entry reads it too, to log a use case that throws it at the level of the 409 it answers.
+    /// </summary>
+    internal static bool IsUniqueViolation(Exception exception) => PostgresErrors.IsUniqueViolation(exception);
+
+    /// <summary>
     /// The backstop for a race past an application-level uniqueness check. The check stays the primary signal: it
     /// answers with an error that names the rule. Between the check and the insert another writer can take the key;
     /// the unique index then refuses the second insert, and this answers <c>409</c> instead of <c>500</c>.
@@ -43,13 +51,6 @@ public static partial class UniqueConstraintResponses
                 Refusal.Message,
                 "Choose a different one; retrying this request unchanged is refused again.");
         }
-
-        /// <summary>
-        /// Matched on the database's error code anywhere among the inner exceptions, never on the exception type alone:
-        /// <see cref="DbUpdateConcurrencyException"/> is a <see cref="DbUpdateException"/> too, and a lost update is not a
-        /// duplicate key. EF Core wraps the provider's exception on SaveChanges; raw SQL throws it unwrapped.
-        /// </summary>
-        private static bool IsUniqueViolation(Exception exception) => PostgresErrors.IsUniqueViolation(exception);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "A unique index refused the write; answered 409")]
         private static partial void LogRefused(ILogger logger);

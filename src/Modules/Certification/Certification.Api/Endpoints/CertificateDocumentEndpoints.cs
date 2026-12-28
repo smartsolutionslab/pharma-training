@@ -1,9 +1,7 @@
-using System.Security.Claims;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
-using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.DTOs;
-using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Queries.GetCertificateDocument;
+using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Certificates;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -21,22 +19,16 @@ public sealed class CertificateDocumentEndpoints : IEndpoint
     {
         Ensure.That(endpoints).IsNotNull();
 
-        endpoints.MapGet("/certificates/{id:guid}/pdf", ReadAsync).RequireAuthorization();
+        endpoints.MapGet("/certificates/{id}/pdf", ReadAsync).RequireAuthorization();
     }
 
     private static async Task<Results<Ok<CertificationDocumentUrlDto>, ProblemHttpResult>> ReadAsync(
-        Guid id,
-        ClaimsPrincipal user,
+        CertificateIdentifier id,
+        CertificationCaller caller,
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        if (CertificationCaller.PersonOf(user) is not { } caller)
-        {
-            return CertificateFailures.IdentityIncomplete().ToProblem();
-        }
-
-        return (await dispatcher.QueryAsync(
-            new GetCertificateDocument(id, caller.Value),
-            cancellationToken)).ToHttpResult();
+        var document = await dispatcher.QueryAsync(caller.ToGetCertificateDocument(id), cancellationToken);
+        return document.ToHttpResult();
     }
 }

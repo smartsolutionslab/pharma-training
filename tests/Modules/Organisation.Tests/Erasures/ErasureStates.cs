@@ -21,7 +21,7 @@ internal static class ErasureStates
                 ? handled
                 : throw new ShouldAssertException("The erasure's confirmation should be handled but is pending.");
 
-        public PersonId? Person() => erasure.State switch
+        public PersonIdentifier? Person() => erasure.State switch
         {
             PendingErasure pending => pending.Person,
             CompletedErasure => null,

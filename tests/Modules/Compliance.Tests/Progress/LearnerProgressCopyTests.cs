@@ -158,7 +158,7 @@ public class LearnerProgressCopyTests
             DueDate.On(CalendarDate.From(new DateOnly(2027, 3, 31))),
             null,
             Manager,
-            Timestamp.From(Monday)).Value;
+            Timestamp.From(Monday)).ShouldSucceed();
         store.Stored.Add(assignment);
         return assignment;
     }

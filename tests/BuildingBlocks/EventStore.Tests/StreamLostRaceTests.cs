@@ -115,8 +115,9 @@ public class StreamLostRaceTests
         string expected,
         Result<Unit, LostRace> saved)
     {
-        (saved is LostRace).ShouldBeTrue("the save answered as stored");
-        var lostTo = saved.Error switch
+        if (saved is not LostRace race) throw new ShouldAssertException("the save answered as stored");
+
+        var lostTo = race switch
         {
             SaveDeadlocked => Deadlock,
             VersionMovedOn => VersionChange,
@@ -136,7 +137,7 @@ public class StreamLostRaceTests
     private static IEventSourced Loaded()
     {
         var aggregate = Substitute.For<IEventSourced>();
-        var id = Substitute.For<IAggregateId>();
+        var id = Substitute.For<IAggregateIdentifier>();
         id.Value.Returns(Guid.CreateVersion7());
         aggregate.Id.Returns(id);
         aggregate.Version.Returns(1L);

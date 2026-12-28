@@ -119,6 +119,6 @@ public class CourseStartTests
         List<CourseVersionRetirement> retirements = [.. (retired ?? []).Select(version => CourseVersionRetirement.Of(
             version,
             course))];
-        return PublishedCourse.Of(course, published, retirements).Value;
+        return PublishedCourse.Of(course, published, retirements).ShouldNotBeNull();
     }
 }

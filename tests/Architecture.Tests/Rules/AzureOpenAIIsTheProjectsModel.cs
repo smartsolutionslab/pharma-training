@@ -27,6 +27,8 @@ public sealed class AzureOpenAIIsTheProjectsModel : IArchitectureRule
 
     public string Description => "Every service host calls AddAzureOpenAIChatClient, which registers the AppHost's Azure OpenAI deployment behind logging and OpenTelemetry, against <endpoint>/openai/v1/, or against an endpoint ending in /v1 as is; a missing endpoint or key fails naming its parameter.";
 
+    public RuleScope Scope(ArchitectureModel model) => ServiceHostEntryPoints.Scope;
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

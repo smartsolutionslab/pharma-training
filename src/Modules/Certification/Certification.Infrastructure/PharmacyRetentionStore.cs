@@ -14,7 +14,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure;
 public sealed class PharmacyRetentionStore(CertificationDbContext context) : IPharmacyRetentionStore
 {
     public async Task<PharmacyRetention?> FindAsync(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         CancellationToken cancellationToken)
     {
         Ensure.That(pharmacy).IsNotNull();

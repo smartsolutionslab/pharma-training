@@ -6,6 +6,8 @@ public sealed class HandlersReturnResults : IArchitectureRule
 {
     public string Description => "Every handler in an Application assembly returns a Result.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model, "Application");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
@@ -33,15 +35,11 @@ public sealed class HandlersReturnResults : IArchitectureRule
     private static Type Unwrapped(Type type) =>
         type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>) ? type.GetGenericArguments()[0] : type;
 
-    // Result<T>, whose failure is an ApiError; the Domain's Result<T, TError> is mapped before a handler returns it. A
-    // Result<T, ApiError> is code moved from typed-outcomes, which OldResultApiIsReplaced counts until fabric 0.14.0.
+    // Result<T>, whose failure is an ApiError; the Domain's Result<T, TError> is mapped before a handler returns it.
     private static bool IsResult(Type type)
     {
         type = Unwrapped(type);
 
-        if (!type.IsGenericType) return false;
-
-        return type.GetGenericTypeDefinition().FullName == "SmartSolutionsLab.PharmaTraining.Kernel.Result`1"
-            || (type.GetGenericTypeDefinition() == typeof(Result<,>) && typeof(ApiError).IsAssignableFrom(type.GetGenericArguments()[1]));
+        return type.IsGenericType && type.GetGenericTypeDefinition().FullName == "SmartSolutionsLab.PharmaTraining.Kernel.Result`1";
     }
 }

@@ -59,7 +59,7 @@ public class AssignmentCompletedMappingTests
             Due,
             null,
             PersonId.From(Guid.CreateVersion7()),
-            AssignedAt).Value;
+            AssignedAt).ShouldSucceed();
         var certificate = CertificateId.From(Guid.CreateVersion7());
         (assignment.Complete(certificate, completedAt) is Unit).ShouldBeTrue();
         return (assignment, certificate);

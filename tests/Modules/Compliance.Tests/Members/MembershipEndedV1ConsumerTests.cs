@@ -368,7 +368,7 @@ public class MembershipEndedV1ConsumerTests
             EndOfMarch,
             null,
             manager,
-            Timestamp.From(Monday)).Value;
+            Timestamp.From(Monday)).ShouldSucceed();
         assignments.Stored.Add(assignment);
         return assignment;
     }

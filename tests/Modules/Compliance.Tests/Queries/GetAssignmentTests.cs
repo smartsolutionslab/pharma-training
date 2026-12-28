@@ -145,7 +145,7 @@ public class GetAssignmentTests
             EndOfMarch,
             RecurrenceInterval.Yearly,
             Manager,
-            Timestamp.From(Monday)).Value;
+            Timestamp.From(Monday)).ShouldSucceed();
 
     /// <summary>The manager and Anna as members of the pharmacy, and a yearly assignment of Anna's there, due at the end of March.</summary>
     private async Task<Assignment> SeedAsync()

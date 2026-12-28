@@ -34,13 +34,25 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var contentCompletedV1 = (SmartSolutionsLab.PharmaTraining.Contracts.Learning.ContentCompletedV1)context.Envelope.Message;
 
-            SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Consumers.ContentCompletedV1Consumer");
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Consumers.ContentCompletedV1Consumer");
-            var contentCompletedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Consumers.ContentCompletedV1Consumer(assessmentAggregateStore, handledContentCompletions, assessmentUnitOfWork, _timeProvider, _loggerOfContentCompletedV1Consumer);
-            
-            // The actual message execution
-            await contentCompletedV1Consumer.HandleAsync(contentCompletedV1, cancellation).ConfigureAwait(false);
+            var consumerEntry = SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.ConsumerEntry.Start(context.Runtime, "SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Consumers.ContentCompletedV1Consumer.HandleAsync(ContentCompletedV1)", "ContentCompletedV1Consumer", cancellation);
+            try
+            {
+                SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Consumers.ContentCompletedV1Consumer");
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Consumers.ContentCompletedV1Consumer");
+                var contentCompletedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Consumers.ContentCompletedV1Consumer(assessmentAggregateStore, handledContentCompletions, assessmentUnitOfWork, _timeProvider, _loggerOfContentCompletedV1Consumer);
+                
+                // The actual message execution
+                await contentCompletedV1Consumer.HandleAsync(contentCompletedV1, cancellation).ConfigureAwait(false);
+            }
+            catch (System.Exception consumerException) when (consumerEntry.Threw(consumerException))
+            {
+                throw;
+            }
+            finally
+            {
+                consumerEntry.Dispose();
+            }
         }
     }
 

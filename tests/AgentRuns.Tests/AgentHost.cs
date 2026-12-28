@@ -1,0 +1,125 @@
+using System.Net.Sockets;
+using System.Text;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Authentication;
+
+namespace SmartSolutionsLab.PharmaTraining.AgentRuns.Tests;
+
+/// <summary>The endpoint <c>MapAgentUi()</c> maps, with an agent named <c>sample</c>, on a Kestrel of its own.</summary>
+public sealed class AgentHost : IAsyncDisposable
+{
+    private readonly WebApplication app;
+    private readonly AnsweringDispatcher dispatcher;
+    private readonly HostLog log;
+    private readonly TaskCompletionSource answered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private AgentHost(
+        WebApplication app,
+        AnsweringDispatcher dispatcher,
+        HostLog log)
+    {
+        this.app = app;
+        this.dispatcher = dispatcher;
+        this.log = log;
+        app.Use(async (context, next) =>
+        {
+            await next(context);
+            answered.TrySetResult();
+        });
+    }
+
+    /// <summary>The runs that reached the dispatcher.</summary>
+    public IReadOnlyList<object> Runs => dispatcher.Runs;
+
+    /// <summary>What the host logged so far.</summary>
+    public string Log => log.Text;
+
+    public Uri Address => new(app.Urls.Single());
+
+    /// <summary>Completes when the host has answered a request.</summary>
+    public Task Answered => answered.Task;
+
+    public static async Task<AgentHost> StartAsync(CancellationToken cancellationToken)
+    {
+        var dispatcher = new AnsweringDispatcher();
+        var log = new HostLog();
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders().AddProvider(log).SetMinimumLevel(LogLevel.Trace);
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        var sample = new AgentConversation(
+            "sample",
+            typeof(SampleConversation),
+            (messages, state) => new SampleConversation(messages, state));
+        builder.Services.AddSingleton<IDispatcher>(dispatcher);
+        builder.Services.AddSingleton(sample);
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddAgentUi(builder.Configuration, builder.Environment);
+        builder.Services.AddAuthentication(SignedInByHeader.Name)
+            .AddScheme<AuthenticationSchemeOptions, SignedInByHeader>(SignedInByHeader.Name, null);
+        builder.Services.AddAuthorization();
+        var app = builder.Build();
+        var host = new AgentHost(app, dispatcher, log);
+        app.MapAgentUi();
+        await app.StartAsync(cancellationToken);
+        return host;
+    }
+
+    /// <summary>
+    /// The status line and the rest of the answer to a request written as it is given, which may promise a body it never
+    /// sends: an answer to it shows that the host did not wait for the body.
+    /// </summary>
+    public async Task<string> AnswerToAsync(
+        string agent,
+        string headers,
+        string body,
+        CancellationToken cancellationToken)
+    {
+        using var client = new TcpClient();
+        await client.ConnectAsync(Address.Host, Address.Port, cancellationToken);
+        await using var stream = client.GetStream();
+        var path = "/sample/agents/" + agent;
+        var request = $"POST {path} HTTP/1.1\r\nHost: {Address.Authority}\r\nContent-Type: application/json\r\n"
+            + $"Connection: close\r\n{headers}\r\n\r\n{body}";
+        await stream.WriteAsync(Encoding.UTF8.GetBytes(request), cancellationToken);
+        return await ReadAnswerAsync(stream, cancellationToken);
+    }
+
+    public ValueTask DisposeAsync() => app.DisposeAsync();
+
+    private static async Task<string> ReadAnswerAsync(
+        NetworkStream stream,
+        CancellationToken cancellationToken)
+    {
+        using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        patience.CancelAfter(TimeSpan.FromSeconds(20));
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        var answer = new StringBuilder();
+        var buffer = new char[4_096];
+        try
+        {
+            var read = await reader.ReadAsync(buffer, patience.Token);
+            while (read > 0)
+            {
+                answer.Append(buffer, 0, read);
+                read = IsWhole(answer.ToString()) ? 0 : await reader.ReadAsync(buffer, patience.Token);
+            }
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            answer.Append("(no more came in 20 seconds: the host waits for the rest of the body)");
+        }
+
+        return answer.ToString();
+    }
+
+    /// <summary>
+    /// Whether the answer is all there, with its last chunk or without a body: Kestrel leaves the connection open a while
+    /// for the rest of the request's body.
+    /// </summary>
+    private static bool IsWhole(string answer) =>
+        answer.EndsWith("\r\n\r\n", StringComparison.Ordinal)
+        && (answer.EndsWith("\r\n0\r\n\r\n", StringComparison.Ordinal)
+            || answer.Contains("Content-Length: 0", StringComparison.Ordinal));
+}

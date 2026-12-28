@@ -26,6 +26,18 @@ public static class ResultHttpExtensions
                 TValue value => TypedResults.Ok(value),
             };
 
+        /// <summary>200 with what <paramref name="answer"/> makes of the value, or the error's problem answer: a value object answers its raw value, which the OpenAPI document describes.</summary>
+        public Results<Ok<TAnswer>, ProblemHttpResult> ToHttpResult<TAnswer>(Func<TValue, TAnswer> answer)
+        {
+            Ensure.That(answer).IsNotNull();
+
+            return result switch
+            {
+                ApiError error => error.ToProblem(),
+                TValue value => TypedResults.Ok(answer(value)),
+            };
+        }
+
         /// <summary>201 with the value and its location, or the error's problem answer: for a create.</summary>
         public Results<Created<TValue>, ProblemHttpResult> ToCreatedHttpResult(Func<TValue, string> location)
         {
@@ -52,6 +64,21 @@ public static class ResultHttpExtensions
             {
                 ApiError error => error.ToProblem(),
                 TValue value => created ? TypedResults.Created(location(value), value) : TypedResults.Ok(value),
+            };
+        }
+
+        /// <summary>201 with what <paramref name="answer"/> makes of the value and its location, or the error's problem answer: for a create that answers a value object.</summary>
+        public Results<Created<TAnswer>, ProblemHttpResult> ToCreatedHttpResult<TAnswer>(
+            Func<TValue, TAnswer> answer,
+            Func<TAnswer, string> location)
+        {
+            Ensure.That(answer).IsNotNull();
+            Ensure.That(location).IsNotNull();
+
+            return result switch
+            {
+                ApiError error => error.ToProblem(),
+                TValue value => CreatedAt(location, answer(value)),
             };
         }
     }
@@ -90,4 +117,8 @@ public static class ResultHttpExtensions
             return TypedResults.Problem(title: error.Message, statusCode: (int)error.Status, extensions: extensions);
         }
     }
+
+    private static Created<TAnswer> CreatedAt<TAnswer>(
+        Func<TAnswer, string> location,
+        TAnswer answer) => TypedResults.Created(location(answer), answer);
 }

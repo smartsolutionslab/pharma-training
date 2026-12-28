@@ -1,10 +1,14 @@
 # 0066: A pull request's CI runs what its change affects
 
-**Status:** Accepted (#782). `.github/scripts/affected.sh` is built here ahead of the generator, under the name and path
+**Status:** Accepted (#782). `.github/scripts/affected.sh` was built here ahead of the generator, under the name and path
 smartsolutionslab/software-fabric#980 gives it (U6 of [docs/plans/fabric-alignment.md](../plans/fabric-alignment.md)).
-The release that carries software-fabric#980 replaces it, and this ADR's job wiring with it. Amended for #838: a pull
+Amended for #747 (owner, 2026-12): since fabric 0.14.0 the script is the generator's, whose header holds the table, and
+this ADR's table and rules are written as it works; the job wiring, the traits and `integration-shard.sh` stay the
+project's. Amended for #838: a pull
 request against another branch than the default one runs everything. Amended for #784: the integration tests run the
-classes a change needs; their traits have the names software-fabric#984 proposes, ahead of the generator.
+classes a change needs; their traits have the names the generator uses since software-fabric#984. Amended for
+#786: a changed end-to-end spec reaches the web app's checks too (row 6), and `frontend` and `e2e` follow the scope
+([ADR 0068](0068-the-web-checks-follow-the-scope.md)).
 
 ## Context
 
@@ -50,13 +54,13 @@ new one and a deletion counts too. For each changed path the first row that matc
 
 | # | Changed path | backend | web | e2e | adds to |
 |---|---|---|---|---|---|
-| 0 | any path that holds a control character | full | | | |
+| 0 | any path that holds a control character or one of `"`, `'`, `` ` ``, `\`, `?`, `#`, `;` | full | | | |
 | 1 | `src/Modules/<M>/…` | true | | true | `modules` += M |
 | 2 | `src/Services/<M>/…` | true | | true | `modules` += M |
 | 3 | `tests/Modules/<M>.Tests/…` | true | | | `modules` += M |
 | 4 | `tests/Integration.Tests/<Name>Tests.cs`, directly in that folder | true | | | `integration-classes` += `<Name>Tests` |
 | 5 | `web/app/src/modules/<m>/…`, `<m>` being M ignoring case and `-` | | true | true | `modules` += M |
-| 6 | `web/app/e2e/<name>.spec.ts`, directly in `e2e/` | | | true | `e2e-specs` += the spec |
+| 6 | `web/app/e2e/<name>.spec.ts`, directly in `e2e/` | | true | true | `e2e-specs` += the spec |
 | 7 | `web/app/openapi.json` | | true | | its readers |
 | 8 | any other path under `web/` | | true | true | `e2e-specs` += every `web/app/e2e/*.spec.ts`; its readers |
 | 9 | `*.md` at the root or under `docs/` | | | | its readers |
@@ -66,28 +70,38 @@ new one and a deletion counts too. For each changed path the first row that matc
   line that starts with `::` is a workflow command. A path that holds any ASCII control character (a newline, a
   carriage return, a tab, an escape, the rest of 0x01 to 0x1F, or 0x7F) makes the run full, whatever row it would
   otherwise match. The script prints every path the way `printf %q` writes it (`$'docs/a\n::warning::x.md'`), a plain
-  path as it is, so no raw control character reaches the log and no line of it starts with `::`.
+  path as it is, so no raw control character reaches the log and no line of it starts with `::`. The other characters
+  of the row are those the search for readers splits at: it would never find such a file's name.
 - **Row 10** covers shared code and everything unknown: a file directly in `src/Modules/`, a module folder with no
   module at `HEAD` (deleted or renamed), the integration tests' helpers, `shard-weights.txt` and project file, other
   test projects, `src/Kernel`, `BuildingBlocks*`, `Contracts`, `Host`, `Edge`, `AppHost`, `ServiceDefaults`,
   `MigrationRunner`, `DemoSeeder`, `tests/Fakes`, `Directory.*`, `global.json`, `.config/`, `.github/`, `.claude/`,
   `build/`, `.editorconfig`, `fabric.yaml` and anything under `docs/` that is not Markdown.
-- **Rows 7 to 9: a test may read what no build compiles.** For every changed path of these rows, the script searches
-  the test sources at `HEAD` for the ones that read it, and what they run adds to the row's own flags: a reader under
-  `tests/` sets `backend`, a spec under `web/app/e2e/` sets `e2e` and joins `e2e-specs`, any other web test sets `web`,
-  and every reader joins `doc-tests`. The output keeps its name, but `doc-tests` lists the tests that read any changed
-  file outside the code rows, not only Markdown. Today a .NET test reads `web/Dockerfile`
+- **A test may read what no build compiles.** For a changed path of rows 1 to 9 the script searches the sources at
+  `HEAD` for the ones that read it, and what they run adds to the row's own flags: a reader under `tests/` sets
+  `backend`, a spec under `web/app/e2e/` sets `e2e` and joins `e2e-specs`, any other web test sets `web`, and every such
+  reader joins `doc-tests`. Rows 1 to 4 look for readers in `web/` alone, and rows 5 and 6 outside it, since the row
+  runs its own half whole. A source that is no test makes the run full for a document, which is then part of what is
+  built; for any other file it selects what the reader's own folder does. The output keeps its name, but `doc-tests` lists the tests that read any changed
+  file, not only Markdown. Today a .NET test reads `web/Dockerfile`
   (`WebBuildRunsOnTheNodeItShips`, `AppHostEdgeTests`), `web/.dockerignore` (`AppHostEdgeTests`), the error codes'
   export (`ErrorCodesExportTests`, `ErrorCodeCatalog`), `web/app/openapi.json` (`OpenApiDocumentTests`,
   DemoSeeder.Tests) and `README.md`. `web/pnpm-lock.yaml` (`AppHostEdgeTests`) and `web/app/index.html` (Edge.Tests,
   which writes its own) are only named in quotes, and select their tests all the same. None reads `AGENTS.md`,
-  `CLAUDE.md` or an ADR, so a change to one runs nothing.
-- **How a test reads a file.** A test source is a tracked file under `tests/`, or a tracked `web/**/*.test.ts` or
-  `web/**/*.spec.ts`, at `HEAD`. It reads a file when it holds the file's name between matching quotes (`"name"`,
-  `'name'`, `` `name` ``), or after a `/` and before one of them (`"docs/name"`). A mention anywhere else, in a comment
-  or a message (`(AGENTS.md)`, `docs/adr/0059`), is not a read.
+  `CLAUDE.md` or an ADR.
+- **How a source reads a file.** It holds the file's name between quotes, alone or at the end of a path (`"name"`,
+  `"docs/name"`), or a pattern that fits it (`"*.md"`). A document is also read by a source that quotes its extension
+  (`".md"`), and by a test that quotes one of its folders (`"docs"`) or lists every file (`"*"`). A mention anywhere
+  else, in a comment or a message (`(AGENTS.md)`, `docs/adr/0059`), is not a read. The script's header names what it
+  cannot see.
+- **A change to one ADR runs nothing (owner, #747).** So no test here quotes `".md"` or lists every file with `"*"`
+  unless it reads documents: `AzureIdentityStaysInStorage` lists the kinds of file it checks, `PublishedBicep` lists its
+  folder without a pattern, and `AffectedScopeTests` spells its documents' names in pieces. A test added later that
+  quotes one starts `unit` for every document; narrow it the same way.
 - **Rows 1 and 2 set `e2e`, row 3 does not:** a module's end-to-end specs see its code change, not a change to its unit
   tests alone.
+- **Row 6 sets `web` too** (#786): `frontend` lints, formats and type-checks the specs and checks their tags, so a pull
+  request that changes only a spec would otherwise merge without any of it.
 - **Row 4, and a reader under `tests/` in rows 7 to 9, set `backend`,** because `unit` and `integration` run only when
   it is set: otherwise a pull request that changes only an integration test class, or a file a .NET test reads, would
   never run that test.
@@ -110,8 +124,8 @@ doc-tests=["tests/Architecture.Tests/Rules/ReadmeRule.cs"]
 - A list names only files at `HEAD`: a deleted test file still sets its row's flag but lists nothing, since a test
   filter that matches no test fails.
 - **`full`** sets every flag, lists every module at `HEAD` and leaves the other three lists empty, so a consumer reads
-  `scope` first. **`none`** means no path selected anything (Markdown no test reads, or an empty diff): every flag
-  false, every list empty. Anything else is **`partial`**.
+  `scope` first. **`none`** means no path selected anything (Markdown no test reads): every flag false, every list
+  empty. An empty diff is a full run: a pull request without a change is not what the table was written for. Anything else is **`partial`**.
 - On stderr the script names every changed path, written as `printf %q` writes it, and what it selects
   (`affected.sh: <path>: <what it selects>`), and why a run is full. The `changes` job's log shows it.
 - `--full` selects everything without a diff. Any other argument, none or two exit 2 with the usage; a base that is not
@@ -191,8 +205,7 @@ script on a merge made as GitHub makes a pull request's merge ref.
   `integration` is.
 - **`web-image` needs `changes` and always runs, but builds the image only when `web` is `true`.** Its first step, with
   no `if:`, fails unless `web` is exactly `true` or `false`, so an empty or odd output cannot skip the build and pass;
-  the next says that nothing is built, on `false` only. `frontend` is generated and fails unless `web-image` succeeded,
-  so skipping `web-image` as a job would fail every pull request that does not reach the web app.
+  the next says that nothing is built, on `false` only. `frontend` fails unless `web-image` succeeded.
 - **`backend`, the check to read, needs `changes`, `unit` and `integration`, and runs `always()`.** Its first step fails
   unless `changes` succeeded; with `backend=true`, unless `unit` succeeded; with `backend=false`, if either test job was
   cancelled or failed (skipped or succeeded passes). With `integration=true` it fails unless `integration` succeeded and
@@ -208,20 +221,19 @@ script on a merge made as GitHub makes a pull request's merge ref.
 - **Fail-closed.** A failed label read, a failure of the script or any other failure fails `changes`. `unit` and
   `integration` are then skipped, `backend` fails, `web-image` is skipped and `frontend` fails. A `web` output other
   than `true` or `false` fails `web-image`, and with it `frontend`.
-- **`frontend` and `e2e` are unchanged** and run on every push until #786 takes their gating from software-fabric#980.
+- **`frontend` and `e2e` follow the scope** as [ADR 0068](0068-the-web-checks-follow-the-scope.md) says (#786).
 - **The nightly run** starts at 00:41 UTC, before software-fabric's nightly matrix (02:23 UTC) on the same runners.
 
 ## Consequences
 
-- A pull request that changes only documents no test reads runs `changes`, `web-image` (building nothing), `backend`
-  (in seconds), `frontend` and `e2e`; `unit` and `integration` are skipped. Once #786 lands, `frontend` and `e2e`
-  follow the scope too.
+- A pull request that changes only documents no test reads runs `changes`, `web-image` (building nothing) and `backend`
+  (in seconds); `unit`, `integration`, `frontend` and `e2e` are skipped.
 - `unit` and `integration` start about 20 seconds later, after `changes`.
 - A stacked pull request runs every job on every push, a document-only one too, until it is retargeted to `main` and
   pushed to again.
-- Until #785 selects them, a partial run with `backend=true` (a `README.md` change included, through its readers) still
-  runs every unit test project. The coverage gate over every module therefore holds with fewer integration classes: the
-  unit tests alone keep each module above its thresholds (measured for #784).
+- A partial run with `backend=true` runs the unit test projects the change reaches (#785). The coverage gate holds with
+  fewer integration classes: the unit tests alone keep each module above its thresholds (measured for #784). It checks
+  the modules in scope ([ADR 0067](0067-the-format-check-and-the-coverage-gate-follow-the-scope.md)).
 - A new integration test class needs a trait, and one that comes to depend on another module needs that module's too.
   Nothing finds a missing second module but review; the break shows in the full run on `main`.
 - **A file name quoted in a test counts, which errs towards running more.** A test that writes a file's whole name in
@@ -231,16 +243,15 @@ script on a merge made as GitHub makes a pull request's merge ref.
   on every lockfile update; so do `web/app/index.html`, quoted by Edge.Tests, and a README under `web/`
   (`web/app/e2e/fixtures/README.md`), since two .NET tests read the root `README.md`; and a test that reads the root
   `README.md` also runs for `docs/domain/README.md`. That is accepted: a run that does more is safe. A test that names
-  a file without reading it spells the name in pieces (`"README" + ".md"`), as `AffectedScopeTests` does.
+  a file without reading it spells the name in pieces (`"READ" + "ME.md"`), as `AffectedScopeTests` does. The eight
+  documents under `docs/specs/` run the web checks, since `web/app/src/e2e.test.ts`, the generator's, quotes `'specs'`.
 - **`web/app/openapi.json` runs its readers,** `OpenApiDocumentTests` and DemoSeeder.Tests, so a hand edit to it alone
   sets `backend` too.
 - `.claude/**` counts as full under row 10. A narrower row is possible later.
 - A red nightly run notifies whoever last edited the `cron` line, as GitHub does for scheduled workflows.
 - A new kind of path stays full until it has a row in `affected.sh` and a case in `AffectedScopeTests`.
-- What stays for later issues: `unit` running only the affected test projects, side by side, with the coverage gate per
-  module and the format check per changed file (#785, after software-fabric#981 and software-fabric#982); `frontend` and
-  `e2e` by scope and tagged specs (#786, after software-fabric#980 and software-fabric#983); `publish` only when the
-  published model can change (#783); and measuring the result (#787).
+- What stays for later issues: `publish` only when the published model can change (#783); and measuring the result
+  (#787).
 
 ## Alternatives considered
 
@@ -254,13 +265,16 @@ script on a merge made as GitHub makes a pull request's merge ref.
 - **Diffing against `origin/<base>` or the event's `base.sha`:** see `changes` above.
 - **Running the pull request's own `affected.sh`:** a pull request that breaks the script, or changes a row, would
   decide its own scope with it, and could run less than it needs.
+- **Sharding with the generator's `integration-shards.sh`:** a decision of its own; fabric 0.14.0 brings the script, and
+  no job calls it. `integration-shard.sh` selects changed
+  classes one by one and maps a helper to the classes that use it ([ADR
+  0067](0067-the-format-check-and-the-coverage-gate-follow-the-scope.md)).
 - **Searching for readers of Markdown alone:** a change to `web/Dockerfile`, `web/.dockerignore`, the error codes'
   export or `web/app/openapi.json` would leave the .NET tests that read it unrun.
 - **A `labeled` trigger for `ci:full`:** every other label added to a pull request would cancel its running CI.
 - **An `edited` trigger, to run again when the base changes:** GitHub sends `edited` for every change of the title or
   the description too, and with `cancel-in-progress` each would cancel the pull request's running CI.
-- **Skipping `web-image` as a job:** it would fail `frontend`, a generated job this project does not change ahead of
-  software-fabric#980.
+- **Skipping `web-image` as a job:** it would fail `frontend`, which until #786 ran on every push.
 - **Letting the script write `$GITHUB_OUTPUT` itself:** a test that runs the script inside a CI job would write into
   that job's outputs. The step appends the script's stdout, as software-fabric's own CI does with its profile script
   (`complete-profiles.sh >> "$GITHUB_OUTPUT"`).

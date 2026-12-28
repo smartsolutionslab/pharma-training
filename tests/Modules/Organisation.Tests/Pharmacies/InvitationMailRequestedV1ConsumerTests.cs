@@ -15,7 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 /// </summary>
 public partial class InvitationMailRequestedV1ConsumerTests
 {
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly EmailAddress Anna = EmailAddress.From("anna@example.org");
 
     private readonly InMemoryPharmacyStore store = new();
@@ -343,15 +343,14 @@ public partial class InvitationMailRequestedV1ConsumerTests
         store.Stored.Single(stored => stored.Id == pharmacy.Id)
             .AcceptInvitation(
                 InvitationToken.From(token),
-                PersonId.From(Guid.CreateVersion7()),
+                PersonIdentifier.From(Guid.CreateVersion7()),
                 DisplayName.From("Anna Berger"),
                 Anna,
-                Timestamp.From(time.GetUtcNow()))
-            .IsSuccess;
+                Timestamp.From(time.GetUtcNow())) is Unit;
 
     private static InvitationMailRequestedV1 Revoked(
         Pharmacy pharmacy,
-        MembershipId membership)
+        MembershipIdentifier membership)
     {
         (pharmacy.RevokeInvitation(membership) is Unit).ShouldBeTrue();
         return new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value);
@@ -364,7 +363,7 @@ public partial class InvitationMailRequestedV1ConsumerTests
     /// </summary>
     private void RevokedByAnotherWriter(
         Pharmacy pharmacy,
-        MembershipId membership)
+        MembershipIdentifier membership)
     {
         var founder = pharmacy.Membership(TestPharmacies.FounderOf(pharmacy));
         var revoked = Pharmacy.Register(
@@ -382,7 +381,7 @@ public partial class InvitationMailRequestedV1ConsumerTests
             JobFunction.Pta,
             MembershipRole.Employee,
             TestPharmacies.RegisteredAt,
-            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipIdentifier).ShouldBeTrue();
         (revoked.RevokeInvitation(membership) is Unit).ShouldBeTrue();
         revoked.ClearDomainEvents();
         store.Stored[store.Stored.IndexOf(pharmacy)] = revoked;
@@ -398,7 +397,7 @@ public partial class InvitationMailRequestedV1ConsumerTests
     /// </summary>
     private void RenewedByAnotherWriter(
         Pharmacy pharmacy,
-        MembershipId membership)
+        MembershipIdentifier membership)
     {
         var founder = pharmacy.Membership(TestPharmacies.FounderOf(pharmacy));
         var renewed = Pharmacy.Register(
@@ -416,7 +415,7 @@ public partial class InvitationMailRequestedV1ConsumerTests
             JobFunction.Pta,
             MembershipRole.Employee,
             TestPharmacies.RegisteredAt,
-            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipIdentifier).ShouldBeTrue();
         (renewed.RenewInvitation(
             membership,
             Timestamp.From(time.GetUtcNow().AddMinutes(10)),
@@ -449,7 +448,7 @@ public partial class InvitationMailRequestedV1ConsumerTests
     private static partial Regex LinkToken();
 
     /// <summary>An open invitation of anna@example.org to "Apotheke am Markt", stored as its commit left it.</summary>
-    private (Pharmacy Pharmacy, MembershipId Membership) Invited()
+    private (Pharmacy Pharmacy, MembershipIdentifier Membership) Invited()
     {
         var pharmacy = TestPharmacies.Register(Owner, "Apotheke am Markt");
         var membership = TestPharmacies.Invite(pharmacy, Anna.Value);

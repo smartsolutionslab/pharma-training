@@ -76,5 +76,5 @@ public class OwnAssignmentRuleTests
             DueDate.On(CalendarDate.From(DateOnly.FromDateTime(Monday.Date).AddDays(30))),
             null,
             Manager,
-            Timestamp.From(time.GetUtcNow())).Value;
+            Timestamp.From(time.GetUtcNow())).ShouldSucceed();
 }

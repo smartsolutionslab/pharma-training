@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Text.RegularExpressions;
 using SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 using YamlDotNet.RepresentationModel;
 
@@ -12,7 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests;
 /// scope, run as the runner runs it: when it narrows a run, and when everything runs; and backend's own steps that say
 /// whether the test jobs did what the scope asked for (#784).
 /// </summary>
-public partial class BackendFailsWithoutAScopeTests
+public class BackendFailsWithoutAScopeTests
 {
     /// <summary>backend's step that reads changes' result; a variant gives it an <c>if:</c>.</summary>
     private const string ScopeStep = "      - name: The scope was computed";
@@ -63,14 +61,15 @@ public partial class BackendFailsWithoutAScopeTests
               - name: The scope was computed
                 env:
                   CHANGES: ${{ needs.changes.result }}
-                run: test "$CHANGES" = success
+                run: if [ "$CHANGES" != success ]; then exit 1; fi
               - name: Coverage gate
                 if: needs.changes.outputs.backend == 'true'
                 run: dotnet msbuild coverage-gate.proj
         """;
 
     /// <summary>
-    /// A repository whose HEAD^1 and HEAD hold a stand-in for affected.sh, which says whether it was asked for a full
+    /// A repository whose HEAD merges a change into its base, HEAD^1, as a pull request's merge ref does, and holds a
+    /// stand-in for affected.sh, which says whether it was asked for a full
     /// run or for a diff to a base.
     /// </summary>
     private const string TwoCommits = """
@@ -79,7 +78,11 @@ public partial class BackendFailsWithoutAScopeTests
         echo 'if [ "$1" = --full ]; then echo scope=full; else echo "scope=partial of $1"; fi' > .github/scripts/affected.sh
         git add --all
         git -c user.name=Test -c user.email=test@example.invalid commit --quiet --message base
+        base="$(git rev-parse HEAD)"
         git -c user.name=Test -c user.email=test@example.invalid commit --quiet --allow-empty --message change
+        change="$(git rev-parse HEAD)"
+        git reset --quiet --hard "$base"
+        git -c user.name=Test -c user.email=test@example.invalid merge --quiet --no-ff --message merge "$change"
         """;
 
     [Fact]
@@ -367,22 +370,16 @@ public partial class BackendFailsWithoutAScopeTests
                 await File.WriteAllTextAsync(file, "<coverage />");
             }
 
-            return await RunBashAsync(directory, Workflows.Scalar(step, "run")!, Filled(step, values));
+            return await WorkflowSteps.RunBashAsync(
+                directory,
+                Workflows.Scalar(step, "run")!,
+                WorkflowSteps.Filled(step, values));
         }
         finally
         {
             Directory.Delete(directory, recursive: true);
         }
     }
-
-    /// <summary>A step's env with each expression replaced by its value.</summary>
-    private static Dictionary<string, string> Filled(
-        YamlNode step,
-        Dictionary<string, string> values) =>
-        Workflows.Env(step).ToDictionary(
-            entry => entry.Name,
-            entry => Expression().Replace(entry.Value, expression => values[expression.Groups["name"].Value]),
-            StringComparer.Ordinal);
 
     /// <summary>
     /// What ci.yml's step <c>affected</c> writes to <c>$GITHUB_OUTPUT</c>, its env filled from
@@ -400,7 +397,7 @@ public partial class BackendFailsWithoutAScopeTests
         {
             var repository = Directory.CreateDirectory(Path.Combine(sandbox, "repository")).FullName;
             var output = Path.Combine(sandbox, "output");
-            var environment = Filled(step, values);
+            var environment = WorkflowSteps.Filled(step, values);
             environment["RUNNER_TEMP"] = sandbox;
             environment["GITHUB_OUTPUT"] = output;
 
@@ -419,46 +416,9 @@ public partial class BackendFailsWithoutAScopeTests
         string script,
         Dictionary<string, string> environment)
     {
-        var (exitCode, output) = await RunBashAsync(directory, script, environment);
+        var (exitCode, output) = await WorkflowSteps.RunBashAsync(directory, script, environment);
         exitCode.ShouldBe(0, output);
     }
-
-    /// <summary>Runs a script as a step with <c>shell: bash</c> runs, without the developer's git configuration.</summary>
-    private static async Task<(int ExitCode, string Output)> RunBashAsync(
-        string directory,
-        string script,
-        Dictionary<string, string> environment)
-    {
-        var start = new ProcessStartInfo("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", script])
-        {
-            WorkingDirectory = directory,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        var inherited = start.Environment.Keys.Where(key => key.StartsWith("GIT_", StringComparison.Ordinal)).ToList();
-        foreach (var name in inherited)
-        {
-            start.Environment.Remove(name);
-        }
-
-        start.Environment["GIT_CONFIG_GLOBAL"] = "/dev/null";
-        start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
-        foreach (var (name, value) in environment)
-        {
-            start.Environment[name] = value;
-        }
-
-        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(1));
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("bash did not start.");
-        var output = process.StandardOutput.ReadToEndAsync(limit.Token);
-        var error = process.StandardError.ReadToEndAsync(limit.Token);
-        await process.WaitForExitAsync(limit.Token);
-        return (process.ExitCode, $"{await output}{await error}");
-    }
-
-    /// <summary>An expression in a step's env, <c>${{ name }}</c>.</summary>
-    [GeneratedRegex(@"\$\{\{\s*(?<name>[^}\s]+)\s*\}\}")]
-    private static partial Regex Expression();
 
     private static List<string> Violations(string workflow)
     {

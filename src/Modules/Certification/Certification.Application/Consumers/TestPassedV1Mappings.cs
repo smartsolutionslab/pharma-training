@@ -8,13 +8,13 @@ internal static class TestPassedV1Mappings
 {
     extension(TestPassedV1 message)
     {
-        public AttemptId ToAttemptId() => AttemptId.From(message.AttemptId);
+        public AttemptIdentifier ToAttemptIdentifier() => AttemptIdentifier.From(message.AttemptId);
 
-        public PersonId ToPersonId() => PersonId.From(message.PersonId);
+        public PersonIdentifier ToPersonIdentifier() => PersonIdentifier.From(message.PersonId);
 
-        public CourseId ToCourseId() => CourseId.From(message.CourseId);
+        public CourseIdentifier ToCourseIdentifier() => CourseIdentifier.From(message.CourseId);
 
-        public CourseVersionId ToCourseVersionId() => CourseVersionId.From(message.CourseVersionId);
+        public CourseVersionIdentifier ToCourseVersionIdentifier() => CourseVersionIdentifier.From(message.CourseVersionId);
 
         public ScorePercent ToScorePercent() => ScorePercent.From(message.ScorePercent);
 

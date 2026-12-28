@@ -114,7 +114,7 @@ public class AssignmentFollowUpRequestedV1ConsumerTests
             DueAYearAfterTheCompletion,
             null,
             manager,
-            Timestamp.From(IssuedAt.AddMinutes(30))).Value;
+            Timestamp.From(IssuedAt.AddMinutes(30))).ShouldSucceed();
         store.Stored.Add(assignedAgain);
 
         await Consumer().HandleAsync(Requested(completed.Id.Value), TestContext.Current.CancellationToken);
@@ -293,7 +293,7 @@ public class AssignmentFollowUpRequestedV1ConsumerTests
             Due,
             recurrence,
             manager,
-            Timestamp.From(AssignedAt)).Value;
+            Timestamp.From(AssignedAt)).ShouldSucceed();
         (assignment.Complete(
             CertificateId.From(Guid.CreateVersion7()),
             Timestamp.From(IssuedAt)) is Unit).ShouldBeTrue();
@@ -311,7 +311,7 @@ public class AssignmentFollowUpRequestedV1ConsumerTests
             Due,
             RecurrenceInterval.Yearly,
             manager,
-            Timestamp.From(AssignedAt)).Value;
+            Timestamp.From(AssignedAt)).ShouldSucceed();
         (assignment.Cancel(manager, ChangeReason.From("Versehen"), Timestamp.From(IssuedAt)) is Unit).ShouldBeTrue();
         store.Stored.Add(assignment);
         return assignment;

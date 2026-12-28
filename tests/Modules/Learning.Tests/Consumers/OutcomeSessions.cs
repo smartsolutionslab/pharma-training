@@ -92,7 +92,7 @@ internal sealed class OutcomeSessions
     }
 
     public async Task<LearningSession> LoadAsync(LearningSessionId id) =>
-        (await Store.LoadAsync<LearningSession>(id, TestContext.Current.CancellationToken)).Value;
+        (await Store.LoadAsync<LearningSession>(id, TestContext.Current.CancellationToken)).ShouldNotBeNull();
 
     public IReadOnlyList<IDomainEvent> Stream(LearningSessionId id) => Store.Streams[id.Value];
 

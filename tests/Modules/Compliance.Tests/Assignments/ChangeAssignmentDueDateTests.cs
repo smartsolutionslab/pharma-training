@@ -274,7 +274,7 @@ public class ChangeAssignmentDueDateTests
             EndOfMarch,
             null,
             Manager,
-            Timestamp.From(Monday)).Value;
+            Timestamp.From(Monday)).ShouldSucceed();
 
     private static void End(
         Assignment assignment,
@@ -307,7 +307,7 @@ public class ChangeAssignmentDueDateTests
             EndOfMarch,
             null,
             Manager,
-            Timestamp.From(Monday)).Value;
+            Timestamp.From(Monday)).ShouldSucceed();
         assignments.Stored.Add(own);
         return own;
     }

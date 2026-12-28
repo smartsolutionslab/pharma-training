@@ -214,7 +214,7 @@ public class CancelAssignmentTests
             EndOfMarch,
             null,
             Manager,
-            Timestamp.From(Monday)).Value;
+            Timestamp.From(Monday)).ShouldSucceed();
 
     /// <summary>An open assignment of the manager's own in the pharmacy, assigned by the manager.</summary>
     private Assignment Own()
@@ -227,7 +227,7 @@ public class CancelAssignmentTests
             EndOfMarch,
             null,
             Manager,
-            Timestamp.From(Monday)).Value;
+            Timestamp.From(Monday)).ShouldSucceed();
         assignments.Stored.Add(own);
         return own;
     }

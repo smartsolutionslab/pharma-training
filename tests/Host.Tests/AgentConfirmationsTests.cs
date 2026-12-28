@@ -144,9 +144,6 @@ public class AgentConfirmationsTests
             OneOpenCall,
             """[{ "interruptId": "approval-1", "status": "resolved", "payload": { "approved": true, "toolCall": { "callId": "call-1", "name": "record_words", "arguments": "{\"text\":\"one two three\",\"times\":2}" } } }]"""
         },
-
-        // A cancelled entry without metadata.toolCallId.
-        { OneOpenCall, """[{ "interruptId": "approval-1", "status": "cancelled" }]""" },
     };
 
     [Fact]
@@ -288,6 +285,22 @@ public class AgentConfirmationsTests
 
         var error = verified.Value.ShouldBeAssignableTo<ApiError>().ShouldNotBeNull();
         error.Code.ShouldBe("agents.invalid-confirmation");
+        error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        context.Items.ShouldBeEmpty();
+    }
+
+    /// <summary>A cancellation that names no call is content the host does not take (docs/adr/0059).</summary>
+    [Theory]
+    [InlineData("""{ "interruptId": "approval-1", "status": "cancelled" }""")]
+    [InlineData("""{ "interruptId": "approval-1", "status": "cancelled", "metadata": { "toolCallId": "" } }""")]
+    public void A_cancellation_that_names_no_call_is_refused_as_unsupported_content(string entry)
+    {
+        var context = new DefaultHttpContext();
+
+        var verified = AgentConfirmations.Verify(Input(OneOpenCall, $"[{entry}]"), context);
+
+        var error = verified.Value.ShouldBeAssignableTo<ApiError>().ShouldNotBeNull();
+        error.Code.ShouldBe("agents.unsupported-content");
         error.Status.ShouldBe(HttpStatusCode.BadRequest);
         context.Items.ShouldBeEmpty();
     }

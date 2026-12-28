@@ -8,6 +8,6 @@ internal static class EditorialErasureCompletedV1Mappings
 {
     extension(EditorialErasureCompletedV1 message)
     {
-        public ErasureId ToErasureId() => ErasureId.From(message.ErasureId);
+        public ErasureIdentifier ToErasureIdentifier() => ErasureIdentifier.From(message.ErasureId);
     }
 }

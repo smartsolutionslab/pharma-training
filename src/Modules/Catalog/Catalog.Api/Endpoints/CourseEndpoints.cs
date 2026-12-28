@@ -2,6 +2,7 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Queries.GetCourseVersion;
 using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Queries.ListCourses;
+using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Domain.CourseVersions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -26,8 +27,8 @@ public sealed class CourseEndpoints : IEndpoint
                     new ListCourses(page ?? Page.First, pageSize ?? PageSize.Default),
                     cancellationToken)).ToHttpResult());
         endpoints.MapGet(
-            "/course-versions/{id:guid}",
-            async (Guid id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            "/course-versions/{id}",
+            async (CourseVersionIdentifier id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 (await dispatcher.QueryAsync(new GetCourseVersion(id), cancellationToken)).ToHttpResult());
     }
 }

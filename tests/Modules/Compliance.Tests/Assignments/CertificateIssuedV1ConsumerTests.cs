@@ -340,7 +340,7 @@ public class CertificateIssuedV1ConsumerTests
             Due,
             null,
             Manager,
-            Timestamp.From(assignedAt)).Value;
+            Timestamp.From(assignedAt)).ShouldSucceed();
         store.Stored.Add(assignment);
         return assignment;
     }

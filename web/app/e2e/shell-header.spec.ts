@@ -14,7 +14,7 @@ const scrollsSideways = (page: Page) =>
 test.describe('on the desktop', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("the header shows the search, then the user's avatar and name", async ({ page }) => {
+  test("the header shows the search, then the user's avatar and name", { tag: '@app' }, async ({ page }) => {
     await signIn(page);
 
     const search = page.getByRole('banner').getByRole('button', { name: /^Seite suchen/ });
@@ -32,7 +32,7 @@ test.describe('on the desktop', () => {
     await expect(footer.getByRole('button', { name: 'Farbschema: System' })).toBeVisible();
   });
 
-  test('the theme chosen in the sidebar holds across a reload', async ({ page }) => {
+  test('the theme chosen in the sidebar holds across a reload', { tag: '@app' }, async ({ page }) => {
     await signIn(page);
     const html = page.locator('html');
 
@@ -51,7 +51,7 @@ test.describe('on the desktop', () => {
 test.describe('on a 375 px phone', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test('the user is the avatar alone, still named, and nothing scrolls sideways', async ({ page }) => {
+  test('the user is the avatar alone, still named, and nothing scrolls sideways', { tag: '@app' }, async ({ page }) => {
     await signIn(page);
 
     await expect(userButton(page)).toBeVisible();

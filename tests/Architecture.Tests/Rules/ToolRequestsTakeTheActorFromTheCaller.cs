@@ -7,7 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// <summary>
 /// Who acts in a request an agent's tool sends is the signed-in caller, never what the model (or text it read) says
 /// (#628). The rule walks every member of a tool request, and of the project's own types it holds, at any depth, through
-/// <see cref="Option{T}"/>, nullables, arrays, collections and dictionaries' values (each type once, so a request that
+/// nullables, arrays, collections and dictionaries' values (each type once, so a request that
 /// holds itself ends). A member is a person when its type, so unwrapped, has a name ending in <c>PersonId</c> or
 /// <c>PersonIdentifier</c> (D12 names identity types <c>…Identifier</c>, #721), or when that type is a <see cref="Guid"/>
 /// or a value object over one and the member's name, less one trailing <c>Identifiers</c>, <c>Identifier</c>, <c>Ids</c>
@@ -160,15 +160,11 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
     private static bool IsPersonType(Type type) =>
         Within(type).Any(inner => PersonTypeEnds.Any(end => inner.Name.EndsWith(end, StringComparison.Ordinal)));
 
-    private static bool IsOption(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Option<>);
-
     private static bool IsId(Type type) => type == typeof(Guid) || DispatcherTool.IsGuidValueObject(type);
 
-    /// <summary>Whether the type, unwrapped from an option or a nullable, is an array or a collection other than string.</summary>
+    /// <summary>Whether the type, unwrapped from a nullable, is an array or a collection other than string.</summary>
     private static bool IsCollection(Type type)
     {
-        if (IsOption(type)) return IsCollection(type.GetGenericArguments()[0]);
-
         if (Nullable.GetUnderlyingType(type) is { } underlying) return IsCollection(underlying);
 
         return type != typeof(string) && (type.IsInterface ? type.GetInterfaces().Prepend(type) : type.GetInterfaces())
@@ -178,7 +174,7 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
     internal static IEnumerable<Type> Within(Type type) => Within(type, []);
 
     /// <summary>
-    /// The types a value of the type holds: an option's or a nullable's value, an array's or a collection's elements, a
+    /// The types a value of the type holds: a nullable's value, an array's or a collection's elements, a
     /// dictionary's values, unwrapped at any depth; the type itself for anything else.
     /// </summary>
     private static IEnumerable<Type> Within(
@@ -186,8 +182,6 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
         HashSet<Type> seen)
     {
         if (!seen.Add(type)) return [];
-
-        if (IsOption(type)) return Within(type.GetGenericArguments()[0], seen);
 
         if (Nullable.GetUnderlyingType(type) is { } underlying) return Within(underlying, seen);
 
@@ -208,7 +202,7 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
             "System",
             StringComparison.Ordinal) != true;
 
-    /// <summary>The type as C# writes it, without namespaces: <c>IReadOnlyList&lt;PersonId&gt;</c>, <c>Option&lt;PersonId&gt;</c>.</summary>
+    /// <summary>The type as C# writes it, without namespaces: <c>IReadOnlyList&lt;PersonId&gt;</c>, <c>Guid?</c>.</summary>
     private static string Shape(Type type)
     {
         if (Nullable.GetUnderlyingType(type) is { } underlying) return $"{Shape(underlying)}?";

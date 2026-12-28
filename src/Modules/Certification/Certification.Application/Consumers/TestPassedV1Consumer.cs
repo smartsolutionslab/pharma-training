@@ -40,10 +40,10 @@ public sealed partial class TestPassedV1Consumer(
         Ensure.That(message.CourseVersionId).IsNotEmpty();
         Ensure.That(message.ScorePercent).InRange(ScorePercent.Minimum, ScorePercent.Maximum);
 
-        var attempt = message.ToAttemptId();
+        var attempt = message.ToAttemptIdentifier();
         if (await certificates.ExistsForAttemptAsync(attempt, cancellationToken)) return;
 
-        var person = message.ToPersonId();
+        var person = message.ToPersonIdentifier();
         await erased.HoldAsync(person, cancellationToken);
         if (await erased.IsErasedAsync(person, cancellationToken))
         {
@@ -56,8 +56,8 @@ public sealed partial class TestPassedV1Consumer(
             throw new InvalidOperationException($"No membership of person {person} has arrived yet to name the holder of attempt {attempt}.");
         }
 
-        var course = message.ToCourseId();
-        var versionId = message.ToCourseVersionId();
+        var course = message.ToCourseIdentifier();
+        var versionId = message.ToCourseVersionIdentifier();
         if (await courseVersions.FindAsync(versionId, cancellationToken) is not { } version)
         {
             throw new InvalidOperationException($"Course version {versionId} of attempt {attempt} has not arrived yet.");
@@ -70,7 +70,7 @@ public sealed partial class TestPassedV1Consumer(
         }
 
         var certificate = Certificate.Issue(
-            CertificateId.New(),
+            CertificateIdentifier.New(),
             attempt,
             person,
             holderName,

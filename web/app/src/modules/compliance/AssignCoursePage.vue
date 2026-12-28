@@ -390,7 +390,7 @@ function nameOf(personId: string) {
               aria-required="true"
               :aria-invalid="errors.dueDate ? true : undefined"
               :aria-describedby="errors.dueDate ? `${dueField}-error` : undefined"
-              class="h-9 w-fit rounded-md border border-input bg-transparent px-3 py-1 text-body outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30"
+              class="h-9 w-fit rounded-md border border-input bg-transparent px-3 py-1 text-body outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring aria-invalid:border-destructive dark:bg-input/30"
             />
             <p
               v-if="errors.dueDate"

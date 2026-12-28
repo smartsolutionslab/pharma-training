@@ -22,7 +22,7 @@ internal static class MembershipStates
         public RevokedMembership Revoked() =>
             membership.State is RevokedMembership revoked ? revoked : throw membership.IsNot("revoked");
 
-        public PersonId? Person() => membership.State switch
+        public PersonIdentifier? Person() => membership.State switch
         {
             ActiveMembership active => active.Person,
             EndedMembership ended => ended.Person,

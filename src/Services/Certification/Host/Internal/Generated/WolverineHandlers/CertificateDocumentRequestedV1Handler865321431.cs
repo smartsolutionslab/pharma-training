@@ -39,13 +39,25 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var certificateDocumentRequestedV1 = (SmartSolutionsLab.PharmaTraining.Contracts.Certification.CertificateDocumentRequestedV1)context.Envelope.Message;
 
-            SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Consumers.CertificateDocumentRequestedV1Consumer");
-            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Consumers.CertificateDocumentRequestedV1Consumer");
-            var certificateDocumentRequestedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Consumers.CertificateDocumentRequestedV1Consumer(certificateStore, erasedPersonStore, certificationUnitOfWork, certificateRenderer, _blobWrites, _frontendLinks, _loggerOfCertificateDocumentRequestedV1Consumer);
-            
-            // The actual message execution
-            await certificateDocumentRequestedV1Consumer.HandleAsync(certificateDocumentRequestedV1, cancellation).ConfigureAwait(false);
+            var consumerEntry = SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.ConsumerEntry.Start(context.Runtime, "SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Consumers.CertificateDocumentRequestedV1Consumer.HandleAsync(CertificateDocumentRequestedV1)", "CertificateDocumentRequestedV1Consumer", cancellation);
+            try
+            {
+                SmartSolutionsLab.PharmaTraining.Host.Messaging.PublisherCheck.Before(context.Envelope);
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Consumers.CertificateDocumentRequestedV1Consumer");
+                Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Consumers.CertificateDocumentRequestedV1Consumer");
+                var certificateDocumentRequestedV1Consumer = new SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Consumers.CertificateDocumentRequestedV1Consumer(certificateStore, erasedPersonStore, certificationUnitOfWork, certificateRenderer, _blobWrites, _frontendLinks, _loggerOfCertificateDocumentRequestedV1Consumer);
+                
+                // The actual message execution
+                await certificateDocumentRequestedV1Consumer.HandleAsync(certificateDocumentRequestedV1, cancellation).ConfigureAwait(false);
+            }
+            catch (System.Exception consumerException) when (consumerEntry.Threw(consumerException))
+            {
+                throw;
+            }
+            finally
+            {
+                consumerEntry.Dispose();
+            }
         }
     }
 

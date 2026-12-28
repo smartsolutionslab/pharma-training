@@ -12,14 +12,14 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 /// person may neither accept an invitation nor register a pharmacy while their account can still sign in (#539, owner
 /// decision (a)). Completing that step forgets it. It never holds the person's name or address.
 /// </summary>
-public sealed class Erasure : AggregateRoot<ErasureId>
+public sealed class Erasure : AggregateRoot<ErasureIdentifier>
 {
     private readonly List<ErasureStep> steps = [];
 
     private Erasure(
-        ErasureId id,
-        PersonId person,
-        PersonId requestedBy,
+        ErasureIdentifier id,
+        PersonIdentifier person,
+        PersonIdentifier requestedBy,
         Timestamp requestedAt)
         : base(id)
     {
@@ -28,7 +28,7 @@ public sealed class Erasure : AggregateRoot<ErasureId>
         RequestedAt = requestedAt;
     }
 
-    public PersonId RequestedBy { get; }
+    public PersonIdentifier RequestedBy { get; }
 
     public Timestamp RequestedAt { get; }
 
@@ -72,13 +72,13 @@ public sealed class Erasure : AggregateRoot<ErasureId>
 
     private Timestamp? ConfirmationHandledAt { get; set; }
 
-    private PersonId? Person { get; set; }
+    private PersonIdentifier? Person { get; set; }
 
     /// <summary>Logs the person's erasure, pending until the step <c>keycloak</c> completes; it holds the person until then.</summary>
     public static Erasure Request(
-        ErasureId id,
-        PersonId person,
-        PersonId requestedBy,
+        ErasureIdentifier id,
+        PersonIdentifier person,
+        PersonIdentifier requestedBy,
         Timestamp now)
     {
         Ensure.That(id).IsNotNull();

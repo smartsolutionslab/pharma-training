@@ -1,5 +1,6 @@
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Domain.Assignments;
 
 namespace SmartSolutionsLab.PharmaTraining.Evals.Tests;
 
@@ -76,13 +77,13 @@ public sealed class AssistantEvalModulesTests
         var members = modules.ShouldBeAssignableTo<IPharmacyMembers>();
 
         var result = await members.ListMembersAsync(
-            AssistantExamples.Pharmacy,
+            PharmacyIdentifier.From(AssistantExamples.Pharmacy),
             PageOf(1),
             SizeOf(100),
             TestContext.Current.CancellationToken);
 
         var value = result.Value.ShouldBeOfType<PagedResult<PharmacyMember>>();
-        var names = value.Items.Select(member => member.Name).ToList();
+        var names = value.Items.Select(member => member.Name?.Value).ToList();
         names.ShouldContain("Lena Lernt");
         names.ShouldContain("Anna Berger");
         names.ShouldContain("Jonas Weber");
@@ -95,7 +96,7 @@ public sealed class AssistantEvalModulesTests
         var members = modules.ShouldBeAssignableTo<IPharmacyMembers>();
 
         var result = await members.ListMembersAsync(
-            Guid.CreateVersion7(),
+            PharmacyIdentifier.From(Guid.CreateVersion7()),
             PageOf(1),
             SizeOf(100),
             TestContext.Current.CancellationToken);
@@ -108,13 +109,17 @@ public sealed class AssistantEvalModulesTests
     public async Task Assigning_in_the_pharmacy_assigns_everyone_it_is_given()
     {
         var assignments = modules.ShouldBeAssignableTo<ICourseAssignments>();
-        List<Guid> people = [Guid.CreateVersion7(), Guid.CreateVersion7()];
+        List<PersonIdentifier> people =
+        [
+            PersonIdentifier.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
+        ];
 
         var result = await assignments.AssignAsync(
-            AssistantExamples.Pharmacy,
-            Guid.CreateVersion7(),
+            PharmacyIdentifier.From(AssistantExamples.Pharmacy),
+            CourseIdentifier.From(Guid.CreateVersion7()),
             people,
-            new DateOnly(2027, 1, 31),
+            DueDate.From(new DateOnly(2027, 1, 31)),
             null,
             TestContext.Current.CancellationToken);
 

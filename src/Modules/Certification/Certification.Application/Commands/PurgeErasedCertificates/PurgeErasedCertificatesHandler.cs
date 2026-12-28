@@ -62,7 +62,7 @@ public sealed partial class PurgeErasedCertificatesHandler(
     }
 
     private async Task PurgeAsync(
-        PersonId person,
+        PersonIdentifier person,
         Timestamp now,
         CancellationToken cancellationToken)
     {

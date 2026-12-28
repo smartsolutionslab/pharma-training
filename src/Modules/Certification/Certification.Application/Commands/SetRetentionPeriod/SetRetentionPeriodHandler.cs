@@ -8,9 +8,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Com
 
 /// <summary>
 /// Sets the pharmacy's retention period (#391, docs/adr/0039), checking in this order, the first that fails answering:
-/// the caller is a person (403); the pharmacy id is not empty and the caller has an active membership in it (404); every
-/// such membership's current role grants <see cref="Capability.ManageRetention"/> (403, docs/adr/0003); the requested
-/// years are a period of 2 to 30 (400). So only a caller who may set the period learns what it may be. The period
+/// the caller has an active membership in the pharmacy (404); every such membership's current role grants
+/// <see cref="Capability.ManageRetention"/> (403, docs/adr/0003); the requested years are a period of 2 to 30 (400). So only a caller who may set the period learns what it may be. The period
 /// replaces the one the pharmacy held in one upsert; the last set wins. A period that differs from the one stored is
 /// logged with the pharmacy, both periods and the caller's person id (#422); a refused or unchanged one is not.
 /// </summary>
@@ -26,11 +25,7 @@ public sealed partial class SetRetentionPeriodHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        if (command.Caller is not { } caller) return CertificateFailures.IdentityIncomplete();
-
-        // The route's empty Guid names no pharmacy; nobody is a member of it.
-        if (command.Pharmacy is not { } pharmacy) return ExportFailures.PharmacyNotNamed();
-
+        var (pharmacy, period, caller) = command;
         var access = await CertificationAccess.RequireAsync(
             memberships,
             caller,
@@ -40,20 +35,17 @@ public sealed partial class SetRetentionPeriodHandler(
         return access switch
         {
             ApiError error => error,
-            Unit => await SetAsync(pharmacy, command.Years, caller, cancellationToken),
+            Unit => await SetAsync(pharmacy, period, caller, cancellationToken),
         };
     }
 
     private async Task<Result<Unit>> SetAsync(
-        PharmacyId pharmacy,
-        RequestedRetentionYears requested,
-        PersonId caller,
+        PharmacyIdentifier pharmacy,
+        RetentionPeriod? requested,
+        PersonIdentifier caller,
         CancellationToken cancellationToken)
     {
-        if (requested.Value is not { } years || !RetentionPeriod.TryFrom(years, out var period))
-        {
-            return RetentionFailures.InvalidPeriod();
-        }
+        if (requested is not { } period) return RetentionFailures.InvalidPeriod();
 
         // Read for the log only; the upsert below still replaces whatever is stored, so the last set wins.
         var previous = (await retention.FindAsync(pharmacy, cancellationToken))?.Period.Value;

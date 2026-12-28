@@ -60,7 +60,7 @@ public sealed class PersonErasureRequestedV1Consumer(
         Ensure.That(message.ErasureId).IsNotEmpty();
         Ensure.That(message.PersonId).IsNotEmpty();
 
-        var person = message.ToPersonId();
+        var person = message.ToPersonIdentifier();
         var now = time.ToTimestamp();
 
         // Held before anything of the person is read, so a membership, passed test or render running at the same time

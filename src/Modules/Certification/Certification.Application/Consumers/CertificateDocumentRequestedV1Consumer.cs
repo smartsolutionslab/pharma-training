@@ -40,7 +40,7 @@ public sealed partial class CertificateDocumentRequestedV1Consumer(
         Ensure.That(message).IsNotNull();
         Ensure.That(message.CertificateId).IsNotEmpty();
 
-        var id = message.ToCertificateId();
+        var id = message.ToCertificateIdentifier();
         if (await certificates.LoadAsync(id, cancellationToken) is not { } certificate)
         {
             // Saved in the same commit as this request, so it is gone only because an erasure removed it (#115).
@@ -68,11 +68,11 @@ public sealed partial class CertificateDocumentRequestedV1Consumer(
 
         // Composed before rendering, so a missing web app address fails before anything is written.
         var link = links.LinkTo($"/verify/{certificate.VerificationCode.Value}");
-        var pdf = renderer.Render(certificate.ToContent(link));
+        var pdf = renderer.Render(certificate.ToCertificateContent(link));
         var name = CertificateDocuments.NameFor(id);
         if (await blobs.CreateAsync(
             name,
-            BinaryData.FromBytes(pdf),
+            pdf,
             CertificateDocuments.ContentType,
             cancellationToken) == BlobWriteOutcome.AlreadyThere)
         {

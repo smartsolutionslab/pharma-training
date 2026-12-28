@@ -8,7 +8,7 @@ public static class AgentUiEndpoints
     extension(WebApplication app)
     {
         /// <summary>
-        /// The agent panel's endpoint for this service's own agents (ADR-0017, amended), <c>POST /&lt;module&gt;/agents/{name}</c>, for signed-in users:
+        /// The agent panel's endpoint for this service's own agents (ADR-0017, amended), <c>POST /&lt;module&gt;/agents/{name}</c>, for signed-in callers:
         /// it reads the AG-UI input, sends the named agent's query through the dispatcher and streams the agent's updates back
         /// as AG-UI events. Beside it, <c>GET /&lt;module&gt;/agents</c> lists the agents' names, which the edge reads once at
         /// startup to forward the browser's <c>POST /agents/{name}</c> to the service that owns the agent, with a token of its

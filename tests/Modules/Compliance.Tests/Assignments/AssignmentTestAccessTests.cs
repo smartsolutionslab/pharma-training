@@ -275,7 +275,7 @@ public class AssignmentTestAccessTests
             DueDate.On(Day(30)),
             null,
             Manager,
-            Monday).Value;
+            Monday).ShouldSucceed();
 
     /// <summary>An assignment the learner started on day 1.</summary>
     private static Assignment Started()

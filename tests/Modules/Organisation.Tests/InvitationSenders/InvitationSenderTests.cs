@@ -16,7 +16,7 @@ public class InvitationSenderTests
 
     private static readonly DateTimeOffset Start = new(2027, 4, 1, 8, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset NextMidnight = new(2027, 4, 2, 0, 0, 0, TimeSpan.Zero);
-    private static readonly PersonId Sina = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Sina = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly DailyMailCap CapOfThree = DailyMailCap.From(3);
 
     [Fact]

@@ -12,41 +12,41 @@ public class CertificateValueObjectTests
     [Fact]
     public void An_empty_guid_is_no_certificate_id()
     {
-        Should.Throw<GuardException>(() => CertificateId.From(Guid.Empty));
+        Should.Throw<GuardException>(() => CertificateIdentifier.From(Guid.Empty));
     }
 
     [Fact]
     public void An_empty_guid_is_no_attempt_id()
     {
-        Should.Throw<GuardException>(() => AttemptId.From(Guid.Empty));
+        Should.Throw<GuardException>(() => AttemptIdentifier.From(Guid.Empty));
     }
 
     [Fact]
     public void An_empty_guid_is_no_person_id()
     {
-        Should.Throw<GuardException>(() => PersonId.From(Guid.Empty));
+        Should.Throw<GuardException>(() => PersonIdentifier.From(Guid.Empty));
     }
 
     [Fact]
     public void An_empty_guid_is_no_course_id()
     {
-        Should.Throw<GuardException>(() => CourseId.From(Guid.Empty));
+        Should.Throw<GuardException>(() => CourseIdentifier.From(Guid.Empty));
     }
 
     [Fact]
     public void An_empty_guid_is_no_course_version_id()
     {
-        Should.Throw<GuardException>(() => CourseVersionId.From(Guid.Empty));
+        Should.Throw<GuardException>(() => CourseVersionIdentifier.From(Guid.Empty));
     }
 
     [Fact]
     public void A_new_certificate_id_is_a_version_7_guid()
     {
-        var id = CertificateId.New();
+        var id = CertificateIdentifier.New();
 
         id.Value.Version.ShouldBe(7);
-        id.ShouldBe(CertificateId.From(id.Value));
-        id.ShouldNotBe(CertificateId.New());
+        id.ShouldBe(CertificateIdentifier.From(id.Value));
+        id.ShouldNotBe(CertificateIdentifier.New());
     }
 
     [Fact]
@@ -54,12 +54,12 @@ public class CertificateValueObjectTests
     {
         var value = Guid.CreateVersion7();
 
-        CertificateId.From(value).Value.ShouldBe(value);
-        AttemptId.From(value).Value.ShouldBe(value);
-        PersonId.From(value).Value.ShouldBe(value);
-        CourseId.From(value).Value.ShouldBe(value);
-        CourseVersionId.From(value).Value.ShouldBe(value);
-        CertificateId.From(value).ToString().ShouldBe(value.ToString());
+        CertificateIdentifier.From(value).Value.ShouldBe(value);
+        AttemptIdentifier.From(value).Value.ShouldBe(value);
+        PersonIdentifier.From(value).Value.ShouldBe(value);
+        CourseIdentifier.From(value).Value.ShouldBe(value);
+        CourseVersionIdentifier.From(value).Value.ShouldBe(value);
+        CertificateIdentifier.From(value).ToString().ShouldBe(value.ToString());
     }
 
     [Theory]

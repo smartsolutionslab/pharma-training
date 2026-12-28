@@ -15,13 +15,13 @@ public sealed class PharmacyStore(OrganisationDbContext context) : IPharmacyStor
     public void Add(Pharmacy pharmacy) => context.Add(pharmacy);
 
     public Task<Pharmacy?> FindAsync(
-        PharmacyId id,
+        PharmacyIdentifier id,
         CancellationToken cancellationToken) =>
         WithMemberships().SingleOrDefaultAsync(pharmacy => pharmacy.Id == id, cancellationToken);
 
     public Task<Pharmacy?> FindWithoutOtherMembersAsync(
-        PharmacyId id,
-        PersonId person,
+        PharmacyIdentifier id,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();
@@ -29,12 +29,12 @@ public sealed class PharmacyStore(OrganisationDbContext context) : IPharmacyStor
         return context.Set<Pharmacy>()
             .AsNoTracking()
             .Include(pharmacy => pharmacy.Memberships.Where(membership =>
-                EF.Property<PersonId?>(membership, MembershipConfiguration.Person) == person))
+                EF.Property<PersonIdentifier?>(membership, MembershipConfiguration.Person) == person))
             .SingleOrDefaultAsync(pharmacy => pharmacy.Id == id, cancellationToken);
     }
 
     public Task<Pharmacy?> LoadAsync(
-        PharmacyId id,
+        PharmacyIdentifier id,
         CancellationToken cancellationToken) =>
         context.Set<Pharmacy>().Include(pharmacy => pharmacy.Memberships).SingleOrDefaultAsync(
             pharmacy => pharmacy.Id == id,
@@ -55,7 +55,7 @@ public sealed class PharmacyStore(OrganisationDbContext context) : IPharmacyStor
     }
 
     public async Task<PagedResult<MyPharmacyDto>> ListWithActiveMemberAsync(
-        PersonId person,
+        PersonIdentifier person,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken)
@@ -65,7 +65,7 @@ public sealed class PharmacyStore(OrganisationDbContext context) : IPharmacyStor
         Ensure.That(pageSize).IsNotNull();
 
         Expression<Func<Membership, bool>> mine = membership =>
-            EF.Property<PersonId?>(membership, MembershipConfiguration.Person) == person
+            EF.Property<PersonIdentifier?>(membership, MembershipConfiguration.Person) == person
             && membership.Status == MembershipStatus.Active;
         Expression<Func<Pharmacy, bool>> hasMine = pharmacy => pharmacy.Memberships.Any(mine.Compile());
         var pharmacies = context.Set<Pharmacy>().AsNoTracking().Where(hasMine.Splice());
@@ -81,7 +81,7 @@ public sealed class PharmacyStore(OrganisationDbContext context) : IPharmacyStor
     }
 
     public async Task<PagedResult<PharmacyMemberDto>> ListActiveMembershipsAsync(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken)
@@ -90,7 +90,7 @@ public sealed class PharmacyStore(OrganisationDbContext context) : IPharmacyStor
         Ensure.That(pageSize).IsNotNull();
 
         var toDto = MembershipMappings.ToPharmacyMemberDtoExpression(
-            membership => EF.Property<PersonId?>(membership, MembershipConfiguration.Person),
+            membership => EF.Property<PersonIdentifier?>(membership, MembershipConfiguration.Person),
             membership => EF.Property<DisplayName?>(membership, MembershipConfiguration.Name),
             membership => EF.Property<Timestamp?>(membership, MembershipConfiguration.StartedAt));
         var memberships = MembershipsOf(pharmacy).Where(membership => membership.Status == MembershipStatus.Active);
@@ -106,7 +106,7 @@ public sealed class PharmacyStore(OrganisationDbContext context) : IPharmacyStor
     }
 
     public async Task<PagedResult<PharmacyInvitationDto>> ListInvitedMembershipsAsync(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken)
@@ -134,20 +134,22 @@ public sealed class PharmacyStore(OrganisationDbContext context) : IPharmacyStor
     }
 
     /// <summary>The pharmacy's memberships, by the shadow key the Domain keeps in the aggregate; as stored, for a query.</summary>
-    private IQueryable<Membership> MembershipsOf(PharmacyId pharmacy)
+    private IQueryable<Membership> MembershipsOf(PharmacyIdentifier pharmacy)
     {
         Ensure.That(pharmacy).IsNotNull();
 
         return context.Set<Membership>()
             .AsNoTracking()
-            .Where(membership => EF.Property<PharmacyId>(membership, MembershipConfiguration.PharmacyId) == pharmacy);
+            .Where(membership => EF.Property<PharmacyIdentifier>(
+                membership,
+                MembershipConfiguration.PharmacyId) == pharmacy);
     }
 
     private IQueryable<Pharmacy> WithMemberships() =>
         context.Set<Pharmacy>().AsNoTracking().Include(pharmacy => pharmacy.Memberships);
 
     public async Task<IReadOnlyList<Pharmacy>> LoadWithMemberAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();
@@ -155,20 +157,20 @@ public sealed class PharmacyStore(OrganisationDbContext context) : IPharmacyStor
         return await context.Set<Pharmacy>()
             .Include(pharmacy => pharmacy.Memberships)
             .Where(pharmacy => pharmacy.Memberships.Any(membership =>
-                EF.Property<PersonId?>(membership, MembershipConfiguration.Person) == person))
+                EF.Property<PersonIdentifier?>(membership, MembershipConfiguration.Person) == person))
             .OrderBy(pharmacy => pharmacy.Id)
             .ToListAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<EmailAddress>> AddressesOfAsync(
-        PersonId person,
+        PersonIdentifier person,
         CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();
 
         var addresses = await context.Set<Membership>()
             .AsNoTracking()
-            .Where(membership => EF.Property<PersonId?>(membership, MembershipConfiguration.Person) == person)
+            .Where(membership => EF.Property<PersonIdentifier?>(membership, MembershipConfiguration.Person) == person)
             .Select(membership => EF.Property<EmailAddress?>(membership, MembershipConfiguration.Email))
             .Where(email => email != null)
             .Distinct()

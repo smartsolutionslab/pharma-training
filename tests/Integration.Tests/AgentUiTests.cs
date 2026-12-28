@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -155,7 +156,7 @@ public class AgentUiTests(AspireFixture aspire)
     public async Task A_body_one_byte_over_the_runs_limit_is_refused_as_too_large_before_it_is_read()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        // Only the body limit's tests run the agent as editor-c, so the budget the others count on is untouched
+        // Only the limits' tests run the agent as editor-c, so the budget the others count on is untouched
         // (AspireFixture.AgentRunLimit); each request counts one run.
         using var caller = await aspire.CreateHostClientAsync("editor-c");
 
@@ -218,6 +219,29 @@ public class AgentUiTests(AspireFixture aspire)
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
+    /// <summary>
+    /// The edge is an application: with its own token it reads a service's list of agents, and a module's route, which
+    /// serves people, refuses it.
+    /// </summary>
+    [Fact]
+    public async Task The_edges_own_token_reads_the_agents_and_is_refused_by_a_modules_route()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var edge = aspire.CreateHostClient();
+        edge.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            await EdgeTokenAsync(cancellationToken));
+
+        using var agents = await edge.GetAsync(new Uri("/assistant/agents", UriKind.Relative), cancellationToken);
+        using var courses = await edge.GetAsync(
+            new Uri("/assistant/courses", UriKind.Relative),
+            cancellationToken);
+
+        agents.StatusCode.ShouldBe(HttpStatusCode.OK);
+        courses.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await courses.Content.ReadAsStringAsync(cancellationToken)).ShouldContain("assistant.identity-incomplete");
+    }
+
     [Fact]
     public async Task An_agent_no_module_registers_is_not_found()
     {
@@ -228,6 +252,54 @@ public class AgentUiTests(AspireFixture aspire)
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await response.Content.ReadAsStringAsync(cancellationToken)).ShouldContain("agents.not-found");
+    }
+
+    [Fact]
+    public async Task A_conversation_that_is_too_long_is_refused_with_its_code()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var caller = await aspire.CreateHostClientAsync("editor-c");
+        var run = JsonNode.Parse(Run)!.AsObject();
+        var messages = run["messages"]!.AsArray();
+        var message = messages[0]!;
+
+        // Far more messages than AgentRunLimits takes, whose number a project may raise, in a body it still reads.
+        while (messages.Count < 1_000)
+        {
+            messages.Add(message.DeepClone());
+        }
+
+        using var response = await PostAsync(caller, "/agents/assistant", run.ToJsonString(), cancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.RequestEntityTooLarge);
+        (await response.Content.ReadAsStringAsync(cancellationToken)).ShouldContain("agents.run-too-large");
+    }
+
+    /// <summary>A token as the edge mints it, with the settings the AppHost started it with.</summary>
+    private async Task<string> EdgeTokenAsync(CancellationToken cancellationToken)
+    {
+        var notifications = aspire.App.ResourceNotifications;
+        var edge = await notifications.WaitForResourceHealthyAsync("host", cancellationToken);
+        var settings = edge.Snapshot.EnvironmentVariables
+            .Where(variable => variable.Name.StartsWith("EdgeClient__", StringComparison.Ordinal))
+            .ToDictionary(variable => variable.Name["EdgeClient__".Length..], variable => variable.Value ?? "");
+        Dictionary<string, string> form = new(StringComparer.Ordinal)
+        {
+            ["grant_type"] = "client_credentials",
+            ["client_id"] = settings["ClientId"],
+            ["client_secret"] = settings["ClientSecret"],
+        };
+        if (settings.TryGetValue("Scope", out var scope))
+        {
+            form["scope"] = scope;
+        }
+
+        using var provider = new HttpClient();
+        using var content = new FormUrlEncodedContent(form);
+        using var response = await provider.PostAsync(new Uri(settings["TokenEndpoint"]), content, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        var answer = JsonNode.Parse(await response.Content.ReadAsStringAsync(cancellationToken))!;
+        return answer["access_token"]!.GetValue<string>();
     }
 
     private static async Task<HttpResponseMessage> PostAsync(

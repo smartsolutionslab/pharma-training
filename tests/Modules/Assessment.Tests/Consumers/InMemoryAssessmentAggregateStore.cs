@@ -31,7 +31,7 @@ internal sealed class InMemoryAssessmentAggregateStore(List<string>? steps = nul
     public int Loads { get; private set; }
 
     public Task<TAggregate?> LoadAsync<TAggregate>(
-        IAggregateId id,
+        IAggregateIdentifier id,
         CancellationToken cancellationToken)
         where TAggregate : class, IEventSourced
     {

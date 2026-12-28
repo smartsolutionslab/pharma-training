@@ -6,16 +6,60 @@
 
 No primitives on the domain model. Every value with meaning is a value object: a sealed record implementing
 `IValueObject<T>` (`src/Kernel`), created only through `public static T From(T value)`, which guards it. Identities are
-strongly typed identifiers over a Guid v7 (`InvoiceId.New()`), and an empty Guid is never one.
+strongly typed identifiers over a Guid v7 (`InvoiceIdentifier.New()`), and an empty Guid is never one.
+
+**Identities are named after what they identify, followed by `Identifier`.** `InvoiceIdentifier` reads as a type, where
+a name ending in `Id` reads as the raw value a property or a DTO's member holds. Only the type carries the name: a
+property stays `Id` or `Invoice`, and members of DTOs and events, columns and stored events keep theirs, so renaming an
+identity changes no contract and needs no migration.
 
 **What the rule covers.** A module that chose strict keeps primitives out of:
 
 - its aggregates, and the entities and value objects reachable from them;
 - its commands;
-- its domain events.
+- its domain events;
+- its queries: a caller's values become value objects before a handler sees them. This has a rule of its own, which
+  reports until fabric 0.15.0 and fails the build from then on;
+- every other type of its Domain, Application and Infrastructure projects (a read model, a copy of another module's
+  data, an error, an application model), and the parameters and answers of their public methods: `Result<Guid>` is
+  `Result<InvoiceIdentifier>`. A static property, an indexer and an event count as methods. This has a rule of its own
+  too, `<Module>ModelsHoldNoPrimitives`, on the same terms.
 
-Queries and DTOs are not covered: DTOs are the JSON boundary, where primitives belong, and a query carries the values a
-caller sends.
+The Api project is not covered: request bodies are the JSON boundary, where primitives belong. An endpoint answers a
+value object's own value (`ToHttpResult(id => id.Value)`), so the HTTP contract is what it was.
+
+**Where a primitive belongs.** The last rule leaves out, wherever they stand:
+
+| Kind | How it is told | Why |
+| --- | --- | --- |
+| DTO | its name ends in `Dto` | what a query answers is JSON |
+| Mapping | its class's name ends in `Mappings` | it turns one shape into the other, a foreign service's answer included |
+| Settings | its name ends in `Settings` or `Options`, or a constructor takes it as `IOptions<T>`; and a type only settings hold, not one a model holds too | configuration binds primitives |
+| Value object | it implements `IValueObject` | it is where the primitive went |
+| Answer of a method | the whole answer is a `bool`, in a task, a result or an option too, or in a delegate a method takes | a yes or no has no unit to confuse |
+| Constructor | by what it is | the rule reads methods; what a constructor takes and the type shows is named as the type's state |
+| Enum, constant, static field, attribute | by what they are | a named set of values, a limit, an argument the language limits to primitives |
+| A foreign member | the module implements or overrides what a type outside the project declares, or the project's shared code without a type parameter (an agent's `AgentName`) | its signature is not the module's to choose |
+| Written by a tool | the compiler or a source generator wrote it | nobody can change it |
+
+Another service's answer and bookkeeping no use case reads have no name to be told by. Such a type of the
+Infrastructure project is marked `[HoldsPrimitives("why")]` (`src/Kernel`); the rule names the mark without a reason,
+and the mark in any other project, where it does not hold.
+
+**An error is not left out.** It is a type of the domain or the application like any other, and what it holds is read by
+the code that maps it: its key is the value object, its limit the constant the check uses, and its reason an enum whose
+words the error writes. Its code and message, the caller's contract, stay.
+
+**A value object binds itself.** One an endpoint takes from the route or the query declares a public static `TryParse`,
+one line over its `TryFrom` (`ValueParsing`, `src/Kernel`); minimal APIs look for the method on the type itself. A
+malformed value, or one the factory refuses, answers `400` with the code `invalid-argument` before the endpoint runs.
+
+**One JSON converter for all of them.** `ValueObjectJsonConverterFactory` (`src/Kernel`) writes every `IValueObject<T>` as
+its backing value and reads it back through `From`. The host's JSON options, the event store and the tools of an agent
+or an MCP server use it, so no value object carries a `[JsonConverter]` attribute, a tool's schema shows the primitive,
+and a value `From` refuses is a tool error. In a request body a value `From` refuses throws the factory's guard, which
+the host answers as any failed guard. The OpenAPI document does not describe a value object in a body: a request body
+holds primitives and becomes value objects in its mapping.
 
 Private fields are not covered either. Strict guards the state a model exposes, through public properties and public
 fields; a private field is implementation.
@@ -51,15 +95,14 @@ which reads as neither; `notnull`, `struct` and `unmanaged` hold there too. A me
 
 **Persistence.** EF Core maps every `IValueObject<T>` of a module's Domain to its backing value by convention
 (`ConfigureConventions` in `ModuleDbContext`) and reads it back through `From`, so entity configurations never convert
-one by hand. A generic value object (`TypedId<TTag>`) is mapped as each closed type the Domain's properties and fields
-use (`TypedId<Customer>`). A value object with more than one value (`Money`) is mapped in its configuration as a complex
-property.
+one by hand. A generic value object (`TypedIdentifier<TTag>`) is mapped as each closed type the Domain's properties and
+fields use (`TypedIdentifier<Customer>`). A value object with more than one value (`Money`) is mapped in its
+configuration as a complex property.
 
 **Event store.** An event-sourced module may be strict too. The event store (Marten or KurrentDB) serialises its
-events, and Marten its documents, with System.Text.Json, and a converter registered with every module's store writes a
-value object as its backing value and reads it back through `From`, so no value object carries a `[JsonConverter]`
-attribute and a value read from the store passes the same guards as one a caller sends. An event-sourced aggregate's identity is a value object over a `Guid` that
-is also its `IAggregateId`. A JSON `null` for a value object that is not declared nullable fails to read
+events, and Marten its documents, with System.Text.Json and the converter above, registered with every module's store,
+so a value read from the store passes the same guards as one a caller sends. An event-sourced aggregate's identity is a value object over a `Guid` that
+is also its `IAggregateIdentifier`. A JSON `null` for a value object that is not declared nullable fails to read
 (`RespectNullableAnnotations`), so it never skips `From`; one declared nullable (`InvoiceNumber?`) may be null. A
 constructor member missing from the JSON fails to read too (`RespectRequiredConstructorParameters`). So that this covers
 every value object an event carries, an architecture rule per strict event-sourced module requires each one to be a
@@ -77,8 +120,8 @@ its `InvoiceNumber` by constructor as well, and a property holding a domain type
 concrete type of the module's Domain that is not a value object, an enum or a collection. The walk follows only what
 System.Text.Json reads: public properties that are neither indexers nor `[JsonIgnore]`d, and of an array or a collection
 (a domain one too, `InvoiceNumberCollection : Collection<InvoiceNumber>`) its elements, not its members. It stops at a
-value object, which is stored as its backing value, so `TypedId<Invoice>` never makes it look into `Invoice`, and it
-reads a generic domain type through its members only, so `Reference<TTag>(InvoiceId Id)` used as `Reference<Invoice>`
+value object, which is stored as its backing value, so `TypedIdentifier<Invoice>` never makes it look into `Invoice`, and it
+reads a generic domain type through its members only, so `Reference<TTag>(InvoiceIdentifier Id)` used as `Reference<Invoice>`
 does not either; the arguments of a generic type from outside the Domain (`Nullable<T>`, `Option<T>`) are walked. It
 walks each closed type once, so a type that holds itself (`InvoiceChain? Next`) or a collection of itself
 (`RecursiveCollection : Collection<RecursiveCollection>`) ends it, and `Envelope<Marker>` and `Envelope<InvoiceNumber>`
@@ -114,10 +157,14 @@ several values is decided; then the rule can be lifted.
 ## Enforced
 
 An architecture rule per strict module walks from its aggregates, commands and domain events, through public
-properties and public fields, and fails on each primitive it reaches, naming the type and member. A second rule per
-strict module fails on each public setter of an aggregate root: strict is light and more. A third fails on each type parameter of a generic
+properties and public fields, and fails on each primitive it reaches, naming the type and member. Another walks from
+the module's queries the same way, and a third from every other type, with the exemptions above; it reads the
+signatures of public methods too, and names nothing the first two name. It does not check that another service's answer
+is mapped in a `*Mappings` class: reflection does not tell such an answer from another marked type. Another rule per
+strict module fails on each public setter of an aggregate root: strict is light and more. Another fails on each type parameter of a generic
 type in the Domain that is not constrained to exclude null, naming the definition and the parameter
-(``Node`1 does not constrain its type parameter T``).
+(``Node`1 does not constrain its type parameter T``). One rule for the whole project fails on each `IValueObject<Guid>`
+of a module whose name ends in `Id`, nested and generic types included.
 
 The walk visits each closed type once. Before it starts, it decides from the module's generic definitions which ones can
 recur forever: a definition that passes one of its type parameters on, inside a larger type, to a type that leads back
@@ -151,5 +198,5 @@ answer in `Answer<bool>` but state in `Answer<List<bool>>`; a field that hides i
 
 ## Consequences
 
-- More types, and an endpoint converts a request's primitives into value objects before it builds a command.
+- More types, and a request's mapping converts its primitives into value objects before a command is built.
 - A value read from the database passes the same guards as one a caller sends.

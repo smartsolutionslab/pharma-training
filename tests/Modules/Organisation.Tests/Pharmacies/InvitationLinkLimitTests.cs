@@ -20,7 +20,7 @@ public class InvitationLinkLimitTests
 
     private const string LimitReached = "organisation.invitation-link-limit-reached";
 
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly EmailAddress Anna = EmailAddress.From("anna@example.org");
 
     private readonly InMemoryPharmacyStore store = new();
@@ -111,10 +111,10 @@ public class InvitationLinkLimitTests
         InvitationToken token) =>
         pharmacy.AcceptInvitation(
             token,
-            PersonId.From(Guid.CreateVersion7()),
+            PersonIdentifier.From(Guid.CreateVersion7()),
             DisplayName.From("Anna Berger"),
             Anna,
-            Now()).IsSuccess;
+            Now()) is Unit;
 
     private InvitationMailRequestedV1Consumer Consumer() => BothClocks.Consumer(store, mails, Links(), time, logger);
 }

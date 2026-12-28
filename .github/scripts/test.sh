@@ -1,56 +1,391 @@
 #!/usr/bin/env bash
 # Runs the test projects with code coverage, then the coverage gate: each module's Domain and Application, and the
 # Kernel, keep the line coverage tests/coverage.props sets (docs/adr). Needs a Release build (dotnet build build.proj
-# -c Release). Run with no arguments, it runs every test project and the gate, as before every push.
-# The CI splits the work (#519): its unit job runs every project but Integration.Tests and keeps the reports
-# (--reports <directory> --no-gate --skip tests/Integration.Tests/Integration.Tests.csproj), integration-shard.sh runs
-# Integration.Tests in shards, and the backend job runs the gate over all of their reports.
-# Usage: bash .github/scripts/test.sh [--reports <directory>] [--no-gate] [--skip <test project>]... [test project ...]
-#        (default: every *.Tests.csproj under tests/)
+# -c Release).
+#
+# Usage: bash .github/scripts/test.sh [--parallel <n>] [test project ...]
+#        bash .github/scripts/test.sh [--parallel <n>] [--modules <M,...>] [--source <file>]...
+#          [--shards | --plan <n> | --part unit|<i>/<n>|gate]
+#
+# Without a selection it runs every *.Tests.csproj under tests/. --modules Billing,Shipping runs the tests a change to
+# those modules can break: each module's own, every project that references them, through other projects too, the
+# architecture tests and, of Integration.Tests, the classes tagged with those modules or with All; the gate then checks
+# those modules alone, since the others' tests did not run. --source runs the project a test source belongs to, and the
+# architecture tests, without the gate; a source of no test project (tests/Fakes) runs everything. CI's backend job passes
+# both from its changes job.
+#
+# A class of Integration.Tests is tagged on a line of its own above it (AGENTS.md): [Trait("Module", "Billing")],
+# [Trait("Module", "All")] or [Trait("Scope", "Platform")]. --source with one adds the classes tagged as it is, and
+# with a file that has no tag, a helper, runs every class; so does a selection while any test class there has no tag.
+#
+# Where the integration tests take longer than one job should, CI runs a selection in parts, one per job (fabric.yaml's
+# setting backend.test.integration.aspire-fixture.shards), each with the same --modules and --source: --part unit runs everything but
+# Integration.Tests, --part 2/3 the second of three shards of Integration.Tests, and --part gate, once their reports are
+# all in TestResults/coverage, checks that no shard's is missing and runs the coverage gate over them. --shards prints
+# the shards the selection's integration tests take ([1,2]; [] when one job is enough), --plan 3 each class with its shard.
+# .github/scripts/integration-shards.sh plans them. A shard below the last runs the classes planned for it; the last runs
+# every selected class the others do not, so one the plan cannot see still runs, and none runs twice.
+#
+# --parallel is how many projects run at once, by default one per core; each one's output is printed when it ends.
+# What starts the AppHost, and Integration.Tests, runs alone after the others: two at once would fight over its ports
+# and over the machine. Every project runs even when one fails; the failed ones are named at the end, without the gate.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
-# Without global.json's test runner, dotnet test --project fails with MSB1001 and does not say why; this names it.
-bash .github/scripts/check-test-runner.sh
 
-reports=""
-gate=true
-skipped=()
+usage() {
+  echo "test.sh: $1" >&2
+  exit 2
+}
+
+parallel="$(getconf _NPROCESSORS_ONLN)"
+modules=""
+sources=()
+projects=()
+print_shards=false
+plan=""
+part=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --reports) reports="$2"; shift 2 ;;
-    --no-gate) gate=false; shift ;;
-    --skip) skipped+=("$2"); shift 2 ;;
-    *) break ;;
+    --shards)
+      print_shards=true
+      shift
+      ;;
+    --parallel | --modules | --source | --plan | --part)
+      [ -n "${2:-}" ] || usage "$1 needs a value."
+      case "$1" in
+        --parallel) parallel="$2" ;;
+        --modules) modules="$2" ;;
+        --source) sources+=("$2") ;;
+        --plan) plan="$2" ;;
+        --part) part="$2" ;;
+      esac
+      shift 2
+      ;;
+    -*) usage "no option $1." ;;
+    *)
+      projects+=("$1")
+      shift
+      ;;
+  esac
+done
+[[ "$parallel" =~ ^[1-9][0-9]*$ ]] || usage "--parallel is a number of projects, at least 1, not '$parallel'."
+[[ "$plan" =~ ^([1-9][0-9]*)?$ ]] || usage "--plan is a number of shards, at least 1, not '$plan'."
+shard=""
+count=""
+case "$part" in
+  "" | unit | gate) ;;
+  *)
+    if [[ "$part" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ]; then
+      shard="${BASH_REMATCH[1]}"
+      count="${BASH_REMATCH[2]}"
+    else
+      usage "--part is unit, gate or a shard of a number of shards (2/3), not '$part'."
+    fi
+    ;;
+esac
+if [ -n "$part$plan" ] || [ "$print_shards" = true ]; then
+  [ "${#projects[@]}" -eq 0 ] || usage "a part is of a selection, not of named test projects."
+fi
+
+# Without global.json's test runner, dotnet test --project fails with MSB1001 and does not say why; this names it.
+bash .github/scripts/check-test-runner.sh
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+# Assigned first: a failing command substitution inside a loop's input would not stop the script. No project path has a
+# space.
+all="$(find tests -name '*.Tests.csproj' -not -path '*/bin/*' -not -path '*/obj/*' | sort)"
+
+# The test project a source belongs to: the nearest one above it, or nothing.
+owner_of() {
+  local directory="$1" owner=""
+  while [ -z "$owner" ] && [ "$directory" != . ] && [ "$directory" != / ]; do
+    directory="$(dirname "$directory")"
+    owner="$(find "$directory" -maxdepth 1 -name '*.Tests.csproj')"
+  done
+  printf '%s' "$owner"
+}
+
+# Whether test project $1 can break with a change to the modules or sources given. What it references counts however far
+# away: its own file names a module (or a glob over them), or the restore found one among the projects behind it. A
+# project nobody restored counts as well, rather than be left out unseen.
+is_selected() {
+  local assets module_path="src/Modules/((${modules//,/|})/|\*)"
+  case "$owners" in *" $1 "*) return 0 ;; esac
+  case "$1" in tests/Architecture.Tests/*) return 0 ;; esac
+  [ -n "$modules" ] || return 1
+  case "$1" in tests/Integration.Tests/*) return 0 ;; esac
+  assets="$(dirname "$1")/obj/project.assets.json"
+  grep -qE "$module_path" "$1" || [ ! -f "$assets" ] || grep -qE "\"path\": \"[^\"]*$module_path" "$assets"
+}
+
+# The tags in sources of Integration.Tests, one Module=<M> or Scope=Platform per line.
+tags_in() {
+  { grep -hE '^[[:space:]]*\[' "$@" || true; } |
+    { grep -oE 'Trait\("(Module|Scope)", *"[^"]*"\)' || true; } |
+    sed -E 's/^Trait\("([^"]*)", *"([^"]*)"\)$/\1=\2/'
+}
+
+# Limits Integration.Tests to what the selection needs, in integration_filter: the classes tagged with one of the modules
+# or All, and those tagged as a source given is. Leaves it empty, so every class runs, when a source or a test class has
+# no tag: what such a class needs is not known. Fails when no class has a tag that was selected.
+integration_filter=()
+integration_tags=()
+filter_integration_tests() {
+  local file files tags="" wanted=() tag
+  files="$(find tests/Integration.Tests -name '*.cs' -not -path '*/bin/*' -not -path '*/obj/*' | sort)"
+  for file in $files; do
+    if grep -qE '^[[:space:]]*\[(Fact|Theory)' "$file" && [ -z "$(tags_in "$file")" ]; then
+      echo "test.sh: $file has no tag, so every integration test runs." >&2
+      return
+    fi
+  done
+  for module in ${modules//,/ }; do
+    tags+="Module=$module"$'\n'
+  done
+  [ -z "$modules" ] || tags+="Module=All"$'\n'
+  for file in ${sources[@]+"${sources[@]}"}; do
+    case "$file" in tests/Integration.Tests/*) ;; *) continue ;; esac
+    if [ -z "$(tags_in "$file")" ]; then
+      echo "test.sh: $file has no tag, so every integration test runs." >&2
+      return
+    fi
+    tags+="$(tags_in "$file")"$'\n'
+  done
+
+  # Only tags a class has: dotnet test fails when a filter leaves no test.
+  # shellcheck disable=SC2086 # one file per word
+  for tag in $(sort -u <<< "$tags" | grep -xF -f <(tags_in $files /dev/null) || true); do
+    wanted+=("$tag")
+  done
+  if [ "${#wanted[@]}" -eq 0 ]; then
+    echo "test.sh: no integration test is tagged with what was selected, so none runs." >&2
+    return 1
+  fi
+  integration_tags=("${wanted[@]}")
+  for tag in "${wanted[@]}"; do
+    integration_filter+=(--filter-trait "$tag")
+  done
+}
+
+# The test classes of the selection, by name: one class per file, named after it. An abstract class runs in others.
+integration_classes() {
+  local file
+  find tests/Integration.Tests -name '*.cs' -not -path '*/bin/*' -not -path '*/obj/*' | sort | while IFS= read -r file; do
+    grep -qE '^[[:space:]]*\[(Fact|Theory)' "$file" || continue
+    ! grep -qE '^[a-z ]*abstract [a-z ]*class ' "$file" || continue
+    if [ "${#integration_tags[@]}" -gt 0 ]; then
+      tags_in "$file" | grep -xF -f <(printf '%s\n' "${integration_tags[@]}") > /dev/null || continue
+    fi
+    basename "$file" .cs
+  done
+}
+
+# Narrows integration_filter to shard $shard of $count.
+filter_shard() {
+  local classes planned number class own=() others=()
+  classes="$(integration_classes)"
+  planned="$(bash .github/scripts/integration-shards.sh plan "$count" <<< "$classes")"
+  while read -r number class; do
+    if [ "$number" = "$shard" ]; then
+      own+=("$class")
+    elif [ -n "$class" ]; then
+      others+=("$class")
+    fi
+  done <<< "$planned"
+
+  if [ "$shard" -lt "$count" ]; then
+    # Without a filter it would run every class, again beside the other shards.
+    if [ "${#own[@]}" -eq 0 ]; then
+      echo "test.sh: no test class is planned for shard $shard of $count; plan no more shards than there are classes." >&2
+      exit 1
+    fi
+    integration_filter=(--filter-class "${own[@]/#/*.}")
+  elif [ "${#others[@]}" -gt 0 ]; then
+    integration_filter+=(--filter-not-class "${others[@]/#/*.}")
+  fi
+}
+
+reports="$work"
+if [ -n "$part" ]; then
+  reports="$PWD/TestResults/coverage"
+  mkdir -p "$reports"
+fi
+
+gate_modules=""
+with_gate=true
+if [ -n "$modules" ] || [ "${#sources[@]}" -gt 0 ]; then
+  [ "${#projects[@]}" -eq 0 ] || usage "name test projects, or select them with --modules and --source, not both."
+  for module in ${modules//,/ }; do
+    [ -d "src/Modules/$module" ] || usage "there is no module '$module' under src/Modules."
+  done
+
+  owners=" "
+  everything=false
+  for source in ${sources[@]+"${sources[@]}"}; do
+    [ -f "$source" ] || usage "there is no file $source."
+    owner="$(owner_of "$source")"
+    if [ -z "$owner" ]; then
+      echo "test.sh: $source belongs to no test project, so every one runs." >&2
+      everything=true
+    fi
+    owners+="$owner "
+  done
+
+  if [ "$everything" = false ]; then
+    for project in $all; do
+      is_selected "$project" || continue
+      case "$project" in tests/Integration.Tests/*) filter_integration_tests || continue ;; esac
+      projects+=("$project")
+    done
+    # A ; would end the property on msbuild's command line; %3B is one inside it.
+    if [ -n "$modules" ]; then
+      gate_modules="${modules//,/%3B}"
+    else
+      with_gate=false
+    fi
+  fi
+fi
+
+if [ "${#projects[@]}" -eq 0 ]; then
+  # shellcheck disable=SC2206 # one project per word
+  projects=($all)
+fi
+
+if [ -n "$part$plan" ] || [ "$print_shards" = true ]; then
+  unit=()
+  integration=()
+  for project in "${projects[@]}"; do
+    case "$project" in
+      tests/Integration.Tests/*) integration+=("$project") ;;
+      *) unit+=("$project") ;;
+    esac
+  done
+
+  if [ -n "$plan" ]; then
+    [ "${#integration[@]}" -eq 0 ] || integration_classes | bash .github/scripts/integration-shards.sh plan "$plan"
+    exit
+  fi
+  if [ "$print_shards" = true ] || [ "$part" = gate ]; then
+    shards='[]'
+    [ "${#integration[@]}" -eq 0 ] || shards="$(integration_classes | bash .github/scripts/integration-shards.sh list)"
+  fi
+  if [ "$print_shards" = true ]; then
+    printf '%s\n' "$shards"
+    exit
+  fi
+
+  case "$part" in
+    unit) projects=(${unit[@]+"${unit[@]}"}) ;;
+    gate)
+      projects=()
+      for number in $(tr -d '[]' <<< "$shards" | tr ',' ' '); do
+        if [ ! -s "$reports/Integration.Tests-$number.cobertura.xml" ]; then
+          echo "test.sh: shard $number left no coverage report of $shards, so its classes did not run." >&2
+          exit 1
+        fi
+      done
+      ;;
+    *)
+      if [ "${#integration[@]}" -eq 0 ]; then
+        echo "test.sh: the selection runs no integration test, so it has no shard $part." >&2
+        exit 1
+      fi
+      projects=("${integration[@]}")
+      filter_shard
+      ;;
+  esac
+fi
+
+together=()
+alone=()
+for project in ${projects[@]+"${projects[@]}"}; do
+  case "$project" in
+    tests/Integration.Tests/*) alone+=("$project") ;;
+    *)
+      if grep -q "src/AppHost/" "$project"; then
+        alone=("$project" ${alone[@]+"${alone[@]}"})
+      else
+        together+=("$project")
+      fi
+      ;;
   esac
 done
 
-if [ -n "$reports" ]; then
-  mkdir -p "$reports"
-  work="$(cd "$reports" && pwd)"
-else
-  work="$(mktemp -d)"
-  trap 'rm -rf "$work"' EXIT
+# One at a time needs no list to wait for, and its output can be read while it runs.
+if [ "$parallel" -eq 1 ] || [ "${#together[@]}" -eq 1 ]; then
+  alone=(${together[@]+"${together[@]}"} ${alone[@]+"${alone[@]}"})
+  together=()
 fi
 
-if [ "$#" -eq 0 ]; then
-  # Assigned first: a failing command substitution inside set -- would not stop the script.
-  projects="$(find tests -name '*.Tests.csproj' -not -path '*/bin/*' -not -path '*/obj/*' | sort)"
-  # shellcheck disable=SC2086 # one project per word; project paths have no spaces
-  set -- $projects
-fi
+failed=()
+coverage() {
+  local filter=() report
+  case "$1" in tests/Integration.Tests/*) filter=(${integration_filter[@]+"${integration_filter[@]}"}) ;; esac
+  report="$reports/$(basename "$1" .csproj)${shard:+-$shard}.cobertura.xml"
+  exec dotnet test --project "$1" -c Release --no-build \
+    --coverage --coverage-output-format cobertura --coverage-output "$report" \
+    ${filter[@]+"${filter[@]}"}
+}
 
-for project in "$@"; do
-  for skip in "${skipped[@]+"${skipped[@]}"}"; do
-    if [ "$project" = "$skip" ]; then
-      continue 2
+# The projects running now, one process each; their index is their place in both lists.
+pids=()
+running=()
+trap '[ "${#pids[@]}" -eq 0 ] || kill "${pids[@]}" 2> /dev/null; rm -rf "$work"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# Prints and forgets every running project that has ended.
+collect() {
+  local index still_pids=() still_running=()
+  for index in "${!pids[@]}"; do
+    if kill -0 "${pids[$index]}" 2> /dev/null; then
+      still_pids+=("${pids[$index]}")
+      still_running+=("${running[$index]}")
+      continue
     fi
+    wait "${pids[$index]}" || failed+=("${running[$index]}")
+    cat "$work/$(basename "${running[$index]}" .csproj).log"
   done
+  pids=(${still_pids[@]+"${still_pids[@]}"})
+  running=(${still_running[@]+"${still_running[@]}"})
+}
 
-  dotnet test --project "$project" -c Release --no-build \
-    --coverage --coverage-output-format cobertura --coverage-output "$work/$(basename "$project" .csproj).cobertura.xml"
+for project in ${together[@]+"${together[@]}"}; do
+  while [ "${#pids[@]}" -ge "$parallel" ]; do
+    sleep 0.2
+    collect
+  done
+  coverage "$project" > "$work/$(basename "$project" .csproj).log" 2>&1 &
+  pids+=("$!")
+  running+=("$project")
+done
+while [ "${#pids[@]}" -gt 0 ]; do
+  sleep 0.2
+  collect
 done
 
-if [ "$gate" = true ]; then
-  dotnet msbuild .github/scripts/coverage-gate.proj -nologo -p:CoverageDirectory="$work"
+for project in ${alone[@]+"${alone[@]}"}; do
+  (coverage "$project") || failed+=("$project")
+done
+
+if [ "${#failed[@]}" -gt 0 ]; then
+  for project in "${failed[@]}"; do
+    echo "test.sh: Failed: $project" >&2
+  done
+  exit 1
+fi
+
+if [ -n "$part" ] && [ "$part" != gate ]; then
+  echo "test.sh: the coverage gate runs with --part gate, over every part's reports."
+  exit
+fi
+
+if [ "$with_gate" = true ]; then
+  # Modules is given even when empty: MSBuild would otherwise take an environment variable MODULES for it, and check no
+  # assembly.
+  dotnet msbuild .github/scripts/coverage-gate.proj -nologo -p:CoverageDirectory="$reports" -p:Modules="$gate_modules"
+else
+  echo "test.sh: no module was given, so the coverage gate has nothing to check."
 fi

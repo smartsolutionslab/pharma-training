@@ -20,7 +20,9 @@ public sealed class EveryAgentToolRequestIsValid : IArchitectureRule
         .Select(field => (OpCode)field.GetValue(null)!)
         .ToDictionary(code => code.Value);
 
-    public string Description => "Every command or query a module makes an agent's tool of is one DispatcherTool accepts: a command or query (a command only through ForConfirmedCommand, a query only through For), with no Option inside a collection or dictionary.";
+    public string Description => "Every command or query a module makes an agent's tool of is one DispatcherTool accepts: a command or query (a command only through ForConfirmedCommand, a query only through For).";
+
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
 
     public IEnumerable<string> Violations(ArchitectureModel model)
     {

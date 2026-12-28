@@ -21,7 +21,7 @@ public class InvitationLinkWithdrawalTests
     /// <summary>Wolverine's first try and its six retries (1, 2, 4 … 32 s) before it dead-letters a message.</summary>
     private const int AttemptsBeforeDeadLetter = 7;
 
-    private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Owner = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly EmailAddress Anna = EmailAddress.From("anna@example.org");
 
     private readonly InMemoryPharmacyStore store = new();
@@ -228,7 +228,7 @@ public class InvitationLinkWithdrawalTests
         }
         else
         {
-            target = MembershipId.New();
+            target = MembershipIdentifier.New();
         }
 
         pharmacy.ClearDomainEvents();
@@ -241,7 +241,7 @@ public class InvitationLinkWithdrawalTests
 
     private static InvitationMailRequestedV1 Request(
         Pharmacy pharmacy,
-        MembershipId membership) => new(membership.Value, pharmacy.Id.Value);
+        MembershipIdentifier membership) => new(membership.Value, pharmacy.Id.Value);
 
     private static FrontendLinks Links()
     {
@@ -257,7 +257,7 @@ public class InvitationLinkWithdrawalTests
 
     private Timestamp Now() => Timestamp.From(time.GetUtcNow());
 
-    private (Pharmacy Pharmacy, MembershipId Membership) Invited()
+    private (Pharmacy Pharmacy, MembershipIdentifier Membership) Invited()
     {
         var pharmacy = TestPharmacies.Register(Owner, "Apotheke am Markt");
         var membership = TestPharmacies.Invite(pharmacy, Anna.Value);
@@ -267,7 +267,7 @@ public class InvitationLinkWithdrawalTests
 
     private Membership Stored(
         Pharmacy pharmacy,
-        MembershipId membership) =>
+        MembershipIdentifier membership) =>
         store.Stored.Single(stored => stored.Id == pharmacy.Id).Membership(membership);
 
     private InvitationMailRequestedV1Consumer Consumer() => BothClocks.Consumer(store, mails, Links(), time, logger);

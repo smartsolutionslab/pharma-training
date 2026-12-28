@@ -2,7 +2,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacie
 
 /// <summary>Requesting an invitation mail beyond the pharmacy's daily cap; it may again from <paramref name="RetryAt"/>, the next 00:00 UTC; refused at <paramref name="RefusedAt"/>, on the clock <paramref name="RetryAt"/> was computed on.</summary>
 public sealed record TooManyInvitationsToday(
-    PharmacyId Pharmacy,
+    PharmacyIdentifier Pharmacy,
     Timestamp RetryAt,
     Timestamp RefusedAt)
     : DomainError(

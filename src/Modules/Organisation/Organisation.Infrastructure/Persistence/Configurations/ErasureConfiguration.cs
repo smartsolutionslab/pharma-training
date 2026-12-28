@@ -43,7 +43,7 @@ public sealed class ErasureConfiguration : IEntityTypeConfiguration<Erasure>
         builder.HasRowVersion();
         // The person while the erasure is pending, NULL once its step keycloak is recorded (#539); two requests for one person at the
         // same instant both insert, and the index refuses the second (409 already-exists).
-        builder.Property<PersonId?>(Person).HasColumnName("person_id");
+        builder.Property<PersonIdentifier?>(Person).HasColumnName("person_id");
         builder.HasIndex(Person)
             .IsUnique()
             .HasFilter("person_id IS NOT NULL")
@@ -59,7 +59,7 @@ public sealed class ErasureConfiguration : IEntityTypeConfiguration<Erasure>
             steps.RacesOnlyOnItsOwnKey();
             steps.ToTable("erasure_steps");
             steps.WithOwner().HasForeignKey(ErasureId);
-            steps.Property<ErasureId>(ErasureId).HasColumnName("erasure_id");
+            steps.Property<ErasureIdentifier>(ErasureId).HasColumnName("erasure_id");
             steps.Property(step => step.Module).HasColumnName("module").HasMaxLength(ErasureModule.MaxLength).IsRequired();
             steps.Property(step => step.CompletedAt).HasColumnName("completed_at").IsRequired();
             steps.HasKey(ErasureId, nameof(ErasureStep.Module));

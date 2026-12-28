@@ -8,7 +8,7 @@ public interface IPharmacyRetentionStore
 {
     /// <summary>The period the pharmacy chose, read without tracking; none while it chose none.</summary>
     Task<PharmacyRetention?> FindAsync(
-        PharmacyId pharmacy,
+        PharmacyIdentifier pharmacy,
         CancellationToken cancellationToken);
 
     /// <summary>Stores the pharmacy's period in one atomic upsert, replacing the one it held.</summary>

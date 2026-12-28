@@ -35,7 +35,7 @@ public sealed class MembershipConfiguration : IEntityTypeConfiguration<Membershi
         builder.HasRowVersion();
         // The identifier and the value objects map to their backing values by convention (module.ddd-depth: strict).
         builder.Property(membership => membership.Id).HasColumnName("id").ValueGeneratedNever();
-        builder.Property<PharmacyId>(PharmacyId).HasColumnName("pharmacy_id").IsRequired();
+        builder.Property<PharmacyIdentifier>(PharmacyId).HasColumnName("pharmacy_id").IsRequired();
         // None once a person's erasure forgot it (#115), and only on an ended or revoked row, which the unique index leaves out.
         builder.Property<EmailAddress?>(Email).HasColumnName("email").HasMaxLength(EmailAddress.MaxLength).IsRequired(false);
         // Rows from before versions were kept are each at their invitation's first version.
@@ -47,7 +47,7 @@ public sealed class MembershipConfiguration : IEntityTypeConfiguration<Membershi
         // When the newest invitation mail was requested, from which the renew cooldown runs; rows from before it was kept
         // have none, and so no cooldown (docs/adr/0004).
         builder.Property<Timestamp?>("InvitationRequestedAt").HasColumnName("invitation_requested_at");
-        builder.Property<PersonId?>(Person).HasColumnName("person_id");
+        builder.Property<PersonIdentifier?>(Person).HasColumnName("person_id");
         builder.Property<DisplayName?>(Name).HasColumnName("name").HasMaxLength(DisplayName.MaxLength);
         builder.Property(membership => membership.JobFunction).HasColumnName("job_function").HasConversion<string>().HasMaxLength(EnumLength).IsRequired();
         builder.Property(membership => membership.Role).HasColumnName("role").HasConversion<string>().HasMaxLength(EnumLength).IsRequired();
@@ -70,7 +70,7 @@ public sealed class MembershipConfiguration : IEntityTypeConfiguration<Membershi
         {
             links.ToTable("invitation_links");
             links.WithOwner().HasForeignKey(MembershipId);
-            links.Property<MembershipId>(MembershipId).HasColumnName("membership_id");
+            links.Property<MembershipIdentifier>(MembershipId).HasColumnName("membership_id");
             links.Property(link => link.Hash).HasColumnName("token_hash").HasMaxLength(InvitationTokenHash.Length).IsRequired();
             links.HasKey(MembershipId, nameof(InvitationLink.Hash));
 
