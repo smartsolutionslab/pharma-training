@@ -255,7 +255,8 @@ public class PurgeErasedCertificatesHandlerTests
         logged.Level.ShouldBe(LogLevel.Error);
         logged.Message.ShouldContain(stuck.Id.Value.ToString());
         logged.Message.ShouldContain(nameof(InvalidOperationException));
-        var state = string.Join(" ", logged.StructuredState.ShouldNotBeNull().Select(entry => $"{entry.Key}={entry.Value}"));
+        var entries = logged.StructuredState.ShouldNotBeNull().Select(entry => $"{entry.Key}={entry.Value}");
+        var state = string.Join(" ", entries);
         var exception = logged.Exception?.ToString() ?? string.Empty;
         string[] personForms = [first.Value.ToString(), first.Value.ToString("N")];
         foreach (var form in personForms)
