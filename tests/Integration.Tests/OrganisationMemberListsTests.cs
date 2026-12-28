@@ -250,7 +250,7 @@ public class OrganisationMemberListsTests(AspireFixture aspire)
     [Theory]
     [InlineData("members")]
     [InlineData("invitations")]
-    public async Task The_empty_pharmacy_id_is_no_pharmacy(string list)
+    public async Task The_empty_pharmacy_id_is_an_invalid_argument(string list)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var owner = await aspire.CreateHostClientAsync("owner");
@@ -260,8 +260,8 @@ public class OrganisationMemberListsTests(AspireFixture aspire)
 
         await ShouldBeRefusedAsync(
             refused,
-            HttpStatusCode.NotFound,
-            "organisation.pharmacy-not-found",
+            HttpStatusCode.BadRequest,
+            "invalid-argument",
             cancellationToken);
     }
 
