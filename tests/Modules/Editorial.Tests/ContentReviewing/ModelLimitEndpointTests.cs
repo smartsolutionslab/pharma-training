@@ -29,8 +29,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.ContentReview
 /// </summary>
 public sealed class ModelLimitEndpointTests : IAsyncDisposable
 {
-    private const string ContentReviewRoute = "/course-versions/{id:guid}/content-review";
-    private const string TestDraftRoute = "/course-versions/{id:guid}/test-draft";
+    private const string ContentReviewRoute = "/course-versions/{id}/content-review";
+    private const string TestDraftRoute = "/course-versions/{id}/test-draft";
 
     private static readonly string Editor = Guid.CreateVersion7().ToString();
 

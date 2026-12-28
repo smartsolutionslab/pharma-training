@@ -21,7 +21,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersion
 /// </summary>
 public class NextVersionEndpointTests
 {
-    private const string Route = "/course-versions/{id:guid}/next";
+    private const string Route = "/course-versions/{id}/next";
 
     private static readonly Claim[] EditorClaims =
     [

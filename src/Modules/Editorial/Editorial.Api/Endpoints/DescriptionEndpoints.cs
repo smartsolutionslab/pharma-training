@@ -22,7 +22,7 @@ public sealed class DescriptionEndpoints : IEndpoint
         Ensure.That(endpoints).IsNotNull();
 
         endpoints.MapPut(
-            "/course-versions/{id:guid}/description",
+            "/course-versions/{id}/description",
             async (CourseVersionIdentifier id, EditorialDescriptionRequest request, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
                 if (!request.TryToCourseDescription(out var description))

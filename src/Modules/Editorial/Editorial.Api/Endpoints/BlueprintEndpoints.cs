@@ -20,7 +20,7 @@ public sealed class BlueprintEndpoints : IEndpoint
         Ensure.That(endpoints).IsNotNull();
 
         endpoints.MapPut(
-            "/course-versions/{id:guid}/blueprint",
+            "/course-versions/{id}/blueprint",
             async (CourseVersionIdentifier id, EditorialBlueprintRequest request, EditorialCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 Blueprint(request) switch
                 {

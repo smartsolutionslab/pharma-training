@@ -26,7 +26,7 @@ public sealed class TestDraftEndpoints : IEndpoint
         Ensure.That(endpoints).IsNotNull();
 
         endpoints.MapPost(
-            "/course-versions/{id:guid}/test-draft",
+            "/course-versions/{id}/test-draft",
             async (CourseVersionIdentifier id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 (await dispatcher.SendAsync(id.ToApplyAiTestDraft(), cancellationToken)).ToHttpResult())
         .RequireAuthorization(EditorialPolicyNames.Edit)

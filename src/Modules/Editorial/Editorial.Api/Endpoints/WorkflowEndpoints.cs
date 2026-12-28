@@ -40,7 +40,7 @@ public sealed class WorkflowEndpoints : IEndpoint
         Ensure.That(endpoints).IsNotNull();
 
         endpoints.MapPost(
-            "/course-versions/{id:guid}/submit",
+            "/course-versions/{id}/submit",
             async (CourseVersionIdentifier id, EditorialCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 (await dispatcher.SendAsync(id.ToSubmitForReview(caller), cancellationToken)).ToHttpResult())
             .RequireAuthorization(EditorialPolicyNames.Edit);
@@ -50,7 +50,7 @@ public sealed class WorkflowEndpoints : IEndpoint
         // routing answer 415 to another content type before either, so the document's required body comes from an
         // operation transformer instead.
         endpoints.MapPost(
-            "/course-versions/{id:guid}/return",
+            "/course-versions/{id}/return",
             async (CourseVersionIdentifier id, HttpRequest http, EditorialCaller caller, IOptions<JsonOptions> json, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 (await ReturnAsync(
                     id,
@@ -64,13 +64,13 @@ public sealed class WorkflowEndpoints : IEndpoint
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapPost(
-            "/course-versions/{id:guid}/publish",
+            "/course-versions/{id}/publish",
             async (CourseVersionIdentifier id, EditorialCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 (await dispatcher.SendAsync(id.ToPublishCourseVersion(caller), cancellationToken)).ToHttpResult())
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapPost(
-            "/course-versions/{id:guid}/retire",
+            "/course-versions/{id}/retire",
             async (CourseVersionIdentifier id, EditorialCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 (await dispatcher.SendAsync(id.ToRetireCourseVersion(caller), cancellationToken)).ToHttpResult())
             .RequireAuthorization(EditorialPolicyNames.Edit);

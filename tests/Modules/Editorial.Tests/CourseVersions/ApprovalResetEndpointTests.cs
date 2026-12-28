@@ -126,9 +126,9 @@ public class ApprovalResetEndpointTests
 
     private static string PatternOf(string route) => route switch
     {
-        Blueprint => "/course-versions/{id:guid}/blueprint",
-        Question => "/course-versions/{id:guid}/questions/{questionId:guid}",
-        _ => "/course-versions/{id:guid}/chapters/{chapterId:guid}",
+        Blueprint => "/course-versions/{id}/blueprint",
+        Question => "/course-versions/{id}/questions/{questionId}",
+        _ => "/course-versions/{id}/chapters/{chapterId}",
     };
 
     private static IDispatcher Dispatcher()

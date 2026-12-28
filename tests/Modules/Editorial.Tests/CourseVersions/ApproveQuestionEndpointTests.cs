@@ -115,7 +115,7 @@ public class ApproveQuestionEndpointTests
         var endpoint = ((IEndpointRouteBuilder)app).DataSources
             .SelectMany(source => source.Endpoints)
             .OfType<RouteEndpoint>()
-            .Single(candidate => candidate.RoutePattern.RawText == "/course-versions/{id:guid}/questions/{questionId:guid}/approve");
+            .Single(candidate => candidate.RoutePattern.RawText == "/course-versions/{id}/questions/{questionId}/approve");
 
         using var response = new MemoryStream();
         var context = new DefaultHttpContext { RequestServices = app.Services, User = user };

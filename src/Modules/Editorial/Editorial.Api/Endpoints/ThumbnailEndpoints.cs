@@ -29,7 +29,7 @@ public sealed class ThumbnailEndpoints : IEndpoint
         // The body is read rather than bound, as the chapter uploads' is, so that a type the converter cannot read (Gif,
         // Svg) is refused with the module's code like a missing or undefined one, instead of the framework's bare 400.
         endpoints.MapPost(
-            "/course-versions/{id:guid}/thumbnail-uploads",
+            "/course-versions/{id}/thumbnail-uploads",
             async (CourseVersionIdentifier id, HttpRequest http, IOptions<JsonOptions> json, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
                 var request = await StrictJsonBody.ReadAsync<EditorialThumbnailUploadRequest>(
@@ -51,7 +51,7 @@ public sealed class ThumbnailEndpoints : IEndpoint
 
         // Whether the name was issued for this version's thumbnails, and what was uploaded under it, is the command's to check.
         endpoints.MapPut(
-            "/course-versions/{id:guid}/thumbnail",
+            "/course-versions/{id}/thumbnail",
             async (CourseVersionIdentifier id, EditorialThumbnailRequest request, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
                 if (!request.TryToBlobReference(out var file))
@@ -65,7 +65,7 @@ public sealed class ThumbnailEndpoints : IEndpoint
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapDelete(
-            "/course-versions/{id:guid}/thumbnail",
+            "/course-versions/{id}/thumbnail",
             async (CourseVersionIdentifier id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 (await dispatcher.SendAsync(id.ToRemoveThumbnail(), cancellationToken)).ToNoContentHttpResult())
             .RequireAuthorization(EditorialPolicyNames.Edit);

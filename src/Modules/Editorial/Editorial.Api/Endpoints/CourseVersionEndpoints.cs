@@ -41,13 +41,13 @@ public sealed class CourseVersionEndpoints : IEndpoint
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapGet(
-            "/course-versions/{id:guid}",
+            "/course-versions/{id}",
             async (CourseVersionIdentifier id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 (await dispatcher.QueryAsync(id.ToGetCourseVersion(), cancellationToken)).ToHttpResult())
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapGet(
-            "/course-versions/{id:guid}/returns",
+            "/course-versions/{id}/returns",
             async (CourseVersionIdentifier id, Page? page, PageSize? pageSize, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 (await dispatcher.QueryAsync(
                     id.ToListCourseVersionReturns(page ?? Page.First, pageSize ?? PageSize.Default),

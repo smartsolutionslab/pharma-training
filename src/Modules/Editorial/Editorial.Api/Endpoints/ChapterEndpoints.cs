@@ -21,7 +21,7 @@ public sealed class ChapterEndpoints : IEndpoint
         Ensure.That(endpoints).IsNotNull();
 
         endpoints.MapPost(
-            "/course-versions/{id:guid}/chapters",
+            "/course-versions/{id}/chapters",
             async (CourseVersionIdentifier id, EditorialChapterRequest request, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
                 // A chapter has no resource of its own: its location is the version that holds it.
@@ -39,7 +39,7 @@ public sealed class ChapterEndpoints : IEndpoint
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapPut(
-            "/course-versions/{id:guid}/chapters/{chapterId:guid}",
+            "/course-versions/{id}/chapters/{chapterId}",
             async (CourseVersionIdentifier id, ChapterIdentifier chapterId, EditorialChapterRequest request, EditorialCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 Content(request) switch
                 {
@@ -54,13 +54,13 @@ public sealed class ChapterEndpoints : IEndpoint
                 }).RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapDelete(
-            "/course-versions/{id:guid}/chapters/{chapterId:guid}",
+            "/course-versions/{id}/chapters/{chapterId}",
             async (CourseVersionIdentifier id, ChapterIdentifier chapterId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 (await dispatcher.SendAsync(id.ToRemoveChapter(chapterId), cancellationToken)).ToHttpResult())
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapPut(
-            "/course-versions/{id:guid}/chapters/order",
+            "/course-versions/{id}/chapters/order",
             async (CourseVersionIdentifier id, ReorderEditorialChaptersRequest request, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
                 if (!request.TryToOrder(out var order)) return CourseVersionFailures.InvalidChapterOrder().ToProblem();

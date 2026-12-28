@@ -22,7 +22,7 @@ public sealed class ContentReviewEndpoints : IEndpoint
         Ensure.That(endpoints).IsNotNull();
 
         endpoints.MapPost(
-            "/course-versions/{id:guid}/content-review",
+            "/course-versions/{id}/content-review",
             async (CourseVersionIdentifier id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 (await dispatcher.QueryAsync(id.ToReviewContent(), cancellationToken)).ToHttpResult())
             .RequireAuthorization(EditorialPolicyNames.Edit)

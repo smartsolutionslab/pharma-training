@@ -33,7 +33,7 @@ public sealed class CourseEndpoints : IEndpoint
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapPost(
-            "/course-versions/{id:guid}/next",
+            "/course-versions/{id}/next",
             async (CourseVersionIdentifier id, EditorialCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 (await dispatcher.SendAsync(
                     id.ToDraftNextVersion(caller),

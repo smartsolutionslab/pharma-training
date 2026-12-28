@@ -22,7 +22,7 @@ public sealed class QuestionEndpoints : IEndpoint
         Ensure.That(endpoints).IsNotNull();
 
         endpoints.MapPost(
-            "/course-versions/{id:guid}/questions",
+            "/course-versions/{id}/questions",
             async (CourseVersionIdentifier id, EditorialQuestionRequest request, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
                 // A question has no resource of its own: its location is the version that holds it.
@@ -38,7 +38,7 @@ public sealed class QuestionEndpoints : IEndpoint
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapPut(
-            "/course-versions/{id:guid}/questions/{questionId:guid}",
+            "/course-versions/{id}/questions/{questionId}",
             async (CourseVersionIdentifier id, QuestionIdentifier questionId, EditorialQuestionRequest request, EditorialCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 Drafted(request) switch
                 {
@@ -49,13 +49,13 @@ public sealed class QuestionEndpoints : IEndpoint
                 }).RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapDelete(
-            "/course-versions/{id:guid}/questions/{questionId:guid}",
+            "/course-versions/{id}/questions/{questionId}",
             async (CourseVersionIdentifier id, QuestionIdentifier questionId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 (await dispatcher.SendAsync(id.ToRemoveQuestion(questionId), cancellationToken)).ToHttpResult())
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapPost(
-            "/course-versions/{id:guid}/questions/{questionId:guid}/approve",
+            "/course-versions/{id}/questions/{questionId}/approve",
             async (CourseVersionIdentifier id, QuestionIdentifier questionId, EditorialCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
                 if (!caller.TryToReviewerName(out var name))

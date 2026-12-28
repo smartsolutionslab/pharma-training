@@ -250,7 +250,7 @@ public class WorkflowEndpointsTests
         var endpoint = ((IEndpointRouteBuilder)app).DataSources
             .SelectMany(source => source.Endpoints)
             .OfType<RouteEndpoint>()
-            .Single(candidate => candidate.RoutePattern.RawText == $"/course-versions/{{id:guid}}/{step}");
+            .Single(candidate => candidate.RoutePattern.RawText == $"/course-versions/{{id}}/{step}");
 
         using var response = new MemoryStream();
         var context = new DefaultHttpContext { RequestServices = app.Services, User = user };

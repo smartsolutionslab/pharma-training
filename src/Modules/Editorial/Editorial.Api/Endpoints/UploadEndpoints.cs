@@ -26,7 +26,7 @@ public sealed class UploadEndpoints : IEndpoint
         // is refused with the module's code like a missing or undefined one, instead of the framework's bare 400. The
         // document describes it as EditorialUploadRequest, whose kind names exactly what is accepted: Pdf or Video.
         endpoints.MapPost(
-            "/course-versions/{id:guid}/uploads",
+            "/course-versions/{id}/uploads",
             async (CourseVersionIdentifier id, HttpRequest http, IOptions<JsonOptions> json, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
                 var request = await StrictJsonBody.ReadAsync<EditorialUploadRequest>(
