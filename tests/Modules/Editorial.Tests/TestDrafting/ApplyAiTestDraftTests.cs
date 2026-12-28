@@ -246,7 +246,7 @@ public class ApplyAiTestDraftTests
             .HandleAsync(new ApplyAiTestDraft(version.Id), TestContext.Current.CancellationToken);
 
         (result is ApiError).ShouldBeTrue();
-        result.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        result.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id));
         result.ShouldBeRefused().Code.ShouldBe("editorial.course-version-changed");
         result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }

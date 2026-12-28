@@ -79,7 +79,7 @@ public class SetCourseDescriptionTests
             new SetCourseDescription(version.Id, Teaser),
             TestContext.Current.CancellationToken);
 
-        set.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        set.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id));
         set.ShouldBeRefused().Code.ShouldBe("editorial.course-version-changed");
         set.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }

@@ -273,7 +273,7 @@ public class PublishCourseVersionTests
             NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
-        published.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        published.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id));
         published.ShouldBeRefused().Code.ShouldBe("editorial.course-version-changed");
         published.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }
@@ -371,7 +371,7 @@ public class PublishCourseVersionTests
             NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
-        published.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        published.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id));
         await lostRace.Received(1).PublishAsync(
             Arg.Is<CourseContentIndexRequestedV1>(requested => requested.CourseId == version.Course.Value));
         await lostRace.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
@@ -397,7 +397,7 @@ public class PublishCourseVersionTests
             NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
-        published.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        published.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id));
         await lostRace.Received(1).PublishAsync(Arg.Any<CourseVersionPublishedV3>());
         await lostRace.Received(1).PublishAsync(Arg.Any<TestDefinitionPublishedV2>());
         await lostRace.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
@@ -708,7 +708,7 @@ public class PublishCourseVersionTests
             NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
-        published.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        published.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id));
         writes.ContentWrites.ShouldHaveSingleItem().Outcome.ShouldBe(BlobWriteOutcome.Created);
         await lostRace.Received(1).PublishAsync(Arg.Any<CourseVersionPublishedV3>());
         await lostRace.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());

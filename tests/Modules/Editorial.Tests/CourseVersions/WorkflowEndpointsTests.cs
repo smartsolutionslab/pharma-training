@@ -15,9 +15,10 @@ using Microsoft.Extensions.DependencyInjection;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersions;
 
 /// <summary>
-/// Every workflow step on a version resolves the calling editor's person first, review 6012816888 (3): a caller whose
-/// token names no person is refused with <c>editorial.identity-incomplete</c> before anything is dispatched, on return
-/// as on submit and publish. A return carries its reason in the body, which the endpoint turns into a
+/// Every workflow step on a version resolves the calling editor's person first, review 6012816888 (3). A token that names
+/// no person is refused by the module's group with 403 <c>editorial.identity-incomplete</c> before anything binds; here,
+/// where the request delegates are invoked directly, such a caller binds as none, which the host answers with 400, and
+/// nothing is dispatched, on return as on submit and publish. A return carries its reason in the body, which the endpoint turns into a
 /// <c>ReturnReason</c> before it dispatches, refusing one the caller got wrong with <c>editorial.invalid-return-reason</c>
 /// (#181). Each endpoint's request delegate is invoked directly, with authorization already passed.
 /// </summary>
@@ -55,7 +56,7 @@ public class WorkflowEndpointsTests
     [InlineData("submit")]
     [InlineData("publish")]
     [InlineData("return")]
-    public async Task A_caller_without_a_person_is_refused_before_the_step_is_dispatched(string step)
+    public async Task A_caller_without_a_person_binds_no_caller_and_the_step_is_not_dispatched(string step)
     {
         var dispatcher = Substitute.For<IDispatcher>();
         dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit>>>(), Arg.Any<CancellationToken>())
@@ -65,8 +66,8 @@ public class WorkflowEndpointsTests
 
         var (status, code) = await PostAsync(step, withoutPerson, dispatcher);
 
-        status.ShouldBe((int)HttpStatusCode.Forbidden, $"POST …/{step} by a caller whose token names no person");
-        code.ShouldBe("editorial.identity-incomplete");
+        status.ShouldBe((int)HttpStatusCode.BadRequest, $"POST …/{step} by a caller whose token names no person");
+        code.ShouldBeNull();
         await dispatcher.DidNotReceive().SendAsync(
             Arg.Any<ICommand<Result<Unit>>>(),
             Arg.Any<CancellationToken>());
@@ -90,13 +91,13 @@ public class WorkflowEndpointsTests
             Arg.Any<CancellationToken>());
     }
 
-    /// <summary>The caller's person is known before the body is read: one without a person is refused as such, whatever the body.</summary>
+    /// <summary>The caller binds before the body is read: one without a person binds as none, whatever the body.</summary>
     [Theory]
     [InlineData(Json, "{}")]
     [InlineData(Json, "{\"reason\":")]
     [InlineData("text/plain", "{\"reason\":\"x\"}")]
     [InlineData(null, "")]
-    public async Task A_caller_without_a_person_who_sends_a_wrong_reason_is_refused_as_without_a_person(
+    public async Task A_caller_without_a_person_who_sends_a_wrong_reason_binds_no_caller(
         string? contentType,
         string body)
     {
@@ -107,9 +108,9 @@ public class WorkflowEndpointsTests
         var (status, code) = await PostAsync("return", withoutPerson, dispatcher, contentType, Utf8(body));
 
         status.ShouldBe(
-            (int)HttpStatusCode.Forbidden,
+            (int)HttpStatusCode.BadRequest,
             $"POST …/return with {contentType ?? "no content type"}: {body}");
-        code.ShouldBe("editorial.identity-incomplete");
+        code.ShouldBeNull();
         await dispatcher.DidNotReceive().SendAsync(
             Arg.Any<ICommand<Result<Unit>>>(),
             Arg.Any<CancellationToken>());

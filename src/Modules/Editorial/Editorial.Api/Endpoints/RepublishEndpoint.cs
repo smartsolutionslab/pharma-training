@@ -1,12 +1,8 @@
-using System.Security.Claims;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.RepublishCourseVersions;
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Api.Endpoints;
@@ -22,23 +18,7 @@ public sealed class RepublishEndpoint : IEndpoint
     public void Map(IEndpointRouteBuilder endpoints) =>
         endpoints.MapPost(
             "/course-versions/republish",
-            (ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-                    RepublishAsync(user, dispatcher, cancellationToken))
+            async (EditorialCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.SendAsync(caller.ToRepublishCourseVersions(), cancellationToken)).ToHttpResult())
             .RequireAuthorization(EditorialPolicyNames.Edit);
-
-    /// <summary>The calling editor's run: a caller without a person is refused before anything is dispatched.</summary>
-    private static async Task<Results<Ok<EditorialRepublishedEventsDto>, ProblemHttpResult>> RepublishAsync(
-        ClaimsPrincipal user,
-        IDispatcher dispatcher,
-        CancellationToken cancellationToken)
-    {
-        if (EditorialCaller.PersonOf(user) is not { } editor)
-        {
-            return CourseVersionFailures.IdentityIncomplete().ToProblem();
-        }
-
-        return (await dispatcher.SendAsync(
-            new RepublishCourseVersions(editor),
-            cancellationToken)).ToHttpResult();
-    }
 }

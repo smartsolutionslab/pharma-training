@@ -2,6 +2,7 @@ using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.ReviewContent;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -22,8 +23,8 @@ public sealed class ContentReviewEndpoints : IEndpoint
 
         endpoints.MapPost(
             "/course-versions/{id:guid}/content-review",
-            async (Guid id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-                (await dispatcher.QueryAsync(new ReviewContent(id), cancellationToken)).ToHttpResult())
+            async (CourseVersionIdentifier id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.QueryAsync(id.ToReviewContent(), cancellationToken)).ToHttpResult())
             .RequireAuthorization(EditorialPolicyNames.Edit)
             .RequireUserRateLimit(EditorialModelLimits.ContentReview);
     }

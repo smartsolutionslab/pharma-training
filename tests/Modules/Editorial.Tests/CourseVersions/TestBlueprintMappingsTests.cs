@@ -34,7 +34,7 @@ public class TestBlueprintMappingsTests
         var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
         var handler = new GetCourseVersionHandler(store, fakeBlobUrls, NullLogger<GetCourseVersionHandler>.Instance);
         var read = await handler.HandleAsync(
-            new GetCourseVersion(version.Id.Value),
+            new GetCourseVersion(version.Id),
             TestContext.Current.CancellationToken);
 
         read.ShouldSucceed().Blueprint.ShouldBe(new EditorialTestBlueprintDto(10, 80, 12));
@@ -50,7 +50,7 @@ public class TestBlueprintMappingsTests
         var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
         var handler = new GetCourseVersionHandler(store, fakeBlobUrls, NullLogger<GetCourseVersionHandler>.Instance);
         var read = await handler.HandleAsync(
-            new GetCourseVersion(version.Id.Value),
+            new GetCourseVersion(version.Id),
             TestContext.Current.CancellationToken);
 
         read.ShouldSucceed().Blueprint.ShouldBe(new EditorialTestBlueprintDto(1, 80, 12));

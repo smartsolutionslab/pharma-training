@@ -201,9 +201,9 @@ public sealed class EditorialQueriesTests(ApplicationDatabase database) : IAsync
         var second = version.ReturnToDraft(Reviewer, null, ambiguous, later).ShouldSucceed();
         await SaveAsync(version, first, second);
 
-        var listed = await ReturnsAsync(version.Id.Value, 1);
-        var beyond = await ReturnsAsync(version.Id.Value, 2);
-        var unknown = await ReturnsAsync(Guid.CreateVersion7(), 1);
+        var listed = await ReturnsAsync(version.Id, 1);
+        var beyond = await ReturnsAsync(version.Id, 2);
+        var unknown = await ReturnsAsync(CourseVersionIdentifier.New(), 1);
 
         ShouldBeTheSame(listed.ShouldSucceed().Items, [second.ToDto(), first.ToDto()]);
         listed.ShouldSucceed().TotalCount.ShouldBe(2);
@@ -219,11 +219,11 @@ public sealed class EditorialQueriesTests(ApplicationDatabase database) : IAsync
         var published = Published();
         await SaveAsync(published);
 
-        (await RequestChapterAsync(draft.Id.Value)).Value.ShouldBeOfType<EditorialChapterUploadDto>();
-        (await RequestThumbnailAsync(draft.Id.Value)).Value.ShouldBeOfType<EditorialThumbnailUploadDto>();
-        CodeOf((await RequestChapterAsync(published.Id.Value)).Value).ShouldBe("editorial.not-a-draft");
-        CodeOf((await RequestThumbnailAsync(published.Id.Value)).Value).ShouldBe("editorial.not-a-draft");
-        CodeOf((await RequestChapterAsync(Guid.CreateVersion7())).Value).ShouldBe("editorial.course-version-not-found");
+        (await RequestChapterAsync(draft.Id)).Value.ShouldBeOfType<EditorialChapterUploadDto>();
+        (await RequestThumbnailAsync(draft.Id)).Value.ShouldBeOfType<EditorialThumbnailUploadDto>();
+        CodeOf((await RequestChapterAsync(published.Id)).Value).ShouldBe("editorial.not-a-draft");
+        CodeOf((await RequestThumbnailAsync(published.Id)).Value).ShouldBe("editorial.not-a-draft");
+        CodeOf((await RequestChapterAsync(CourseVersionIdentifier.New())).Value).ShouldBe("editorial.course-version-not-found");
     }
 
     [Fact]
@@ -232,8 +232,8 @@ public sealed class EditorialQueriesTests(ApplicationDatabase database) : IAsync
         var draft = await SavedWithEverythingAsync();
         watch.Commands.Clear();
 
-        await RequestChapterAsync(draft.Id.Value);
-        await RequestThumbnailAsync(draft.Id.Value);
+        await RequestChapterAsync(draft.Id);
+        await RequestThumbnailAsync(draft.Id);
 
         ShouldRead("course_versions");
         ShouldNotRead("course_version_chapters");
@@ -272,7 +272,7 @@ public sealed class EditorialQueriesTests(ApplicationDatabase database) : IAsync
     private async Task<EditorialCourseVersionDto> ReadAsync(CourseVersionIdentifier id)
     {
         var handler = new GetCourseVersionHandler(Store(), urls, NullLogger<GetCourseVersionHandler>.Instance);
-        return (await handler.HandleAsync(new GetCourseVersion(id.Value), CancellationToken)).ShouldSucceed();
+        return (await handler.HandleAsync(new GetCourseVersion(id), CancellationToken)).ShouldSucceed();
     }
 
     private async Task<PagedResult<EditorialCourseVersionSummaryDto>> ListAsync(
@@ -284,19 +284,19 @@ public sealed class EditorialQueriesTests(ApplicationDatabase database) : IAsync
     }
 
     private Task<Result<PagedResult<EditorialCourseVersionReturnDto>>> ReturnsAsync(
-        Guid version,
+        CourseVersionIdentifier version,
         int page)
     {
         var query = new ListCourseVersionReturns(version, PageOf(page), Two);
         return new ListCourseVersionReturnsHandler(Store()).HandleAsync(query, CancellationToken);
     }
 
-    private Task<Result<EditorialChapterUploadDto>> RequestChapterAsync(Guid version) =>
+    private Task<Result<EditorialChapterUploadDto>> RequestChapterAsync(CourseVersionIdentifier version) =>
         new RequestChapterUploadHandler(Store(), urls).HandleAsync(
             new RequestChapterUpload(version, EditorialChapterKind.Pdf),
             CancellationToken);
 
-    private Task<Result<EditorialThumbnailUploadDto>> RequestThumbnailAsync(Guid version) =>
+    private Task<Result<EditorialThumbnailUploadDto>> RequestThumbnailAsync(CourseVersionIdentifier version) =>
         new RequestThumbnailUploadHandler(Store(), urls).HandleAsync(
             new RequestThumbnailUpload(version, ThumbnailType.Png),
             CancellationToken);

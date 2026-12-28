@@ -132,7 +132,7 @@ public class RetireCourseVersionTests
             new RetireCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        retired.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        retired.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id));
         retired.ShouldBeRefused().Code.ShouldBe("editorial.course-version-changed");
         retired.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         await lostRace.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());

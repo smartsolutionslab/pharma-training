@@ -112,7 +112,7 @@ public class CourseVersionFailuresTests
     [Fact]
     public void A_version_that_does_not_exist_is_not_found()
     {
-        var notFound = CourseVersionFailures.NotFound(Guid.CreateVersion7());
+        var notFound = CourseVersionFailures.NotFound(CourseVersionIdentifier.New());
 
         notFound.Code.ShouldBe("editorial.course-version-not-found");
         notFound.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -280,7 +280,7 @@ public class CourseVersionFailuresTests
     [InlineData("40001")]
     public void A_deadlocked_save_is_a_concurrent_save_to_try_again(string sqlState)
     {
-        var error = CourseVersionFailures.LostRace(new SaveDeadlocked(sqlState), Version.Value);
+        var error = CourseVersionFailures.LostRace(new SaveDeadlocked(sqlState), Version);
 
         error.Code.ShouldBe("editorial.concurrent-save");
         error.Status.ShouldBe(HttpStatusCode.Conflict);
@@ -289,7 +289,7 @@ public class CourseVersionFailuresTests
     [Fact]
     public void A_version_that_moved_on_is_still_a_course_version_that_changed()
     {
-        var error = CourseVersionFailures.LostRace(new VersionMovedOn(), Version.Value);
+        var error = CourseVersionFailures.LostRace(new VersionMovedOn(), Version);
 
         error.Code.ShouldBe("editorial.course-version-changed");
         error.Status.ShouldBe(HttpStatusCode.Conflict);

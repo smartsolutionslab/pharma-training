@@ -1,16 +1,10 @@
-using System.Security.Claims;
 using System.Text.Json;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.PublishCourseVersion;
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.RetireCourseVersion;
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.ReturnToDraft;
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.SubmitForReview;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.AspNetCore.Routing;
@@ -22,13 +16,14 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Api.Endpoints;
 
 /// <summary>
 /// The editorial workflow: an editor submits a draft for review, returns it to draft, publishes it and retires it.
-/// Each step is a POST on the version, taken by an editor whose token names a person, and records the caller. Submit,
+/// Each step is a POST on the version, taken by an editor whose token names a person, and records the caller; the version
+/// binds from the route, so an empty or malformed id answers 400 before anything else. Submit,
 /// publish and retire take no body. A return also records the caller's display name, so a caller whose token names no
 /// usable one is refused (403 <c>editorial.reviewer-name-missing</c>) after the caller's person and before the body is
 /// read; it takes its reason (<see cref="ReturnEditorialCourseVersionRequest"/>), read after authorization, the
 /// caller's person and name, whatever its content type: a reason that is missing or invalid, and a
 /// body that cannot be read (not JSON, not UTF-8), answer 400 <c>editorial.invalid-return-reason</c> with one message,
-/// and a body larger than <see cref="ReturnRequestLimit"/> is refused (413). The empty Guid is no version. The reason is
+/// and a body larger than <see cref="ReturnRequestLimit"/> is refused (413). The reason is
 /// checked before the version is loaded, so a bad reason answers 400 even for an unknown version (rather than 404) or
 /// one not in review (rather than 409); only a valid reason reaches those answers (ADR 0013).
 /// </summary>
@@ -46,13 +41,8 @@ public sealed class WorkflowEndpoints : IEndpoint
 
         endpoints.MapPost(
             "/course-versions/{id:guid}/submit",
-            (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-                ByEditorAsync(
-                    id,
-                    user,
-                    editor => dispatcher.SendAsync(
-                        new SubmitForReview(id.ToCourseVersionIdentifier(), editor),
-                        cancellationToken)))
+            async (CourseVersionIdentifier id, EditorialCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.SendAsync(id.ToSubmitForReview(caller), cancellationToken)).ToHttpResult())
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
         // The body is read here rather than bound, so that a missing or unreadable reason is refused with the module's
@@ -61,42 +51,28 @@ public sealed class WorkflowEndpoints : IEndpoint
         // operation transformer instead.
         endpoints.MapPost(
             "/course-versions/{id:guid}/return",
-            (Guid id, HttpRequest http, ClaimsPrincipal user, IOptions<JsonOptions> json, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-                ByEditorAsync(
+            async (CourseVersionIdentifier id, HttpRequest http, EditorialCaller caller, IOptions<JsonOptions> json, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await ReturnAsync(
                     id,
-                    user,
-                    editor => ReturnAsync(
-                        id,
-                        http,
-                        json.Value.SerializerOptions,
-                        user,
-                        editor,
-                        dispatcher,
-                        cancellationToken)))
+                    http,
+                    json.Value.SerializerOptions,
+                    caller,
+                    dispatcher,
+                    cancellationToken)).ToHttpResult())
             .AddOpenApiOperationTransformer(DescribeReturnBodyAsync)
             .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(ReturnRequestLimit))
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapPost(
             "/course-versions/{id:guid}/publish",
-            (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-                ByEditorAsync(
-                    id,
-                    user,
-                    editor => dispatcher.SendAsync(
-                        new PublishCourseVersion(id.ToCourseVersionIdentifier(), editor),
-                        cancellationToken)))
+            async (CourseVersionIdentifier id, EditorialCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.SendAsync(id.ToPublishCourseVersion(caller), cancellationToken)).ToHttpResult())
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapPost(
             "/course-versions/{id:guid}/retire",
-            (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-                ByEditorAsync(
-                    id,
-                    user,
-                    editor => dispatcher.SendAsync(
-                        new RetireCourseVersion(id.ToCourseVersionIdentifier(), editor),
-                        cancellationToken)))
+            async (CourseVersionIdentifier id, EditorialCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.SendAsync(id.ToRetireCourseVersion(caller), cancellationToken)).ToHttpResult())
             .RequireAuthorization(EditorialPolicyNames.Edit);
     }
 
@@ -105,22 +81,19 @@ public sealed class WorkflowEndpoints : IEndpoint
     /// dispatched, the name first; any other is dispatched with both trimmed.
     /// </summary>
     private static async Task<Result<Unit>> ReturnAsync(
-        Guid id,
+        CourseVersionIdentifier id,
         HttpRequest http,
         JsonSerializerOptions options,
-        ClaimsPrincipal user,
-        PersonIdentifier editor,
+        EditorialCaller caller,
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        if (EditorialCaller.NameOf(user) is not { } name) return CourseVersionFailures.ReviewerNameMissing();
+        if (!caller.TryToReviewerName(out var name)) return CourseVersionFailures.ReviewerNameMissing();
 
         var request = await ReadAsync(http, options, cancellationToken);
         if (!request.TryToReturnReason(out var reason)) return CourseVersionFailures.InvalidReturnReason();
 
-        return await dispatcher.SendAsync(
-            new ReturnToDraft(id.ToCourseVersionIdentifier(), editor, name, reason),
-            cancellationToken);
+        return await dispatcher.SendAsync(id.ToReturnToDraft(caller, name, reason), cancellationToken);
     }
 
     /// <summary>The return's required JSON body, <see cref="ReturnEditorialCourseVersionRequest"/>, as a component of the document.</summary>
@@ -178,21 +151,5 @@ public sealed class WorkflowEndpoints : IEndpoint
         var charset = MediaTypeHeaderValue.Parse(http.ContentType).Charset;
         return !charset.HasValue
             || HeaderUtilities.RemoveQuotes(charset).Trim().Equals("utf-8", StringComparison.OrdinalIgnoreCase);
-    }
-
-    /// <summary>A step the calling editor takes: the empty Guid is not found, a caller without a person is refused.</summary>
-    private static async Task<Results<Ok<Unit>, ProblemHttpResult>> ByEditorAsync(
-        Guid id,
-        ClaimsPrincipal user,
-        Func<PersonIdentifier, Task<Result<Unit>>> step)
-    {
-        if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
-
-        if (EditorialCaller.PersonOf(user) is not { } editor)
-        {
-            return CourseVersionFailures.IdentityIncomplete().ToProblem();
-        }
-
-        return (await step(editor)).ToHttpResult();
     }
 }

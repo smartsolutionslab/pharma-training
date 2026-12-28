@@ -70,7 +70,7 @@ public class QuestionLostRaceTests
 
     private void ShouldBeChanged(ApiError error)
     {
-        error.ShouldBe(new CourseVersionChanged(version.Id.Value));
+        error.ShouldBe(new CourseVersionChanged(version.Id));
         error.Code.ShouldBe("editorial.course-version-changed");
         error.Status.ShouldBe(HttpStatusCode.Conflict);
     }

@@ -21,9 +21,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersion
 
 /// <summary>
 /// The three PUT routes that can take an approval away read the caller's person from the token and pass it on as the
-/// command's editor (#246): a caller without a person is refused with <c>editorial.identity-incomplete</c>, after the
-/// empty ids and before the body is checked, and nothing is dispatched. The request delegate is invoked directly, with
-/// authorization already passed.
+/// command's editor (#246). A token without a person is refused by the module's group with 403
+/// <c>editorial.identity-incomplete</c> before anything binds; here, where the request delegate is invoked directly, with
+/// authorization already passed, such a caller binds as none, which the host answers with 400, before the body is
+/// checked, and nothing is dispatched.
 /// </summary>
 public class ApprovalResetEndpointTests
 {
@@ -39,7 +40,7 @@ public class ApprovalResetEndpointTests
     [InlineData(Question)]
     [InlineData(TextChapter)]
     [InlineData(FileChapter)]
-    public async Task A_caller_without_a_person_is_refused_with_identity_incomplete_and_nothing_is_dispatched(string route)
+    public async Task A_caller_without_a_person_binds_no_caller_and_nothing_is_dispatched(string route)
     {
         var dispatcher = Dispatcher();
 
@@ -49,24 +50,24 @@ public class ApprovalResetEndpointTests
             User(("name", "Emma Editor"), ("preferred_username", "editor")),
             dispatcher);
 
-        status.ShouldBe((int)HttpStatusCode.Forbidden, $"{route} without a person");
-        code.ShouldBe("editorial.identity-incomplete");
+        status.ShouldBe((int)HttpStatusCode.BadRequest, $"{route} without a person");
+        code.ShouldBeNull();
         dispatcher.ReceivedCalls().ShouldBeEmpty();
     }
 
-    /// <summary>Identity comes before the body, as on the approve and return routes.</summary>
+    /// <summary>The caller binds before the body is checked, as on the approve and return routes.</summary>
     [Theory]
     [InlineData(Blueprint)]
     [InlineData(Question)]
     [InlineData(TextChapter)]
-    public async Task A_caller_without_a_person_is_refused_as_without_a_person_before_a_body_that_is_wrong(string route)
+    public async Task A_caller_without_a_person_binds_no_caller_before_a_body_that_is_wrong_is_checked(string route)
     {
         var dispatcher = Dispatcher();
 
         var (status, code) = await PutAsync(route, InvalidBody(route), User(("name", "Emma Editor")), dispatcher);
 
-        status.ShouldBe((int)HttpStatusCode.Forbidden, $"{route} without a person and with a body that is wrong");
-        code.ShouldBe("editorial.identity-incomplete");
+        status.ShouldBe((int)HttpStatusCode.BadRequest, $"{route} without a person and with a body that is wrong");
+        code.ShouldBeNull();
         dispatcher.ReceivedCalls().ShouldBeEmpty();
     }
 

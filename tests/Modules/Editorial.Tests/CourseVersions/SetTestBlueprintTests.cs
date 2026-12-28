@@ -139,7 +139,7 @@ public class SetTestBlueprintTests
         var set = await SetAsync(version.Id, Blueprint(5, 70, 24));
 
         (set is ApiError).ShouldBeTrue();
-        set.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        set.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id));
         set.ShouldBeRefused().Code.ShouldBe("editorial.course-version-changed");
         set.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }

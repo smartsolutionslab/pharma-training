@@ -22,9 +22,7 @@ public sealed class GetCourseVersionHandler(
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Id == Guid.Empty) return CourseVersionFailures.NotFound(query.Id);
-
-        var id = CourseVersionIdentifier.From(query.Id);
+        var id = query.Id;
         if (await versions.FindDtoAsync(id, cancellationToken) is not var (version, thumbnail))
         {
             return CourseVersionFailures.NotFound(query.Id);

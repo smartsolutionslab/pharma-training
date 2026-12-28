@@ -29,7 +29,7 @@ public class GetCourseVersionQuestionsTests
         var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
         var handler = new GetCourseVersionHandler(store, fakeBlobUrls, NullLogger<GetCourseVersionHandler>.Instance);
         var read = await handler.HandleAsync(
-            new GetCourseVersion(version.Id.Value),
+            new GetCourseVersion(version.Id),
             TestContext.Current.CancellationToken);
 
         var questions = read.ShouldSucceed().Questions;
@@ -60,7 +60,7 @@ public class GetCourseVersionQuestionsTests
         var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
         var handler = new GetCourseVersionHandler(store, fakeBlobUrls, NullLogger<GetCourseVersionHandler>.Instance);
         var read = await handler.HandleAsync(
-            new GetCourseVersion(version.Id.Value),
+            new GetCourseVersion(version.Id),
             TestContext.Current.CancellationToken);
 
         read.ShouldSucceed().Questions.Select(question => (question.ApprovedByName, question.ApprovedAt)).ShouldBe(

@@ -96,7 +96,7 @@ public class SubmitForReviewTests
             new SubmitForReview(version.Id, Author),
             TestContext.Current.CancellationToken);
 
-        submitted.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        submitted.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id));
         submitted.ShouldBeRefused().Code.ShouldBe("editorial.course-version-changed");
         submitted.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }

@@ -11,7 +11,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Api.Endpoints;
 
 /// <summary>
 /// An editor sets or replaces a draft's description (#503, docs/adr/0051). Nothing is recorded for four eyes, so the
-/// caller's person id is not read. The empty Guid is no version; a description that is no <see cref="CourseDescription"/>
+/// caller's person id is not read. The version binds from the route, so an empty or malformed id answers 400; a
+/// description that is no <see cref="CourseDescription"/>
 /// is refused with the module's code before it becomes one.
 /// </summary>
 public sealed class DescriptionEndpoints : IEndpoint
@@ -22,17 +23,15 @@ public sealed class DescriptionEndpoints : IEndpoint
 
         endpoints.MapPut(
             "/course-versions/{id:guid}/description",
-            async (Guid id, EditorialDescriptionRequest request, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            async (CourseVersionIdentifier id, EditorialDescriptionRequest request, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
-
                 if (!request.TryToCourseDescription(out var description))
                 {
                     return CourseVersionFailures.InvalidDescription().ToProblem();
                 }
 
                 return (await dispatcher.SendAsync(
-                    new SetCourseDescription(id.ToCourseVersionIdentifier(), description),
+                    id.ToSetCourseDescription(description),
                     cancellationToken)).ToNoContentHttpResult();
             }).RequireAuthorization(EditorialPolicyNames.Edit);
     }

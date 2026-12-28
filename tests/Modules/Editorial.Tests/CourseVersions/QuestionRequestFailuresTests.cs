@@ -45,16 +45,4 @@ public class QuestionRequestFailuresTests
         failure.Code.ShouldBe("editorial.invalid-answer-text");
         failure.Status.ShouldBe(HttpStatusCode.BadRequest);
     }
-
-    [Fact]
-    public void A_question_id_no_question_can_have_is_not_found_with_the_code_the_domain_gives_a_missing_question()
-    {
-        var version = Guid.CreateVersion7();
-
-        var failure = CourseVersionFailures.UnknownQuestion(version, Guid.Empty);
-
-        failure.ShouldBe(new UnknownQuestion(version, Guid.Empty));
-        failure.Code.ShouldBe("editorial.question-not-found");
-        failure.Status.ShouldBe(HttpStatusCode.NotFound);
-    }
 }

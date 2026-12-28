@@ -163,7 +163,7 @@ public class ReturnToDraftTests
             new ReturnToDraft(version.Id, Reviewer, ReviewersName, Reason),
             TestContext.Current.CancellationToken);
 
-        returned.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        returned.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id));
         returned.ShouldBeRefused().Code.ShouldBe("editorial.course-version-changed");
         returned.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         store.Returns.ShouldBeEmpty();

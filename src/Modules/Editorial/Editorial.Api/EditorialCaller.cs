@@ -1,34 +1,33 @@
 using System.Security.Claims;
+using System.Text.Json.Serialization;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Identity;
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
+using Microsoft.AspNetCore.Http;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Api;
 
 /// <summary>
-/// Reads the calling editor from the access token's subject (<see cref="SubjectClaims.SubjectId"/>).
-/// The display name comes from <c>name</c>, or <see cref="ClaimTypes.Name"/>, never from the user name.
+/// Who calls: the person the access token names (<see cref="SubjectClaims.SubjectId"/>), and the display name it
+/// carries in <c>name</c>, or <see cref="ClaimTypes.Name"/>, never the user name. An endpoint takes it as a parameter and
+/// passes it to the request's mapping, which makes the module's own values of it. It binds nothing where the token names
+/// no person, which the host answers with 400; the module's group refuses such a token before, with 403
+/// <c>editorial.identity-incomplete</c>. It is a parameter only, bare: never a member of a request, which a client fills.
 /// </summary>
-public static class EditorialCaller
+[JsonConverter(typeof(NotFromJson<EditorialCaller>))]
+public sealed record EditorialCaller(
+    Guid Person,
+    string? Name)
 {
-    public static PersonIdentifier? PersonOf(ClaimsPrincipal user)
+    public static ValueTask<EditorialCaller?> BindAsync(HttpContext context)
     {
-        Ensure.That(user).IsNotNull();
+        Ensure.That(context).IsNotNull();
 
-        return user.SubjectId() is { } person ? PersonIdentifier.From(person) : null;
-    }
-
-    /// <summary>
-    /// The caller's display name, to record with an approval (#205) or a return (#220). A missing, blank or too long name, or one holding a
-    /// character a reader cannot see or that turns the text around (see <see cref="ReviewerName"/>), is no name; there is
-    /// no fallback to <c>preferred_username</c>.
-    /// </summary>
-    public static ReviewerName? NameOf(ClaimsPrincipal user)
-    {
-        Ensure.That(user).IsNotNull();
-
+        var user = context.User;
         var name = new[] { "name", ClaimTypes.Name }
             .Select(type => user.FindFirst(type)?.Value)
             .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
-        return ReviewerName.TryFrom(name, out var reviewer) ? reviewer : null;
+        var caller = user.SubjectId() is { } person
+            ? new EditorialCaller(person, name)
+            : null;
+        return ValueTask.FromResult(caller);
     }
 }

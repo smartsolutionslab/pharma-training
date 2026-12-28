@@ -75,29 +75,27 @@ public static class IssuedUploads
 
     /// <summary>
     /// A new name from <paramref name="nameFor"/> and an upload URL on it, for fifteen minutes, when the version exists
-    /// and takes uploads: the empty Guid and a version the store does not find are not found, and a version that takes
+    /// and takes uploads: a version the store does not find is not found, and a version that takes
     /// no upload is refused with its own rule. Nothing is stored.
     /// </summary>
     public static async Task<Result<SignedUpload>> SignForDraftAsync(
         ICourseVersionStore versions,
         IBlobUrls urls,
-        Guid version,
+        CourseVersionIdentifier version,
         Func<CourseVersionIdentifier, BlobName> nameFor,
         CancellationToken cancellationToken)
     {
         Ensure.That(versions).IsNotNull();
         Ensure.That(urls).IsNotNull();
+        Ensure.That(version).IsNotNull();
         Ensure.That(nameFor).IsNotNull();
 
-        if (version == Guid.Empty) return CourseVersionFailures.NotFound(version);
-
-        var id = CourseVersionIdentifier.From(version);
-        var draft = await versions.FindWithoutContentAsync(id, cancellationToken);
+        var draft = await versions.FindWithoutContentAsync(version, cancellationToken);
         if (draft is null) return CourseVersionFailures.NotFound(version);
 
         if (draft.AcceptsUploads().WithApiErrors() is ApiError refused) return refused;
 
-        var name = nameFor(id);
+        var name = nameFor(version);
         var url = await urls.CreateUploadUrlAsync(
             name,
             BlobUrlLifetime.From(BlobUrlLifetime.Maximum),

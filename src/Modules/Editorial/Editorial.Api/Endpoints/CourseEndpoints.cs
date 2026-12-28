@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
@@ -20,13 +19,8 @@ public sealed class CourseEndpoints : IEndpoint
 
         endpoints.MapPost(
             "/courses",
-            async (CreateEditorialCourseRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            async (CreateEditorialCourseRequest request, EditorialCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (EditorialCaller.PersonOf(user) is not { } editor)
-                {
-                    return CourseVersionFailures.IdentityIncomplete().ToProblem();
-                }
-
                 // A title the caller got wrong is refused before it becomes a value object, whose factory would throw on it.
                 if (!request.TryToCourseTitle(out var title))
                 {
@@ -34,24 +28,16 @@ public sealed class CourseEndpoints : IEndpoint
                 }
 
                 return (await dispatcher.SendAsync(
-                    new CreateCourse(title, editor),
+                    caller.ToCreateCourse(title),
                     cancellationToken)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapPost(
             "/course-versions/{id:guid}/next",
-            async (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            {
-                if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
-
-                if (EditorialCaller.PersonOf(user) is not { } editor)
-                {
-                    return CourseVersionFailures.IdentityIncomplete().ToProblem();
-                }
-
-                return (await dispatcher.SendAsync(
-                    new DraftNextVersion(id.ToCourseVersionIdentifier(), editor),
-                    cancellationToken)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
-            }).RequireAuthorization(EditorialPolicyNames.Edit);
+            async (CourseVersionIdentifier id, EditorialCaller caller, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.SendAsync(
+                    id.ToDraftNextVersion(caller),
+                    cancellationToken)).ToCreatedHttpResult(CourseVersionEndpoints.Location))
+            .RequireAuthorization(EditorialPolicyNames.Edit);
     }
 }

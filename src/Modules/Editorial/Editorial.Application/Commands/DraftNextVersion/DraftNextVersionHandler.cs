@@ -25,7 +25,7 @@ public sealed class DraftNextVersionHandler(
         Ensure.That(command).IsNotNull();
 
         var source = await versions.FindAsync(command.Version, cancellationToken);
-        if (source is null) return CourseVersionFailures.NotFound(command.Version.Value);
+        if (source is null) return CourseVersionFailures.NotFound(command.Version);
 
         var erasedReviewers = await ErasedReviewersAsync(source, cancellationToken);
         var drafted = source.DraftNext(
@@ -73,7 +73,7 @@ public sealed class DraftNextVersionHandler(
         var concurrent = await versions.FindByNumberAsync(next.Course, next.Number, cancellationToken);
         if (concurrent is not null) return CourseVersionFailures.NextVersionExists();
 
-        return CourseVersionFailures.LostRace(race, source.Value);
+        return CourseVersionFailures.LostRace(race, source);
     }
 
     /// <summary>

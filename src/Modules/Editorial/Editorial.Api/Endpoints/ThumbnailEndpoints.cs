@@ -17,7 +17,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Api.Endpoints;
 /// <summary>
 /// An editor uploads, sets and removes a draft's thumbnail (#503, docs/adr/0051): asks where the browser uploads the image
 /// (200 with a short-lived URL, since nothing is created), names the uploaded blob as the thumbnail (204), or takes the
-/// thumbnail away (204, also when there is none). The empty Guid is no version.
+/// thumbnail away (204, also when there is none). The version binds from the route, so an empty or malformed id answers
+/// 400.
 /// </summary>
 public sealed class ThumbnailEndpoints : IEndpoint
 {
@@ -29,7 +30,7 @@ public sealed class ThumbnailEndpoints : IEndpoint
         // Svg) is refused with the module's code like a missing or undefined one, instead of the framework's bare 400.
         endpoints.MapPost(
             "/course-versions/{id:guid}/thumbnail-uploads",
-            async (Guid id, HttpRequest http, IOptions<JsonOptions> json, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            async (CourseVersionIdentifier id, HttpRequest http, IOptions<JsonOptions> json, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
                 var request = await StrictJsonBody.ReadAsync<EditorialThumbnailUploadRequest>(
                     http,
@@ -41,7 +42,7 @@ public sealed class ThumbnailEndpoints : IEndpoint
                 }
 
                 return (await dispatcher.QueryAsync(
-                    new RequestThumbnailUpload(id, type.ToThumbnailType()),
+                    request.ToRequestThumbnailUpload(id),
                     cancellationToken)).ToHttpResult();
             })
         .Accepts<EditorialThumbnailUploadRequest>("application/json")
@@ -51,29 +52,22 @@ public sealed class ThumbnailEndpoints : IEndpoint
         // Whether the name was issued for this version's thumbnails, and what was uploaded under it, is the command's to check.
         endpoints.MapPut(
             "/course-versions/{id:guid}/thumbnail",
-            async (Guid id, EditorialThumbnailRequest request, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            async (CourseVersionIdentifier id, EditorialThumbnailRequest request, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
-
                 if (!request.TryToBlobReference(out var file))
                 {
                     return CourseVersionFailures.InvalidThumbnailFile().ToProblem();
                 }
 
                 return (await dispatcher.SendAsync(
-                    new SetThumbnail(id.ToCourseVersionIdentifier(), file),
+                    id.ToSetThumbnail(file),
                     cancellationToken)).ToNoContentHttpResult();
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapDelete(
             "/course-versions/{id:guid}/thumbnail",
-            async (Guid id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            {
-                if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
-
-                return (await dispatcher.SendAsync(
-                    new RemoveThumbnail(id.ToCourseVersionIdentifier()),
-                    cancellationToken)).ToNoContentHttpResult();
-            }).RequireAuthorization(EditorialPolicyNames.Edit);
+            async (CourseVersionIdentifier id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.SendAsync(id.ToRemoveThumbnail(), cancellationToken)).ToNoContentHttpResult())
+            .RequireAuthorization(EditorialPolicyNames.Edit);
     }
 }

@@ -26,7 +26,7 @@ public class GetCourseVersionTests
         var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
         var handler = new GetCourseVersionHandler(store, fakeBlobUrls, NullLogger<GetCourseVersionHandler>.Instance);
         var read = await handler.HandleAsync(
-            new GetCourseVersion(version.Id.Value),
+            new GetCourseVersion(version.Id),
             TestContext.Current.CancellationToken);
 
         var dto = read.ShouldSucceed();
@@ -69,14 +69,14 @@ public class GetCourseVersionTests
         var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
         var handler = new GetCourseVersionHandler(store, fakeBlobUrls, NullLogger<GetCourseVersionHandler>.Instance);
         var read = await handler.HandleAsync(
-            new GetCourseVersion(version.Id.Value),
+            new GetCourseVersion(version.Id),
             TestContext.Current.CancellationToken);
 
         read.ShouldSucceed().Status.ShouldBe(EditorialCourseVersionStatus.Published);
     }
 
     [Fact]
-    public async Task An_unknown_id_and_the_empty_guid_are_not_found()
+    public async Task An_unknown_id_is_not_found()
     {
         var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
         var handler = new GetCourseVersionHandler(
@@ -85,13 +85,10 @@ public class GetCourseVersionTests
             NullLogger<GetCourseVersionHandler>.Instance);
 
         var unknown = await handler.HandleAsync(
-            new GetCourseVersion(Guid.CreateVersion7()),
+            new GetCourseVersion(CourseVersionIdentifier.New()),
             TestContext.Current.CancellationToken);
-        var empty = await handler.HandleAsync(new GetCourseVersion(Guid.Empty), TestContext.Current.CancellationToken);
 
         unknown.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
         unknown.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
-        empty.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
-        empty.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 }
