@@ -23,7 +23,7 @@ public sealed class CatalogCourseVersionContentRequestedV1Consumer(IDispatcher d
         Ensure.That(message.CourseVersionId).IsNotEmpty();
 
         var released = await dispatcher.SendAsync(
-            new ReleaseCourseVersionContent(message.ToCourseVersionId()),
+            new ReleaseCourseVersionContent(message.ToCourseVersionIdentifier()),
             cancellationToken);
 
         // The release answers success for any version, published or not; a failure is a bug, retried and dead-lettered,

@@ -464,15 +464,16 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
 
-        foreach (var id in new[] { Guid.CreateVersion7(), Guid.Empty })
+        (Guid Id, HttpStatusCode Status, string Code)[] cases =
+        [
+            (Guid.CreateVersion7(), HttpStatusCode.NotFound, "editorial.course-version-not-found"),
+            (Guid.Empty, HttpStatusCode.BadRequest, "invalid-argument"),
+        ];
+        foreach (var (id, status, code) in cases)
         {
             using var requested = await client.PostAsJsonAsync(Uploads(id), new { kind = "Pdf" }, cancellationToken);
 
-            await ShouldBeRefusedAsync(
-                requested,
-                HttpStatusCode.NotFound,
-                "editorial.course-version-not-found",
-                cancellationToken);
+            await ShouldBeRefusedAsync(requested, status, code, cancellationToken);
         }
     }
 

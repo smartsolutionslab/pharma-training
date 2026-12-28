@@ -155,7 +155,7 @@ public class ApproveQuestionTests
     public async Task A_version_that_does_not_exist_is_not_found()
     {
         var approved = await Handler().HandleAsync(
-            new ApproveQuestion(CourseVersionId.New(), QuestionId.New(), Reviewer, ReviewersName),
+            new ApproveQuestion(CourseVersionIdentifier.New(), QuestionIdentifier.New(), Reviewer, ReviewersName),
             TestContext.Current.CancellationToken);
 
         approved.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
@@ -170,7 +170,7 @@ public class ApproveQuestionTests
         store.Stored.Add(version);
 
         var approved = await Handler().HandleAsync(
-            new ApproveQuestion(version.Id, QuestionId.New(), Reviewer, ReviewersName),
+            new ApproveQuestion(version.Id, QuestionIdentifier.New(), Reviewer, ReviewersName),
             TestContext.Current.CancellationToken);
 
         approved.ShouldBeRefused().Code.ShouldBe("editorial.question-not-found");
@@ -180,10 +180,13 @@ public class ApproveQuestionTests
 
     private ApproveQuestionHandler Handler() => new(store, store, store, time);
 
-    private (CourseVersion Version, QuestionId Question) DraftHolding(Func<ChapterId, DraftedQuestion> draft)
+    private (CourseVersion Version, QuestionIdentifier Question) DraftHolding(Func<ChapterIdentifier, DraftedQuestion> draft)
     {
         var version = DraftWithChapter(out var chapter);
-        var question = version.AddQuestion(QuestionId.New(), draft(chapter), AnswerOptionId.New).ShouldSucceed();
+        var question = version.AddQuestion(
+            QuestionIdentifier.New(),
+            draft(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         store.Stored.Add(version);
         return (version, question);
     }

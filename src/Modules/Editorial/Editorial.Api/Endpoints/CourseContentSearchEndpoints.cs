@@ -1,7 +1,7 @@
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.SearchCourseContent;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -27,9 +27,23 @@ public sealed class CourseContentSearchEndpoints : IEndpoint
         endpoints.MapGet(
             "/course-content/search",
             async (string? question, int? count, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-                (await dispatcher.QueryAsync(
-                    new SearchCourseContent(question, count ?? DefaultCount),
-                    cancellationToken)).ToHttpResult())
+            {
+                // What the caller got wrong is refused before it becomes a value, whose factory would throw on it: the
+                // question first, then the count.
+                if (!question.TryToSearchQuestion(out var asked))
+                {
+                    return CourseContentFailures.InvalidSearchQuestion().ToProblem();
+                }
+
+                if (!(count ?? DefaultCount).TryToSearchCount(out var wanted))
+                {
+                    return CourseContentFailures.InvalidSearchCount().ToProblem();
+                }
+
+                return (await dispatcher.QueryAsync(
+                    asked.ToSearchCourseContent(wanted),
+                    cancellationToken)).ToHttpResult();
+            })
             .RequireAuthorization()
             .RequireUserRateLimit(EditorialModelLimits.ContentSearch);
     }

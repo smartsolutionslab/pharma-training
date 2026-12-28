@@ -5,7 +5,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersion
 
 public class CreateCourseTests
 {
-    private static readonly PersonId Editor = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Editor = PersonIdentifier.From(Guid.CreateVersion7());
 
     [Fact]
     public async Task A_new_course_is_stored_as_its_first_draft_by_the_editor_once_committed_and_the_versions_id_answered()
@@ -17,8 +17,8 @@ public class CreateCourseTests
             TestContext.Current.CancellationToken);
 
         var version = store.Stored.ShouldHaveSingleItem();
-        created.ShouldSucceed().ShouldBe(version.Id.Value);
-        created.ShouldSucceed().Version.ShouldBe(7);
+        created.ShouldSucceed().ShouldBe(version.Id);
+        created.ShouldSucceed().Value.Version.ShouldBe(7);
         version.Course.Value.Version.ShouldBe(7);
         version.Number.ShouldBe(VersionNumber.First);
         version.Status.ShouldBe(CourseVersionStatus.Draft);

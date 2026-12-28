@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.PdfText;
 
 /// <summary>
@@ -6,5 +7,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.PdfText
 /// <see cref="DomainError"/> only because <see cref="ApiError.RetryLater"/> takes one. Its message is fixed and reads
 /// nothing of the request (ADR 0027).
 /// </summary>
-public sealed record PdfReadersBusy(DateTimeOffset RetryAt)
+public sealed record PdfReadersBusy(Timestamp RetryAt)
     : DomainError("editorial.pdf-readers-busy", "Too many PDFs are being read right now; try again in a few seconds.");

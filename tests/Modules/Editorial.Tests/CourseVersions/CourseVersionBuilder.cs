@@ -6,9 +6,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersion
 internal static class CourseVersionBuilder
 {
     public static readonly Timestamp Now = Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
-    public static readonly PersonId Author = PersonId.From(Guid.CreateVersion7());
-    public static readonly PersonId Reviewer = PersonId.From(Guid.CreateVersion7());
-    public static readonly PersonId Approver = PersonId.From(Guid.CreateVersion7());
+    public static readonly PersonIdentifier Author = PersonIdentifier.From(Guid.CreateVersion7());
+    public static readonly PersonIdentifier Reviewer = PersonIdentifier.From(Guid.CreateVersion7());
+    public static readonly PersonIdentifier Approver = PersonIdentifier.From(Guid.CreateVersion7());
 
     // The display names each person's token carries (#205). Not "ReviewerName": the type of that name is imported too.
     public static readonly ReviewerName AuthorsName = ReviewerName.From("Erika Editor");
@@ -16,15 +16,22 @@ internal static class CourseVersionBuilder
     public static readonly ReviewerName ApproversName = ReviewerName.From("Anton Approver");
 
     public static CourseVersion Draft(string title = "Hygiene 2027") =>
-        CourseVersion.DraftFirst(CourseVersionId.New(), CourseId.New(), CourseTitle.From(title), Author);
+        CourseVersion.DraftFirst(
+            CourseVersionIdentifier.New(),
+            CourseIdentifier.New(),
+            CourseTitle.From(title),
+            Author);
 
     public static CourseVersion DraftWithChapter(
-        out ChapterId chapter,
+        out ChapterIdentifier chapter,
         string title = "Hygiene 2027")
     {
         var version = Draft(title);
-        chapter = ChapterId.New();
-        (version.AddChapter(TextChapter(chapter, "Händehygiene", "Hände vor und nach …")) is ChapterId).ShouldBeTrue();
+        chapter = ChapterIdentifier.New();
+        (version.AddChapter(TextChapter(
+            chapter,
+            "Händehygiene",
+            "Hände vor und nach …")) is ChapterIdentifier).ShouldBeTrue();
         return version;
     }
 
@@ -33,17 +40,20 @@ internal static class CourseVersionBuilder
 
     /// <summary>
     /// A draft with one chapter and one approved question, as many as its blueprint asks: ready to be submitted once it is
-    /// given a description (#503), which <see cref="InReview(out ChapterId, string)"/> gives it.
+    /// given a description (#503), which <see cref="InReview(out ChapterIdentifier, string)"/> gives it.
     /// </summary>
     public static CourseVersion ReadyToSubmit(
-        out ChapterId chapter,
+        out ChapterIdentifier chapter,
         string title = "Hygiene 2027")
     {
         var version = DraftWithChapter(out chapter, title);
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var question = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         return version;
     }
@@ -52,7 +62,7 @@ internal static class CourseVersionBuilder
 
     /// <summary>A draft with a description, one chapter and one approved question, as many as its blueprint asks, submitted by the author.</summary>
     public static CourseVersion InReview(
-        out ChapterId chapter,
+        out ChapterIdentifier chapter,
         string title = "Hygiene 2027")
     {
         var version = ReadyToSubmit(out chapter, title);
@@ -68,7 +78,7 @@ internal static class CourseVersionBuilder
     /// given editor the second, under <see cref="ApproversName"/>, before the submission or while the version is in review.
     /// </summary>
     public static CourseVersion InReviewWithASecondApprover(
-        PersonId approver,
+        PersonIdentifier approver,
         bool approvedWhileInReview = true)
     {
         var version = DraftWithChapter(out var chapter);
@@ -76,8 +86,14 @@ internal static class CourseVersionBuilder
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(2), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var first = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
-        var second = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var first = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
+        var second = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (version.ApproveQuestion(first, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         if (!approvedWhileInReview)
         {
@@ -94,7 +110,7 @@ internal static class CourseVersionBuilder
     }
 
     public static CourseVersion Published(
-        out ChapterId chapter,
+        out ChapterIdentifier chapter,
         string title = "Hygiene 2027")
     {
         var version = InReview(out chapter, title);
@@ -109,19 +125,23 @@ internal static class CourseVersionBuilder
         string title,
         params Chapter[] chapters)
     {
-        var version = CourseVersion.DraftFirst(CourseVersionId.New(), CourseId.New(), CourseTitle.From(title), Author);
+        var version = CourseVersion.DraftFirst(
+            CourseVersionIdentifier.New(),
+            CourseIdentifier.New(),
+            CourseTitle.From(title),
+            Author);
         foreach (var chapter in chapters)
         {
-            (version.AddChapter(chapter) is ChapterId).ShouldBeTrue();
+            (version.AddChapter(chapter) is ChapterIdentifier).ShouldBeTrue();
         }
 
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
         var question = version.AddQuestion(
-            QuestionId.New(),
+            QuestionIdentifier.New(),
             SingleChoice(chapters[0].Id),
-            AnswerOptionId.New).ShouldSucceed();
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.Describe(DefaultDescription) is Unit).ShouldBeTrue();
         (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
@@ -133,22 +153,22 @@ internal static class CourseVersionBuilder
     public static CourseVersion NextInReview(CourseVersion published)
     {
         var next = published.DraftNext(
-            CourseVersionId.New(),
+            CourseVersionIdentifier.New(),
             Author,
-            ChapterId.New,
-            QuestionId.New,
-            AnswerOptionId.New).ShouldSucceed();
+            ChapterIdentifier.New,
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (next.SubmitForReview(Author) is Unit).ShouldBeTrue();
         return next;
     }
 
     public static Chapter TextChapter(
-        ChapterId id,
+        ChapterIdentifier id,
         string title = "Händehygiene",
         string text = "Hände vor und nach …") =>
         Chapter.OfText(id, ChapterTitle.From(title), MarkdownText.From(text));
 
-    public static DraftedQuestion SingleChoice(ChapterId chapter) =>
+    public static DraftedQuestion SingleChoice(ChapterIdentifier chapter) =>
         new(
             QuestionText.From("Wann desinfizieren Sie die Hände?"),
             QuestionType.SingleChoice,

@@ -26,7 +26,7 @@ public static class PdfChapterTexts
 
         var replaced = false;
         var extracted = await extractor.ExtractAsync(
-            async Task<ReadOnlyMemory<byte>?> (token) =>
+            async Task<PdfBytes?> (token) =>
             {
                 var content = await blobs.ReadStartAsync(pdf, checked((int)pdf.Length), token);
                 if (content.Length < pdf.Length)
@@ -35,7 +35,7 @@ public static class PdfChapterTexts
                     return null;
                 }
 
-                return content;
+                return PdfBytes.From(content);
             },
             cancellationToken);
         return extracted switch

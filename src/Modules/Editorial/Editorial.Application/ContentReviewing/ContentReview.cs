@@ -8,7 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Content
 /// PDFs without text) and the PDF chapters it reviewed from text cut at a limit, each in the version's order.
 /// </summary>
 public sealed record ContentReview(
-    IReadOnlyList<ChapterId> Reviewed,
+    IReadOnlyList<ChapterIdentifier> Reviewed,
     IReadOnlyList<ContentHint> Hints,
-    IReadOnlyList<ChapterId> LeftOutChapters,
-    IReadOnlyList<ChapterId> TruncatedChapters);
+    IReadOnlyList<ChapterIdentifier> LeftOutChapters,
+    IReadOnlyList<ChapterIdentifier> TruncatedChapters);

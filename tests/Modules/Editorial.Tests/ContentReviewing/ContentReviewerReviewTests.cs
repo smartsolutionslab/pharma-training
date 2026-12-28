@@ -46,8 +46,8 @@ public class ContentReviewerReviewTests
         result.ShouldSucceed().Reviewed.ShouldBe(chapters);
         IReadOnlyList<ContentHint> expected =
         [
-            new ContentHint(chapters[0], ContentHintKind.Readability, "Der Satz ist zu lang."),
-            new ContentHint(chapters[1], ContentHintKind.Gap, "Schritt 3 fehlt."),
+            new ContentHint(chapters[0], ContentHintKind.Readability, HintText.From("Der Satz ist zu lang.")),
+            new ContentHint(chapters[1], ContentHintKind.Gap, HintText.From("Schritt 3 fehlt.")),
         ];
         result.ShouldSucceed().Hints.ShouldBe(expected);
         model.Requests.ShouldHaveSingleItem();
@@ -65,7 +65,10 @@ public class ContentReviewerReviewTests
         result.ShouldSucceed().Reviewed.ShouldBe([ids[0], ids[2]]);
         IReadOnlyList<ContentHint> expected =
         [
-            new ContentHint(ids[2], ContentHintKind.Contradiction, "„6 °C“ widerspricht „PDF-Kapitel 1“."),
+            new ContentHint(
+                ids[2],
+                ContentHintKind.Contradiction,
+                HintText.From("„6 °C“ widerspricht „PDF-Kapitel 1“.")),
         ];
         result.ShouldSucceed().Hints.ShouldBe(expected);
         result.ShouldSucceed().LeftOutChapters.ShouldBe([ids[1]]);
@@ -99,8 +102,8 @@ public class ContentReviewerReviewTests
     private static CourseVersion FileChaptersOnly()
     {
         var version = Draft();
-        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterId).ShouldBeTrue();
-        (version.AddChapter(ContentReviewVersions.VideoChapter("Lehrvideo")) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterIdentifier).ShouldBeTrue();
+        (version.AddChapter(ContentReviewVersions.VideoChapter("Lehrvideo")) is ChapterIdentifier).ShouldBeTrue();
         return version;
     }
 
@@ -108,13 +111,13 @@ public class ContentReviewerReviewTests
     {
         var version = Draft();
         (version.AddChapter(TextChapter(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             "A",
-            new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
+            new string('a', MarkdownText.MaxLength))) is ChapterIdentifier).ShouldBeTrue();
         (version.AddChapter(TextChapter(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             "B",
-            new string('b', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
+            new string('b', MarkdownText.MaxLength))) is ChapterIdentifier).ShouldBeTrue();
         return version;
     }
 }

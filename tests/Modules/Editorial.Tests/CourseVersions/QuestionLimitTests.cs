@@ -14,7 +14,7 @@ public class QuestionLimitTests
     {
         var version = AtTheMaximum(out var chapter);
 
-        var added = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New);
+        var added = version.AddQuestion(QuestionIdentifier.New(), SingleChoice(chapter), AnswerOptionIdentifier.New);
 
         (added is DomainError).ShouldBeTrue();
         added.ShouldBeRefused().Code.ShouldBe("editorial.too-many-questions");
@@ -53,7 +53,7 @@ public class QuestionLimitTests
     public void Submitting_after_a_question_beyond_the_maximum_was_tried_reports_the_test_incomplete_and_never_throws()
     {
         var version = AtTheMaximum(out var chapter);
-        version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New);
+        version.AddQuestion(QuestionIdentifier.New(), SingleChoice(chapter), AnswerOptionIdentifier.New);
 
         var submitted = Should.NotThrow(() => version.SubmitForReview(Author));
 
@@ -65,7 +65,10 @@ public class QuestionLimitTests
     {
         var version = AtTheMaximum(out _);
         var stray = DraftWithChapter(out var strayChapter);
-        stray.AddQuestion(QuestionId.New(), SingleChoice(strayChapter), AnswerOptionId.New).ShouldSucceed();
+        stray.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(strayChapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
 
         // Rows written before the cap, or by hand, are loaded by EF Core through the backing list, past AddQuestion's
         // check. The internal LoadQuestions stands in for such a load; Questions itself is read-only.
@@ -80,12 +83,15 @@ public class QuestionLimitTests
     }
 
     /// <summary>A draft with one chapter and exactly <see cref="QuestionCount.Maximum"/> questions, its blueprint the default.</summary>
-    private static CourseVersion AtTheMaximum(out ChapterId chapter)
+    private static CourseVersion AtTheMaximum(out ChapterIdentifier chapter)
     {
         var version = DraftWithChapter(out chapter);
         for (var added = 0; added < QuestionCount.Maximum; added++)
         {
-            version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+            version.AddQuestion(
+                QuestionIdentifier.New(),
+                SingleChoice(chapter),
+                AnswerOptionIdentifier.New).ShouldSucceed();
         }
 
         return version;

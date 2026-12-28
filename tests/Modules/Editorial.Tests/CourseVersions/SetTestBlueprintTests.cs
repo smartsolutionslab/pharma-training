@@ -84,7 +84,10 @@ public class SetTestBlueprintTests
     public async Task A_count_below_the_questions_held_removes_none()
     {
         var version = DraftWithQuestion(out var chapter, out var first);
-        var second = version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var second = version.AddQuestion(
+            QuestionIdentifier.New(),
+            MultipleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         store.Stored.Add(version);
         var blueprint = Blueprint(1, 80, 12);
 
@@ -98,7 +101,7 @@ public class SetTestBlueprintTests
     [Fact]
     public async Task An_unknown_version_is_not_found()
     {
-        var set = await SetAsync(CourseVersionId.New(), Blueprint(5, 70, 24));
+        var set = await SetAsync(CourseVersionIdentifier.New(), Blueprint(5, 70, 24));
 
         (set is ApiError).ShouldBeTrue();
         set.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
@@ -136,7 +139,7 @@ public class SetTestBlueprintTests
         var set = await SetAsync(version.Id, Blueprint(5, 70, 24));
 
         (set is ApiError).ShouldBeTrue();
-        set.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        set.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id));
         set.ShouldBeRefused().Code.ShouldBe("editorial.course-version-changed");
         set.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }
@@ -166,7 +169,7 @@ public class SetTestBlueprintTests
         new(QuestionCount.From(questions), ScorePercent.From(passingScore), RecurrenceInterval.From(validityMonths));
 
     private Task<Result<Unit>> SetAsync(
-        CourseVersionId version,
+        CourseVersionIdentifier version,
         TestBlueprint blueprint) =>
         new SetTestBlueprintHandler(store, unitOfWork).HandleAsync(
             new SetTestBlueprint(version, blueprint, Author),

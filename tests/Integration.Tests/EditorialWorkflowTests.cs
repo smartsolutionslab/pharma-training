@@ -275,15 +275,15 @@ public class EditorialWorkflowTests(AspireFixture aspire)
     [Theory]
     [InlineData("submit")]
     [InlineData("return")]
-    public async Task Submit_and_return_of_the_empty_guid_are_not_found(string step)
+    public async Task Submit_and_return_of_the_empty_guid_are_invalid_input(string step)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
 
         using var response = await StepAsync(client, Guid.Empty, step, cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        (await CodeOfAsync(response, cancellationToken)).ShouldBe("editorial.course-version-not-found");
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await CodeOfAsync(response, cancellationToken)).ShouldBe("invalid-argument");
     }
 
     [Fact]
@@ -459,15 +459,15 @@ public class EditorialWorkflowTests(AspireFixture aspire)
     [Theory]
     [InlineData("publish")]
     [InlineData("retire")]
-    public async Task Publish_and_retire_of_the_empty_guid_are_not_found(string step)
+    public async Task Publish_and_retire_of_the_empty_guid_are_invalid_input(string step)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
 
         using var response = await StepAsync(client, Guid.Empty, step, cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        (await CodeOfAsync(response, cancellationToken)).ShouldBe("editorial.course-version-not-found");
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await CodeOfAsync(response, cancellationToken)).ShouldBe("invalid-argument");
     }
 
     /// <summary>

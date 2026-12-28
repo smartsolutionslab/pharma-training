@@ -117,7 +117,7 @@ public class IntegrationEventMappingsTests
         var videoUrl = new BlobUrl(
             new Uri("https://blobs.example/editorial-blobs/courses/kuehlkette/praxis.mp4?sp=r&sig=video"),
             new DateTimeOffset(2027, 3, 1, 9, 14, 59, TimeSpan.Zero));
-        Dictionary<ChapterId, BlobUrl> readUrls = new() { [video] = videoUrl, [pdf] = pdfUrl };
+        Dictionary<ChapterIdentifier, BlobUrl> readUrls = new() { [video] = videoUrl, [pdf] = pdfUrl };
 
         var released = version.ToChapterFileReleasesV1(readUrls).ShouldHaveSingleItem();
 
@@ -135,7 +135,7 @@ public class IntegrationEventMappingsTests
     {
         var version = PublishedWithEveryKind(out var text, out var pdf, out var video);
         var expiresAt = new DateTimeOffset(2027, 3, 1, 9, 15, 0, TimeSpan.Zero);
-        Dictionary<ChapterId, BlobUrl> readUrls = new()
+        Dictionary<ChapterIdentifier, BlobUrl> readUrls = new()
         {
             [pdf] = new BlobUrl(new Uri("https://blobs.example/editorial-blobs/merkblatt.pdf?sig=pdf"), expiresAt),
             [video] = new BlobUrl(new Uri("https://blobs.example/editorial-blobs/praxis.mp4?sig=video"), expiresAt),
@@ -178,7 +178,7 @@ public class IntegrationEventMappingsTests
     {
         var version = DraftWithPdfs(0, out _);
 
-        version.ToChapterFileReleasesV1(new Dictionary<ChapterId, BlobUrl>()).ShouldBeEmpty();
+        version.ToChapterFileReleasesV1(new Dictionary<ChapterIdentifier, BlobUrl>()).ShouldBeEmpty();
     }
 
     /// <summary>A released file Learning could not copy is a bug of the publish, not a message to send without it.</summary>
@@ -186,7 +186,7 @@ public class IntegrationEventMappingsTests
     public void A_file_chapter_without_a_signed_url_is_refused()
     {
         var version = PublishedWithEveryKind(out _, out var pdf, out _);
-        Dictionary<ChapterId, BlobUrl> onlyThePdf = new()
+        Dictionary<ChapterIdentifier, BlobUrl> onlyThePdf = new()
         {
             [pdf] = new BlobUrl(
                 new Uri("https://blobs.example/editorial-blobs/merkblatt.pdf?sig=pdf"),
@@ -343,28 +343,28 @@ public class IntegrationEventMappingsTests
     /// <summary>A draft with a text chapter, then the given number of PDF chapters.</summary>
     private static CourseVersion DraftWithPdfs(
         int count,
-        out List<ChapterId> pdfs)
+        out List<ChapterIdentifier> pdfs)
     {
         var version = CourseVersion.DraftFirst(
-            CourseVersionId.New(),
-            CourseId.New(),
+            CourseVersionIdentifier.New(),
+            CourseIdentifier.New(),
             CourseTitle.From("Kühlkette 2027"),
             Author);
         (version.AddChapter(Chapter.OfText(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Grundlagen"),
-            MarkdownText.From("# Grundlagen"))) is ChapterId).ShouldBeTrue();
+            MarkdownText.From("# Grundlagen"))) is ChapterIdentifier).ShouldBeTrue();
         pdfs = [];
         for (var index = 0; index < count; index++)
         {
-            var pdf = ChapterId.New();
+            var pdf = ChapterIdentifier.New();
             pdfs.Add(pdf);
             (version.AddChapter(Chapter.OfPdf(
                 pdf,
                 ChapterTitle.From($"Merkblatt {index + 1}"),
                 BlobReference.From($"course-versions/{version.Id.Value:D}/{pdf.Value:D}.pdf"),
                 PdfTextExtraction.NoText,
-                null)) is ChapterId).ShouldBeTrue();
+                null)) is ChapterIdentifier).ShouldBeTrue();
         }
 
         return version;
@@ -373,55 +373,55 @@ public class IntegrationEventMappingsTests
     /// <summary>A read URL on the chapter's file in the shape Editorial signs, padded to 2048 characters.</summary>
     private static Uri TwoKilobyteUrl(
         CourseVersion version,
-        ChapterId chapter)
+        ChapterIdentifier chapter)
     {
         var prefix = $"https://probeaccount.blob.core.windows.net/editorial/course-versions/{version.Id.Value:D}/{chapter.Value:D}.pdf?sp=r&rsct=application%2Fpdf&rscd=inline&sig=";
         return new Uri(prefix + new string('A', 2048 - prefix.Length));
     }
 
     private static CourseVersion PublishedWithEveryKind(
-        out ChapterId text,
-        out ChapterId pdf,
-        out ChapterId video)
+        out ChapterIdentifier text,
+        out ChapterIdentifier pdf,
+        out ChapterIdentifier video)
     {
         var version = CourseVersion.DraftFirst(
-            CourseVersionId.New(),
-            CourseId.New(),
+            CourseVersionIdentifier.New(),
+            CourseIdentifier.New(),
             CourseTitle.From("Kühlkette 2027"),
             Author);
-        text = ChapterId.New();
-        pdf = ChapterId.New();
-        video = ChapterId.New();
+        text = ChapterIdentifier.New();
+        pdf = ChapterIdentifier.New();
+        video = ChapterIdentifier.New();
         (version.AddChapter(Chapter.OfText(
             text,
             ChapterTitle.From("Grundlagen"),
-            MarkdownText.From("# Grundlagen"))) is ChapterId).ShouldBeTrue();
+            MarkdownText.From("# Grundlagen"))) is ChapterIdentifier).ShouldBeTrue();
         (version.AddChapter(Chapter.OfPdf(
             pdf,
             ChapterTitle.From("Merkblatt"),
             BlobReference.From("courses/kuehlkette/merkblatt.pdf"),
             PdfTextExtraction.NoText,
-            null)) is ChapterId).ShouldBeTrue();
+            null)) is ChapterIdentifier).ShouldBeTrue();
         (version.AddChapter(Chapter.OfVideo(
             video,
             ChapterTitle.From("Praxis"),
             BlobReference.From("courses/kuehlkette/praxis.mp4"),
-            VideoDuration.From(754))) is ChapterId).ShouldBeTrue();
+            VideoDuration.From(754))) is ChapterIdentifier).ShouldBeTrue();
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(2), ScorePercent.From(70), RecurrenceInterval.From(24)),
             Author) is Unit).ShouldBeTrue();
 
         var temperature = version.AddQuestion(
-            QuestionId.New(),
+            QuestionIdentifier.New(),
             Drafted(
                 text,
                 "Welche Temperatur gilt im Kühlschrank?",
                 QuestionType.SingleChoice,
                 ("2 bis 8 °C", true),
                 ("12 bis 15 °C", false)),
-            AnswerOptionId.New).ShouldSucceed();
+            AnswerOptionIdentifier.New).ShouldSucceed();
         var chain = version.AddQuestion(
-            QuestionId.New(),
+            QuestionIdentifier.New(),
             Drafted(
                 video,
                 "Was gehört zur Kühlkette?",
@@ -429,7 +429,7 @@ public class IntegrationEventMappingsTests
                 ("Lieferung", true),
                 ("Lagerung", true),
                 ("Verkaufsraum", false)),
-            AnswerOptionId.New).ShouldSucceed();
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (version.ApproveQuestion(temperature, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.ApproveQuestion(chain, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();

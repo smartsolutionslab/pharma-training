@@ -8,7 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// recorded (story E7, #205).
 /// </summary>
 public sealed record ApproveQuestion(
-    CourseVersionId Version,
-    QuestionId Question,
-    PersonId Approver,
+    CourseVersionIdentifier Version,
+    QuestionIdentifier Question,
+    PersonIdentifier Approver,
     ReviewerName ApproverName) : ICommand<Result<Unit>>;

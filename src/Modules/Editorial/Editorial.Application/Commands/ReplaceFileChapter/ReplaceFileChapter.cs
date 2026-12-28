@@ -8,11 +8,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// the file the chapter already has; a video has its duration, a PDF none.
 /// </summary>
 public sealed record ReplaceFileChapter(
-    CourseVersionId Version,
-    ChapterId Chapter,
+    CourseVersionIdentifier Version,
+    ChapterIdentifier Chapter,
     ChapterTitle Title,
     ChapterKind Kind,
     BlobReference File,
     VideoDuration? Duration,
-    PersonId Editor)
+    PersonIdentifier Editor)
     : ICommand<Result<Unit>>;

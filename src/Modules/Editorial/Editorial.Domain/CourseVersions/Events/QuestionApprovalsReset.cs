@@ -8,6 +8,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersio
 /// </summary>
 [DeliberatelyUnhandled("Audit marker, like AiTestDraftApplied. The four-eyes rule reads BlueprintChangedBy, saved in the version's own save; a reaction runs after the commit and is never retried, so none could keep a reliable trail. A stored reset history would be rows of its own, as returns are (ADR 0013).")]
 public sealed record QuestionApprovalsReset(
-    CourseVersionId Version,
-    PersonId ResetBy,
+    CourseVersionIdentifier Version,
+    PersonIdentifier ResetBy,
     ApprovalResetReason Reason) : IDomainEvent;

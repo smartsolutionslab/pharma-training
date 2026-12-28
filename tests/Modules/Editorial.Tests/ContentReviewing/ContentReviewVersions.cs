@@ -13,9 +13,9 @@ internal static class ContentReviewVersions
         foreach (var title in titles)
         {
             (version.AddChapter(TextChapter(
-                ChapterId.New(),
+                ChapterIdentifier.New(),
                 title,
-                $"Inhalt von {title}: was in der Apotheke dazu gilt.")) is ChapterId).ShouldBeTrue();
+                $"Inhalt von {title}: was in der Apotheke dazu gilt.")) is ChapterIdentifier).ShouldBeTrue();
         }
 
         return version;
@@ -32,12 +32,12 @@ internal static class ContentReviewVersions
         _ => throw new System.Diagnostics.UnreachableException(status.ToString()),
     };
 
-    public static IReadOnlyList<ChapterId> TextChapterIds(CourseVersion version) =>
+    public static IReadOnlyList<ChapterIdentifier> TextChapterIds(CourseVersion version) =>
         [.. version.Chapters.Where(chapter => chapter.Kind == ChapterKind.Text).Select(chapter => chapter.Id)];
 
     public static Chapter PdfChapter(string title) =>
         Chapter.OfPdf(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From(title),
             BlobReference.From($"chapters/{Guid.CreateVersion7()}.pdf"),
             PdfTextExtraction.NoText,
@@ -45,7 +45,7 @@ internal static class ContentReviewVersions
 
     public static Chapter VideoChapter(string title) =>
         Chapter.OfVideo(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From(title),
             BlobReference.From($"chapters/{Guid.CreateVersion7()}.mp4"),
             VideoDuration.From(90));

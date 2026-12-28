@@ -25,7 +25,7 @@ public sealed class ChapterConfiguration : IEntityTypeConfiguration<Chapter>
         builder.HasKey(chapter => chapter.Id);
         // The identifier and the value objects map to their backing values by convention (module.ddd-depth: strict).
         builder.Property(chapter => chapter.Id).HasColumnName("id").ValueGeneratedNever();
-        builder.Property<CourseVersionId>(CourseVersionId).HasColumnName("course_version_id").IsRequired();
+        builder.Property<CourseVersionIdentifier>(CourseVersionId).HasColumnName("course_version_id").IsRequired();
         builder.Property<int>(Position).HasColumnName("position").IsRequired();
         builder.Property(chapter => chapter.Title).HasColumnName("title").HasMaxLength(ChapterTitle.MaxLength).IsRequired();
         builder.Property(chapter => chapter.Kind).HasColumnName("kind").HasConversion<string>().HasMaxLength(EnumLength).IsRequired();

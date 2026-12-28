@@ -19,7 +19,7 @@ public sealed class EditQuestionHandler(
             unitOfWork,
             command.Version,
             version => version
-                .EditQuestion(command.Question, command.Draft, command.Editor, AnswerOptionId.New)
+                .EditQuestion(command.Question, command.Draft, command.Editor, AnswerOptionIdentifier.New)
                 .WithApiErrors(),
             cancellationToken);
     }

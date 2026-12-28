@@ -89,7 +89,7 @@ public class InheritedThumbnailTests
 
         var handler = new GetCourseVersionHandler(store, urls, NullLogger<GetCourseVersionHandler>.Instance);
         var read = await handler.HandleAsync(
-            new GetCourseVersion(version.Id.Value),
+            new GetCourseVersion(version.Id),
             TestContext.Current.CancellationToken);
 
         read.ShouldSucceed();

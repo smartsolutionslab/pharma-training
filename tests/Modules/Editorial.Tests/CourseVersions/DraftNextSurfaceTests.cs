@@ -18,6 +18,6 @@ public class DraftNextSurfaceTests
             .ToList();
 
         var only = overloads.ShouldHaveSingleItem("the five-argument DraftNext is for the Domain's tests only");
-        only.GetParameters().Last().ParameterType.ShouldBe(typeof(IReadOnlySet<PersonId>));
+        only.GetParameters().Last().ParameterType.ShouldBe(typeof(IReadOnlySet<PersonIdentifier>));
     }
 }

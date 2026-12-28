@@ -21,29 +21,29 @@ public class ValueObjectTests
     {
         var guid = Guid.CreateVersion7();
 
-        CourseId.New().Value.Version.ShouldBe(7);
-        CourseVersionId.New().Value.Version.ShouldBe(7);
-        ChapterId.New().Value.Version.ShouldBe(7);
-        QuestionId.New().Value.Version.ShouldBe(7);
-        AnswerOptionId.New().Value.Version.ShouldBe(7);
-        CourseId.From(guid).Value.ShouldBe(guid);
-        CourseVersionId.From(guid).Value.ShouldBe(guid);
-        ChapterId.From(guid).Value.ShouldBe(guid);
-        QuestionId.From(guid).Value.ShouldBe(guid);
-        AnswerOptionId.From(guid).Value.ShouldBe(guid);
-        PersonId.From(guid).Value.ShouldBe(guid);
-        ChapterId.From(guid).ShouldBe(ChapterId.From(guid));
+        CourseIdentifier.New().Value.Version.ShouldBe(7);
+        CourseVersionIdentifier.New().Value.Version.ShouldBe(7);
+        ChapterIdentifier.New().Value.Version.ShouldBe(7);
+        QuestionIdentifier.New().Value.Version.ShouldBe(7);
+        AnswerOptionIdentifier.New().Value.Version.ShouldBe(7);
+        CourseIdentifier.From(guid).Value.ShouldBe(guid);
+        CourseVersionIdentifier.From(guid).Value.ShouldBe(guid);
+        ChapterIdentifier.From(guid).Value.ShouldBe(guid);
+        QuestionIdentifier.From(guid).Value.ShouldBe(guid);
+        AnswerOptionIdentifier.From(guid).Value.ShouldBe(guid);
+        PersonIdentifier.From(guid).Value.ShouldBe(guid);
+        ChapterIdentifier.From(guid).ShouldBe(ChapterIdentifier.From(guid));
     }
 
     [Fact]
     public void The_empty_guid_is_no_identity()
     {
-        Should.Throw<GuardException>(() => CourseId.From(Guid.Empty));
-        Should.Throw<GuardException>(() => CourseVersionId.From(Guid.Empty));
-        Should.Throw<GuardException>(() => ChapterId.From(Guid.Empty));
-        Should.Throw<GuardException>(() => QuestionId.From(Guid.Empty));
-        Should.Throw<GuardException>(() => AnswerOptionId.From(Guid.Empty));
-        Should.Throw<GuardException>(() => PersonId.From(Guid.Empty));
+        Should.Throw<GuardException>(() => CourseIdentifier.From(Guid.Empty));
+        Should.Throw<GuardException>(() => CourseVersionIdentifier.From(Guid.Empty));
+        Should.Throw<GuardException>(() => ChapterIdentifier.From(Guid.Empty));
+        Should.Throw<GuardException>(() => QuestionIdentifier.From(Guid.Empty));
+        Should.Throw<GuardException>(() => AnswerOptionIdentifier.From(Guid.Empty));
+        Should.Throw<GuardException>(() => PersonIdentifier.From(Guid.Empty));
     }
 
     [Fact]

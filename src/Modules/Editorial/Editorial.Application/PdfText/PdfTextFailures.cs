@@ -7,6 +7,6 @@ public static class PdfTextFailures
     public static ApiError From(PdfReadersBusy busy)
     {
         Ensure.That(busy).IsNotNull();
-        return ApiError.RetryLater(busy, busy.RetryAt);
+        return ApiError.RetryLater(busy, busy.RetryAt.Value);
     }
 }

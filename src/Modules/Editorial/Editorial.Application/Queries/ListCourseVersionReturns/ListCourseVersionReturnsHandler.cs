@@ -13,13 +13,7 @@ public sealed class ListCourseVersionReturnsHandler(ICourseVersionStore versions
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Version == Guid.Empty) return CourseVersionFailures.NotFound(query.Version);
-
-        var page = await versions.ListReturnsAsync(
-            CourseVersionId.From(query.Version),
-            query.Page,
-            query.PageSize,
-            cancellationToken);
+        var page = await versions.ListReturnsAsync(query.Version, query.Page, query.PageSize, cancellationToken);
         if (page is null) return CourseVersionFailures.NotFound(query.Version);
 
         return page;

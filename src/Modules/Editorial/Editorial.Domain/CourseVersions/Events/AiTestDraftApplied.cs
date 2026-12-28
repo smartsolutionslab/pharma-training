@@ -4,5 +4,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersio
 
 [DeliberatelyUnhandled("Audit only.")]
 public sealed record AiTestDraftApplied(
-    CourseVersionId Version,
+    CourseVersionIdentifier Version,
     QuestionCount Drafted) : IDomainEvent;

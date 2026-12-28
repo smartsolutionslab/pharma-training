@@ -2,9 +2,8 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.GetCourseVersion;
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.ListCourseVersionReturns;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.ListCourseVersions;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -42,16 +41,16 @@ public sealed class CourseVersionEndpoints : IEndpoint
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapGet(
-            "/course-versions/{id:guid}",
-            async (Guid id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-                (await dispatcher.QueryAsync(new GetCourseVersion(id), cancellationToken)).ToHttpResult())
+            "/course-versions/{id}",
+            async (CourseVersionIdentifier id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.QueryAsync(id.ToGetCourseVersion(), cancellationToken)).ToHttpResult())
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapGet(
-            "/course-versions/{id:guid}/returns",
-            async (Guid id, Page? page, PageSize? pageSize, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+            "/course-versions/{id}/returns",
+            async (CourseVersionIdentifier id, Page? page, PageSize? pageSize, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 (await dispatcher.QueryAsync(
-                    new ListCourseVersionReturns(id, page ?? Page.First, pageSize ?? PageSize.Default),
+                    id.ToListCourseVersionReturns(page ?? Page.First, pageSize ?? PageSize.Default),
                     cancellationToken)).ToHttpResult())
             .RequireAuthorization(EditorialPolicyNames.Edit);
     }

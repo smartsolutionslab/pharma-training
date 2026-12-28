@@ -28,8 +28,8 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
     private const int Breadth = SearchCourseContent.MaximumCount;
 
     private static readonly Timestamp Now = Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
-    private static readonly PersonId Author = PersonId.From(Guid.CreateVersion7());
-    private static readonly PersonId Reviewer = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Author = PersonIdentifier.From(Guid.CreateVersion7());
+    private static readonly PersonIdentifier Reviewer = PersonIdentifier.From(Guid.CreateVersion7());
     private static readonly ReviewerName AuthorsName = ReviewerName.From("Erika Editor");
     private static readonly CourseDescription Description = CourseDescription.From("Was die Apotheke täglich für saubere Hände tut.");
 
@@ -60,11 +60,11 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
         var textBody = $"Er heißt {textWord} und gilt täglich.";
         var pdfBody = $"Lagerung nach {pdfWord} getrennt.";
         var text = Chapter.OfText(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Flächendesinfektion"),
             MarkdownText.From(textBody));
         var pdf = Chapter.OfPdf(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Merkblatt"),
             BlobReference.From($"chapters/{Guid.CreateVersion7()}.pdf"),
             PdfTextExtraction.Complete,
@@ -79,8 +79,14 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
             cancellationToken);
         await ShouldHoldAmongTheNearestAsync(pdfWord, KeyOf(version, pdf), cancellationToken);
 
-        var pdfHits = await index.SearchPublishedAsync(pdfWord, Breadth, cancellationToken);
-        var textHits = await index.SearchPublishedAsync(textWord, Breadth, cancellationToken);
+        var pdfHits = await index.SearchPublishedAsync(
+            SearchQuestion.From(pdfWord),
+            SearchCount.From(Breadth),
+            cancellationToken);
+        var textHits = await index.SearchPublishedAsync(
+            SearchQuestion.From(textWord),
+            SearchCount.From(Breadth),
+            cancellationToken);
 
         pdfHits.ShouldNotContain(
             hit => hit.Chapter == pdf.Id,
@@ -103,11 +109,11 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
         var textBody = $"Er heißt {textWord} und gilt täglich.";
         var videoBody = $"Der Film zeigt {videoWord} Schritt für Schritt.";
         var text = Chapter.OfText(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Flächendesinfektion"),
             MarkdownText.From(textBody));
         var video = Chapter.OfVideo(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Einweisung"),
             BlobReference.From($"chapters/{Guid.CreateVersion7()}.mp4"),
             VideoDuration.From(90));
@@ -120,8 +126,14 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
             cancellationToken);
         await ShouldHoldAmongTheNearestAsync(videoWord, KeyOf(version, video), cancellationToken);
 
-        var videoHits = await index.SearchPublishedAsync(videoWord, Breadth, cancellationToken);
-        var textHits = await index.SearchPublishedAsync(textWord, Breadth, cancellationToken);
+        var videoHits = await index.SearchPublishedAsync(
+            SearchQuestion.From(videoWord),
+            SearchCount.From(Breadth),
+            cancellationToken);
+        var textHits = await index.SearchPublishedAsync(
+            SearchQuestion.From(textWord),
+            SearchCount.From(Breadth),
+            cancellationToken);
 
         videoHits.ShouldNotContain(
             hit => hit.Chapter == video.Id,
@@ -154,24 +166,33 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
         CourseVersion version,
         Chapter chapter,
         string body) =>
-        new(KeyOf(version, chapter), $"{version.Title.Value} — {chapter.Title.Value}\n\n{body}");
+        new(
+            PassageKey.From(KeyOf(version, chapter)),
+            PassageText.From($"{version.Title.Value} — {chapter.Title.Value}\n\n{body}"));
 
     /// <summary>A version published with exactly the given chapters, its one approved question on the first.</summary>
     private static CourseVersion PublishedWith(
         string title,
         params Chapter[] chapters)
     {
-        var version = CourseVersion.DraftFirst(CourseVersionId.New(), CourseId.New(), CourseTitle.From(title), Author);
+        var version = CourseVersion.DraftFirst(
+            CourseVersionIdentifier.New(),
+            CourseIdentifier.New(),
+            CourseTitle.From(title),
+            Author);
         foreach (var chapter in chapters)
         {
-            (version.AddChapter(chapter) is ChapterId).ShouldBeTrue();
+            (version.AddChapter(chapter) is ChapterIdentifier).ShouldBeTrue();
         }
 
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var question = QuestionId.New();
-        (version.AddQuestion(question, SingleChoice(chapters[0].Id), AnswerOptionId.New) is QuestionId).ShouldBeTrue();
+        var question = QuestionIdentifier.New();
+        (version.AddQuestion(
+            question,
+            SingleChoice(chapters[0].Id),
+            AnswerOptionIdentifier.New) is QuestionIdentifier).ShouldBeTrue();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.Describe(Description) is Unit).ShouldBeTrue();
         (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
@@ -179,7 +200,7 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
         return version;
     }
 
-    private static DraftedQuestion SingleChoice(ChapterId chapter) =>
+    private static DraftedQuestion SingleChoice(ChapterIdentifier chapter) =>
         new(
             QuestionText.From("Wann desinfizieren Sie die Hände?"),
             QuestionType.SingleChoice,

@@ -46,11 +46,11 @@ public class CourseContentIndexRequestedV1ConsumerTests
     {
         const string extracted = "Zytostatika werden getrennt von anderen Arzneimitteln gelagert.";
         var text = TextChapter(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             "Händehygiene",
             "Hände vor und nach jedem Kundenkontakt desinfizieren.");
         var pdf = Chapter.OfPdf(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Merkblatt"),
             BlobReference.From($"chapters/{Guid.CreateVersion7()}.pdf"),
             PdfTextExtraction.Complete,
@@ -65,10 +65,10 @@ public class CourseContentIndexRequestedV1ConsumerTests
         course.ShouldBe(published.Course);
         passages.ShouldNotBeEmpty();
         passages.ShouldAllBe(
-            passage => passage.Key.StartsWith(textChapter, StringComparison.Ordinal),
+            passage => passage.Key.Value.StartsWith(textChapter, StringComparison.Ordinal),
             "only the text chapter gives passages");
         passages.ShouldAllBe(
-            passage => !passage.Text.Contains(extracted, StringComparison.Ordinal),
+            passage => !passage.Text.Value.Contains(extracted, StringComparison.Ordinal),
             "a PDF's extracted text is never indexed");
     }
 
@@ -138,12 +138,12 @@ public class CourseContentIndexRequestedV1ConsumerTests
         logger.Collector.GetSnapshot().ShouldNotContain(line => line.Level == LogLevel.Warning);
     }
 
-    private Task HandleAsync(CourseId course) =>
+    private Task HandleAsync(CourseIdentifier course) =>
         new CourseContentIndexRequestedV1Consumer(store, index, logger).HandleAsync(
             Requested(course),
             TestContext.Current.CancellationToken);
 
-    private static CourseContentIndexRequestedV1 Requested(CourseId course) =>
+    private static CourseContentIndexRequestedV1 Requested(CourseIdentifier course) =>
         new(course.Value)
         {
             Metadata = new EventMetadata(

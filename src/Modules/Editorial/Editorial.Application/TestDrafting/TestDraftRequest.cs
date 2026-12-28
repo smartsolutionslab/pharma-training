@@ -18,8 +18,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.TestDra
 public sealed record TestDraftRequest(
     IReadOnlyList<TestDraftChapter> Chapters,
     QuestionCount Questions,
-    IReadOnlyList<ChapterId> LeftOutChapters,
-    IReadOnlyList<ChapterId> TruncatedChapters)
+    IReadOnlyList<ChapterIdentifier> LeftOutChapters,
+    IReadOnlyList<ChapterIdentifier> TruncatedChapters)
 {
     /// <summary>
     /// The most characters of chapter titles and texts one request sends, about 100k tokens, counted before JSON escaping,
@@ -64,7 +64,7 @@ public sealed record TestDraftRequest(
             var (id, title, kind, text) = sent.Texts[index];
             var source = kind == ChapterKind.Pdf ? TestDraftSource.Pdf : TestDraftSource.Text;
             var quota = QuestionCount.From(share + (index < remainder ? 1 : 0));
-            chapters.Add(new TestDraftChapter(index + 1, id, title, source, text, quota));
+            chapters.Add(new TestDraftChapter(ChapterNumber.From(index + 1), id, title, source, text, quota));
         }
 
         var testDraftRequest = new TestDraftRequest(

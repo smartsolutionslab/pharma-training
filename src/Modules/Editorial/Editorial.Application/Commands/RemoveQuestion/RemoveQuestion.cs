@@ -5,5 +5,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 
 /// <summary>Removes a question from a draft; the others keep their order.</summary>
 public sealed record RemoveQuestion(
-    CourseVersionId Version,
-    QuestionId Question) : ICommand<Result<Unit>>;
+    CourseVersionIdentifier Version,
+    QuestionIdentifier Question) : ICommand<Result<Unit>>;

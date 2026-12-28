@@ -19,6 +19,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.PdfT
 /// an error; running out of memory is not swallowed but propagates. It runs on <see cref="BoundedPdfTextExtractor"/>'s
 /// dedicated thread, within its slots and deadline (#316).
 /// </summary>
+[HoldsPrimitives("The adapter over PdfPig: it parses the raw bytes of a PDF, which only the reader pool hands it.")]
 public sealed partial class PdfPigTextExtractor(ILogger<PdfPigTextExtractor> logger) : IPdfTextParser
 {
     /// <summary>The pages read; the ones after it are not.</summary>

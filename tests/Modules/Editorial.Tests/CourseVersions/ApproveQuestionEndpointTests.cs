@@ -15,23 +15,24 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersion
 
 /// <summary>
 /// Approving a question reads the caller's person and display name from the token before it dispatches (#205): a caller
-/// without a person is refused with <c>editorial.identity-incomplete</c> first, one without a name that fits with
-/// <c>editorial.reviewer-name-missing</c>, and neither reaches the dispatcher. The request delegate is invoked directly,
-/// with authorization already passed.
+/// without a name that fits is refused with <c>editorial.reviewer-name-missing</c>, and does not reach the dispatcher. A
+/// token without a person is refused by the module's group with 403 <c>editorial.identity-incomplete</c> before anything
+/// binds; here, where the request delegate is invoked directly, with authorization already passed, such a caller binds as
+/// none, which the host answers with 400, and nothing is dispatched.
 /// </summary>
 public class ApproveQuestionEndpointTests
 {
     private static readonly Guid Subject = Guid.CreateVersion7();
 
     [Fact]
-    public async Task A_caller_without_a_person_is_refused_with_identity_incomplete_before_the_approval_is_dispatched()
+    public async Task A_caller_without_a_person_binds_no_caller_and_the_approval_is_not_dispatched()
     {
         var dispatcher = Dispatcher();
 
         var (status, code) = await ApproveAsync(User(("name", "Emma Editor")), dispatcher);
 
-        status.ShouldBe((int)HttpStatusCode.Forbidden);
-        code.ShouldBe("editorial.identity-incomplete");
+        status.ShouldBe((int)HttpStatusCode.BadRequest);
+        code.ShouldBeNull();
         await dispatcher.DidNotReceive().SendAsync(
             Arg.Any<ICommand<Result<Unit>>>(),
             Arg.Any<CancellationToken>());
@@ -61,14 +62,14 @@ public class ApproveQuestionEndpointTests
     }
 
     [Fact]
-    public async Task A_caller_without_a_person_or_a_name_is_refused_as_without_a_person()
+    public async Task A_caller_without_a_person_or_a_name_binds_no_caller()
     {
         var dispatcher = Dispatcher();
 
         var (status, code) = await ApproveAsync(User(("preferred_username", "editor")), dispatcher);
 
-        status.ShouldBe((int)HttpStatusCode.Forbidden);
-        code.ShouldBe("editorial.identity-incomplete");
+        status.ShouldBe((int)HttpStatusCode.BadRequest);
+        code.ShouldBeNull();
         await dispatcher.DidNotReceive().SendAsync(
             Arg.Any<ICommand<Result<Unit>>>(),
             Arg.Any<CancellationToken>());
@@ -85,7 +86,7 @@ public class ApproveQuestionEndpointTests
         await dispatcher.Received(1).SendAsync(
             Arg.Is<ICommand<Result<Unit>>>(command =>
                 command is ApproveQuestion
-                && ((ApproveQuestion)command).Approver == PersonId.From(Subject)
+                && ((ApproveQuestion)command).Approver == PersonIdentifier.From(Subject)
                 && ((ApproveQuestion)command).ApproverName == ReviewerName.From("Emma Editor")),
             Arg.Any<CancellationToken>());
     }
@@ -114,7 +115,7 @@ public class ApproveQuestionEndpointTests
         var endpoint = ((IEndpointRouteBuilder)app).DataSources
             .SelectMany(source => source.Endpoints)
             .OfType<RouteEndpoint>()
-            .Single(candidate => candidate.RoutePattern.RawText == "/course-versions/{id:guid}/questions/{questionId:guid}/approve");
+            .Single(candidate => candidate.RoutePattern.RawText == "/course-versions/{id}/questions/{questionId}/approve");
 
         using var response = new MemoryStream();
         var context = new DefaultHttpContext { RequestServices = app.Services, User = user };

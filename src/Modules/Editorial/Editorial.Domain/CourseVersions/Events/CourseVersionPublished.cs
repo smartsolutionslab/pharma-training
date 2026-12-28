@@ -4,7 +4,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersio
 
 [DeliberatelyUnhandled("The publish/retire use case announces it to other modules (CourseVersionPublishedV3 / CourseVersionRetiredV1); nothing in Editorial reacts.")]
 public sealed record CourseVersionPublished(
-    CourseVersionId Version,
-    CourseId Course,
+    CourseVersionIdentifier Version,
+    CourseIdentifier Course,
     VersionNumber Number,
     Timestamp PublishedAt) : IDomainEvent;

@@ -26,7 +26,7 @@ public static class ModelAnswers
     /// <paramref name="isWhole"/> refuses: the serializer refuses a null property, but not a null element of a list, which
     /// the caller checks there. Any other exception the serializer throws is left to the caller.
     /// </summary>
-    public static TAnswer? Read<TAnswer>(
+    internal static TAnswer? Read<TAnswer>(
         string text,
         JsonSerializerOptions options,
         Func<TAnswer, bool> isWhole)

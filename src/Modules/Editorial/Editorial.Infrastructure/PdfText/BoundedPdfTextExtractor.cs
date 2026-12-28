@@ -13,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.PdfT
 /// the limit. The PDF's bytes are read only once a slot is held, so a request waiting for one holds none of them (#682).
 /// Every wait runs on the injected <see cref="TimeProvider"/>.
 /// </summary>
+[HoldsPrimitives("The host's pool of PDF readers: its waits are the host's own timings, and it hands the parser the raw bytes it reads, bookkeeping no use case reads.")]
 public sealed partial class BoundedPdfTextExtractor : IPdfTextExtractor, IDisposable
 {
     private static readonly PdfChapterText NoText = new(PdfTextExtraction.NoText, null);
@@ -50,7 +51,7 @@ public sealed partial class BoundedPdfTextExtractor : IPdfTextExtractor, IDispos
     public static TimeSpan RetryAfter { get; } = TimeSpan.FromSeconds(5);
 
     public async Task<Result<PdfChapterText, PdfReadersBusy>> ExtractAsync(
-        Func<CancellationToken, Task<ReadOnlyMemory<byte>?>> read,
+        Func<CancellationToken, Task<PdfBytes?>> read,
         CancellationToken cancellationToken)
     {
         Ensure.That(read).IsNotNull();
@@ -65,12 +66,12 @@ public sealed partial class BoundedPdfTextExtractor : IPdfTextExtractor, IDispos
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
-                return new PdfReadersBusy(time.GetUtcNow() + RetryAfter);
+                return new PdfReadersBusy(Timestamp.From(time.GetUtcNow() + RetryAfter));
             }
         }
 
         // The slot is held: only now are the PDF's bytes read, and the slot is freed if that fails or finds nothing.
-        ReadOnlyMemory<byte>? found;
+        PdfBytes? found;
         try
         {
             found = await read(cancellationToken);
@@ -87,7 +88,7 @@ public sealed partial class BoundedPdfTextExtractor : IPdfTextExtractor, IDispos
             return NoText;
         }
 
-        var parse = new Read(this, pdf, cancellationToken);
+        var parse = new Read(this, pdf.Value, cancellationToken);
         parse.Start();
         var text = await parse.Outcome.WaitAsync(cancellationToken);
         if (text is null)

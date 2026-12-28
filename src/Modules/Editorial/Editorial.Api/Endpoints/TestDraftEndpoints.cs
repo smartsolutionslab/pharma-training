@@ -14,7 +14,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Api.Endpoints;
 /// <summary>
 /// An editor has the model draft a version's test and applies it (story E9, ADR 0008 D10). It is a POST because every
 /// call asks the model again and replaces the unreviewed questions; it answers 200, not 201, because nothing
-/// addressable is created: the drafted questions are read back with the version. The empty Guid is no version. Each
+/// addressable is created: the drafted questions are read back with the version. The version binds from the route, so
+/// an empty or malformed id answers 400. Each
 /// editor may ask a limited number of times a minute and a day (docs/adr/0020); over it, 429
 /// editorial.model-limit-reached and the model is not asked.
 /// </summary>
@@ -25,15 +26,9 @@ public sealed class TestDraftEndpoints : IEndpoint
         Ensure.That(endpoints).IsNotNull();
 
         endpoints.MapPost(
-            "/course-versions/{id:guid}/test-draft",
-            async (Guid id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            {
-                if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
-
-                return (await dispatcher.SendAsync(
-                    new ApplyAiTestDraft(id.ToCourseVersionId()),
-                    cancellationToken)).ToHttpResult();
-            })
+            "/course-versions/{id}/test-draft",
+            async (CourseVersionIdentifier id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.SendAsync(id.ToApplyAiTestDraft(), cancellationToken)).ToHttpResult())
         .RequireAuthorization(EditorialPolicyNames.Edit)
         .RequireUserRateLimit(EditorialModelLimits.TestDraft);
     }

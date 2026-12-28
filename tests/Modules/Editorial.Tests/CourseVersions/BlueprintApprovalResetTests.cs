@@ -37,13 +37,13 @@ public class BlueprintApprovalResetTests
         var version = DraftWithApprovedQuestion(out var chapter, out var human);
         var drafted = version.ApplyAiTestDraft(
             [MultipleChoice(chapter)],
-            QuestionId.New,
-            AnswerOptionId.New).ShouldSucceed().ShouldHaveSingleItem();
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New).ShouldSucceed().ShouldHaveSingleItem();
         Approve(version, drafted, Approver, ApproversName);
         var unreviewed = version.AddQuestion(
-            QuestionId.New(),
+            QuestionIdentifier.New(),
             SingleChoice(chapter),
-            AnswerOptionId.New).ShouldSucceed();
+            AnswerOptionIdentifier.New).ShouldSucceed();
         var before = Contents(version);
         version.Questions.Single(question => question.Id == drafted).Provenance.ShouldBe(Provenance.AiDrafted);
         version.Questions.Select(question => question.Review).ShouldBe([ReviewState.Approved, ReviewState.Approved, ReviewState.Unreviewed]);
@@ -84,11 +84,11 @@ public class BlueprintApprovalResetTests
     public void Changing_a_setting_of_the_next_version_takes_the_copied_questions_approval_away()
     {
         var next = Published().DraftNext(
-            CourseVersionId.New(),
+            CourseVersionIdentifier.New(),
             Author,
-            ChapterId.New,
-            QuestionId.New,
-            AnswerOptionId.New).ShouldSucceed();
+            ChapterIdentifier.New,
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New).ShouldSucceed();
         next.Questions.ShouldNotBeEmpty();
         next.Questions.ShouldAllBe(question => question.Review == ReviewState.Approved);
 
@@ -159,7 +159,7 @@ public class BlueprintApprovalResetTests
         version.Questions.ShouldAllBe(question => question.Review == ReviewState.Approved);
     }
 
-    private static IReadOnlyList<(QuestionId Id, ReviewState Review, PersonId? ReviewedBy, Timestamp? ReviewedAt)> Approvals(CourseVersion version) =>
+    private static IReadOnlyList<(QuestionIdentifier Id, ReviewState Review, PersonIdentifier? ReviewedBy, Timestamp? ReviewedAt)> Approvals(CourseVersion version) =>
         [.. version.Questions.Select(question => (question.Id, question.Review, question.ReviewedBy, question.ReviewedAt))];
 
     private static void ChangingTakesEveryApprovalAway(TestBlueprint changed)
@@ -190,7 +190,10 @@ public class BlueprintApprovalResetTests
     private static CourseVersion DraftWithTwoApprovedQuestions()
     {
         var version = DraftWithApprovedQuestion(out var chapter, out _);
-        var second = version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var second = version.AddQuestion(
+            QuestionIdentifier.New(),
+            MultipleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         Approve(version, second, Approver, ApproversName);
         return version;
     }
@@ -198,8 +201,8 @@ public class BlueprintApprovalResetTests
     /// <summary>The one place this class approves directly, where no builder gives the approver it needs.</summary>
     private static void Approve(
         CourseVersion version,
-        QuestionId question,
-        PersonId editor,
+        QuestionIdentifier question,
+        PersonIdentifier editor,
         ReviewerName name) =>
         version.ApproveQuestion(question, editor, name, Now).ShouldSucceed();
 

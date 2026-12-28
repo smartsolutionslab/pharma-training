@@ -85,7 +85,7 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
         var refused = await third;
 
         (refused is PdfReadersBusy).ShouldBeTrue("the third request must be refused, not queued behind the two parses");
-        refused.ShouldBeRefused().ShouldBeOfType<PdfReadersBusy>().RetryAt.ShouldBe(time.GetUtcNow() + BoundedPdfTextExtractor.RetryAfter);
+        refused.ShouldBeRefused().ShouldBeOfType<PdfReadersBusy>().RetryAt.Value.ShouldBe(time.GetUtcNow() + BoundedPdfTextExtractor.RetryAfter);
         refused.ShouldBeRefused().Code.ShouldBe("editorial.pdf-readers-busy");
         honouring.Entered.ShouldBe(2);
         first.IsCompleted.ShouldBeFalse();
@@ -205,7 +205,7 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
         var extractor = Bounded(honouring, 1);
 
         var extracted = await extractor.ExtractAsync(
-            _ => Task.FromResult<ReadOnlyMemory<byte>?>(null),
+            _ => Task.FromResult<PdfBytes?>(null),
             Cancellation);
 
         extracted.ShouldSucceed().Extraction.ShouldBe(PdfTextExtraction.NoText);
@@ -244,7 +244,7 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
             _ =>
             {
                 reads++;
-                return Task.FromResult<ReadOnlyMemory<byte>?>(Pdf);
+                return Task.FromResult<PdfBytes?>(PdfBytes.From(Pdf));
             },
             Cancellation);
         time.Advance(BoundedPdfTextExtractor.SlotWait);

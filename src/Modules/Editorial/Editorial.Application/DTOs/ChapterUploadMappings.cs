@@ -12,8 +12,8 @@ public static class ChapterUploadMappings
                 upload.Name.Value,
                 upload.Url.Url,
                 upload.Url.ExpiresAt,
-                upload.ContentType,
-                upload.MaxBytes);
+                upload.ContentType.Value,
+                upload.MaxBytes.Value);
         }
     }
 }

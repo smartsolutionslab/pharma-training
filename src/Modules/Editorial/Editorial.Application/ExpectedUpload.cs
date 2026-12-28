@@ -5,7 +5,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
 /// largest size, and how many of its leading bytes tell whether it starts as expected.
 /// </summary>
 public sealed record ExpectedUpload(
-    string ContentType,
-    long MaxBytes,
-    int SignatureLength,
-    Func<ReadOnlyMemory<byte>, bool> StartsAsExpected);
+    UploadContentType ContentType,
+    UploadSize MaxBytes,
+    UploadSignature Signature);

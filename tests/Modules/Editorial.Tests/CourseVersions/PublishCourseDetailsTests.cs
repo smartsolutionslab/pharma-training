@@ -91,11 +91,11 @@ public class PublishCourseDetailsTests
     {
         var version = DraftWithChapter(out var text);
         (version.AddChapter(Chapter.OfPdf(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Merkblatt"),
             BlobReference.From($"course-versions/{version.Id.Value:D}/{Guid.CreateVersion7():D}.pdf"),
             PdfTextExtraction.NoText,
-            null)) is ChapterId).ShouldBeTrue();
+            null)) is ChapterIdentifier).ShouldBeTrue();
         ReadyWithDetails(version, text, ".png", out _);
         store.Stored.Add(version);
 
@@ -201,14 +201,17 @@ public class PublishCourseDetailsTests
 
     private static void ReadyWithDetails(
         CourseVersion version,
-        ChapterId chapter,
+        ChapterIdentifier chapter,
         string? extension,
         out BlobReference? thumbnail)
     {
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var question = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.Describe(CourseDescription.From(Text)) is Unit).ShouldBeTrue();
         thumbnail = extension is null ? null : CourseVersionThumbnailTests.ThumbnailOf(version, extension);

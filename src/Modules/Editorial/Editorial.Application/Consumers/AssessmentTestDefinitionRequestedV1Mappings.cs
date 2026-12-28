@@ -8,6 +8,6 @@ internal static class AssessmentTestDefinitionRequestedV1Mappings
 {
     extension(AssessmentTestDefinitionRequestedV1 message)
     {
-        public CourseVersionId ToCourseVersionId() => CourseVersionId.From(message.CourseVersionId);
+        public CourseVersionIdentifier ToCourseVersionIdentifier() => CourseVersionIdentifier.From(message.CourseVersionId);
     }
 }

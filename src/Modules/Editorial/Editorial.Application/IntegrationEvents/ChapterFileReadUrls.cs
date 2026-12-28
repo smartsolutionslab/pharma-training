@@ -13,7 +13,7 @@ public static class ChapterFileReadUrls
     extension(IBlobUrls urls)
     {
         /// <summary>A read URL on each PDF and video chapter's file, for as long as a URL may live, shown inline with the kind's type; none for a text-only version.</summary>
-        public async Task<Dictionary<ChapterId, BlobUrl>> SignReadUrlsAsync(
+        public async Task<Dictionary<ChapterIdentifier, BlobUrl>> SignReadUrlsAsync(
             CourseVersion version,
             CancellationToken cancellationToken)
         {
@@ -21,7 +21,7 @@ public static class ChapterFileReadUrls
             Ensure.That(version).IsNotNull();
 
             var lifetime = BlobUrlLifetime.From(BlobUrlLifetime.Maximum);
-            Dictionary<ChapterId, BlobUrl> readUrls = [];
+            Dictionary<ChapterIdentifier, BlobUrl> readUrls = [];
             foreach (var chapter in version.Chapters)
             {
                 // A file chapter's file is a name the module issued, so it is a blob name.

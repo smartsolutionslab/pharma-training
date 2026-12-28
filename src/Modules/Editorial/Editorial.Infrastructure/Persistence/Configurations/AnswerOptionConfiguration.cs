@@ -25,7 +25,7 @@ public sealed class AnswerOptionConfiguration : IEntityTypeConfiguration<AnswerO
         builder.HasKey(option => option.Id);
         // The identifier and the value object map to their backing values by convention (module.ddd-depth: strict).
         builder.Property(option => option.Id).HasColumnName("id").ValueGeneratedNever();
-        builder.Property<QuestionId>(QuestionId).HasColumnName("question_id").IsRequired();
+        builder.Property<QuestionIdentifier>(QuestionId).HasColumnName("question_id").IsRequired();
         builder.Property<int>(Position).HasColumnName("position").IsRequired();
         builder.Property(option => option.Text).HasColumnName("text").HasMaxLength(AnswerText.MaxLength).IsRequired();
         builder.Property(option => option.Correctness).HasColumnName("correctness").HasConversion<string>().HasMaxLength(EnumLength).IsRequired();

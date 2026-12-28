@@ -10,8 +10,8 @@ public class CourseVersionCoverageTests
     [Fact]
     public void A_first_draft_holds_its_course_title_and_editor_and_nothing_else_yet()
     {
-        var id = CourseVersionId.New();
-        var course = CourseId.New();
+        var id = CourseVersionIdentifier.New();
+        var course = CourseIdentifier.New();
 
         var version = CourseVersion.DraftFirst(id, course, CourseTitle.From("Hygiene 2027"), Author);
 
@@ -68,7 +68,7 @@ public class CourseVersionCoverageTests
     public void A_chapter_is_added_at_the_end_and_its_id_answered()
     {
         var version = DraftWithChapter(out var first);
-        var second = ChapterId.New();
+        var second = ChapterIdentifier.New();
 
         var added = version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen, nicht sprühen."));
 
@@ -86,13 +86,13 @@ public class CourseVersionCoverageTests
     public void A_pdf_chapter_holds_its_file_and_a_video_chapter_its_file_and_length()
     {
         var pdf = Chapter.OfPdf(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Hygieneplan"),
             BlobReference.From("courses/plan.pdf"),
             PdfTextExtraction.NoText,
             null);
         var video = Chapter.OfVideo(
-            ChapterId.New(),
+            ChapterIdentifier.New(),
             ChapterTitle.From("Vorführung"),
             BlobReference.From("courses/demo.mp4"),
             VideoDuration.From(90));
@@ -111,8 +111,11 @@ public class CourseVersionCoverageTests
     public void Replacing_a_chapter_changes_its_content_in_its_place()
     {
         var version = DraftWithChapter(out var first);
-        var second = ChapterId.New();
-        (version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
+        var second = ChapterIdentifier.New();
+        (version.AddChapter(TextChapter(
+            second,
+            "Flächendesinfektion",
+            "Wischen.")) is ChapterIdentifier).ShouldBeTrue();
         var stored = version.Chapters[0];
 
         var replaced = version.ReplaceChapter(
@@ -158,7 +161,7 @@ public class CourseVersionCoverageTests
     public void A_chapter_the_version_does_not_hold_is_neither_replaced_nor_removed()
     {
         var version = DraftWithChapter(out var chapter);
-        var stranger = ChapterId.New();
+        var stranger = ChapterIdentifier.New();
 
         var replaced = version.ReplaceChapter(TextChapter(stranger), Author);
         var removed = version.RemoveChapter(stranger);
@@ -173,9 +176,15 @@ public class CourseVersionCoverageTests
     public void Removing_a_chapter_keeps_the_others_and_their_questions()
     {
         var version = DraftWithChapter(out var first);
-        var second = ChapterId.New();
-        (version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
-        var kept = version.AddQuestion(QuestionId.New(), SingleChoice(second), AnswerOptionId.New).ShouldSucceed();
+        var second = ChapterIdentifier.New();
+        (version.AddChapter(TextChapter(
+            second,
+            "Flächendesinfektion",
+            "Wischen.")) is ChapterIdentifier).ShouldBeTrue();
+        var kept = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(second),
+            AnswerOptionIdentifier.New).ShouldSucceed();
 
         (version.RemoveChapter(first) is Unit).ShouldBeTrue();
 
@@ -201,7 +210,7 @@ public class CourseVersionCoverageTests
 
         var missing = version.ReorderChapters([third, first]);
         var repeated = version.ReorderChapters([third, first, first]);
-        var stranger = version.ReorderChapters([third, first, ChapterId.New()]);
+        var stranger = version.ReorderChapters([third, first, ChapterIdentifier.New()]);
         var longer = version.ReorderChapters([third, first, second, second]);
 
         missing.ShouldBeRefused().ShouldBe(new OrderDoesNotMatchChapters(version.Id));
@@ -227,9 +236,9 @@ public class CourseVersionCoverageTests
     public void A_question_an_editor_adds_is_human_unreviewed_and_holds_its_options()
     {
         var version = DraftWithChapter(out var chapter);
-        var id = QuestionId.New();
+        var id = QuestionIdentifier.New();
 
-        var added = version.AddQuestion(id, SingleChoice(chapter), AnswerOptionId.New);
+        var added = version.AddQuestion(id, SingleChoice(chapter), AnswerOptionIdentifier.New);
 
         added.ShouldSucceed().ShouldBe(id);
         var question = version.Questions.ShouldHaveSingleItem();
@@ -249,9 +258,9 @@ public class CourseVersionCoverageTests
     public void A_question_about_a_chapter_the_version_does_not_hold_is_refused()
     {
         var version = DraftWithChapter(out _);
-        var stranger = ChapterId.New();
+        var stranger = ChapterIdentifier.New();
 
-        var added = version.AddQuestion(QuestionId.New(), SingleChoice(stranger), AnswerOptionId.New);
+        var added = version.AddQuestion(QuestionIdentifier.New(), SingleChoice(stranger), AnswerOptionIdentifier.New);
 
         added.ShouldBeRefused().ShouldBe(new ChapterNotFound(version.Id, stranger));
         version.Questions.ShouldBeEmpty();
@@ -261,14 +270,17 @@ public class CourseVersionCoverageTests
     public void Editing_a_question_changes_its_text_type_and_options()
     {
         var version = DraftWithChapter(out var chapter);
-        var id = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var id = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         var multiple = new DraftedQuestion(
             QuestionText.From("Was gehört zur Händehygiene?"),
             QuestionType.MultipleChoice,
             chapter,
             [(AnswerText.From("Waschen"), Correctness.Correct), (AnswerText.From("Desinfizieren"), Correctness.Correct), (AnswerText.From("Nichts"), Correctness.Incorrect)]);
 
-        (version.EditQuestion(id, multiple, Author, AnswerOptionId.New) is Unit).ShouldBeTrue();
+        (version.EditQuestion(id, multiple, Author, AnswerOptionIdentifier.New) is Unit).ShouldBeTrue();
 
         var question = version.Questions.ShouldHaveSingleItem();
         question.Text.ShouldBe(QuestionText.From("Was gehört zur Händehygiene?"));
@@ -281,9 +293,9 @@ public class CourseVersionCoverageTests
     public void A_question_the_version_does_not_hold_is_neither_edited_removed_nor_approved()
     {
         var version = DraftWithChapter(out var chapter);
-        var stranger = QuestionId.New();
+        var stranger = QuestionIdentifier.New();
 
-        var edited = version.EditQuestion(stranger, SingleChoice(chapter), Author, AnswerOptionId.New);
+        var edited = version.EditQuestion(stranger, SingleChoice(chapter), Author, AnswerOptionIdentifier.New);
         var removed = version.RemoveQuestion(stranger);
         var approved = version.ApproveQuestion(stranger, Author, AuthorsName, Now);
 
@@ -297,7 +309,10 @@ public class CourseVersionCoverageTests
     public void A_removed_question_is_gone()
     {
         var version = DraftWithChapter(out var chapter);
-        var id = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var id = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
 
         (version.RemoveQuestion(id) is Unit).ShouldBeTrue();
 
@@ -308,7 +323,10 @@ public class CourseVersionCoverageTests
     public void An_approval_records_who_approved_and_when()
     {
         var version = DraftWithChapter(out var chapter);
-        var id = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var id = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
 
         (version.ApproveQuestion(id, Reviewer, ReviewersName, Now) is Unit).ShouldBeTrue();
 
@@ -327,7 +345,7 @@ public class CourseVersionCoverageTests
             QuestionType.SingleChoice,
             chapter,
             [(AnswerText.From("Täglich"), Correctness.Correct)]);
-        var id = version.AddQuestion(QuestionId.New(), lonely, AnswerOptionId.New).ShouldSucceed();
+        var id = version.AddQuestion(QuestionIdentifier.New(), lonely, AnswerOptionIdentifier.New).ShouldSucceed();
 
         var approved = version.ApproveQuestion(id, Author, AuthorsName, Now);
 
@@ -350,8 +368,8 @@ public class CourseVersionCoverageTests
             QuestionType.MultipleChoice,
             chapter,
             [(AnswerText.From("Waschen"), Correctness.Correct), (AnswerText.From("Nichts"), Correctness.Incorrect)]);
-        var refused = version.AddQuestion(QuestionId.New(), wrong, AnswerOptionId.New).ShouldSucceed();
-        var accepted = version.AddQuestion(QuestionId.New(), right, AnswerOptionId.New).ShouldSucceed();
+        var refused = version.AddQuestion(QuestionIdentifier.New(), wrong, AnswerOptionIdentifier.New).ShouldSucceed();
+        var accepted = version.AddQuestion(QuestionIdentifier.New(), right, AnswerOptionIdentifier.New).ShouldSucceed();
 
         var refusal = version.ApproveQuestion(refused, Author, AuthorsName, Now);
         var approval = version.ApproveQuestion(accepted, Author, AuthorsName, Now);
@@ -368,7 +386,10 @@ public class CourseVersionCoverageTests
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var id = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var id = version.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
         (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
 
@@ -381,12 +402,12 @@ public class CourseVersionCoverageTests
     public void An_ai_draft_about_a_chapter_the_version_does_not_hold_is_refused_whole()
     {
         var version = DraftWithChapter(out var chapter);
-        var stranger = ChapterId.New();
+        var stranger = ChapterIdentifier.New();
 
         var applied = version.ApplyAiTestDraft(
             [SingleChoice(chapter), SingleChoice(stranger)],
-            QuestionId.New,
-            AnswerOptionId.New);
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New);
 
         applied.ShouldBeRefused().ShouldBe(new ChapterNotFound(version.Id, stranger));
         version.Questions.ShouldBeEmpty();
@@ -400,8 +421,8 @@ public class CourseVersionCoverageTests
 
         version.ApplyAiTestDraft(
             [SingleChoice(chapter), SingleChoice(chapter)],
-            QuestionId.New,
-            AnswerOptionId.New).ShouldSucceed();
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New).ShouldSucceed();
 
         version.DomainEvents.OfType<AiTestDraftApplied>().ShouldHaveSingleItem().ShouldBe(new AiTestDraftApplied(
             version.Id,
@@ -508,12 +529,15 @@ public class CourseVersionCoverageTests
     public void The_codes_of_the_publishing_refusals_are_stable()
     {
         var unapproved = Draft();
-        var chapter = ChapterId.New();
-        (unapproved.AddChapter(TextChapter(chapter)) is ChapterId).ShouldBeTrue();
+        var chapter = ChapterIdentifier.New();
+        (unapproved.AddChapter(TextChapter(chapter)) is ChapterIdentifier).ShouldBeTrue();
         (unapproved.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        unapproved.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        unapproved.AddQuestion(
+            QuestionIdentifier.New(),
+            SingleChoice(chapter),
+            AnswerOptionIdentifier.New).ShouldSucceed();
         (unapproved.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
         (unapproved.SubmitForReview(Author) is Unit).ShouldBeTrue();
         var approved = InReview();
@@ -603,17 +627,17 @@ public class CourseVersionCoverageTests
         var inReview = InReview();
 
         var fromDraft = draft.DraftNext(
-            CourseVersionId.New(),
+            CourseVersionIdentifier.New(),
             Author,
-            ChapterId.New,
-            QuestionId.New,
-            AnswerOptionId.New);
+            ChapterIdentifier.New,
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New);
         var fromReview = inReview.DraftNext(
-            CourseVersionId.New(),
+            CourseVersionIdentifier.New(),
             Author,
-            ChapterId.New,
-            QuestionId.New,
-            AnswerOptionId.New);
+            ChapterIdentifier.New,
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New);
 
         fromDraft.ShouldBeRefused().ShouldBe(new NotPublished(draft.Id, CourseVersionStatus.Draft));
         fromReview.ShouldBeRefused().ShouldBe(new NotPublished(inReview.Id, CourseVersionStatus.InReview));
@@ -623,9 +647,14 @@ public class CourseVersionCoverageTests
     public void The_next_version_is_a_draft_of_the_same_course_by_the_editor_who_started_it()
     {
         var published = Published(out var chapter);
-        var id = CourseVersionId.New();
+        var id = CourseVersionIdentifier.New();
 
-        var next = published.DraftNext(id, Reviewer, ChapterId.New, QuestionId.New, AnswerOptionId.New).ShouldSucceed();
+        var next = published.DraftNext(
+            id,
+            Reviewer,
+            ChapterIdentifier.New,
+            QuestionIdentifier.New,
+            AnswerOptionIdentifier.New).ShouldSucceed();
 
         next.Id.ShouldBe(id);
         next.Course.ShouldBe(published.Course);
@@ -648,10 +677,10 @@ public class CourseVersionCoverageTests
 
     private static DomainError Refusal(
         CourseVersion version,
-        ChapterId chapter,
+        ChapterIdentifier chapter,
         string edit) => edit switch
         {
-            "add a chapter" => version.AddChapter(TextChapter(ChapterId.New())).ShouldBeRefused(),
+            "add a chapter" => version.AddChapter(TextChapter(ChapterIdentifier.New())).ShouldBeRefused(),
             "replace a chapter" => version.ReplaceChapter(
                 TextChapter(chapter, "Neu", "Neu: …"),
                 Author).ShouldBeRefused(),
@@ -660,28 +689,34 @@ public class CourseVersionCoverageTests
             "set the blueprint" => version.SetBlueprint(TestBlueprint.Default, Author).ShouldBeRefused(),
             "apply an ai test draft" => version.ApplyAiTestDraft(
                 [SingleChoice(chapter)],
-                QuestionId.New,
-                AnswerOptionId.New).ShouldBeRefused(),
+                QuestionIdentifier.New,
+                AnswerOptionIdentifier.New).ShouldBeRefused(),
             "add a question" => version.AddQuestion(
-                QuestionId.New(),
+                QuestionIdentifier.New(),
                 SingleChoice(chapter),
-                AnswerOptionId.New).ShouldBeRefused(),
+                AnswerOptionIdentifier.New).ShouldBeRefused(),
             "edit a question" => version.EditQuestion(
                 version.Questions.Single().Id,
                 SingleChoice(chapter),
                 Author,
-                AnswerOptionId.New).ShouldBeRefused(),
+                AnswerOptionIdentifier.New).ShouldBeRefused(),
             "remove a question" => version.RemoveQuestion(version.Questions.Single().Id).ShouldBeRefused(),
             _ => throw new InvalidOperationException($"No edit is called '{edit}'."),
         };
 
-    private static (CourseVersion Version, ChapterId First, ChapterId Second, ChapterId Third) ThreeChapters()
+    private static (CourseVersion Version, ChapterIdentifier First, ChapterIdentifier Second, ChapterIdentifier Third) ThreeChapters()
     {
         var version = DraftWithChapter(out var first);
-        var second = ChapterId.New();
-        var third = ChapterId.New();
-        (version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
-        (version.AddChapter(TextChapter(third, "Arbeitskleidung", "Kittel wechseln.")) is ChapterId).ShouldBeTrue();
+        var second = ChapterIdentifier.New();
+        var third = ChapterIdentifier.New();
+        (version.AddChapter(TextChapter(
+            second,
+            "Flächendesinfektion",
+            "Wischen.")) is ChapterIdentifier).ShouldBeTrue();
+        (version.AddChapter(TextChapter(
+            third,
+            "Arbeitskleidung",
+            "Kittel wechseln.")) is ChapterIdentifier).ShouldBeTrue();
         return (version, first, second, third);
     }
 }
