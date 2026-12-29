@@ -15,12 +15,25 @@ public sealed partial class EventSourcedEventsCarryNoPersonalData : IArchitectur
 
     public RuleScope Scope(ArchitectureModel model) =>
         RuleScope.Without(EventSourcedNamespaces
-            .Where(root => EventsIn(Assembly.Load("Contracts").GetTypes(), [root]).Count == 0)
+            .Where(root => EventsIn(model.AssemblyNamed("Contracts").GetTypes(), [root]).Count == 0)
             .Select(root => $"{root}: it has no integration event"));
 
-    public static IReadOnlyList<Type> EventsOfEventSourcedModules() => EventsIn(
-        Assembly.Load("Contracts").GetTypes(),
-        EventSourcedNamespaces);
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Contracts/Learning/PlantedV1.cs",
+        """
+        namespace SmartSolutionsLab.PharmaTraining.Contracts.Learning;
+
+        public sealed record PlantedV1(string DisplayName) : IIntegrationEvent;
+        """).With(
+        "src/Contracts/IIntegrationEvent.cs",
+        """
+        namespace SmartSolutionsLab.PharmaTraining.Contracts;
+
+        public interface IIntegrationEvent;
+        """);
+
+    public static IReadOnlyList<Type> EventsOfEventSourcedModules() =>
+        EventsOfEventSourcedModules(ArchitectureModel.Load());
 
     public static IReadOnlyList<Type> EventsIn(
         IEnumerable<Type> types,
@@ -55,8 +68,12 @@ public sealed partial class EventSourcedEventsCarryNoPersonalData : IArchitectur
     {
         Ensure.That(model).IsNotNull();
 
-        return Violations(EventsOfEventSourcedModules());
+        return Violations(EventsOfEventSourcedModules(model));
     }
+
+    private static IReadOnlyList<Type> EventsOfEventSourcedModules(ArchitectureModel model) => EventsIn(
+        model.AssemblyNamed("Contracts").GetTypes(),
+        EventSourcedNamespaces);
 
     private static IEnumerable<string> Walk(
         Type type,

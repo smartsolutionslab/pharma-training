@@ -24,14 +24,25 @@ public sealed class StagingEndToEndRunWaitsLongerForEvents : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => WorkflowScope.Of(EndToEnd);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        ".github/workflows/x1-staging.yml",
+        """
+        jobs:
+          end-to-end:
+            steps:
+              - run: pnpm exec playwright test
+                env:
+                  E2E_EVENT_WAIT_SECONDS: planted
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
         List<string> violations = [];
-        foreach (var name in Workflows.Names())
+        foreach (var name in Workflows.Names(model))
         {
-            var (workflow, problem) = Workflows.Load(name);
+            var (workflow, problem) = Workflows.Load(model, name);
             if (workflow is null)
             {
                 violations.Add(problem!);

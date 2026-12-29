@@ -15,13 +15,25 @@ public sealed partial class WorkflowsNeverReadEverySecret : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => WorkflowScope.All;
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        ".github/workflows/planted.yml",
+        """
+        on: push
+        jobs:
+          print:
+            steps:
+              - run: echo "$SECRETS"
+                env:
+                  SECRETS: ${{ toJSON(secrets) }}
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        foreach (var name in Workflows.Names())
+        foreach (var name in Workflows.Names(model))
         {
-            var (workflow, _) = Workflows.Load(name);
+            var (workflow, _) = Workflows.Load(model, name);
             if (workflow is null) continue;
 
             foreach (var scalar in workflow.AllNodes.OfType<YamlScalarNode>().Where(scalar => EverySecret().IsMatch(scalar.Value ?? string.Empty)))

@@ -10,6 +10,17 @@ public sealed class MailSdkStaysInBuildingBlocks : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Infrastructure/PlantedMail.cs",
+        """
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Infrastructure;
+
+        public static class PlantedMail
+        {
+            public static MimeKit.MimeMessage? Message => null;
+        }
+        """);
+
     /// <summary>The violations among the assemblies given: one per reference to MailKit or MimeKit.</summary>
     public static IEnumerable<string> Violations(IEnumerable<Assembly> assemblies)
     {

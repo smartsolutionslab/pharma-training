@@ -25,18 +25,34 @@ public sealed class StagingRunsStartOnTheirOwnAfterTheDeploy : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => WorkflowScope.Of(["deploy.yml", .. Runs]);
 
+    /// <summary>The job runs after a deploy that failed, too.</summary>
+    public RuleProbe Probe => RuleProbe.Planting(
+        ".github/workflows/x1-staging.yml",
+        """
+        on:
+          workflow_dispatch:
+          workflow_run: { workflows: [deploy], types: [completed], branches: [main] }
+        jobs:
+          planted:
+            environment: staging
+        """).With(
+        ".github/workflows/deploy.yml",
+        """
+        name: deploy
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        var (deploy, deployProblem) = Workflows.Load("deploy.yml");
+        var (deploy, deployProblem) = Workflows.Load(model, "deploy.yml");
         if (deploy is null) return [deployProblem!];
 
         var deployName = Workflows.Scalar(deploy, "name") ?? "deploy.yml";
         List<string> violations = [];
         foreach (var name in Runs)
         {
-            var (run, runProblem) = Workflows.Load(name);
+            var (run, runProblem) = Workflows.Load(model, name);
             if (run is null)
             {
                 violations.Add(runProblem!);
@@ -45,7 +61,7 @@ public sealed class StagingRunsStartOnTheirOwnAfterTheDeploy : IArchitectureRule
 
             violations.AddRange(TriggerChecks(name, run, deployName));
             violations.AddRange(JobChecks(name, run));
-            violations.AddRange(Callers(name));
+            violations.AddRange(Callers(model, name));
         }
 
         return violations;
@@ -114,11 +130,13 @@ public sealed class StagingRunsStartOnTheirOwnAfterTheDeploy : IArchitectureRule
         }
     }
 
-    private static IEnumerable<string> Callers(string name)
+    private static IEnumerable<string> Callers(
+        ArchitectureModel model,
+        string name)
     {
-        foreach (var workflow in Workflows.Names())
+        foreach (var workflow in Workflows.Names(model))
         {
-            var (root, _) = Workflows.Load(workflow);
+            var (root, _) = Workflows.Load(model, workflow);
             if (root is null) continue;
 
             foreach (var (id, _) in Workflows.Jobs(root).Where(job => (Workflows.Scalar(

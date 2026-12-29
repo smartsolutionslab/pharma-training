@@ -13,6 +13,29 @@ public sealed class EveryErrorCodeHasOneMessageAndStatus : IArchitectureRule
     public RuleScope Scope(ArchitectureModel model) =>
         RuleScope.OfModules(model).And(RuleScope.Of("the error types", ErrorCatalog.ErrorTypes(model)));
 
+    /// <summary>Two errors with one code and a message each.</summary>
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedMissing.cs",
+        """
+        using System.Net;
+        using SmartSolutionsLab.PharmaTraining.Kernel;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public sealed record PlantedMissing()
+            : ApiError("planted.missing", "The course does not exist.", HttpStatusCode.NotFound);
+        """).With(
+        "src/Modules/Planted/Planted.Application/PlantedGone.cs",
+        """
+        using System.Net;
+        using SmartSolutionsLab.PharmaTraining.Kernel;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public sealed record PlantedGone()
+            : ApiError("planted.missing", "The course was deleted.", HttpStatusCode.NotFound);
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

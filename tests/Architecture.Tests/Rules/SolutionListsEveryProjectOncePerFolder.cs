@@ -21,13 +21,23 @@ public sealed class SolutionListsEveryProjectOncePerFolder : IArchitectureRule
     public string Description => "Solution.slnx lists every project under src/ and tests/, each path existing, and no two projects of one name in one solution folder.";
 
     public RuleScope Scope(ArchitectureModel model) =>
-        RuleScope.Of("the projects under src and tests", Projects(Repository.Root));
+        RuleScope.Of("the projects under src and tests", Projects(model.Root));
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Planted/Planted.csproj",
+        """
+        <Project Sdk="Microsoft.NET.Sdk" />
+        """).With(
+        "Solution.slnx",
+        """
+        <Solution />
+        """);
 
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        var root = Repository.Root;
+        var root = model.Root;
         var path = Path.Combine(root, Solution);
         if (!File.Exists(path)) return [$"{Solution} is missing; it is what an IDE opens."];
 

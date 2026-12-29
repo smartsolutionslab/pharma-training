@@ -19,6 +19,15 @@ public sealed class StagingEndToEndRunKeepsNoTraces : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => WorkflowScope.Of(EndToEnd, DemoSeed);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        ".github/workflows/x1-staging.yml",
+        """
+        jobs:
+          planted:
+            steps:
+              - run: pnpm exec playwright test
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
@@ -26,7 +35,7 @@ public sealed class StagingEndToEndRunKeepsNoTraces : IArchitectureRule
         List<string> violations = [];
         foreach (var name in new[] { EndToEnd, DemoSeed })
         {
-            var (workflow, problem) = Workflows.Load(name);
+            var (workflow, problem) = Workflows.Load(model, name);
             if (workflow is null)
             {
                 violations.Add(problem!);

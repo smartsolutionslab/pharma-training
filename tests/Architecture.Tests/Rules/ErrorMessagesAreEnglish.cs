@@ -21,6 +21,18 @@ public sealed partial class ErrorMessagesAreEnglish : IArchitectureRule
     public RuleScope Scope(ArchitectureModel model) =>
         RuleScope.OfModules(model).And(RuleScope.Of("the error types", ErrorCatalog.ErrorTypes(model)));
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedMissing.cs",
+        """
+        using System.Net;
+        using SmartSolutionsLab.PharmaTraining.Kernel;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public sealed record PlantedMissing()
+            : ApiError("planted.missing", "Der Kurs ist nicht da.", HttpStatusCode.NotFound);
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

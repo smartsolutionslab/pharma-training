@@ -1,4 +1,5 @@
 using System.Reflection;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -36,6 +37,44 @@ public sealed class ChosenPersonsComeFromTheRequest : IArchitectureRule
     public RuleScope Scope(ArchitectureModel model) =>
         ServiceHostEntryPoints.Scope.And(MappedHosts.EndpointsOf(model, ServiceHostEntryPoints.All));
 
+    /// <summary>An endpoint that has only the caller's token to take the chosen person from.</summary>
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Api/PlantedModule.cs",
+        """
+        using System.Security.Claims;
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Modules;
+        using SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+        using Microsoft.AspNetCore.Builder;
+        using Microsoft.AspNetCore.Routing;
+        using Microsoft.Extensions.Configuration;
+        using Microsoft.Extensions.DependencyInjection;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Api;
+
+        public sealed class PlantedModule : IModule
+        {
+            public void AddServices(
+                IServiceCollection services,
+                IConfiguration configuration)
+            {
+            }
+
+            public void MapEndpoints(IEndpointRouteBuilder endpoints) =>
+                endpoints.MapGet("/planted", (ClaimsPrincipal caller) => "planted").Sends<PlantedQuery>();
+        }
+        """).With(
+        "src/Modules/Planted/Planted.Application/PlantedQuery.cs",
+        """
+        using System;
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public sealed record PlantedQuery(
+            [ChosenPerson("PlantedQueryHandler checks the caller")] Guid Learner) : IQuery<string>;
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
@@ -45,12 +84,10 @@ public sealed class ChosenPersonsComeFromTheRequest : IArchitectureRule
             .Any(type => ChosenMembers(type).Count > 0);
         if (!chosen) return [];
 
-        return [.. ServiceHostEntryPoints.All
-            .SelectMany(entryPoint => Violations(
-                entryPoint,
-                Environments.Development).Concat(Violations(
-                entryPoint,
-                Environments.Production)))
+        string[] environments = [Environments.Development, Environments.Production];
+        return [.. environments
+            .SelectMany(environment => model.HostsOf(ServiceHostEntryPoints.All, environment))
+            .SelectMany(Violations)
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)];
     }
@@ -88,19 +125,31 @@ public sealed class ChosenPersonsComeFromTheRequest : IArchitectureRule
         }
     }
 
-    private static List<string> Violations(
-        Type entryPoint,
-        string environment)
+    private static List<string> Violations(IServiceProvider services)
     {
-        var services = MappedHosts.Of(entryPoint, environment);
         IReadOnlyList<Endpoint> endpoints = [.. services.GetRequiredService<EndpointDataSource>().Endpoints];
-        IReadOnlyList<ApiDescription> descriptions = [.. services
-            .GetRequiredService<IApiDescriptionGroupCollectionProvider>().ApiDescriptionGroups.Items
-            .SelectMany(group => group.Items)];
         return [.. Violations(
             endpoints,
-            descriptions)];
+            DescriptionsOf(services))];
     }
+
+    /// <summary>
+    /// What the host's API explorer describes; for a host without one, as a <see cref="RuleProbe"/>'s is, what one
+    /// describes of its endpoints.
+    /// </summary>
+    private static IReadOnlyList<ApiDescription> DescriptionsOf(IServiceProvider services)
+    {
+        var described = services.GetService<IApiDescriptionGroupCollectionProvider>();
+        if (described is not null) return DescribedBy(described);
+
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Services.AddEndpointsApiExplorer().AddSingleton(services.GetRequiredService<EndpointDataSource>());
+        using var explorer = builder.Build();
+        return DescribedBy(explorer.Services.GetRequiredService<IApiDescriptionGroupCollectionProvider>());
+    }
+
+    private static IReadOnlyList<ApiDescription> DescribedBy(IApiDescriptionGroupCollectionProvider described) =>
+        [.. described.ApiDescriptionGroups.Items.SelectMany(group => group.Items)];
 
     /// <summary><c>GET /compliance/learners/{learner}</c>: the endpoint's methods and its route as written.</summary>
     private static string Name(RouteEndpoint endpoint)

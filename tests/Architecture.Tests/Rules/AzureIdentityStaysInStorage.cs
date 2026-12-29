@@ -26,13 +26,26 @@ public sealed class AzureIdentityStaysInStorage : IArchitectureRule
     public string Description => $"Only {AllowedNamespace} (and the namespaces under it) uses {AzureIdentity}; nothing else, BuildingBlocks.Llm least of all, takes a credential of its own.";
 
     public RuleScope Scope(ArchitectureModel model) =>
-        RuleScope.Of($"the sources and project files under {ScannedTree}", Searched(Repository.Root));
+        RuleScope.Of($"the sources and project files under {ScannedTree}", Searched(model.Root));
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Planted/PlantedCredential.cs",
+        """
+        using Azure.Identity;
+
+        namespace Planted;
+
+        public static class PlantedCredential
+        {
+            public static DefaultAzureCredential Create() => new();
+        }
+        """);
 
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        var root = Repository.Root;
+        var root = model.Root;
         List<string> violations = [];
         foreach (var path in Searched(root))
         {

@@ -20,13 +20,28 @@ public sealed partial class WebBuildRunsOnTheNodeItShips : IArchitectureRule
     public RuleScope Scope(ArchitectureModel model) =>
         WorkflowScope.All.And(RuleScope.Of(
             Dockerfile,
-            new[] { Dockerfile }.Where(path => File.Exists(Path.Combine(Repository.Root, path)))));
+            new[] { Dockerfile }.Where(path => File.Exists(Path.Combine(model.Root, path)))));
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        ".github/workflows/planted.yml",
+        """
+        on: push
+        jobs:
+          frontend:
+            steps:
+              - uses: actions/setup-node@v4
+                with: { node-version: 22 }
+        """).With(
+        "web/Dockerfile",
+        """
+        FROM node:26-alpine
+        """);
 
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        var root = Repository.Root;
+        var root = model.Root;
         var dockerfile = Path.Combine(root, Dockerfile);
         var workflows = Path.Combine(root, ".github", "workflows");
         if (!File.Exists(dockerfile) || !Directory.Exists(workflows)) return [];

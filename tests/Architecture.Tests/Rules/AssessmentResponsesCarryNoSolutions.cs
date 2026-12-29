@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Reflection;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
-using SmartSolutionsLab.PharmaTraining.Contracts.Assessment;
 
 namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 
@@ -34,7 +33,15 @@ public sealed class AssessmentResponsesCarryNoSolutions : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) =>
         RuleScope.OfModule(model, "Assessment", "Api", "Application")
-            .And(RuleScope.Of($"the events in {Contracts}", Published()));
+            .And(RuleScope.Of($"the events in {Contracts}", Published(model)));
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Assessment/Assessment.Api/PlantedResponse.cs",
+        """
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Api;
+
+        public sealed record PlantedResponse(bool IsCorrect);
+        """);
 
     /// <summary>
     /// The violations reachable from each of <paramref name="types"/>, each named with its path from the root. A query or
@@ -67,14 +74,14 @@ public sealed class AssessmentResponsesCarryNoSolutions : IArchitectureRule
         var application = TypesOf(model, Application).ToList();
         var dtos = application.Where(type => type.Name.EndsWith("Dto", StringComparison.Ordinal));
         var requests = application.Where(type => !type.IsAbstract && type.GetInterfaces().Any(IsRequest));
-        var roots = api.Concat(dtos).Concat(requests).Concat(Published());
+        var roots = api.Concat(dtos).Concat(requests).Concat(Published(model));
         return [.. roots.Where(type => !IsCompilerGenerated(type)).Distinct()];
     }
 
     public IEnumerable<string> Violations(ArchitectureModel model) => Violations(Roots(model));
 
-    private static IEnumerable<Type> Published() =>
-        typeof(TestPassedV1).Assembly.GetTypes().Where(type => type.Namespace == Contracts);
+    private static IEnumerable<Type> Published(ArchitectureModel model) =>
+        model.AssemblyNamed("Contracts").GetTypes().Where(type => type.Namespace == Contracts);
 
     private static IEnumerable<Type> TypesOf(
         ArchitectureModel model,

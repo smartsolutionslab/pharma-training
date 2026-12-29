@@ -27,6 +27,31 @@ public sealed class ModulesPublishOnlyTheirOwnEvents : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedPublisher.cs",
+        """
+        using SmartSolutionsLab.PharmaTraining.Contracts.Another;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public static class PlantedPublisher
+        {
+            public static object Create() => new AnotherHappenedV1();
+        }
+        """).With(
+        "src/Contracts/IntegrationEvent.cs",
+        """
+        namespace SmartSolutionsLab.PharmaTraining.Contracts;
+
+        public abstract record IntegrationEvent;
+        """).With(
+        "src/Contracts/Another/AnotherHappenedV1.cs",
+        """
+        namespace SmartSolutionsLab.PharmaTraining.Contracts.Another;
+
+        public sealed record AnotherHappenedV1 : IntegrationEvent;
+        """);
+
     /// <summary>
     /// The integration events of another module's contract namespace that the types create, the types taken as the
     /// module's code; the module is matched by name, ignoring case.

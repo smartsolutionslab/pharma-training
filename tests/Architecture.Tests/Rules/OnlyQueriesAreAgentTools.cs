@@ -16,6 +16,29 @@ public sealed class OnlyQueriesAreAgentTools : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedAgent.cs",
+        """
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+        using Microsoft.Extensions.AI;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public static class PlantedAgent
+        {
+            public static AITool Tool(IDispatcher dispatcher) => DispatcherTool.For<PlantedCommand>(dispatcher, "planted");
+        }
+        """).With(
+        "src/Modules/Planted/Planted.Application/PlantedCommand.cs",
+        """
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public sealed record PlantedCommand : ICommand<string>;
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

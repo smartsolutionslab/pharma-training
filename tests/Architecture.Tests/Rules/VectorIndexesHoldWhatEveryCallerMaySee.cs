@@ -32,6 +32,33 @@ public sealed class VectorIndexesHoldWhatEveryCallerMaySee : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Infrastructure/PlantedIndexer.cs",
+        """
+        using System.Threading;
+        using System.Threading.Tasks;
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Rag;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Infrastructure;
+
+        public sealed class PlantedIndexer(ModuleVectorIndex<PlantedDbContext> index)
+        {
+            public async Task IndexAsync(CancellationToken cancellationToken) =>
+                await index.IndexAsync("key", "text", cancellationToken);
+        }
+        """).With(
+        "src/Modules/Planted/Planted.Infrastructure/PlantedDbContext.cs",
+        """
+        using Microsoft.EntityFrameworkCore;
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Infrastructure;
+
+        public sealed class PlantedDbContext(
+            DbContextOptions<PlantedDbContext> options,
+            ModuleDbContextDependencies dependencies) : ModuleDbContext(options, dependencies, "planted");
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
