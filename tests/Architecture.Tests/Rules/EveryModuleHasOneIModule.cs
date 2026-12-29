@@ -8,6 +8,10 @@ public sealed class EveryModuleHasOneIModule : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model, "Api");
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Api/Planted.cs",
+        "public sealed class Planted;");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

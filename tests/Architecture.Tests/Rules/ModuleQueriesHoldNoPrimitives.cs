@@ -7,6 +7,11 @@ public abstract class ModuleQueriesHoldNoPrimitives(string module) : IArchitectu
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModule(model, module);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        $"src/Modules/{module}/{module}.Application/FindPlanted.cs",
+        $"namespace SmartSolutionsLab.PharmaTraining.Modules.{module}.Application;"
+            + " public sealed record FindPlanted(string Name) : SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.IQuery<int>;");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

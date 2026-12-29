@@ -1,0 +1,208 @@
+using System.Globalization;
+using System.Reflection;
+using System.Runtime.Loader;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Modules;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests;
+
+/// <summary>
+/// The project a <see cref="RuleProbe"/> plants, with nothing in it but the example: its files in a directory of their own,
+/// the assemblies compiled from its C# projects, and a host with its endpoints, each made only when a rule reads it.
+/// </summary>
+internal sealed class PlantedProject : IDisposable
+{
+    private const string Source = "src/";
+
+    private const string Modules = "src/Modules/";
+
+    private const string Rules = "tests/Architecture.Tests/";
+
+    private const string Services = "src/Services/";
+
+    /// <summary>What the tests run on: the framework, the packages and the project's own assemblies, its modules excepted.</summary>
+    private static readonly Lazy<IReadOnlyList<MetadataReference>> References = new(() =>
+        [.. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+            .Split(Path.PathSeparator)
+            .Where(path => !Path.GetFileName(path).StartsWith(
+                "SmartSolutionsLab.PharmaTraining.Modules.",
+                StringComparison.Ordinal))
+            .Select(path => MetadataReference.CreateFromFile(path))]);
+
+    private readonly string root = Directory.CreateTempSubdirectory("fabric-probe-").FullName;
+
+    private readonly AssemblyLoadContext assemblies = new("probe", isCollectible: true);
+
+    private readonly IReadOnlyList<(string Path, string Content)> files;
+
+    /// <summary>What was compiled for each assembly.</summary>
+    private readonly Dictionary<Assembly, byte[]> images = [];
+
+    /// <summary>
+    /// The projects under src that are no module's, each named after its folder; the modules' may use them. One named like
+    /// an assembly the tests run on (src/Contracts, src/Dapper) takes its place.
+    /// </summary>
+    private readonly Lazy<List<Assembly>> libraries;
+
+    private readonly Lazy<ServiceProvider> host;
+
+    private readonly Lazy<IReadOnlyList<IArchitectureRule>> rules;
+
+    public PlantedProject(
+        IReadOnlyList<(string Path, string Content)> files,
+        Action<IEndpointRouteBuilder>? endpoints)
+    {
+        this.files = files;
+        host = new Lazy<ServiceProvider>(() => Map(endpoints));
+        rules = new Lazy<IReadOnlyList<IArchitectureRule>>(CompileRules);
+        libraries = new Lazy<List<Assembly>>(() => Compile(LibraryOf, folder => folder[Source.Length..], []));
+        Directory.CreateDirectory(Path.Combine(root, Modules));
+        Directory.CreateDirectory(Path.Combine(root, "tests"));
+        foreach (var (path, content) in files)
+        {
+            var file = Path.Combine(root, path);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, content);
+        }
+
+        Model = new ArchitectureModel(
+            root,
+            () => Compile(
+                path => ProjectUnder(Modules, path),
+                project => $"SmartSolutionsLab.PharmaTraining.Modules.{Path.GetFileName(project)}",
+                libraries.Value),
+            () => Sources.Under(root),
+            (_, _) => [host.Value],
+            () => [.. Compile(
+                path => ProjectUnder(Services, path),
+                project => $"SmartSolutionsLab.PharmaTraining.Services.{project.Split('/')[^2]}.Host",
+                libraries.Value)
+                .Select(assembly => assembly.GetType("Program", throwOnError: true)!)])
+        {
+            Named = name => libraries.Value.SingleOrDefault(assembly => assembly.GetName().Name == name),
+            Image = assembly => images.TryGetValue(assembly, out var image) ? new MemoryStream(image) : null,
+            Planted = () => rules.Value,
+        };
+    }
+
+    public ArchitectureModel Model { get; }
+
+    /// <summary>The text on one line, without the directory, whose name differs in every run.</summary>
+    public string Relative(string text) =>
+        text.ReplaceLineEndings(" ").Replace(
+            root + Path.DirectorySeparatorChar,
+            string.Empty,
+            StringComparison.Ordinal);
+
+    public void Dispose()
+    {
+        if (host.IsValueCreated)
+        {
+            host.Value.Dispose();
+        }
+
+        assemblies.Unload();
+        Directory.Delete(root, recursive: true);
+    }
+
+    /// <summary>The rules among the files, which use this project as the project's own do.</summary>
+    private IReadOnlyList<IArchitectureRule> CompileRules() =>
+        [.. Compile(
+            path => path.StartsWith(Rules, StringComparison.Ordinal) ? Rules : null,
+            _ => "SmartSolutionsLab.PharmaTraining.Architecture.Tests.Planted",
+            libraries.Value)
+            .SelectMany(assembly => assembly.GetTypes())
+            .Where(type => type.IsClass && typeof(IArchitectureRule).IsAssignableFrom(type))
+            .Select(type => (IArchitectureRule)Activator.CreateInstance(type)!)];
+
+    /// <summary>
+    /// The services of a host whose table has the endpoints and those of every <see cref="IModule"/> among the files;
+    /// nothing is started.
+    /// </summary>
+    private ServiceProvider Map(Action<IEndpointRouteBuilder>? endpoints)
+    {
+        var services = new ServiceCollection().AddLogging().AddRouting().AddAuthorization().BuildServiceProvider();
+        var modules = Model.ModuleAssemblies
+            .SelectMany(assembly => assembly.GetTypes())
+            .Where(type => type.IsClass && typeof(IModule).IsAssignableFrom(type))
+            .Select(type => (IModule)Activator.CreateInstance(type)!);
+        new ApplicationBuilder(services).UseRouting().UseEndpoints(routes =>
+        {
+            endpoints?.Invoke(routes);
+            foreach (var module in modules)
+            {
+                module.MapEndpoints(routes);
+            }
+        });
+        return services;
+    }
+
+    /// <summary>The folder of a file's project two levels under <paramref name="folder"/>, or null for a file elsewhere.</summary>
+    private static string? ProjectUnder(
+        string folder,
+        string path) =>
+        path.StartsWith(folder, StringComparison.Ordinal) ? string.Join('/', path.Split('/').Take(4)) : null;
+
+    /// <summary>The folder directly under src of a file's project, or null for a file of a module or a service or outside src.</summary>
+    private static string? LibraryOf(string path) =>
+        path.StartsWith(Source, StringComparison.Ordinal)
+        && !path.StartsWith(Modules, StringComparison.Ordinal)
+        && !path.StartsWith(Services, StringComparison.Ordinal)
+            ? string.Join('/', path.Split('/').Take(2))
+            : null;
+
+    /// <summary>
+    /// Each project <paramref name="projectOf"/> finds a file in, compiled in the order of the files; one may use those
+    /// before it and the <paramref name="used"/>, which take the place of an assembly of the same name.
+    /// </summary>
+    private List<Assembly> Compile(
+        Func<string, string?> projectOf,
+        Func<string, string> nameOf,
+        IReadOnlyList<Assembly> used)
+    {
+        List<Assembly> compiled = [];
+        var projects = files
+            .Where(file => file.Path.EndsWith(".cs", StringComparison.Ordinal))
+            .Where(file => projectOf(file.Path) is not null)
+            .GroupBy(file => projectOf(file.Path)!, StringComparer.Ordinal)
+            .ToList();
+        HashSet<string> planted = [.. projects.Select(project => nameOf(project.Key)), .. used.Select(assembly => assembly.GetName().Name!)];
+        List<MetadataReference> references =
+        [
+            .. References.Value.Where(reference => !planted.Contains(Path.GetFileNameWithoutExtension(reference.Display!))),
+            .. used.Select(assembly => MetadataReference.CreateFromImage(images[assembly])),
+        ];
+        foreach (var project in projects)
+        {
+            var options = new CSharpCompilationOptions(
+                OutputKind.DynamicallyLinkedLibrary,
+                nullableContextOptions: NullableContextOptions.Enable);
+            var compilation = CSharpCompilation.Create(
+                nameOf(project.Key),
+                project.Select(file => Model.Sources.Single(tree => tree.FilePath == file.Path)),
+                references,
+                options);
+            using var image = new MemoryStream();
+            var result = compilation.Emit(image);
+            if (!result.Success)
+            {
+                var errors = result.Diagnostics
+                    .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+                    .Select(error => CSharpDiagnosticFormatter.Instance.Format(error, CultureInfo.InvariantCulture));
+                throw new InvalidOperationException($"the example planted under {project.Key} does not compile: {string.Join(" ", errors)}");
+            }
+
+            image.Position = 0;
+            var assembly = assemblies.LoadFromStream(image);
+            images[assembly] = image.ToArray();
+            references.Add(MetadataReference.CreateFromImage(images[assembly]));
+            compiled.Add(assembly);
+        }
+
+        return compiled;
+    }
+}

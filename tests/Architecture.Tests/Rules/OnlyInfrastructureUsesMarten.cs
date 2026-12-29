@@ -6,6 +6,26 @@ public sealed class OnlyInfrastructureUsesMarten : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedReader.cs",
+        """
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public static class PlantedReader
+        {
+            public static int Read() => Marten.PlantedPackage.Read();
+        }
+        """).With(
+        "src/Marten/PlantedPackage.cs",
+        """
+        namespace Marten;
+
+        public static class PlantedPackage
+        {
+            public static int Read() => 1;
+        }
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

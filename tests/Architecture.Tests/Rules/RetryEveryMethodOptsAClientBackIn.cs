@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http.Resilience;
+using Polly;
 
 namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 
@@ -21,13 +23,18 @@ public sealed class RetryEveryMethodOptsAClientBackIn : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.Of("the failures it provokes", Cases);
 
+    /// <summary>Retries no request, whatever its client opted into.</summary>
+    public RuleProbe Probe => RuleProbe.Configuring(services =>
+        services.PostConfigureAll<HttpStandardResilienceOptions>(options =>
+            options.Retry.ShouldHandle = _ => PredicateResult.False()));
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
         foreach (var (method, failure, expected) in Cases)
         {
-            var attempts = RetryProbe.Attempts(method, failure, client => client.RetryEveryMethod());
+            var attempts = RetryProbe.Attempts(method, failure, client => client.RetryEveryMethod(), model.Configure);
             if (attempts != expected)
             {
                 yield return $"A {method} that failed with {failure} was attempted {attempts} times by a client with RetryEveryMethod(); expected {expected}.";

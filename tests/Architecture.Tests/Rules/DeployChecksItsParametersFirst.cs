@@ -15,6 +15,8 @@ public sealed class DeployChecksItsParametersFirst : IArchitectureRule
 
     public string Description => "Each deploy job's aspire deploy step runs check-deploy-parameters.sh --in-job before it deploys.";
 
+    public RuleScope Scope(ArchitectureModel model) => WorkflowScope.Of("deploy.yml");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

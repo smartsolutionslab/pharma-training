@@ -25,8 +25,35 @@ public sealed class EveryEndpointPolicyIsRegisteredByItsModule : IArchitectureRu
 
     public RuleScope Scope(ArchitectureModel model) =>
         ServiceHostEntryPoints.Scope
-            .And(MappedHosts.EndpointsOf(model, ServiceHostEntryPoints.All))
+            .And(MappedHosts.EndpointsOf(model, EntryPoints))
             .And(RuleScope.OfModules(model, "Api"));
+
+    private static IReadOnlyList<Type> EntryPoints => ServiceHostEntryPoints.All;
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Api/PlantedModule.cs",
+        """
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Modules;
+        using Microsoft.AspNetCore.Builder;
+        using Microsoft.AspNetCore.Routing;
+        using Microsoft.Extensions.Configuration;
+        using Microsoft.Extensions.DependencyInjection;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Api;
+
+        public sealed class PlantedModule : IModule
+        {
+            public void AddServices(IServiceCollection services, IConfiguration configuration)
+            {
+            }
+
+            public void MapEndpoints(IEndpointRouteBuilder endpoints) =>
+                endpoints.MapGroup("/planted")
+                    .MapModuleEndpoints<PlantedModule>()
+                    .MapGet("/", () => "planted")
+                    .RequireAuthorization("planted.read");
+        }
+        """);
 
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
@@ -36,25 +63,21 @@ public sealed class EveryEndpointPolicyIsRegisteredByItsModule : IArchitectureRu
             .Where(assembly => Module(assembly) is not null)
             .ToDictionary(assembly => Module(assembly)!, Policies, StringComparer.Ordinal);
 
-        return [.. Unregistered(Environments.Development, policies)
-            .Concat(Unregistered(Environments.Production, policies))
+        return [.. Unregistered(model, Environments.Development, policies)
+            .Concat(Unregistered(model, Environments.Production, policies))
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)];
     }
 
     private static List<string> Unregistered(
-        string environment,
-        Dictionary<string, AuthorizationOptions> policies) =>
-        [.. ServiceHostEntryPoints.All.SelectMany(entryPoint => Unregistered(entryPoint, environment, policies))];
-
-    private static List<string> Unregistered(
-        Type entryPoint,
+        ArchitectureModel model,
         string environment,
         Dictionary<string, AuthorizationOptions> policies)
     {
-        var services = MappedHosts.Of(entryPoint, environment);
+        var endpoints = model.HostsOf(EntryPoints, environment)
+            .SelectMany(services => services.GetRequiredService<EndpointDataSource>().Endpoints);
         List<string> violations = [];
-        foreach (var endpoint in services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>())
+        foreach (var endpoint in endpoints.OfType<RouteEndpoint>())
         {
             if (MappedHosts.MappedBy(endpoint) is not { } assembly || Module(assembly) is not { } owner) continue;
 

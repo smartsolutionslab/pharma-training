@@ -22,6 +22,29 @@ public sealed class EveryAgentToolRequestHasAnEndpoint : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedAgent.cs",
+        """
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+        using Microsoft.Extensions.AI;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public static class PlantedAgent
+        {
+            public static AITool Tool(IDispatcher dispatcher) => DispatcherTool.For<PlantedQuery>(dispatcher, "planted");
+        }
+        """).With(
+        "src/Modules/Planted/Planted.Application/PlantedQuery.cs",
+        """
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public sealed record PlantedQuery : IQuery<string>;
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
@@ -34,10 +57,11 @@ public sealed class EveryAgentToolRequestHasAnEndpoint : IArchitectureRule
             .ToHashSet();
         if (requests.Count == 0) return [];
 
-        var sent = ServiceHostEntryPoints.All
+        var sent = model.ServiceHosts
             .SelectMany(entryPoint => Sent(
+                model,
                 entryPoint,
-                Environments.Development).Concat(Sent(entryPoint, Environments.Production)))
+                Environments.Development).Concat(Sent(model, entryPoint, Environments.Production)))
             .ToHashSet();
         return [.. requests
             .Where(request => !sent.Contains((ServiceHost(request), request)))
@@ -46,10 +70,11 @@ public sealed class EveryAgentToolRequestHasAnEndpoint : IArchitectureRule
     }
 
     private static List<(string ServiceHost, Type Request)> Sent(
+        ArchitectureModel model,
         Type entryPoint,
         string environment)
     {
-        var services = MappedHosts.Of(entryPoint, environment);
+        var services = model.HostsOf([entryPoint], environment).Single();
         var service = "src/Services/" + entryPoint.Assembly.GetName().Name!.Split('.')[^2] + "/Host";
         return [.. services.GetRequiredService<EndpointDataSource>().Endpoints
             .SelectMany(endpoint => endpoint.Metadata.GetOrderedMetadata<SendsRequest>())

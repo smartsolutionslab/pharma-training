@@ -26,6 +26,9 @@ public sealed class OnlyTheAgentListAdmitsTheEdgesToken : IArchitectureRule
 
     public string Description => "Only the list of a service's agents admits the edge's own token.";
 
+    public RuleScope Scope(ArchitectureModel model) =>
+        ServiceHostEntryPoints.Scope.And(MappedHosts.EndpointsOf(model, ServiceHostEntryPoints.All));
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

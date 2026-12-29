@@ -24,6 +24,27 @@ public sealed class EveryAgentToolRequestIsValid : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedAgent.cs",
+        """
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+        using Microsoft.Extensions.AI;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public static class PlantedAgent
+        {
+            public static AITool Tool(IDispatcher dispatcher) => DispatcherTool.For<PlantedText>(dispatcher, "planted");
+        }
+        """).With(
+        "src/Modules/Planted/Planted.Application/PlantedText.cs",
+        """
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public sealed record PlantedText;
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

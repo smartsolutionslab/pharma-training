@@ -18,7 +18,8 @@ Four softer blues were compared on the start page's elements on white and on the
   - The login theme's hover, focus and press all change the background (PatternFly's), so all three take it.
   - The softer blue has less headroom than the scheme's: `hover:bg-primary/90` let a tenth of the white surface through, to about 3.8:1 under the button's text, below AA. With the darker token it is 5.7:1 light and 5.0:1 dark, and `contrast.test.ts` checks that pair too.
 - **A link on the sidebar takes `--sidebar-link`:** `oklch(0.49 0.135 247.5)` light, the primary itself dark. The sidebar's glass lets the page's blue-to-turquoise backdrop through, and over it the softer primary as text falls to about 4.1:1. `contrast.test.ts` checks the sidebar's links over each of the backdrop's colours, and they reach 5.2:1 or more.
-- **The focus rings follow the same hue:** `oklch(0.6 0.15 247)` light, `oklch(0.65 0.14 247)` dark.
+- **The focus rings follow the same hue:** the primary itself light, `oklch(0.65 0.14 247)` dark.
+  - Amended for #748 (fabric 0.15.0), decided by the owner on 2026-12-29 ([comment](https://github.com/smartsolutionslab/pharma-training/issues/748#issuecomment-8194730374)): the light ring was `oklch(0.6 0.15 247)`. On a phone the sidebar lies over the dimmed page, where that had 2.6:1; WCAG 2.2 (1.4.11) asks 3:1, and `contrast.test.ts` now measures it there. The primary has 3.3:1. The generator does the same for its green and orange schemes.
 - **What stays the scheme's:** the primary colour's foreground and the charts' blues.
 - **Keycloak's login theme takes the same values** (`src/AppHost/keycloak/themes/pharma-training/login/resources/css/pharma-training.css`), as it takes every palette value (`loginTheme.test.ts`).
 - **Every pair still meets WCAG AA** (`contrast.test.ts`):

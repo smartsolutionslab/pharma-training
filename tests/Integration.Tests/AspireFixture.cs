@@ -140,6 +140,14 @@ public sealed partial class AspireFixture : IAsyncLifetime
         // end with the run, never a developer's persistent ones, which run mode keeps between runs (ContainerLifetimes).
         foreach (var resource in builder.Resources)
         {
+            // Nor is there a dashboard, so nothing answers the OTLP endpoint Aspire still gives every project. With it,
+            // a stopped host retries its last export for about ten seconds; without it, ServiceDefaults adds no exporter.
+            if (resource is DotnetProjectResource project)
+            {
+                builder.CreateResourceBuilder(project)
+                    .WithEnvironment(context => context.EnvironmentVariables.Remove("OTEL_EXPORTER_OTLP_ENDPOINT"));
+            }
+
             foreach (var volume in resource.Annotations.OfType<ContainerMountAnnotation>().Where(mount => mount.Type == ContainerMountType.Volume).ToList())
             {
                 resource.Annotations.Remove(volume);

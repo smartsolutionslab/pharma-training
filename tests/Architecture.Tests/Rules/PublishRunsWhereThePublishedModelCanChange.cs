@@ -80,6 +80,8 @@ public sealed partial class PublishRunsWhereThePublishedModelCanChange : IArchit
 
     public string Description => "publish.yml runs on every push to main, and on a pull request only when it changes a file the published model is built from.";
 
+    public RuleScope Scope(ArchitectureModel model) => WorkflowScope.Of("publish.yml");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

@@ -17,6 +17,10 @@ public abstract class ModuleModelsHoldNoPrimitives(
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModule(model, module);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        $"src/Modules/{module}/{module}.Application/PlantedModel.cs",
+        $"namespace SmartSolutionsLab.PharmaTraining.Modules.{module}.Application; public sealed record PlantedModel(string Name);");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

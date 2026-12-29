@@ -29,6 +29,14 @@ public abstract class ModuleEventsTakeValueObjectsByConstructor(string module) :
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModule(model, module, "Domain");
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        $"src/Modules/{module}/{module}.Domain/PlantedRenamed.cs",
+        $"namespace SmartSolutionsLab.PharmaTraining.Modules.{module}.Domain;"
+            + " public sealed record PlantedRenamed : SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing.IDomainEvent { public PlantedName? Name { get; init; } }").With(
+        $"src/Modules/{module}/{module}.Domain/PlantedName.cs",
+        $"namespace SmartSolutionsLab.PharmaTraining.Modules.{module}.Domain;"
+            + " public sealed record PlantedName(string Value) : SmartSolutionsLab.PharmaTraining.Kernel.IValueObject<string>;");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

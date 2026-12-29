@@ -13,6 +13,8 @@ public sealed partial class WorkflowsNeverReadEverySecret : IArchitectureRule
 {
     public string Description => "No workflow reads toJSON(secrets); a step reads the secrets it needs by name.";
 
+    public RuleScope Scope(ArchitectureModel model) => WorkflowScope.All;
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

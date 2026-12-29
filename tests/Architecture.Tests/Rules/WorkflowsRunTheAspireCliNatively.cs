@@ -14,6 +14,8 @@ public sealed partial class WorkflowsRunTheAspireCliNatively : IArchitectureRule
 {
     public string Description => "No workflow runs an Aspire CLI command other than setup through dnx: dnx is a /bin/sh script, and dash drops the Parameters__* variables, whose names hold '-'.";
 
+    public RuleScope Scope(ArchitectureModel model) => WorkflowScope.All;
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

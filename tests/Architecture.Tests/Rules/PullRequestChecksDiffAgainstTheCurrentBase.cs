@@ -13,6 +13,8 @@ public sealed class PullRequestChecksDiffAgainstTheCurrentBase : IArchitectureRu
 
     public string Description => "No workflow step hands its scripts the event's base.sha; they diff against origin/<base branch>, as the merge ref is built from it.";
 
+    public RuleScope Scope(ArchitectureModel model) => WorkflowScope.All;
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

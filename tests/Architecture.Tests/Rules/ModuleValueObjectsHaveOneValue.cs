@@ -14,6 +14,12 @@ public abstract class ModuleValueObjectsHaveOneValue(string module) : IArchitect
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModule(model, module, "Domain");
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        $"src/Modules/{module}/{module}.Domain/PlantedMoney.cs",
+        $"namespace SmartSolutionsLab.PharmaTraining.Modules.{module}.Domain;"
+            + " public sealed record PlantedMoney(int Value) : SmartSolutionsLab.PharmaTraining.Kernel.IValueObject<int>, SmartSolutionsLab.PharmaTraining.Kernel.IValueObject<string>"
+            + " { string SmartSolutionsLab.PharmaTraining.Kernel.IValueObject<string>.Value => string.Empty; }");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,31 +18,30 @@ public sealed class EveryEndpointDeclaresItsAuthorization : IArchitectureRule
     public string Description => "Every endpoint of the host requires authorization or is mapped with AllowAnonymous().";
 
     public RuleScope Scope(ArchitectureModel model) =>
-        ServiceHostEntryPoints.Scope.And(MappedHosts.EndpointsOf(model, ServiceHostEntryPoints.All));
+        ServiceHostEntryPoints.Scope.And(MappedHosts.EndpointsOf(model, EntryPoints));
+
+    private static IReadOnlyList<Type> EntryPoints => ServiceHostEntryPoints.All;
+
+    public RuleProbe Probe => RuleProbe.Mapping(endpoints => endpoints.MapGet("/planted", () => "planted"));
 
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        return [.. Undeclared(Environments.Development)
-            .Concat(Undeclared(Environments.Production))
+        return [.. Undeclared(model, Environments.Development)
+            .Concat(Undeclared(model, Environments.Production))
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)];
     }
 
-    private static List<string> Undeclared(string environment) =>
-        [.. ServiceHostEntryPoints.All.SelectMany(entryPoint => Undeclared(entryPoint, environment))];
-
-    private static List<string> Undeclared(
-        Type entryPoint,
-        string environment)
-    {
-        var services = MappedHosts.Of(entryPoint, environment);
-        return [.. services.GetRequiredService<EndpointDataSource>().Endpoints
+    private static IEnumerable<string> Undeclared(
+        ArchitectureModel model,
+        string environment) =>
+        model.HostsOf(EntryPoints, environment)
+            .SelectMany(services => services.GetRequiredService<EndpointDataSource>().Endpoints)
             .OfType<RouteEndpoint>()
             .Where(endpoint => endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null && endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Count == 0)
-            .Select(endpoint => $"{Name(endpoint)} is mapped with neither RequireAuthorization() nor AllowAnonymous().")];
-    }
+            .Select(endpoint => $"{Name(endpoint)} is mapped with neither RequireAuthorization() nor AllowAnonymous().");
 
     private static string Name(RouteEndpoint endpoint)
     {

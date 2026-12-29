@@ -16,6 +16,36 @@ public sealed class EveryPolicyIsRegisteredByOneModule : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model, "Api");
 
+    public RuleProbe Probe => RuleProbe
+        .Planting(
+            "src/Modules/Planted/Planted.Api/PlantedPolicies.cs",
+            """
+            using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Modules;
+            using Microsoft.AspNetCore.Authorization;
+
+            namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Api;
+
+            public sealed class PlantedPolicies : IModulePolicies
+            {
+                public void AddPolicies(AuthorizationBuilder policies) =>
+                    policies.AddPolicy("planted.read", policy => policy.RequireAuthenticatedUser());
+            }
+            """)
+        .With(
+            "src/Modules/Other/Other.Api/OtherPolicies.cs",
+            """
+            using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Modules;
+            using Microsoft.AspNetCore.Authorization;
+
+            namespace SmartSolutionsLab.PharmaTraining.Modules.Other.Api;
+
+            public sealed class OtherPolicies : IModulePolicies
+            {
+                public void AddPolicies(AuthorizationBuilder policies) =>
+                    policies.AddPolicy("planted.read", policy => policy.RequireAuthenticatedUser());
+            }
+            """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

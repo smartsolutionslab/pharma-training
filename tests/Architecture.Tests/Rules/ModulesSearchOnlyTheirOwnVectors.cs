@@ -31,6 +31,21 @@ public sealed class ModulesSearchOnlyTheirOwnVectors : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Infrastructure/PlantedSearch.cs",
+        """
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Rag;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Infrastructure;
+
+        public sealed class PlantedSearch<TContext>
+            where TContext : ModuleDbContext
+        {
+            public ModuleVectorIndex<TContext>? Index => null;
+        }
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

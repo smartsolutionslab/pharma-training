@@ -11,6 +11,19 @@ public sealed class DomainErrorsCarryNoHttp : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model, "Domain");
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Domain/PlantedErrors.cs",
+        """
+        using SmartSolutionsLab.PharmaTraining.Kernel;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Domain;
+
+        public static class PlantedErrors
+        {
+            public static ApiError? Find() => null;
+        }
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

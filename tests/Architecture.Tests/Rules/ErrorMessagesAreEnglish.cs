@@ -18,6 +18,9 @@ public sealed partial class ErrorMessagesAreEnglish : IArchitectureRule
         "Every ApiError and DomainError of the modules and of BuildingBlocks has an English message: printable ASCII (0x20 to 0x7E) and none of the German words "
         + string.Join(", ", GermanWords.Order(StringComparer.Ordinal)) + ".";
 
+    public RuleScope Scope(ArchitectureModel model) =>
+        RuleScope.OfModules(model).And(RuleScope.Of("the error types", ErrorCatalog.ErrorTypes(model)));
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

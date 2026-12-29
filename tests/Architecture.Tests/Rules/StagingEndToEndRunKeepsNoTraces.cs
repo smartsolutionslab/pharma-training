@@ -17,6 +17,8 @@ public sealed class StagingEndToEndRunKeepsNoTraces : IArchitectureRule
 
     public string Description => $"{EndToEnd} runs Playwright with --trace off, {DemoSeed} exports no telemetry, and neither uploads an artifact.";
 
+    public RuleScope Scope(ArchitectureModel model) => WorkflowScope.Of(EndToEnd, DemoSeed);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

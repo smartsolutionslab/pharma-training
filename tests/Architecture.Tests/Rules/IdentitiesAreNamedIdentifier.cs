@@ -13,6 +13,17 @@ public sealed class IdentitiesAreNamedIdentifier : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Domain/PlantedId.cs",
+        """
+        using System;
+        using SmartSolutionsLab.PharmaTraining.Kernel;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Domain;
+
+        public sealed record PlantedId(Guid Value) : IValueObject<Guid>;
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

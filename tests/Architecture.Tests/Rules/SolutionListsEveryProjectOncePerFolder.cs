@@ -20,6 +20,9 @@ public sealed class SolutionListsEveryProjectOncePerFolder : IArchitectureRule
 
     public string Description => "Solution.slnx lists every project under src/ and tests/, each path existing, and no two projects of one name in one solution folder.";
 
+    public RuleScope Scope(ArchitectureModel model) =>
+        RuleScope.Of("the projects under src and tests", Projects(Repository.Root));
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
@@ -55,17 +58,20 @@ public sealed class SolutionListsEveryProjectOncePerFolder : IArchitectureRule
             .Select(project => $"{Solution} lists {project.Path}, which does not exist."));
 
         var paths = listed.Select(project => project.Path).ToHashSet(StringComparer.Ordinal);
-        violations.AddRange(ProjectRoots
-            .SelectMany(directory => Directory.EnumerateFiles(
-                Path.Combine(root, directory),
-                "*.csproj",
-                SearchOption.AllDirectories))
-            .Select(project => Path.GetRelativePath(root, project).Replace('\\', '/'))
-            .Where(project => !project.Split('/').Any(segment => segment is "bin" or "obj" or "node_modules"))
+        violations.AddRange(Projects(root)
             .Where(project => !paths.Contains(project))
             .Order(StringComparer.Ordinal)
             .Select(project => $"{Solution} does not list {project}; add it with dotnet sln Solution.slnx add --solution-folder <its directory's parent> {project}."));
 
         return violations;
     }
+
+    private static IEnumerable<string> Projects(string root) =>
+        ProjectRoots
+            .SelectMany(directory => Directory.EnumerateFiles(
+                Path.Combine(root, directory),
+                "*.csproj",
+                SearchOption.AllDirectories))
+            .Select(project => Path.GetRelativePath(root, project).Replace('\\', '/'))
+            .Where(project => !project.Split('/').Any(segment => segment is "bin" or "obj" or "node_modules"));
 }

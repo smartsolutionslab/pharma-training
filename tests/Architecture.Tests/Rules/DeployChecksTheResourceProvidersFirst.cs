@@ -16,6 +16,8 @@ public sealed partial class DeployChecksTheResourceProvidersFirst : IArchitectur
 
     public string Description => "Each deploy job checks the README's resource providers are registered, after azure/login and before it deploys.";
 
+    public RuleScope Scope(ArchitectureModel model) => WorkflowScope.Of("deploy.yml");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

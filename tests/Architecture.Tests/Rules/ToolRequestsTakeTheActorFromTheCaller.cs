@@ -41,6 +41,8 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
 
     public string Description => "Every person a tool request holds, at any depth and through options, nullables and collections, is marked [ActingPerson] or [ChosenPerson(\"<Handler> checks …\")] with a reason naming the request's handler: a member whose type is named …PersonId or …PersonIdentifier, or a Guid or value object over one named (less Identifier, Identifiers, Id, Ids or a plural s) for a person: Learner, Person, People, Member, Employee, Owner, Caller, User, Manager, Editor, Reviewer, Approver, Author, Founder, or ending in one of them, …By or …For; and a request's own By, or …By over an id, is [ActingPerson], so the caller, not the model, is who acts.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

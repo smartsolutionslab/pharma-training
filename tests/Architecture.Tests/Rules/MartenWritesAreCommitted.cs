@@ -21,22 +21,41 @@ public sealed class MartenWritesAreCommitted : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) =>
         RuleScope.OfModules(model, "Application", "Api").And(RuleScope.Without(Repository.Modules
-            .Where(module => model.AssembliesOf(module).Any(UsesMarten) && !HasEventStore(module))
+            .Where(module => model.AssembliesOf(module).Any(UsesMarten) && !HasEventStore(model.Root, module))
             .Select(module => $"src/Modules/{module}: it uses Marten, but has no {EventStoreOf(module)}, by which the rule finds it")));
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedHandler.cs",
+        """
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public sealed class PlantedHandler(IPlantedAggregateStore store)
+        {
+            public Task HandleAsync(
+                Planted planted,
+                CancellationToken cancellationToken) => store.SaveAsync(planted, cancellationToken);
+        }
+        """).With(
+        "src/Modules/Planted/Planted.Infrastructure/EventStore/IPlantedEventStore.cs",
+        """
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Infrastructure.EventStore;
+
+        public interface IPlantedEventStore;
+        """);
 
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
         List<string> violations = [];
-        var modules = Path.Combine(Repository.Root, "src", "Modules");
+        var modules = Path.Combine(model.Root, "src", "Modules");
         foreach (var module in Directory.EnumerateDirectories(modules).Order(StringComparer.Ordinal))
         {
             var name = Path.GetFileName(module);
             string[] projects = [$"src/Modules/{name}/{name}.Application/", $"src/Modules/{name}/{name}.Api/"];
-            if (!HasEventStore(name)) continue;
+            if (!HasEventStore(model.Root, name)) continue;
 
-            var declarations = Sources.All
+            var declarations = model.Sources
                 .Where(tree => projects.Any(project => tree.FilePath.StartsWith(project, StringComparison.Ordinal)))
                 .SelectMany(tree => tree.GetRoot()
                     .DescendantNodes()
@@ -64,8 +83,10 @@ public sealed class MartenWritesAreCommitted : IArchitectureRule
     private static string EventStoreOf(string module) =>
         $"src/Modules/{module}/{module}.Infrastructure/EventStore/I{module}EventStore.cs";
 
-    private static bool HasEventStore(string module) =>
-        File.Exists(Path.Combine(Repository.Root, EventStoreOf(module)));
+    private static bool HasEventStore(
+        string root,
+        string module) =>
+        File.Exists(Path.Combine(root, EventStoreOf(module)));
 
     private static bool UsesMarten(Assembly assembly) =>
         assembly.GetReferencedAssemblies().Any(reference => reference.Name == "Marten");

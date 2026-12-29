@@ -1,3 +1,7 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http.Resilience;
+using Polly;
+
 namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 
 /// <summary>
@@ -22,13 +26,18 @@ public sealed class HttpClientsRetryOnlyIdempotentMethods : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.Of("the failures it provokes", Cases);
 
+    /// <summary>Retries every request, a POST too.</summary>
+    public RuleProbe Probe => RuleProbe.Configuring(services =>
+        services.PostConfigureAll<HttpStandardResilienceOptions>(options =>
+            options.Retry.ShouldHandle = _ => PredicateResult.True()));
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
         foreach (var (method, failure, expected) in Cases)
         {
-            var attempts = RetryProbe.Attempts(method, failure, client => client);
+            var attempts = RetryProbe.Attempts(method, failure, client => client, model.Configure);
             if (attempts != expected)
             {
                 yield return $"A {method} that failed with {failure} was attempted {attempts} times by a default HttpClient; expected {expected}.";

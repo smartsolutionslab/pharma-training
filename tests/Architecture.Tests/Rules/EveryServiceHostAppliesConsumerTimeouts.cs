@@ -19,6 +19,8 @@ public sealed class EveryServiceHostAppliesConsumerTimeouts : IArchitectureRule
 {
     public string Description => "Every service host applies [ConsumerTimeout] through ConsumerTimeoutPolicy.";
 
+    public RuleScope Scope(ArchitectureModel model) => ServiceHostEntryPoints.Scope;
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

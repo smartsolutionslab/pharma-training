@@ -23,6 +23,8 @@ public sealed class StagingRunsStartOnTheirOwnAfterTheDeploy : IArchitectureRule
 
     public string Description => $"{string.Join(" and ", Runs)} start by hand or after a successful deploy on main, on their own, check out the deployed commit and read their secrets from staging.";
 
+    public RuleScope Scope(ArchitectureModel model) => WorkflowScope.Of(["deploy.yml", .. Runs]);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

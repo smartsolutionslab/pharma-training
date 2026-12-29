@@ -18,12 +18,23 @@ public sealed class NoNullForgivingOperatorInSrc : IArchitectureRule
     public RuleScope Scope(ArchitectureModel model) =>
         RuleScope.Of(
             "the sources under src",
-            Sources.All.Where(tree => IsChecked(tree.FilePath)));
+            model.Sources.Where(tree => IsChecked(tree.FilePath)));
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Domain/PlantedName.cs",
+        """
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Domain;
+
+        public static class PlantedName
+        {
+            public static int LengthOf(string? name) => name!.Length;
+        }
+        """);
 
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
-        return Sources.All
+        return model.Sources
             .Where(tree => IsChecked(tree.FilePath))
             .SelectMany(Violations)
             .ToList();

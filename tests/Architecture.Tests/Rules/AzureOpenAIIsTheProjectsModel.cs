@@ -2,6 +2,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 
@@ -29,16 +31,22 @@ public sealed class AzureOpenAIIsTheProjectsModel : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => ServiceHostEntryPoints.Scope;
 
+    /// <summary>A host that logs nothing, whose client UseLogging leaves without the logging it adds.</summary>
+    public RuleProbe Probe => RuleProbe.Configuring(services =>
+        services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance));
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        List<string> violations = [.. ServiceHostsWithoutTheClient()
+        List<string> violations = [.. ServiceHostsWithoutTheClient(model)
             .Select(program => $"{program} never calls {Registration}: the service host has no IChatClient, and a use case that takes one fails to resolve.")];
 
         foreach (var (endpoint, expected) in new[] { (Endpoint, new Uri($"{Endpoint}/openai/v1/")), (CompatibleEndpoint, new Uri(CompatibleEndpoint)) })
         {
-            using var services = Services(new() { ["AzureOpenAI:Endpoint"] = endpoint, ["AzureOpenAI:Deployment"] = Deployment, ["AzureOpenAI:ApiKey"] = "not-a-real-key" });
+            using var services = Services(
+                model,
+                new() { ["AzureOpenAI:Endpoint"] = endpoint, ["AzureOpenAI:Deployment"] = Deployment, ["AzureOpenAI:ApiKey"] = "not-a-real-key" });
             var client = services.GetRequiredService<IChatClient>();
             var metadata = client.GetService<ChatClientMetadata>();
             if (metadata is not { DefaultModelId: Deployment } || metadata.ProviderUri != expected)
@@ -56,7 +64,7 @@ public sealed class AzureOpenAIIsTheProjectsModel : IArchitectureRule
         {
             Dictionary<string, string?> settings = new() { ["AzureOpenAI:Endpoint"] = Endpoint, ["AzureOpenAI:Deployment"] = Deployment, ["AzureOpenAI:ApiKey"] = "not-a-real-key" };
             settings.Remove(missing);
-            using var services = Services(settings);
+            using var services = Services(model, settings);
             try
             {
                 services.GetRequiredService<IChatClient>();
@@ -73,29 +81,34 @@ public sealed class AzureOpenAIIsTheProjectsModel : IArchitectureRule
     }
 
     /// <summary>The Program.cs of every service host, src/Services/&lt;Module&gt;/Host, that never calls the registration.</summary>
-    private static List<string> ServiceHostsWithoutTheClient()
+    private static List<string> ServiceHostsWithoutTheClient(ArchitectureModel model)
     {
-        var services = Path.Combine(Repository.Root, ServiceHosts);
+        var services = Path.Combine(model.Root, ServiceHosts);
         if (!Directory.Exists(services)) return [];
 
         return [.. Directory.EnumerateDirectories(services)
             .Where(service => File.Exists(Path.Combine(service, "Host", "Host.csproj")))
             .Select(service => $"{ServiceHosts}{Path.GetFileName(service)}/Host/Program.cs")
-            .Where(program => !Registers(program))
+            .Where(program => !Registers(model, program))
             .Order(StringComparer.Ordinal)];
     }
 
-    private static bool Registers(string program) =>
-        Sources.All
+    private static bool Registers(
+        ArchitectureModel model,
+        string program) =>
+        model.Sources
             .Where(tree => tree.FilePath == program)
             .SelectMany(tree => tree.GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>())
             .Any(call => call.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: Registration });
 
-    private static ServiceProvider Services(Dictionary<string, string?> settings)
+    private static ServiceProvider Services(
+        ArchitectureModel model,
+        Dictionary<string, string?> settings)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         var services = new ServiceCollection().AddLogging();
         services.AddAzureOpenAIChatClient(configuration);
+        model.Configure(services);
         return services.BuildServiceProvider();
     }
 }

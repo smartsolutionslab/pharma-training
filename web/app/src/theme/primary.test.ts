@@ -16,7 +16,7 @@ function value(selector: ':root' | '.dark', name: string) {
 // The primary colour is the project's own softer blue, which leans towards the brand's turquoise (docs/adr/0063), not
 // the colour scheme's blue: a `fabric change` or `fabric upgrade` that repaints the palettes must keep it.
 test.each([
-  [':root', 'oklch(0.545 0.145 247.506)', 'oklch(0.6 0.15 247)'],
+  [':root', 'oklch(0.545 0.145 247.506)', 'oklch(0.545 0.145 247.506)'],
   ['.dark', 'oklch(0.72 0.125 245)', 'oklch(0.65 0.14 247)'],
 ] as const)(
   'the %s palette has the softer blue as its primary colour, its sidebar and its focus ring',

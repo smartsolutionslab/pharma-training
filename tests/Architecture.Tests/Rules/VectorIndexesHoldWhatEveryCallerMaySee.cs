@@ -30,6 +30,8 @@ public sealed class VectorIndexesHoldWhatEveryCallerMaySee : IArchitectureRule
 
     public string Description => "A type that indexes into a module's ModuleVectorIndex is [IndexesWhatEveryCallerMaySee(\"…\")] with a reason: a search returns any record of the index to every caller of the module's agents.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

@@ -33,6 +33,8 @@ public sealed partial class DeployWorkflowSetsEveryPublishedParameter : IArchite
 
     public string Description => "publish.yml publishes, each by name, the environments deploy.yml deploys; each deploying job sets every Parameters__* publish.yml sets for its environment, from the secret or variable of the same name, and names no module.";
 
+    public RuleScope Scope(ArchitectureModel model) => WorkflowScope.Of("publish.yml", "deploy.yml");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

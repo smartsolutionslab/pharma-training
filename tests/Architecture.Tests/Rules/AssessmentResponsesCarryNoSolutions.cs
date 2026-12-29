@@ -32,6 +32,10 @@ public sealed class AssessmentResponsesCarryNoSolutions : IArchitectureRule
     public string Description =>
         $"No type of Assessment's Api, no *Dto of its Application, no result of a query or command of its Application and no event in {Contracts} reaches, through its public properties, collections and generic arguments, a property whose name contains {string.Join(", ", SolutionWords.Select(word => $"\"{word}\""))} or a type that holds the solutions ({string.Join(", ", SolutionTypes.Select(type => type[(type.LastIndexOf('.') + 1)..]))}).";
 
+    public RuleScope Scope(ArchitectureModel model) =>
+        RuleScope.OfModule(model, "Assessment", "Api", "Application")
+            .And(RuleScope.Of($"the events in {Contracts}", Published()));
+
     /// <summary>
     /// The violations reachable from each of <paramref name="types"/>, each named with its path from the root. A query or
     /// command is walked through its result (<c>ListX.Result</c>), any other root through its own members.
@@ -63,11 +67,14 @@ public sealed class AssessmentResponsesCarryNoSolutions : IArchitectureRule
         var application = TypesOf(model, Application).ToList();
         var dtos = application.Where(type => type.Name.EndsWith("Dto", StringComparison.Ordinal));
         var requests = application.Where(type => !type.IsAbstract && type.GetInterfaces().Any(IsRequest));
-        var published = typeof(TestPassedV1).Assembly.GetTypes().Where(type => type.Namespace == Contracts);
-        return [.. api.Concat(dtos).Concat(requests).Concat(published).Where(type => !IsCompilerGenerated(type)).Distinct()];
+        var roots = api.Concat(dtos).Concat(requests).Concat(Published());
+        return [.. roots.Where(type => !IsCompilerGenerated(type)).Distinct()];
     }
 
     public IEnumerable<string> Violations(ArchitectureModel model) => Violations(Roots(model));
+
+    private static IEnumerable<Type> Published() =>
+        typeof(TestPassedV1).Assembly.GetTypes().Where(type => type.Namespace == Contracts);
 
     private static IEnumerable<Type> TypesOf(
         ArchitectureModel model,

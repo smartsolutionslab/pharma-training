@@ -8,6 +8,19 @@ public sealed class HandlersReturnResults : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model, "Application");
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedHandler.cs",
+        """
+        using System.Threading.Tasks;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public sealed class PlantedHandler
+        {
+            public Task<string> HandleAsync() => Task.FromResult("planted");
+        }
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

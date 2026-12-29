@@ -12,6 +12,10 @@ public sealed class NoTenantIds : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Domain/PlantedRecord.cs",
+        "namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Domain; public sealed record PlantedRecord(string TenantId);");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

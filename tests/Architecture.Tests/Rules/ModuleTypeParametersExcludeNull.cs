@@ -30,16 +30,22 @@ public abstract class ModuleTypeParametersExcludeNull(string module) : IArchitec
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModule(model, module, "Domain");
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        $"src/Modules/{module}/{module}.Domain/PlantedNode.cs",
+        $"namespace SmartSolutionsLab.PharmaTraining.Modules.{module}.Domain; public sealed record PlantedNode<TValue>(TValue Value);");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        return model.DomainOf(module).SelectMany(Violations);
+        return model.DomainOf(module).SelectMany(assembly => Violations(assembly, model));
     }
 
-    private static List<string> Violations(Assembly assembly)
+    private static List<string> Violations(
+        Assembly assembly,
+        ArchitectureModel model)
     {
-        using var image = new PEReader(File.OpenRead(assembly.Location));
+        using var image = new PEReader(model.ImageOf(assembly));
         var metadata = image.GetMetadataReader();
 
         return [.. assembly.GetTypes()

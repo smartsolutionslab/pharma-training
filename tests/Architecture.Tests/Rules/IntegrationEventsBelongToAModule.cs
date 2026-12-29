@@ -17,6 +17,12 @@ public sealed class IntegrationEventsBelongToAModule : IArchitectureRule
 
     public string Description => "Every integration event lives in SmartSolutionsLab.PharmaTraining.Contracts.<Module> for a module that exists, so the one service the broker lets publish it is its module's (#183).";
 
+    public RuleScope Scope(ArchitectureModel model) =>
+        RuleScope.OfModules(model)
+            .And(RuleScope.Of(
+                "the integration events of src/Contracts",
+                Assembly.Load("Contracts").GetTypes().Where(IsIntegrationEvent)));
+
     /// <summary>The integration events among the types that are not in the contract namespace of one of the modules.</summary>
     public static IEnumerable<string> Violations(
         IEnumerable<Type> types,

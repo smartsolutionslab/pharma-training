@@ -25,23 +25,16 @@ public sealed class AzureIdentityStaysInStorage : IArchitectureRule
 
     public string Description => $"Only {AllowedNamespace} (and the namespaces under it) uses {AzureIdentity}; nothing else, BuildingBlocks.Llm least of all, takes a credential of its own.";
 
+    public RuleScope Scope(ArchitectureModel model) =>
+        RuleScope.Of($"the sources and project files under {ScannedTree}", Searched(Repository.Root));
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
         var root = Repository.Root;
-        var tree = Path.Combine(root, ScannedTree);
-        if (!Directory.Exists(tree)) return [];
-
-        var files = ScannedFiles
-            .SelectMany(pattern => Directory.EnumerateFiles(tree, pattern, SearchOption.AllDirectories))
-            .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
-            .Where(path => !path.Contains(
-                "/bin/",
-                StringComparison.Ordinal) && !path.Contains("/obj/", StringComparison.Ordinal))
-            .Order(StringComparer.Ordinal);
         List<string> violations = [];
-        foreach (var path in files)
+        foreach (var path in Searched(root))
         {
             if (path.EndsWith(".cs", StringComparison.Ordinal))
             {
@@ -72,6 +65,19 @@ public sealed class AzureIdentityStaysInStorage : IArchitectureRule
         return Uses(root)
             .Select(use => $"{path}:{use.Line}: uses {use.Name} in {where}; only {AllowedNamespace} may use {AzureIdentity}.")
             .ToList();
+    }
+
+    private static IEnumerable<string> Searched(string root)
+    {
+        var tree = Path.Combine(root, ScannedTree);
+        if (!Directory.Exists(tree)) return [];
+
+        return ScannedFiles
+            .SelectMany(pattern => Directory.EnumerateFiles(tree, pattern, SearchOption.AllDirectories))
+            .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
+            .Where(path => !path.Contains("/bin/", StringComparison.Ordinal)
+                && !path.Contains("/obj/", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal);
     }
 
     private static IEnumerable<(int Line, string Name)> Uses(SyntaxNode root)

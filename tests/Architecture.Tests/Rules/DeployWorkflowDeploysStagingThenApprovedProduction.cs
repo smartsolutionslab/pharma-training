@@ -16,6 +16,8 @@ public sealed partial class DeployWorkflowDeploysStagingThenApprovedProduction :
 
     public string Description => "deploy.yml runs by hand alone, signs in with OIDC, deploys staging then production in northeurope, and passes secrets through env alone.";
 
+    public RuleScope Scope(ArchitectureModel model) => WorkflowScope.Of("deploy.yml");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

@@ -8,6 +8,8 @@ public sealed class MailSdkStaysInBuildingBlocks : IArchitectureRule
 
     public string Description => "No module assembly (Domain, Application, Infrastructure, Api) references MailKit or MimeKit: modules take IMailSender from src/BuildingBlocks/Mail.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
     /// <summary>The violations among the assemblies given: one per reference to MailKit or MimeKit.</summary>
     public static IEnumerable<string> Violations(IEnumerable<Assembly> assemblies)
     {

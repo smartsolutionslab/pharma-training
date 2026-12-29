@@ -18,6 +18,19 @@ public abstract class ModuleHandlersBuildNoDtos(string module) : IArchitectureRu
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModule(model, module);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        $"src/Modules/{module}/{module}.Application/PlantedHandler.cs",
+        $"using System.Threading; using System.Threading.Tasks; using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;"
+            + $" namespace SmartSolutionsLab.PharmaTraining.Modules.{module}.Application;"
+            + " public sealed class PlantedHandler : IQueryHandler<FindPlanted, PlantedDto>"
+            + " { public Task<PlantedDto> HandleAsync(FindPlanted query, CancellationToken cancellationToken) =>"
+            + " Task.FromResult(new PlantedDto()); }").With(
+        $"src/Modules/{module}/{module}.Application/PlantedDto.cs",
+        $"namespace SmartSolutionsLab.PharmaTraining.Modules.{module}.Application; public sealed record PlantedDto;").With(
+        $"src/Modules/{module}/{module}.Application/FindPlanted.cs",
+        $"namespace SmartSolutionsLab.PharmaTraining.Modules.{module}.Application;"
+            + " public sealed record FindPlanted : SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.IQuery<PlantedDto>;");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
