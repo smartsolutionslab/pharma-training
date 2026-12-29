@@ -14,6 +14,8 @@ public sealed class OnlyQueriesAreAgentTools : IArchitectureRule
 {
     public string Description => "Every request a module makes an agent's tool of with DispatcherTool.For is a query; a command is a tool only through DispatcherTool.ForConfirmedCommand, which the agent panel confirms first (docs/adr/0059), and a query never through it.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

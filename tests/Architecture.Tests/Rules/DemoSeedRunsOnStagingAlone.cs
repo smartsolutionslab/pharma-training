@@ -29,6 +29,8 @@ public sealed partial class DemoSeedRunsOnStagingAlone : IArchitectureRule
 
     public string Description => $"Only {Workflow} runs {Seeder}, in jobs with environment: staging, by hand or on its own after a deploy and never from production, with the target Staging and staging's own secrets.";
 
+    public RuleScope Scope(ArchitectureModel model) => WorkflowScope.Of(Workflow);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

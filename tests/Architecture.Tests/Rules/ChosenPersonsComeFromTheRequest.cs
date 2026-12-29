@@ -33,6 +33,9 @@ public sealed class ChosenPersonsComeFromTheRequest : IArchitectureRule
 
     public string Description => "Every endpoint that sends a request with a [ChosenPerson] takes that person from its route, query or body, never from the caller's token alone.";
 
+    public RuleScope Scope(ArchitectureModel model) =>
+        ServiceHostEntryPoints.Scope.And(MappedHosts.EndpointsOf(model, ServiceHostEntryPoints.All));
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

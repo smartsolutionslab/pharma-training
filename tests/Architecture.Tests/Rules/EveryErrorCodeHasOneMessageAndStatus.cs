@@ -10,6 +10,9 @@ public sealed class EveryErrorCodeHasOneMessageAndStatus : IArchitectureRule
     public string Description =>
         "Every error code has one message, which reads none of its constructor's arguments and is the same for every type carrying the code, and one HTTP status, whichever way a caller receives it.";
 
+    public RuleScope Scope(ArchitectureModel model) =>
+        RuleScope.OfModules(model).And(RuleScope.Of("the error types", ErrorCatalog.ErrorTypes(model)));
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

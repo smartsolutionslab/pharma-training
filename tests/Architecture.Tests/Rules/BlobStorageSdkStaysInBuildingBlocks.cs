@@ -6,6 +6,8 @@ public sealed class BlobStorageSdkStaysInBuildingBlocks : IArchitectureRule
 
     public string Description => "No module assembly (Domain, Application, Infrastructure, Api) references the Azure Storage SDK: modules take IBlobUrls from src/BuildingBlocks/Storage.";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

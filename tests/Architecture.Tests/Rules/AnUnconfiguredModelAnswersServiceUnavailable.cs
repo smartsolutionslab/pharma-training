@@ -24,6 +24,8 @@ public sealed class AnUnconfiguredModelAnswersServiceUnavailable : IArchitecture
 
     public string Description => "Every service host answers a request that needs an unconfigured model with 503 problem details, code model-not-configured.";
 
+    public RuleScope Scope(ArchitectureModel model) => ServiceHostEntryPoints.Scope;
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

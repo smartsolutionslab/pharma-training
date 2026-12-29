@@ -22,6 +22,8 @@ public sealed class StagingEndToEndRunWaitsLongerForEvents : IArchitectureRule
     public string Description =>
         $"{EndToEnd}'s Playwright step sets {Variable} above {Default} and at most {Longest}, and no other workflow sets it.";
 
+    public RuleScope Scope(ArchitectureModel model) => WorkflowScope.Of(EndToEnd);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

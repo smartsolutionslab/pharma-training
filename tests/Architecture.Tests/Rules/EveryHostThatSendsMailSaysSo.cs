@@ -22,6 +22,10 @@ public sealed class EveryHostThatSendsMailSaysSo : IArchitectureRule
 
     public string Description => "A service host's project says <SendsMail>true</SendsMail> exactly when its module registers IMailSender.";
 
+    public RuleScope Scope(ArchitectureModel model) =>
+        RuleScope.OfModules(model, "Api")
+            .And(RuleScope.Of("src/Services/*/Host/Host.csproj", HostProjects(Repository.Root)));
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
@@ -32,12 +36,7 @@ public sealed class EveryHostThatSendsMailSaysSo : IArchitectureRule
             .Build();
 
         List<string> violations = [];
-        foreach (var project in Directory.EnumerateFiles(
-            Path.Combine(root, "src", "Services"),
-            "Host.csproj",
-            SearchOption.AllDirectories)
-            .Where(path => Path.GetFileName(Path.GetDirectoryName(path)) == "Host")
-            .Order(StringComparer.Ordinal))
+        foreach (var project in HostProjects(root))
         {
             var module = Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(project)))!;
             var relative = Path.GetRelativePath(root, project).Replace('\\', '/');
@@ -70,6 +69,14 @@ public sealed class EveryHostThatSendsMailSaysSo : IArchitectureRule
 
         return violations;
     }
+
+    private static IEnumerable<string> HostProjects(string root) =>
+        Directory.EnumerateFiles(
+            Path.Combine(root, "src", "Services"),
+            "Host.csproj",
+            SearchOption.AllDirectories)
+            .Where(path => Path.GetFileName(Path.GetDirectoryName(path)) == "Host")
+            .Order(StringComparer.Ordinal);
 
     private static bool RegistersMail(
         Type module,

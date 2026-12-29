@@ -17,6 +17,11 @@ public sealed partial class WebBuildRunsOnTheNodeItShips : IArchitectureRule
 
     public string Description => "Every workflow sets up the Node major version web/Dockerfile builds with, and a workflow builds web/Dockerfile in a job its frontend job needs.";
 
+    public RuleScope Scope(ArchitectureModel model) =>
+        WorkflowScope.All.And(RuleScope.Of(
+            Dockerfile,
+            new[] { Dockerfile }.Where(path => File.Exists(Path.Combine(Repository.Root, path)))));
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

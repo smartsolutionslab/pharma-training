@@ -16,6 +16,12 @@ public sealed class PermanentMessageFailuresAreSealedExceptions : IArchitectureR
 {
     public string Description => $"Every {nameof(IPermanentMessageFailure)} is a sealed exception with no constructor that takes an inner exception.";
 
+    public RuleScope Scope(ArchitectureModel model) =>
+        RuleScope.OfModules(model)
+            .And(RuleScope.Of(
+                "the project's assemblies outside the modules",
+                model.ProjectAssemblies.Except(model.ModuleAssemblies)));
+
     public static IEnumerable<string> Violations(IEnumerable<Type> types)
     {
         Ensure.That(types).IsNotNull();

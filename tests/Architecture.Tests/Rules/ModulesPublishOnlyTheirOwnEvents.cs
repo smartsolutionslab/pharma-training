@@ -25,6 +25,8 @@ public sealed class ModulesPublishOnlyTheirOwnEvents : IArchitectureRule
 
     public string Description => "A module creates only the integration events of its own namespace, SmartSolutionsLab.PharmaTraining.Contracts.<Module>: the broker lets its service publish those alone (#183).";
 
+    public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
+
     /// <summary>
     /// The integration events of another module's contract namespace that the types create, the types taken as the
     /// module's code; the module is matched by name, ignoring case.
