@@ -11,6 +11,16 @@ public sealed class EveryDomainEventHasAReaction : IArchitectureRule
     public RuleScope Scope(ArchitectureModel model) =>
         RuleScope.OfModules(model).And(RuleScope.OfModules(model, "Domain", "Application"));
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Domain/PlantedHappened.cs",
+        """
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Domain;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Domain;
+
+        public sealed record PlantedHappened : IDomainEvent;
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

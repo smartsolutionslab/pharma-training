@@ -2,6 +2,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 
@@ -31,18 +33,22 @@ public sealed class AzureOpenAIGeneratesTheProjectsEmbeddings : IArchitectureRul
 
     public RuleScope Scope(ArchitectureModel model) => ServiceHostEntryPoints.Scope;
 
+    /// <summary>A host that logs nothing, whose generator UseLogging leaves without the logging it adds.</summary>
+    public RuleProbe Probe => RuleProbe.Configuring(services =>
+        services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance));
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        List<string> violations = [.. ServiceHostsWithoutTheGenerator()
+        List<string> violations = [.. ServiceHostsWithoutTheGenerator(model)
             .Select(program => $"{program} never calls {Registration}: the service host has no IEmbeddingGenerator, and code that takes one fails to resolve.")];
 
         foreach (var (endpoint, expected) in new[] { (Endpoint, new Uri($"{Endpoint}/openai/v1/")), (CompatibleEndpoint, new Uri(CompatibleEndpoint)) })
         {
             var settings = Settings();
             settings["AzureOpenAI:Endpoint"] = endpoint;
-            using var services = Services(settings);
+            using var services = Services(model, settings);
             var generator = services.GetRequiredService<IEmbeddingGenerator<string, Embedding<float>>>();
             var metadata = generator.GetService<EmbeddingGeneratorMetadata>();
             if (metadata is not { DefaultModelId: Deployment } || metadata.ProviderUri != expected)
@@ -57,7 +63,7 @@ public sealed class AzureOpenAIGeneratesTheProjectsEmbeddings : IArchitectureRul
             }
         }
 
-        using (var both = Services(Settings(), withChat: true))
+        using (var both = Services(model, Settings(), withChat: true))
         {
             var chat = both.GetRequiredService<IChatClient>().GetService<OpenAI.Chat.ChatClient>();
             var embeddings = both.GetRequiredService<IEmbeddingGenerator<string, Embedding<float>>>().GetService<OpenAI.Embeddings.EmbeddingClient>();
@@ -71,7 +77,7 @@ public sealed class AzureOpenAIGeneratesTheProjectsEmbeddings : IArchitectureRul
         {
             var settings = Settings();
             settings.Remove(missing);
-            using var services = Services(settings);
+            using var services = Services(model, settings);
             try
             {
                 services.GetRequiredService<IEmbeddingGenerator<string, Embedding<float>>>();
@@ -91,25 +97,28 @@ public sealed class AzureOpenAIGeneratesTheProjectsEmbeddings : IArchitectureRul
         new() { ["AzureOpenAI:Endpoint"] = Endpoint, ["AzureOpenAI:EmbeddingDeployment"] = Deployment, ["AzureOpenAI:Deployment"] = "gpt-5-mini", ["AzureOpenAI:ApiKey"] = "not-a-real-key" };
 
     /// <summary>The Program.cs of every service host, src/Services/&lt;Module&gt;/Host, that never calls the registration.</summary>
-    private static List<string> ServiceHostsWithoutTheGenerator()
+    private static List<string> ServiceHostsWithoutTheGenerator(ArchitectureModel model)
     {
-        var services = Path.Combine(Repository.Root, ServiceHosts);
+        var services = Path.Combine(model.Root, ServiceHosts);
         if (!Directory.Exists(services)) return [];
 
         return [.. Directory.EnumerateDirectories(services)
             .Where(service => File.Exists(Path.Combine(service, "Host", "Host.csproj")))
             .Select(service => $"{ServiceHosts}{Path.GetFileName(service)}/Host/Program.cs")
-            .Where(program => !Registers(program))
+            .Where(program => !Registers(model, program))
             .Order(StringComparer.Ordinal)];
     }
 
-    private static bool Registers(string program) =>
-        Sources.All
+    private static bool Registers(
+        ArchitectureModel model,
+        string program) =>
+        model.Sources
             .Where(tree => tree.FilePath == program)
             .SelectMany(tree => tree.GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>())
             .Any(call => call.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: Registration });
 
     private static ServiceProvider Services(
+        ArchitectureModel model,
         Dictionary<string, string?> settings,
         bool withChat = false)
     {
@@ -121,6 +130,7 @@ public sealed class AzureOpenAIGeneratesTheProjectsEmbeddings : IArchitectureRul
         }
 
         services.AddAzureOpenAIEmbeddingGenerator(configuration);
+        model.Configure(services);
         return services.BuildServiceProvider();
     }
 }

@@ -6,6 +6,20 @@ public sealed class ErrorsAreSealedRecords : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedNotFound.cs",
+        """
+        using System.Net;
+        using SmartSolutionsLab.PharmaTraining.Kernel;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public record PlantedNotFound() : ApiError(
+            "planted.not-found",
+            "Nothing is planted.",
+            HttpStatusCode.NotFound);
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

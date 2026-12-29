@@ -36,13 +36,20 @@ public sealed class NoAssertionIsReachedThroughANullConditional : IArchitectureR
     public string Description => "No assertion in a test project is reached through ?., which skips it when the value is null.";
 
     public RuleScope Scope(ArchitectureModel model) =>
-        RuleScope.Of("the C# sources of the test projects", SourceFiles(Repository.Root));
+        RuleScope.Of("the C# sources of the test projects", SourceFiles(model.Root));
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "tests/Planted.cs",
+        """
+        planted?
+                    .Name.ShouldBe("planted")
+        """);
 
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        var root = Repository.Root;
+        var root = model.Root;
         var sources = SourceFiles(root)
             .Select(path => (Path: path, Source: File.ReadAllText(Path.Combine(root, path))))
             .ToList();

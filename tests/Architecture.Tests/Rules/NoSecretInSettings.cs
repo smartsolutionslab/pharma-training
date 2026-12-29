@@ -28,13 +28,19 @@ public sealed partial class NoSecretInSettings : IArchitectureRule
     public string Description => "No appsettings*.json holds an API key, a secret, a password or a token; each is an Aspire secret parameter (AddParameter(..., secret: true)).";
 
     public RuleScope Scope(ArchitectureModel model) =>
-        RuleScope.Of("the settings files", SettingsFiles(Repository.Root));
+        RuleScope.Of("the settings files", SettingsFiles(model.Root));
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Planted/appsettings.json",
+        """
+        { "Planted": { "ClientSecret": "planted" } }
+        """);
 
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        var root = Repository.Root;
+        var root = model.Root;
         List<string> violations = [];
         foreach (var path in SettingsFiles(root))
         {

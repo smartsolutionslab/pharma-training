@@ -6,6 +6,16 @@ public sealed class RequestsLiveInCommandsOrQueries : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/CreatePlanted.cs",
+        """
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public sealed record CreatePlanted : ICommand<int>;
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

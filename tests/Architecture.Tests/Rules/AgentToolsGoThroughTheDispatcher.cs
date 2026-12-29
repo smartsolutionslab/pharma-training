@@ -34,6 +34,19 @@ public sealed class AgentToolsGoThroughTheDispatcher : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedAgent.cs",
+        """
+        using Microsoft.Extensions.AI;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public static class PlantedAgent
+        {
+            public static AITool Tool() => AIFunctionFactory.Create(() => "planted");
+        }
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

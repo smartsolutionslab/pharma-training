@@ -14,6 +14,41 @@ public sealed class EveryServiceHostRunsExactlyOneModule : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => ServiceHostEntryPoints.Scope;
 
+    public RuleProbe Probe => RuleProbe
+        .Planting(
+            "src/Services/Planted/Host/Host.csproj",
+            """
+            <Project>
+              <ItemGroup>
+                <ProjectReference Include="../../../Modules/Planted/Planted.Api/Planted.Api.csproj" />
+              </ItemGroup>
+            </Project>
+            """)
+        .With(
+            "src/Modules/Planted/Planted.Api/PlantedModule.cs",
+            """
+            using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Modules;
+            using Microsoft.AspNetCore.Routing;
+            using Microsoft.Extensions.Configuration;
+            using Microsoft.Extensions.DependencyInjection;
+
+            namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Api;
+
+            public class PlantedModule : IModule
+            {
+                public void AddServices(IServiceCollection services, IConfiguration configuration)
+                {
+                }
+
+                public void MapEndpoints(IEndpointRouteBuilder endpoints)
+                {
+                }
+            }
+            """)
+        .With(
+            "src/Modules/Planted/Planted.Api/SecondModule.cs",
+            "namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Api; public sealed class SecondModule : PlantedModule;");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
@@ -21,7 +56,7 @@ public sealed class EveryServiceHostRunsExactlyOneModule : IArchitectureRule
         var assemblies = model.ModuleAssemblies.ToDictionary(
             assembly => assembly.GetName().Name!,
             StringComparer.Ordinal);
-        foreach (var (service, references) in ServiceHostReferences.Read())
+        foreach (var (service, references) in ServiceHostReferences.Under(model.Root))
         {
             var apis = references
                 .Select(ServiceHostReferences.ModuleOf)

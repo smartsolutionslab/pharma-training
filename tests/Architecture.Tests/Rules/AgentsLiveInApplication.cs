@@ -20,6 +20,17 @@ public sealed class AgentsLiveInApplication : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Infrastructure/PlantedClient.cs",
+        """
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Infrastructure;
+
+        public static class PlantedClient
+        {
+            public static Microsoft.Agents.AI.AIAgent? Client => null;
+        }
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

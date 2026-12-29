@@ -60,6 +60,26 @@ public class HostTests(AspireFixture aspire)
     }
 
     [Fact]
+    public void No_project_exports_telemetry_in_the_test_run()
+    {
+        // The run has no dashboard, so nothing answers the endpoint Aspire gives every project. A stopped host that has
+        // it retries its last export for about ten seconds.
+        var environment = aspire.App.Services.GetRequiredService<DistributedApplicationModel>().Resources
+            .OfType<DotnetProjectResource>()
+            .SelectMany(project => aspire.App.ResourceNotifications.TryGetCurrentState(project.Name, out var current)
+                ? current.Snapshot.EnvironmentVariables.Select(variable => (project.Name, Variable: variable.Name))
+                : [])
+            .ToList();
+        var exporting = environment
+            .Where(entry => entry.Variable == "OTEL_EXPORTER_OTLP_ENDPOINT")
+            .Select(entry => entry.Name)
+            .ToList();
+
+        environment.ShouldNotBeEmpty();
+        string.Join(", ", exporting).ShouldBe(string.Empty);
+    }
+
+    [Fact]
     public async Task The_host_reports_itself_healthy()
     {
         using var client = aspire.CreateHostClient();

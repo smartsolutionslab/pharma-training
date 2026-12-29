@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
 
@@ -29,25 +31,32 @@ public sealed class LostConcurrentWritesAnswer409 : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => ServiceHostEntryPoints.Scope;
 
+    /// <summary>Hosts without an exception handler of their own, which answer every exception with 500.</summary>
+    public RuleProbe Probe => RuleProbe.Configuring(services => services.RemoveAll<IExceptionHandler>());
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        return [.. Unanswered(Environments.Development)
-            .Concat(Unanswered(Environments.Production))
+        return [.. Unanswered(model, Environments.Development)
+            .Concat(Unanswered(model, Environments.Production))
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)];
     }
 
-    private static List<string> Unanswered(string environment) =>
-        [.. ServiceHostEntryPoints.All.SelectMany(entryPoint => Unanswered(entryPoint, environment))];
+    private static List<string> Unanswered(
+        ArchitectureModel model,
+        string environment) =>
+        [.. model.ServiceHosts.SelectMany(entryPoint => Unanswered(model, entryPoint, environment))];
 
     private static List<string> Unanswered(
+        ArchitectureModel model,
         Type entryPoint,
         string environment)
     {
         using var host = (IServedHost)Activator.CreateInstance(
             typeof(ServedHost<>).MakeGenericType(entryPoint),
+            model,
             environment)!;
         using var client = host.CreateClient();
         var name = "src/Services/" + entryPoint.Assembly.GetName().Name!.Split('.')[^2] + "/Host";
@@ -134,7 +143,9 @@ public sealed class LostConcurrentWritesAnswer409 : IArchitectureRule
     /// (<see cref="MappedHosts.Configure"/>): no other hosted service runs, so the configuration Aspire would provide only
     /// has to be present, never reachable.
     /// </summary>
-    private sealed class ServedHost<TEntryPoint>(string environment) : WebApplicationFactory<TEntryPoint>, IServedHost
+    private sealed class ServedHost<TEntryPoint>(
+        ArchitectureModel model,
+        string environment) : WebApplicationFactory<TEntryPoint>, IServedHost
         where TEntryPoint : class
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -148,6 +159,7 @@ public sealed class LostConcurrentWritesAnswer409 : IArchitectureRule
                 }
 
                 services.AddTransient<IStartupFilter, RefusedWriteProbe>();
+                model.Configure(services);
             });
         }
 

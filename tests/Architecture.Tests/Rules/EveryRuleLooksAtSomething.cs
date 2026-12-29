@@ -10,11 +10,28 @@ public sealed class EveryRuleLooksAtSomething : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.Of("the rules", ArchitectureModel.Rules);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "tests/Architecture.Tests/Rules/PlantedRuleOfNothing.cs",
+        """
+        using System.Collections.Generic;
+
+        namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
+
+        public sealed class PlantedRuleOfNothing : IArchitectureRule
+        {
+            public string Description => "Finds nothing.";
+
+            public RuleScope Scope(ArchitectureModel model) => RuleScope.Of("the planets", new List<string>());
+
+            public IEnumerable<string> Violations(ArchitectureModel model) => [];
+        }
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        return ArchitectureModel.Rules
+        return model.DeclaredRules
             .Select(rule => (Rule: rule.GetType().Name, Problem: Problem(rule, model)))
             .Where(scope => scope.Problem is not null)
             .Select(scope => $"{scope.Rule} {scope.Problem}");
@@ -37,7 +54,7 @@ public sealed class EveryRuleLooksAtSomething : IArchitectureRule
             var reason = exception.GetBaseException()
                 .Message
                 .ReplaceLineEndings(" ")
-                .Replace(Repository.Root + Path.DirectorySeparatorChar, string.Empty, StringComparison.Ordinal);
+                .Replace(model.Root + Path.DirectorySeparatorChar, string.Empty, StringComparison.Ordinal);
             return $"has a scope that could not be read: {reason}";
         }
     }

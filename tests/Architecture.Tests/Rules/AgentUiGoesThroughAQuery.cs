@@ -34,11 +34,31 @@ public sealed class AgentUiGoesThroughAQuery : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedClient.cs",
+        """
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public static class PlantedClient
+        {
+            public static int Send() => AGUI.Planted.PlantedPackage.Send();
+        }
+        """).With(
+        "src/AGUI.Planted/PlantedPackage.cs",
+        """
+        namespace AGUI.Planted;
+
+        public static class PlantedPackage
+        {
+            public static int Send() => 1;
+        }
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        List<Assembly> hosts = [.. ServiceHostEntryPoints.All.Select(entryPoint => entryPoint.Assembly)];
+        List<Assembly> hosts = [.. model.ServiceHosts.Select(entryPoint => entryPoint.Assembly)];
         List<Assembly> others = [.. model.ModuleAssemblies, typeof(IModule).Assembly];
         foreach (var assembly in others)
         {
@@ -71,7 +91,7 @@ public sealed class AgentUiGoesThroughAQuery : IArchitectureRule
             yield return $"The edge (src/Edge) references {reference}, but it never speaks AG-UI: it forwards {Endpoint} to the service that owns the agent, which speaks it itself.";
         }
 
-        if (RegistersAgents(edge))
+        if (RegistersAgents(model, edge))
         {
             yield return "The edge (src/Edge) registers the modules' agents (AgentConversations), but it never speaks AG-UI: it forwards POST /agents/{name} to the service that owns the agent, which speaks it at POST /<module>/agents/{name}.";
         }
@@ -94,11 +114,13 @@ public sealed class AgentUiGoesThroughAQuery : IArchitectureRule
         reference == package || reference.StartsWith(package + ".", StringComparison.Ordinal);
 
     /// <summary>Whether the edge, built with every service it registers but none of its hosted services started, holds the modules' agents.</summary>
-    private static bool RegistersAgents(Assembly edge)
+    private static bool RegistersAgents(
+        ArchitectureModel model,
+        Assembly edge)
     {
         var entryPoint = edge.GetType("Program", throwOnError: true)!;
         if (edge.GetType(Conversations, throwOnError: false) is not { } conversations) return false;
 
-        return MappedHosts.Of(entryPoint, Environments.Development).GetService(conversations) is not null;
+        return model.HostsOf([entryPoint], Environments.Development).Single().GetService(conversations) is not null;
     }
 }

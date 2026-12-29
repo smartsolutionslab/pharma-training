@@ -21,14 +21,19 @@ public sealed class StandardResilienceHandlerOnlyInServiceDefaults : IArchitectu
 
     public string Description => "AddStandardResilienceHandler is called only in src/ServiceDefaults, which applies it to every HttpClient.";
 
-    public RuleScope Scope(ArchitectureModel model) => RuleScope.Of("the C# sources under src and tests", Sources.All);
+    public RuleScope Scope(ArchitectureModel model) =>
+        RuleScope.Of("the C# sources under src and tests", model.Sources);
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Planted/Planted.cs",
+        "client.AddStandardResilienceHandler();");
 
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
         List<string> violations = [];
-        foreach (var tree in Sources.All.Where(tree => !tree.FilePath.StartsWith(
+        foreach (var tree in model.Sources.Where(tree => !tree.FilePath.StartsWith(
             RegistrationSite,
             StringComparison.Ordinal)))
         {

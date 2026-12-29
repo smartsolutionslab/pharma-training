@@ -18,6 +18,19 @@ public sealed class OnlyTheTokenNamesTheCaller : IArchitectureRule
     public RuleScope Scope(ArchitectureModel model) =>
         RuleScope.OfModules(model).And(RuleScope.OfModules(model, "Api"));
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Api/PlantedRequest.cs",
+        """
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Api;
+
+        public sealed record PlantedRequest(PlantedCaller By);
+
+        public sealed record PlantedCaller(string Name)
+        {
+            public static PlantedCaller BindAsync() => new("planted");
+        }
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

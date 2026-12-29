@@ -9,6 +9,16 @@ public sealed class EveryRequestHasOneHandler : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model, "Application");
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedQuery.cs",
+        """
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public sealed record PlantedQuery : IQuery<string>;
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

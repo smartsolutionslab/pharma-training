@@ -15,6 +15,19 @@ public abstract class ModuleAggregatesHaveNoPublicSetters(
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModule(model, module);
 
+    /// <summary>The base it plants with the example is the module's style's, by the name the rule finds it by.</summary>
+    public RuleProbe Probe => RuleProbe.Planting(
+        $"src/Modules/{module}/{module}.Domain/PlantedOrder.cs",
+        $"namespace SmartSolutionsLab.PharmaTraining.Modules.{module}.Domain;"
+            + $" public sealed class PlantedOrder : {BaseNamespace}.{BaseName}<int>"
+            + " { public int Size { get; set; } }").With(
+        $"src/Modules/{module}/{module}.Domain/PlantedBase.cs",
+        $"namespace {BaseNamespace}; public abstract class {BaseName}<TIdentifier>;");
+
+    private string BaseNamespace => aggregateRoot[..aggregateRoot.LastIndexOf('.')];
+
+    private string BaseName => aggregateRoot.Split('.')[^1].Split('`')[0];
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

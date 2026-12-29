@@ -18,6 +18,13 @@ public abstract class ModuleOnlyMappingsBuildDtos(string module) : IArchitecture
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModule(model, module);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        $"src/Modules/{module}/{module}.Application/PlantedAdapter.cs",
+        $"namespace SmartSolutionsLab.PharmaTraining.Modules.{module}.Application;"
+            + " public sealed class PlantedAdapter { public PlantedDto Answer() => new(); }").With(
+        $"src/Modules/{module}/{module}.Application/PlantedDto.cs",
+        $"namespace SmartSolutionsLab.PharmaTraining.Modules.{module}.Application; public sealed record PlantedDto;");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

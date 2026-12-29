@@ -15,6 +15,7 @@ public static class ReportOnlyRules
         ("ArgumentsHoldNoLongOrNestedCreation", "0.13.0"),
         ("ConstructorsThatOnlyAssignArePrimary", "0.13.0"),
         ("EndpointsAndConsumersMakeNoValueObjects", "0.13.0"),
+        ("EveryRuleFailsOnItsProbe", "0.16.0"),
         ("EveryRuleLooksAtSomething", "0.15.0"),
         ("IdentitiesAreNamedIdentifier", "0.15.0"),
         ("IntegrationTestsDeclareTheirModules", "0.15.0"),

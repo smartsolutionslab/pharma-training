@@ -9,12 +9,22 @@ public sealed partial class IntegrationEventsAreVersionedRecords : IArchitecture
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedHappened.cs",
+        """
+        using SmartSolutionsLab.PharmaTraining.Contracts;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public sealed record PlantedHappened : IntegrationEvent;
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
         var events = model.ModuleAssemblies
-            .Append(Assembly.Load("Contracts"))
+            .Append(model.AssemblyNamed("Contracts"))
             .SelectMany(assembly => assembly.GetTypes())
             .Where(type => type is { IsClass: true, IsAbstract: false } && type.GetInterfaces().Any(contract => contract.FullName == "SmartSolutionsLab.PharmaTraining.Contracts.IIntegrationEvent"));
 

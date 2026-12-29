@@ -7,6 +7,13 @@ public abstract class ModuleEventSourcedDomainIsPure(string module) : IArchitect
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModule(model, module, "Domain");
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        $"src/Modules/{module}/{module}.Domain/PlantedRules.cs",
+        $"namespace SmartSolutionsLab.PharmaTraining.Modules.{module}.Domain;"
+            + " public static class PlantedRules { public static int Size() => global::Planted.Library.Size(); }").With(
+        "src/Planted/Library.cs",
+        "namespace Planted; public static class Library { public static int Size() => 1; }");
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

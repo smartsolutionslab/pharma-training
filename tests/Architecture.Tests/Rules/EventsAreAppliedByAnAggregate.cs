@@ -12,6 +12,16 @@ public sealed class EventsAreAppliedByAnAggregate : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model, "Domain");
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Domain/PlantedHappened.cs",
+        """
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Domain;
+
+        public sealed record PlantedHappened : IDomainEvent;
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
