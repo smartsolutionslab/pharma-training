@@ -26,7 +26,7 @@ cd "$(dirname "$0")/../.."
 project=tests/Integration.Tests/Integration.Tests.csproj
 sources=tests/Integration.Tests
 weights=tests/Integration.Tests/shard-weights.txt
-# A full run's 1374 measured seconds make three shards, Organisation's classes two, any other module's one.
+# A full run's 1189 measured seconds make three shards, Organisation's classes two, any other module's one.
 seconds_per_shard=500
 most_shards=4
 
