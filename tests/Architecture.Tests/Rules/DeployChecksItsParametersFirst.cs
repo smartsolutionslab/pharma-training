@@ -17,11 +17,21 @@ public sealed class DeployChecksItsParametersFirst : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => WorkflowScope.Of("deploy.yml");
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        ".github/workflows/deploy.yml",
+        """
+        jobs:
+          planted:
+            environment: staging
+            steps:
+              - run: '"$HOME/.aspire/bin/aspire" deploy -e staging'
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        var (deploy, problem) = Workflows.Load("deploy.yml");
+        var (deploy, problem) = Workflows.Load(model, "deploy.yml");
         if (deploy is null) return [problem!];
 
         List<string> violations = [];

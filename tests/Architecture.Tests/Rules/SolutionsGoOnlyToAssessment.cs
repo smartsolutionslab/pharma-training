@@ -14,6 +14,21 @@ public sealed class SolutionsGoOnlyToAssessment : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedConsumer.cs",
+        """
+        using SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public sealed class PlantedConsumer
+        {
+            public void Handle(TestDefinitionPublishedV1 message)
+            {
+            }
+        }
+        """);
+
     public static IEnumerable<string> Violations(
         IEnumerable<Type> types,
         string allowedAssembly)

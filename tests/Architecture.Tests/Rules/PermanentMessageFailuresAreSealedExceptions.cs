@@ -22,6 +22,18 @@ public sealed class PermanentMessageFailuresAreSealedExceptions : IArchitectureR
                 "the project's assemblies outside the modules",
                 model.ProjectAssemblies.Except(model.ModuleAssemblies)));
 
+    /// <summary>An exception that is not sealed.</summary>
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Application/PlantedFailure.cs",
+        """
+        using System;
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Application;
+
+        public class PlantedFailure : Exception, IPermanentMessageFailure;
+        """);
+
     public static IEnumerable<string> Violations(IEnumerable<Type> types)
     {
         Ensure.That(types).IsNotNull();

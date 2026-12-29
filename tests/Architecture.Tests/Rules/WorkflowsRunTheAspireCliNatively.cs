@@ -16,22 +16,24 @@ public sealed partial class WorkflowsRunTheAspireCliNatively : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => WorkflowScope.All;
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        ".github/workflows/planted.yml",
+        """
+        on: push
+        jobs:
+          publish:
+            steps:
+              - run: dnx aspire.cli --yes -- publish
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        var workflows = Path.Combine(Repository.Root, ".github", "workflows");
-        if (!Directory.Exists(workflows)) return [];
-
         List<string> violations = [];
-        foreach (var name in Directory.EnumerateFiles(workflows)
-            .Where(path => path.EndsWith(".yml", StringComparison.Ordinal) || path.EndsWith(
-                ".yaml",
-                StringComparison.Ordinal))
-            .Select(Path.GetFileName)
-            .Order(StringComparer.Ordinal))
+        foreach (var name in Workflows.Names(model))
         {
-            var (root, problem) = Workflows.Load(name!);
+            var (root, problem) = Workflows.Load(model, name);
             if (root is null)
             {
                 violations.Add(problem!);

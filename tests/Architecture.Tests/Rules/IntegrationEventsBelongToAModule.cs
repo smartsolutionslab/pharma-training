@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 
 /// <summary>
@@ -21,7 +19,21 @@ public sealed class IntegrationEventsBelongToAModule : IArchitectureRule
         RuleScope.OfModules(model)
             .And(RuleScope.Of(
                 "the integration events of src/Contracts",
-                Assembly.Load("Contracts").GetTypes().Where(IsIntegrationEvent)));
+                model.AssemblyNamed("Contracts").GetTypes().Where(IsIntegrationEvent)));
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Contracts/PlantedV1.cs",
+        """
+        namespace SmartSolutionsLab.PharmaTraining.Contracts;
+
+        public sealed record PlantedV1 : IntegrationEvent;
+        """).With(
+        "src/Contracts/IntegrationEvent.cs",
+        """
+        namespace SmartSolutionsLab.PharmaTraining.Contracts;
+
+        public abstract record IntegrationEvent;
+        """);
 
     /// <summary>The integration events among the types that are not in the contract namespace of one of the modules.</summary>
     public static IEnumerable<string> Violations(
@@ -55,7 +67,7 @@ public sealed class IntegrationEventsBelongToAModule : IArchitectureRule
             .Select(name => name[ModulePrefix.Length..].Split('.')[0])
             .Distinct(StringComparer.Ordinal);
 
-        return Violations(Assembly.Load("Contracts").GetTypes(), modules);
+        return Violations(model.AssemblyNamed("Contracts").GetTypes(), modules);
     }
 
     private static bool IsIntegrationEvent(Type type)

@@ -15,14 +15,26 @@ public sealed class PullRequestChecksDiffAgainstTheCurrentBase : IArchitectureRu
 
     public RuleScope Scope(ArchitectureModel model) => WorkflowScope.All;
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        ".github/workflows/planted.yml",
+        """
+        on: pull_request
+        jobs:
+          check:
+            steps:
+              - run: git diff "$BASE" HEAD
+                env:
+                  BASE: ${{ github.event.pull_request.base.sha }}
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
         List<string> violations = [];
-        foreach (var name in WorkflowNames())
+        foreach (var name in Workflows.Names(model))
         {
-            var (workflow, problem) = Workflows.Load(name);
+            var (workflow, problem) = Workflows.Load(model, name);
             if (workflow is null)
             {
                 violations.Add(problem ?? $".github/workflows/{name} could not be read.");
@@ -52,20 +64,5 @@ public sealed class PullRequestChecksDiffAgainstTheCurrentBase : IArchitectureRu
         }
 
         return violations;
-    }
-
-    /// <summary>Every workflow file, so a new one is checked without being listed here.</summary>
-    private static IEnumerable<string> WorkflowNames()
-    {
-        var workflows = Path.Combine(Repository.Root, ".github", "workflows");
-        return Directory.Exists(workflows)
-            ? Directory.EnumerateFiles(workflows)
-                .Where(path => path.EndsWith(".yml", StringComparison.Ordinal) || path.EndsWith(
-                    ".yaml",
-                    StringComparison.Ordinal))
-                .Select(Path.GetFileName)
-                .OfType<string>()
-                .Order(StringComparer.Ordinal)
-            : [];
     }
 }

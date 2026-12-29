@@ -8,6 +8,17 @@ public sealed class BlobStorageSdkStaysInBuildingBlocks : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => RuleScope.OfModules(model);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Modules/Planted/Planted.Infrastructure/PlantedStorage.cs",
+        """
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Infrastructure;
+
+        public static class PlantedStorage
+        {
+            public static Azure.Storage.Blobs.BlobClient? Client => null;
+        }
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();

@@ -35,20 +35,37 @@ public sealed partial class DeployWorkflowSetsEveryPublishedParameter : IArchite
 
     public RuleScope Scope(ArchitectureModel model) => WorkflowScope.Of("publish.yml", "deploy.yml");
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        ".github/workflows/publish.yml",
+        """
+        jobs:
+          publish:
+            steps:
+              - run: aspire publish -e staging
+                env:
+                  Parameters__planted-password: placeholder
+        """).With(
+        ".github/workflows/deploy.yml",
+        """
+        jobs:
+          staging:
+            environment: staging
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        var (publish, publishProblem) = Workflows.Load("publish.yml");
+        var (publish, publishProblem) = Workflows.Load(model, "publish.yml");
         if (publish is null) return [publishProblem!];
 
-        var (deploy, deployProblem) = Workflows.Load("deploy.yml");
+        var (deploy, deployProblem) = Workflows.Load(model, "deploy.yml");
         if (deploy is null)
         {
             return [$"{deployProblem} It deploys staging and production and must set every parameter publish.yml sets."];
         }
 
-        return Violations(publish, deploy, ModuleNames());
+        return Violations(publish, deploy, ModuleNames(model.Root));
     }
 
     /// <summary>
@@ -175,9 +192,9 @@ public sealed partial class DeployWorkflowSetsEveryPublishedParameter : IArchite
     private static string Conventional(string name) =>
         name[Prefix.Length..].Replace('-', '_').ToUpperInvariant();
 
-    private static string[] ModuleNames()
+    private static string[] ModuleNames(string root)
     {
-        var services = Path.Combine(Repository.Root, "src", "Services");
+        var services = Path.Combine(root, "src", "Services");
         return !Directory.Exists(services)
             ? []
             : [.. Directory.EnumerateFiles(services, "Host.csproj", SearchOption.AllDirectories)

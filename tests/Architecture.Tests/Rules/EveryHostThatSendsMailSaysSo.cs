@@ -24,13 +24,40 @@ public sealed class EveryHostThatSendsMailSaysSo : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) =>
         RuleScope.OfModules(model, "Api")
-            .And(RuleScope.Of("src/Services/*/Host/Host.csproj", HostProjects(Repository.Root)));
+            .And(RuleScope.Of("src/Services/*/Host/Host.csproj", HostProjects(model.Root)));
+
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Services/Planted/Host/Host.csproj",
+        """
+        <Project Sdk="Microsoft.NET.Sdk.Web" />
+        """).With(
+        "src/Modules/Planted/Planted.Api/PlantedModule.cs",
+        """
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Mail;
+        using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Modules;
+        using Microsoft.AspNetCore.Routing;
+        using Microsoft.Extensions.Configuration;
+        using Microsoft.Extensions.DependencyInjection;
+
+        namespace SmartSolutionsLab.PharmaTraining.Modules.Planted.Api;
+
+        public sealed class PlantedModule : IModule
+        {
+            public void AddServices(
+                IServiceCollection services,
+                IConfiguration configuration) => services.AddSingleton<IMailSender>(_ => null!);
+
+            public void MapEndpoints(IEndpointRouteBuilder endpoints)
+            {
+            }
+        }
+        """);
 
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        var root = Repository.Root;
+        var root = model.Root;
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:database"] = "Host=localhost" })
             .Build();

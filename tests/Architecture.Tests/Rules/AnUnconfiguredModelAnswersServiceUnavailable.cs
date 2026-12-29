@@ -26,17 +26,23 @@ public sealed class AnUnconfiguredModelAnswersServiceUnavailable : IArchitecture
 
     public RuleScope Scope(ArchitectureModel model) => ServiceHostEntryPoints.Scope;
 
+    /// <summary>No exception handler, so the host answers a bare 500.</summary>
+    public RuleProbe Probe => RuleProbe.Configuring(services => services.RemoveAll<IExceptionHandler>());
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        return [.. ServiceHostEntryPoints.All.SelectMany(Violations)];
+        return model.ServiceHosts.SelectMany(entryPoint => Violations(model, entryPoint));
     }
 
-    private static List<string> Violations(Type entryPoint)
+    private static List<string> Violations(
+        ArchitectureModel model,
+        Type entryPoint)
     {
         var name = entryPoint.Assembly.GetName().Name;
-        using var host = (IUnconfiguredHost)Activator.CreateInstance(typeof(UnconfiguredHost<>).MakeGenericType(entryPoint))!;
+        var hostType = typeof(UnconfiguredHost<>).MakeGenericType(entryPoint);
+        using var host = (IUnconfiguredHost)Activator.CreateInstance(hostType, model)!;
         using var scope = host.Services.CreateScope();
 
         Exception thrown;
@@ -104,7 +110,7 @@ public sealed class AnUnconfiguredModelAnswersServiceUnavailable : IArchitecture
     }
 
     /// <summary>The host with nothing started and no model configured: neither endpoint, nor deployment, nor key.</summary>
-    private sealed class UnconfiguredHost<TEntryPoint> : WebApplicationFactory<TEntryPoint>, IUnconfiguredHost
+    private sealed class UnconfiguredHost<TEntryPoint>(ArchitectureModel model) : WebApplicationFactory<TEntryPoint>, IUnconfiguredHost
         where TEntryPoint : class
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -113,7 +119,11 @@ public sealed class AnUnconfiguredModelAnswersServiceUnavailable : IArchitecture
             builder.UseSetting("AzureOpenAI:Endpoint", string.Empty);
             builder.UseSetting("AzureOpenAI:Deployment", string.Empty);
             builder.UseSetting("AzureOpenAI:ApiKey", string.Empty);
-            builder.ConfigureServices(services => services.RemoveAll<IHostedService>());
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IHostedService>();
+                model.Configure(services);
+            });
         }
     }
 }

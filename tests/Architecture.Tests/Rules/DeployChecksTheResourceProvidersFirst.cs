@@ -18,11 +18,30 @@ public sealed partial class DeployChecksTheResourceProvidersFirst : IArchitectur
 
     public RuleScope Scope(ArchitectureModel model) => WorkflowScope.Of("deploy.yml");
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        ".github/workflows/deploy.yml",
+        """
+        jobs:
+          planted:
+            environment: staging
+            steps:
+              - uses: azure/login@v2
+              - run: '"$HOME/.aspire/bin/aspire" deploy -e staging'
+        """).With(
+        "README.md",
+        """
+        1. **Resource providers**: `az provider register --wait --namespace Microsoft.App`
+        """).With(
+        ".github/scripts/check-resource-providers.sh",
+        """
+        Microsoft.App/managedEnvironments@2024-03-01
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        var (deploy, problem) = Workflows.Load("deploy.yml");
+        var (deploy, problem) = Workflows.Load(model, "deploy.yml");
         if (deploy is null) return [problem!];
 
         List<string> violations = [];
@@ -46,7 +65,7 @@ public sealed partial class DeployChecksTheResourceProvidersFirst : IArchitectur
             }
         }
 
-        var root = Repository.Root;
+        var root = model.Root;
         var scriptPath = Path.Combine(root, Script);
         var readme = File.ReadAllLines(Path.Combine(root, "README.md"));
         var setup = readme.FirstOrDefault(line => line.StartsWith(

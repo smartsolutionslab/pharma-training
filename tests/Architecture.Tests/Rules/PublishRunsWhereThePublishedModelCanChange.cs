@@ -82,14 +82,31 @@ public sealed partial class PublishRunsWhereThePublishedModelCanChange : IArchit
 
     public RuleScope Scope(ArchitectureModel model) => WorkflowScope.Of("publish.yml");
 
+    /// <summary>An integration event no pattern of the pull request's paths matches.</summary>
+    public RuleProbe Probe => RuleProbe.Planting(
+        "src/Contracts/PlantedV1.cs",
+        """
+        namespace SmartSolutionsLab.PharmaTraining.Contracts;
+
+        public sealed record PlantedV1;
+        """).With(
+        ".github/workflows/publish.yml",
+        """
+        on:
+          push:
+            branches: [main]
+          pull_request:
+            paths: [.github/workflows/publish.yml]
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        var (publish, problem) = Workflows.Load("publish.yml");
+        var (publish, problem) = Workflows.Load(model, "publish.yml");
         if (publish is null) return [problem!];
 
-        var root = Repository.Root;
+        var root = model.Root;
         return Violations(publish, RepositoryFiles(root), file => File.ReadAllText(Path.Combine(root, file)));
     }
 

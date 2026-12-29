@@ -31,14 +31,25 @@ public sealed partial class DemoSeedRunsOnStagingAlone : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => WorkflowScope.Of(Workflow);
 
+    public RuleProbe Probe => RuleProbe.Planting(
+        ".github/workflows/planted.yml",
+        """
+        on: workflow_dispatch
+        jobs:
+          seed:
+            environment: staging
+            steps:
+              - run: dotnet run --project src/DemoSeeder
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
         List<string> violations = [];
-        foreach (var name in Workflows.Names())
+        foreach (var name in Workflows.Names(model))
         {
-            var (workflow, _) = Workflows.Load(name);
+            var (workflow, _) = Workflows.Load(model, name);
             if (workflow is null) continue;
 
             foreach (var (id, job) in Workflows.Jobs(workflow))
@@ -63,7 +74,7 @@ public sealed partial class DemoSeedRunsOnStagingAlone : IArchitectureRule
             }
         }
 
-        var (run, problem) = Workflows.Load(Workflow);
+        var (run, problem) = Workflows.Load(model, Workflow);
         if (run is null)
         {
             violations.Add(problem!);

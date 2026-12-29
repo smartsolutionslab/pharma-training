@@ -1,11 +1,7 @@
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using Wolverine;
-using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 
 namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 
@@ -21,34 +17,26 @@ public sealed class EveryServiceHostAppliesConsumerTimeouts : IArchitectureRule
 
     public RuleScope Scope(ArchitectureModel model) => ServiceHostEntryPoints.Scope;
 
+    /// <summary>Wolverine options without the policy.</summary>
+    public RuleProbe Probe => RuleProbe.Configuring(services => services.AddSingleton(new WolverineOptions()));
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        return [.. ServiceHostEntryPoints.All
-            .Where(entryPoint => !AppliesConsumerTimeouts(entryPoint))
+        return [.. model.ServiceHosts
+            .Where(entryPoint => !AppliesConsumerTimeouts(model, entryPoint))
             .Select(entryPoint => "src/Services/" + entryPoint.Assembly.GetName().Name!.Split('.')[^2] + "/Host does not apply [ConsumerTimeout]: its Wolverine options hold no ConsumerTimeoutPolicy (UseConsumerTimeouts()).")];
     }
 
-    private static bool AppliesConsumerTimeouts(Type entryPoint)
+    private static bool AppliesConsumerTimeouts(
+        ArchitectureModel model,
+        Type entryPoint)
     {
-        using var host = (IConfiguredHost)Activator.CreateInstance(typeof(ConfiguredHost<>).MakeGenericType(entryPoint))!;
-        return host.Services.GetRequiredService<WolverineOptions>().Policies.OfType<ConsumerTimeoutPolicy>().Any();
-    }
-
-    private interface IConfiguredHost : IDisposable
-    {
-        IServiceProvider Services { get; }
-    }
-
-    /// <summary>The host built but nothing started: no hosted service runs, so the configuration Aspire would provide only has to be present.</summary>
-    private sealed class ConfiguredHost<TEntryPoint> : WebApplicationFactory<TEntryPoint>, IConfiguredHost
-        where TEntryPoint : class
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            MappedHosts.Configure(builder, Environments.Production);
-            builder.ConfigureServices(services => services.RemoveAll<IHostedService>());
-        }
+        var host = model.HostsOf([entryPoint], Environments.Production).Single();
+        var services = new ServiceCollection().AddSingleton(host.GetRequiredService<WolverineOptions>());
+        model.Configure(services);
+        using var configured = services.BuildServiceProvider();
+        return configured.GetRequiredService<WolverineOptions>().Policies.OfType<ConsumerTimeoutPolicy>().Any();
     }
 }

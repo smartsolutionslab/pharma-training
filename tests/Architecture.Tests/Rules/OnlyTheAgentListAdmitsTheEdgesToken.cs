@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -29,27 +30,29 @@ public sealed class OnlyTheAgentListAdmitsTheEdgesToken : IArchitectureRule
     public RuleScope Scope(ArchitectureModel model) =>
         ServiceHostEntryPoints.Scope.And(MappedHosts.EndpointsOf(model, ServiceHostEntryPoints.All));
 
+    /// <summary>A policy object of the endpoint's own, beside which ASP.NET Core leaves out the default policy.</summary>
+    public RuleProbe Probe => RuleProbe.Mapping(endpoints => endpoints
+        .MapGet("/planted", () => "planted")
+        .RequireAuthorization(policy => policy.RequireAuthenticatedUser()));
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        return [.. ServiceHostEntryPoints.All
+        return [.. model.HostsOf(ServiceHostEntryPoints.All, Environments.Production)
             .SelectMany(Admitting)
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
             .Select(route => $"{route} admits a token of the agents' audience alone: it must require the default policy.")];
     }
 
-    private static List<string> Admitting(Type entryPoint)
-    {
-        var services = MappedHosts.Of(entryPoint, Environments.Production);
-        return [.. services.GetRequiredService<EndpointDataSource>().Endpoints
+    private static List<string> Admitting(IServiceProvider services) =>
+        [.. services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
             .Where(endpoint => endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null
                 && !endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Any(data => data.Policy == AgentList))
             .Where(endpoint => AdmitsAsync(services, endpoint).GetAwaiter().GetResult())
             .Select(endpoint => "/" + endpoint.RoutePattern.RawText?.TrimStart('/'))];
-    }
 
     private static async Task<bool> AdmitsAsync(
         IServiceProvider services,

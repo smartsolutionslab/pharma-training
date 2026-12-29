@@ -18,11 +18,36 @@ public sealed partial class DeployWorkflowDeploysStagingThenApprovedProduction :
 
     public RuleScope Scope(ArchitectureModel model) => WorkflowScope.Of("deploy.yml");
 
+    /// <summary>The production job deploys without waiting for staging.</summary>
+    public RuleProbe Probe => RuleProbe.Planting(
+        ".github/workflows/deploy.yml",
+        """
+        on:
+          workflow_dispatch:
+            inputs:
+              production: { type: boolean, default: false }
+        permissions:
+          id-token: write
+        env:
+          Azure__Location: northeurope
+          Azure__CredentialSource: AzureCli
+        jobs:
+          staging:
+            environment: staging
+            steps:
+              - uses: azure/login@v2
+          planted:
+            environment: production
+            if: inputs.production
+            steps:
+              - uses: azure/login@v2
+        """);
+
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        var (deploy, problem) = Workflows.Load("deploy.yml");
+        var (deploy, problem) = Workflows.Load(model, "deploy.yml");
         if (deploy is null) return [problem!];
 
         List<string> violations = [];
