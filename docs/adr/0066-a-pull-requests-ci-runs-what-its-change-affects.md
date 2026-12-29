@@ -7,6 +7,7 @@ this ADR's table and rules are written as it works; the job wiring, the traits a
 project's. Amended for #838: a pull
 request against another branch than the default one runs everything. Amended for #784: the integration tests run the
 classes a change needs; their traits have the names the generator uses since software-fabric#984. Amended for
+#886: the integration shards' weights and count ("A full run's integration shards"). Amended for
 #786: a changed end-to-end spec reaches the web app's checks too (row 6), and `frontend` and `e2e` follow the scope
 ([ADR 0068](0068-the-web-checks-follow-the-scope.md)).
 
@@ -257,6 +258,46 @@ in minutes and are medians, with the range in brackets:
 - **Jobs per push** are three above the estimates for a scoped change: the review runs four jobs, not three, and
   `red-first` ran twice on some pushes. A full run starts 17, one more than before.
 - **`tests/Integration.Tests/shard-weights.txt`** was measured again from a full run of the integration tests (#787).
+
+### A full run's integration shards (measured for #886)
+
+All nine full `ci` runs with the weights of #787 up to 2026-12-29, pull requests, pushes to `main` and one nightly run,
+in two periods, since fabric 0.15.0 (#894) stops a service about ten seconds faster. Times are in minutes, as above:
+medians, with the range in brackets. Five and four runs show a direction, not a precise median.
+
+| | Weights of #787, before 0.15.0 (5 runs) | With 0.15.0 (4 runs) |
+| --- | --- | --- |
+| shard 1 | 11.7 (11.0 to 12.9) | 11.4 (11.1 to 13.1) |
+| shard 2 | 12.9 (12.2 to 14.8) | 14.1 (11.9 to 14.7) |
+| shard 3 | 11.6 (11.0 to 15.0) | 11.3 (9.5 to 12.4) |
+| `e2e` | 13.4 (12.3 to 14.6) | 14.1 (11.2 to 14.6) |
+| work | 14.7 (13.5 to 15.4) | 14.7 (14.0 to 15.2) |
+| wait | 3.3 (0.3 to 21.8) | 4.5 (0.3 to 9.8) |
+| run | 16.8 (14.7 to 40.4) | 20.4 (14.2 to 28.4) |
+| runs a shard was the critical path of | 2 of 5 | 2 of 4 |
+
+The runs: 52367974635, 52374588684, 52389040808, 52403350500 and 52474427268; then 52591029507, 52593666932, 52608746507
+and 52614279510.
+
+- **Shard 2 was the longest in all four runs with 0.15.0,** though the plan gave every shard 417 s. Its tests took 534 s
+  (456 to 553), those of shards 1 and 3 took 430 and 406.
+- **Two weights were stale.** `AspireFixtureServicesTests` and `BrokerPublisherRecoveryTests` stop a service five times
+  between them. From the first stop to the shard's end took 119 s (116 to 125) before 0.15.0 and 53 s (48 to 59) after,
+  so they weigh 18 and 19, not 64 and 35. The two mail outage classes stop a container and still match (330 and 198).
+  CI's logs do not show the other classes' times, so those stay as #787 measured them.
+- **The plan does not see collections.** The classes of one collection run one after another, so a third of a class's
+  time is too little where one collection fills a shard. Shard 2 held 246 s of `EditorialDrafts`' 333, against 193 s
+  planned for everything it ran in parallel; in two runs' logs its parallel part ended in Editorial's work alone.
+- **Decision: the two weights are corrected, and three shards at 500 seconds each stay.** The plan gives each shard 396
+  or 397 s, and the most of `EditorialDrafts` in one shard is 168 s, within the 351 s of parallel work around it. This
+  takes no runner more.
+- **A fourth shard would not shorten the run.** `OrganisationErasureMailOutageTests` alone is 330 s, so the longest
+  shard could lose about a minute at most, while `e2e` stays as long as it is. It would occupy one more of the 20
+  runners, 4.6 minutes of it only to build (2.8) and start the application (1.8).
+- **Teaching the plan about collections** is not needed for this balance: weighing them gives the same 397 s. Look at it
+  again if a refreshed plan puts one collection's classes together.
+- **Not measured yet:** the ten full runs with these weights that #886 asks for. Until then it is expected, not shown,
+  that `e2e` and no shard sets a full run's length.
 
 ## Consequences
 

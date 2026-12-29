@@ -2,19 +2,21 @@
 # four cores; #519 before it); integration-shard.sh balances the CI's shards by it. A class in a collection that runs
 # alone (DisableParallelization: MailOutage, ComplianceRestart, PdfReaders, EditorialTableGates) adds all of its
 # measured time; any other class shares the runner with about three others, so it adds a third. Only the balance
-# depends on this: a class missing here weighs 5 and still runs.
-# Refresh it when one shard runs much longer than the others.
+# depends on this: a class missing here weighs 5 and still runs. AspireFixtureServices and BrokerPublisherRecovery
+# stop services, which fabric 0.15.0 made faster, so theirs were measured again from CI's logs (#886).
+# The plan does not know that the classes of one collection run one after another: after a refresh, see that no shard
+# holds most of EditorialDrafts' (docs/adr/0066). Refresh it when one shard runs much longer than the others.
 330 OrganisationErasureMailOutageTests
 198 OrganisationInvitationMailOutageTests
 78 KeycloakAdminOtpTests
-64 AspireFixtureServicesTests
-35 BrokerPublisherRecoveryTests
 31 BrokerPublisherReloadTests
 30 DemoSeederTests
 29 ComplianceLocalCopiesTests
 25 EditorialPdfReadersTests
 23 ComplianceAssignmentsTests
 22 SweptEventIndexTests
+19 BrokerPublisherRecoveryTests
+18 AspireFixtureServicesTests
 16 PersonErasureTests
 15 ComplianceMembershipRacesTests
 13 BoardJanitorTests
