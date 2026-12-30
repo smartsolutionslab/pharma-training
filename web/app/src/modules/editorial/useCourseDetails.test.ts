@@ -3,6 +3,7 @@ import { cleanup, render } from '@testing-library/vue';
 import { afterEach, expect, test, vi } from 'vitest';
 import { defineComponent, ref } from 'vue';
 import { getGetEditorialCourseVersionsIdQueryKey } from '@/api/generated';
+import { versionOf } from './courseTestFixtures';
 import { useCourseDetails } from './useCourseDetails';
 
 // Changing a version's details marks the version it changed stale, even when the page shows another version by the
@@ -30,8 +31,8 @@ test('a description answered after the page moved to another version marks the d
     },
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  queryClient.setQueryData(versionKey, { id: versionId });
-  queryClient.setQueryData(otherKey, { id: otherId });
+  queryClient.setQueryData(versionKey, { ...versionOf(), id: versionId });
+  queryClient.setQueryData(otherKey, { ...versionOf(), id: otherId });
   render(Details, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } });
   if (used.details === undefined) {
     throw new Error('The component did not set up.');

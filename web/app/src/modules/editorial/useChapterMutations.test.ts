@@ -3,6 +3,7 @@ import { cleanup, render } from '@testing-library/vue';
 import { afterEach, expect, test, vi } from 'vitest';
 import { defineComponent, ref } from 'vue';
 import { type EditorialChapterRequest, getGetEditorialCourseVersionsIdQueryKey } from '@/api/generated';
+import { versionOf } from './courseTestFixtures';
 import { useChapterMutations } from './useChapterMutations';
 
 // Adding, replacing and deleting a chapter of a version, through the generated client. Each answers ok or a failure
@@ -36,7 +37,7 @@ function renderMutations() {
     },
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  queryClient.setQueryData(versionKey, { id: versionId, chapters: [] });
+  queryClient.setQueryData(versionKey, { ...versionOf(), id: versionId, chapters: [], questions: [] });
   render(Mutations, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } });
   if (used.mutations === undefined) {
     throw new Error('The component did not set up.');
@@ -138,8 +139,8 @@ test('a change answered after the page moved to another version marks the change
     },
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  queryClient.setQueryData(versionKey, { id: versionId, chapters: [] });
-  queryClient.setQueryData(otherKey, { id: otherId, chapters: [] });
+  queryClient.setQueryData(versionKey, { ...versionOf(), id: versionId, chapters: [], questions: [] });
+  queryClient.setQueryData(otherKey, { ...versionOf(), id: otherId, chapters: [], questions: [] });
   render(Mutations, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } });
   if (used.mutations === undefined) {
     throw new Error('The component did not set up.');

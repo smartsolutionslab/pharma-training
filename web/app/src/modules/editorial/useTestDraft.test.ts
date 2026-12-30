@@ -3,7 +3,7 @@ import { cleanup, render } from '@testing-library/vue';
 import { afterEach, expect, test, vi } from 'vitest';
 import { defineComponent, ref } from 'vue';
 import { getGetEditorialCourseVersionsIdQueryKey } from '@/api/generated';
-import { versionId } from './courseTestFixtures';
+import { versionId, versionOf } from './courseTestFixtures';
 import { useTestDraft } from './useTestDraft';
 
 // The AI draft of a version's test, through the generated client (#25). Afterwards the version it was asked for is
@@ -35,8 +35,8 @@ test('the draft marks stale the version it was asked for, though the version cha
     },
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  queryClient.setQueryData(versionKey, { id: versionId, questions: [] });
-  queryClient.setQueryData(otherVersionKey, { id: otherVersionId, questions: [] });
+  queryClient.setQueryData(versionKey, { ...versionOf(), id: versionId, questions: [] });
+  queryClient.setQueryData(otherVersionKey, { ...versionOf(), id: otherVersionId, questions: [] });
   render(Host, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } });
   if (used.drafting === undefined) {
     throw new Error('The component did not set up.');
