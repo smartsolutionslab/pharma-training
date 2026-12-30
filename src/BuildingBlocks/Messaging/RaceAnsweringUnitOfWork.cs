@@ -66,7 +66,7 @@ public abstract partial class RaceAnsweringUnitOfWork<TContext>(
     /// <see cref="AggregateException"/>'s inner exceptions, at any depth) is logged once as a warning of its own, with it
     /// attached, so it is not lost with the save answered as a 409; no wrapper or aggregate is logged by itself.
     /// Only a failure before the commit completed is classified: the save and the commit of any open transaction run first,
-    /// as Wolverine's <c>SaveChangesAndFlushMessagesAsync</c> runs them (Wolverine 7.2.0, which
+    /// as Wolverine's <c>SaveChangesAndFlushMessagesAsync</c> runs them (Wolverine 7.4.4, which
     /// <c>WolverineVersionTests</c> pins: recheck that method when it changes), and Wolverine's flush after
     /// the commit runs outside the classification, so whatever it throws, a 40P01 or 40001 of
     /// <c>DurabilityMode.ServerlessWithOutbox</c>'s delete of the sent outbox rows included, comes through as it came and
