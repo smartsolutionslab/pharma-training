@@ -2,7 +2,7 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { cleanup, render, waitFor } from '@testing-library/vue';
 import { afterEach, expect, test, vi } from 'vitest';
 import { defineComponent, onMounted } from 'vue';
-import { getGetOrganisationPharmaciesIdQueryKey } from '@/api/generated';
+import { getGetOrganisationPharmaciesIdQueryKey, type MyPharmacyDto } from '@/api/generated';
 import { useMyPharmacies } from './useMyPharmacies';
 import { useReadMembershipsAgain } from './useReadMembershipsAgain';
 
@@ -12,7 +12,7 @@ vi.stubGlobal('fetch', host);
 afterEach(() => host.mockReset());
 afterEach(cleanup);
 
-const markt = {
+const markt: MyPharmacyDto = {
   id: '0198c1a0-0000-7000-8000-0000000000a1',
   name: 'Apotheke am Markt',
   membershipId: '0198c1a0-0000-7000-8000-0000000000b1',
@@ -68,7 +68,7 @@ test("a pharmacy's own query is not read again", async () => {
   const { pharmacies, readAgain, queryClient } = renderMemberships();
   await waitFor(() => expect(pharmacies.data.value?.items).toEqual([markt]));
   const one = getGetOrganisationPharmaciesIdQueryKey(markt.id);
-  queryClient.setQueryData(one, { name: markt.name });
+  queryClient.setQueryData(one, markt);
 
   await readAgain();
 

@@ -8,6 +8,7 @@ import {
   getGetEditorialCourseVersionsQueryKey,
 } from '@/api/generated';
 import { ApiError } from '@/api/baseApi';
+import { versionOf } from './courseTestFixtures';
 import { useCourseVersionWorkflow } from './useCourseVersionWorkflow';
 
 // The workflow's four steps (#26) as the course version page takes them: POST /editorial/course-versions/{id}/submit,
@@ -48,7 +49,7 @@ function renderWorkflow() {
     },
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  queryClient.setQueryData(versionKey, { id: versionId });
+  queryClient.setQueryData(versionKey, { ...versionOf(), id: versionId });
   queryClient.setQueryData(returnsKey, { items: [], totalCount: 0, page: 1, pageSize: 20 });
   for (const key of inboxKeys) {
     queryClient.setQueryData(key, { items: [], totalCount: 0, page: 1, pageSize: 20 });
@@ -159,7 +160,7 @@ test("a step leaves another version's entry alone only when it was refused", asy
   host.mockImplementation(async () => refusal(409, 'editorial.not-in-review'));
   const { workflow, queryClient } = renderWorkflow();
   const otherKey = getGetEditorialCourseVersionsIdQueryKey(otherVersionId);
-  queryClient.setQueryData(otherKey, { id: otherVersionId });
+  queryClient.setQueryData(otherKey, { ...versionOf(), id: otherVersionId });
 
   await workflow.publish();
 

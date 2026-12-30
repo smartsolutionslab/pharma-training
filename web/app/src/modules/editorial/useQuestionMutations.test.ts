@@ -3,7 +3,7 @@ import { cleanup, render } from '@testing-library/vue';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { defineComponent, ref } from 'vue';
 import { type EditorialQuestionRequest, getGetEditorialCourseVersionsIdQueryKey } from '@/api/generated';
-import { introduction, refusal, versionId } from './courseTestFixtures';
+import { introduction, refusal, versionId, versionOf } from './courseTestFixtures';
 import { useQuestionMutations } from './useQuestionMutations';
 
 // Adding, replacing and deleting a question of a version, through the generated client (#25, S5). Each answers ok or
@@ -40,7 +40,7 @@ function renderMutations() {
     },
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  queryClient.setQueryData(versionKey, { id: versionId, questions: [] });
+  queryClient.setQueryData(versionKey, { ...versionOf(), id: versionId, questions: [] });
   render(Host, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } });
   if (used.mutations === undefined) {
     throw new Error('The component did not set up.');
@@ -201,8 +201,8 @@ test.each(pendingChanges)(
       },
     });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-    queryClient.setQueryData(versionKey, { id: versionId, questions: [] });
-    queryClient.setQueryData(otherVersionKey, { id: otherVersionId, questions: [] });
+    queryClient.setQueryData(versionKey, { ...versionOf(), id: versionId, questions: [] });
+    queryClient.setQueryData(otherVersionKey, { ...versionOf(), id: otherVersionId, questions: [] });
     render(Host, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } });
     if (used.mutations === undefined) {
       throw new Error('The component did not set up.');
