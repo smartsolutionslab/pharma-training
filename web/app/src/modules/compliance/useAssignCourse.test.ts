@@ -4,6 +4,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { defineComponent } from 'vue';
 import {
   type AssignComplianceCourseRequest,
+  type ComplianceMatrixDto,
   getGetCatalogCoursesQueryKey,
   getGetCompliancePharmaciesIdMatrixQueryKey,
   getGetOrganisationPharmaciesMineQueryKey,
@@ -50,7 +51,15 @@ const matrixKeys = [
   getGetCompliancePharmaciesIdMatrixQueryKey(pharmacy, { page: 2, pageSize: 50, jobFunction: 'Pta' }),
 ];
 const otherMatrixKey = getGetCompliancePharmaciesIdMatrixQueryKey(otherPharmacy, { page: 1, pageSize: 50 });
-const emptyMatrix = { courses: [], members: { items: [], totalCount: 0, page: 1, pageSize: 50 } };
+const emptyMatrix: ComplianceMatrixDto = {
+  courses: [],
+  members: { items: [], totalCount: 0, page: 1, pageSize: 50 },
+  assignments: 0,
+  compliantAssignments: 0,
+  overdueAssignments: 0,
+  openAssignments: 0,
+  complianceRate: null,
+};
 /** The caller's memberships as the shell holds them (useMyPharmacies). */
 const membershipsKey = getGetOrganisationPharmaciesMineQueryKey({ page: 1, pageSize: 100 });
 

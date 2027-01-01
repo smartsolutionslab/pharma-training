@@ -160,7 +160,7 @@ jobs:
         with:
           global-json-file: global.json
       # The AppHost uses the Aspire CLI bundle (DCP and dashboard); set it up before anything builds the AppHost.
-      - run: dnx --yes aspire.cli@17.0.1 -- setup --install-path "$HOME/.aspire"
+      - run: dnx --yes aspire.cli@17.0.2 -- setup --install-path "$HOME/.aspire"
       - name: Check formatting
         run: bash .github/scripts/format.sh --verify-no-changes ${SINCE:+--since "$SINCE"}
         # A pull request's own files; everything on any other event (docs/adr/0067).
@@ -206,7 +206,7 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      - run: dnx --yes aspire.cli@17.0.1 -- setup --install-path "$HOME/.aspire"
+      - run: dnx --yes aspire.cli@17.0.2 -- setup --install-path "$HOME/.aspire"
       - run: dotnet build build.proj -c Release
       # The integration tests start the whole application, the web app included.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -467,7 +467,7 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      - run: dnx --yes aspire.cli@17.0.1 -- setup --install-path "$HOME/.aspire"
+      - run: dnx --yes aspire.cli@17.0.2 -- setup --install-path "$HOME/.aspire"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json

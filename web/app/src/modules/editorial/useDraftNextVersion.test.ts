@@ -3,6 +3,7 @@ import { cleanup, render } from '@testing-library/vue';
 import { afterEach, expect, test, vi } from 'vitest';
 import { defineComponent } from 'vue';
 import { getGetEditorialCourseVersionsIdQueryKey, getGetEditorialCourseVersionsQueryKey } from '@/api/generated';
+import { versionOf } from './courseTestFixtures';
 import { useDraftNextVersion } from './useDraftNextVersion';
 
 // The host, as POST /editorial/course-versions/{id}/next reaches it through the generated client.
@@ -36,7 +37,7 @@ function renderDrafting() {
   for (const key of inboxKeys) {
     queryClient.setQueryData(key, { items: [], totalCount: 0, page: 1, pageSize: 20 });
   }
-  queryClient.setQueryData(sourceKey, { id: published });
+  queryClient.setQueryData(sourceKey, { ...versionOf('Published'), id: published });
   render(Drafting, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } });
   if (used.drafting === undefined) {
     throw new Error('The component did not set up.');

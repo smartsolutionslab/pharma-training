@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyModel;
 namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.Tests;
 
 /// <summary>
-/// <c>RaceAnsweringUnitOfWork.TryCommitAsync</c> runs the steps of WolverineFx.EntityFrameworkCore 7.2.0's
+/// <c>RaceAnsweringUnitOfWork.TryCommitAsync</c> runs the steps of WolverineFx.EntityFrameworkCore 7.4.4's
 /// <c>DbContextOutbox&lt;T&gt;.SaveChangesAndFlushMessagesAsync</c> itself (save, commit, then flush), so that only a failure
 /// before the commit is a lost race. A Wolverine update that adds a step there would be skipped silently on that path,
 /// and Dependabot groups minor updates. So the version is pinned here: when this fails, read the new version's
@@ -12,17 +12,17 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.Tests;
 /// envelope's <c>StoreAndForwardAsync</c> and <c>QuickSendAsync</c>, the sending agents, the Azure Service Bus sender and the
 /// PostgreSQL outbox store), bring <c>TryCommitAsync</c> in line, and only then move this expectation to the new version.
 /// <para>
-/// 6.67.0 to 7.2.0, compared from the published assemblies (#676): <c>DbContextOutbox.SaveChangesAndFlushMessagesAsync</c>
-/// still scrapes, saves, commits, then flushes the message context, the steps <c>TryCommitAsync</c> runs.
-/// <c>AzureServiceBusSender</c>, <c>BufferedSendingAgent</c> and <c>ISendingAgent</c> are identical. The flush of
-/// <c>IDbContextOutbox&lt;T&gt;</c> now first applies the changes of messages scheduled for later, which this project
-/// does not publish. The other files named above differ and were read only as far as the flush calls them; the
-/// integration tests cover the way from a commit to the subscriber.
+/// 7.2.0 to 7.4.4, compared from the source at both tags and the published assemblies: <c>DbContextOutbox</c>,
+/// <c>EfCoreOutboxFlushing</c> and the Azure Service Bus senders are identical, and the message context's flush, the
+/// envelope's <c>StoreAndForwardAsync</c> and <c>QuickSendAsync</c> and the PostgreSQL insert of an outgoing row are
+/// unchanged. New is that the durable sending agents drop an envelope handed to them before their node was found
+/// ejected, and leave its row to recovery. That needs the row saved before the flush, the order
+/// <c>TryCommitAsync</c> keeps.
 /// </para>
 /// </summary>
 public class WolverineVersionTests
 {
-    private const string Checked = "7.2.0";
+    private const string Checked = "7.4.4";
 
     [Fact]
     public void The_wolverine_ef_core_outbox_is_the_version_try_commit_async_was_checked_against()

@@ -3,6 +3,7 @@ import { cleanup, render } from '@testing-library/vue';
 import { afterEach, expect, test, vi } from 'vitest';
 import { defineComponent, ref } from 'vue';
 import { getGetEditorialCourseVersionsIdQueryKey } from '@/api/generated';
+import { versionOf } from './courseTestFixtures';
 import { useTestBlueprint } from './useTestBlueprint';
 
 // Saving a blueprint marks the version it was saved for stale, even when the page shows another version by the time
@@ -30,8 +31,8 @@ test('a save answered after the page moved to another version marks the saved ve
     },
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  queryClient.setQueryData(versionKey, { id: versionId });
-  queryClient.setQueryData(otherKey, { id: otherId });
+  queryClient.setQueryData(versionKey, { ...versionOf(), id: versionId });
+  queryClient.setQueryData(otherKey, { ...versionOf(), id: otherId });
   render(Blueprint, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } });
   if (used.blueprint === undefined) {
     throw new Error('The component did not set up.');
