@@ -59,8 +59,8 @@ const { defineField, errors, handleSubmit, resetForm } = useForm({
   validationSchema: toTypedSchema(changeSchema),
   initialValues: presetOf(member),
 });
-const [jobFunction, jobFunctionAttributes] = defineField('jobFunction');
-const [role, roleAttributes] = defineField('role');
+const [jobFunction, jobFunctionAttributes] = defineField<'jobFunction', string | undefined>('jobFunction');
+const [role, roleAttributes] = defineField<'role', string | undefined>('role');
 
 /** Counts the dialog's openings: an answer to what an earlier opening sent shows nothing in this one. */
 const opening = ref(0);

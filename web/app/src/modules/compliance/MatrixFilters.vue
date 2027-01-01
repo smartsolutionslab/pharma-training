@@ -29,11 +29,11 @@ const selectClass = 'bg-background shadow-none [&_option]:bg-popover [&_option]:
 // Native selects bound through v-model, so a choice from the address shows once its options arrive.
 const chosenCourse = computed({
   get: () => props.course ?? '',
-  set: (value: string) => emit('update:course', value === '' ? undefined : value),
+  set: (value: string | undefined) => emit('update:course', value === '' ? undefined : value),
 });
 const chosenJobFunction = computed({
   get: () => props.jobFunction ?? '',
-  set: (value: string) =>
+  set: (value: string | undefined) =>
     emit(
       'update:jobFunction',
       jobFunctions.find((jobFunction) => jobFunction === value),

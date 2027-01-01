@@ -24,9 +24,11 @@ const { defineField, errors, handleSubmit } = useForm({
   validationSchema: toTypedSchema(testBlueprintSchema),
   initialValues: { ...blueprint },
 });
-const [questions, questionsAttributes] = defineField('questions');
-const [passingScorePercent, passingScoreAttributes] = defineField('passingScorePercent');
-const [validityMonths, validityAttributes] = defineField('validityMonths');
+const [questions, questionsAttributes] = defineField<'questions', string | number>('questions');
+const [passingScorePercent, passingScoreAttributes] = defineField<'passingScorePercent', string | number>(
+  'passingScorePercent',
+);
+const [validityMonths, validityAttributes] = defineField<'validityMonths', string | number>('validityMonths');
 const { t, n } = useI18n();
 
 /** The fields in the order they are shown, which their messages follow. */

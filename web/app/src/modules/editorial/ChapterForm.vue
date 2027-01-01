@@ -69,10 +69,10 @@ const {
         : formatDuration(chapter.durationSeconds),
   },
 });
-const [title, titleAttributes] = defineField('title');
+const [title, titleAttributes] = defineField<'title', string | number>('title');
 const [kind, kindAttributes] = defineField('kind');
 const [text] = defineField('text');
-const [duration, durationAttributes] = defineField('duration');
+const [duration, durationAttributes] = defineField<'duration', string | number>('duration');
 const { t, n } = useI18n();
 const upload = useChapterUpload();
 

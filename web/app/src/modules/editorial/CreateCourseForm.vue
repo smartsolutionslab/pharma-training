@@ -37,7 +37,7 @@ const { defineField, errors, handleSubmit } = useForm({
   validationSchema: toTypedSchema(courseSchema),
   initialValues: { title: '' },
 });
-const [title, titleAttributes] = defineField('title');
+const [title, titleAttributes] = defineField<'title', string | number>('title');
 const { t } = useI18n();
 
 // A refused title takes the focus, so the editor corrects it where the refusal is read.

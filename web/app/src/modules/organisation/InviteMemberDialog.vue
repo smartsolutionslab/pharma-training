@@ -40,9 +40,9 @@ const { defineField, errors, handleSubmit, resetForm, setFieldError } = useForm(
   validationSchema: toTypedSchema(inviteSchema),
   initialValues: inviteInitialValues,
 });
-const [email, emailAttributes] = defineField('email');
-const [jobFunction, jobFunctionAttributes] = defineField('jobFunction');
-const [role, roleAttributes] = defineField('role');
+const [email, emailAttributes] = defineField<'email', string | number>('email');
+const [jobFunction, jobFunctionAttributes] = defineField<'jobFunction', string | undefined>('jobFunction');
+const [role, roleAttributes] = defineField<'role', string | undefined>('role');
 
 /** Counts the dialog's openings: an answer to what an earlier opening sent shows nothing in this one. */
 const opening = ref(0);
