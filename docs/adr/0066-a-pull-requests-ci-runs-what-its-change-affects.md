@@ -296,8 +296,44 @@ and 52614279510.
   runners, 4.6 minutes of it only to build (2.8) and start the application (1.8).
 - **Teaching the plan about collections** is not needed for this balance: weighing them gives the same 397 s. Look at it
   again if a refreshed plan puts one collection's classes together.
-- **Not measured yet:** the ten full runs with these weights that #886 asks for. Until then it is expected, not shown,
-  that `e2e` and no shard sets a full run's length.
+
+### Ten full runs with the corrected weights (measured for #886)
+
+Ten full `ci` runs with the weights of #896, from 2026-12-29 22:34 to 2027-01-01 07:49 UTC: three of pull
+requests, four of pushes to `main` and three nightly ones, all green. Times are in minutes, as above: medians, with the
+range in brackets.
+
+| | Before the correction, with 0.15.0 (4 runs) | After it (10 runs) |
+| --- | --- | --- |
+| shard 1 | 11.4 (11.1 to 13.1) | 11.4 (10.6 to 12.6) |
+| shard 2 | 14.1 (11.9 to 14.7) | 12.3 (10.2 to 12.6) |
+| shard 3 | 11.3 (9.5 to 12.4) | 12.1 (10.6 to 14.3) |
+| longest shard | 14.1 (11.9 to 14.7) | 12.6 (11.3 to 14.3) |
+| `e2e` | 14.1 (11.2 to 14.6) | 11.5 (9.6 to 20.2) |
+| work | 14.7 (14.0 to 15.2) | 13.6 (11.8 to 20.4) |
+| wait | 4.5 (0.3 to 9.8) | 0.4 (0.1 to 7.7) |
+| run | 20.4 (14.2 to 28.4) | 14.7 (12.5 to 21.7) |
+| runs a shard was the critical path of | 2 of 4 | 8 of 10 |
+
+The runs: 52628544074, 52631798715, 52700707602, 52766862184, 52767224052, 52772062690, 52772489010, 52777390932,
+52921875045 and 53107608231.
+
+- **A shard still sets a full run's length more often than not,** in eight of ten runs; in the other two it was `e2e`.
+  #886 expected the corrected weights to end that. `backend` waits for the shards and not for `e2e`, so its time counts
+  with theirs, here and in the work time, as in the table above.
+- **Little is left to gain from the shards alone.** With the shards out of the way, `e2e` would set a full run's length,
+  1.3 minutes earlier in the median and 3.9 at most.
+- **Shard 2 is no longer the longest as a rule.** Both stale weights were shard 3's, which so got too little to do. Now
+  shard 1 was the longest once, shard 2 three times and shard 3 six times.
+- **Shard 3 has become the slowest, and why is open.** It took 13.7 to 14.3 minutes in the last three runs, all of one
+  commit, and 15.1 in the next full run on `main` (53109348868, another commit, not among the ten). Its build was slower
+  in those jobs too (150 to 166 s against 113 to 141 before), which speaks for slower runners, but that does not explain
+  the last one's 714 s of tests, the most of any. Measure the weights again if it stays so.
+- **The longest work time was a slow download.** In run 52700707602 `e2e` took 20.2 minutes, 6.1 of them to install
+  Playwright's browser, which takes 18 seconds in the median.
+- **Decision (owner, 2027-01-01): three shards at 500 seconds each stay,** though a shard is most often the critical
+  path. A fourth would take one more of the 20 runners in every full run for about a minute. To shorten a full run
+  further, `e2e` has to shrink together with the shards.
 
 ## Consequences
 
