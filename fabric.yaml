@@ -1,6 +1,6 @@
 # Written by fabric. These choices are fixed for this project (ADR-0001 of the generator).
 fabric: 1
-generator: 0.15.0
+generator: 0.16.0
 catalog: sha256:bd7fad22b108afa74ea3417a4f6bb7bebdb2d1a4ef86b1f018c55aeba07bebbc
 name: pharma-training
 namespace: SmartSolutionsLab.PharmaTraining
