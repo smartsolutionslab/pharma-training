@@ -77,6 +77,8 @@ jobs:
     # checks publishing makes (PublishedParameterChecks): database-roles-key is 32 characters or more, frontend-url an
     # https origin. What one environment declares alone is in the env of the steps that publish it, below.
     env:
+      # The Bicep that compiles what the publish wrote (#905): pinned, so a new runner image cannot change it.
+      BICEP_VERSION: v0.49.2
       Parameters__postgres-username: placeholder
       Parameters__postgres-password: placeholder
       Parameters__database-roles-key: placeholder-database-roles-key-32-characters
@@ -131,9 +133,9 @@ jobs:
       # service, Keycloak, the broker), so compiling main.bicep alone would skip exactly the modules this AppHost customises.
       # One bicep process compiles them all, in seconds where `az bicep build` per file took minutes, and its pattern must
       # reach every one: as many .json files come out as .bicep files went in. --pattern needs --outdir; with --stdout it
-      # prints nothing. The runner's image has bicep on its PATH (0.49.2 in run 48567066246); where it has none,
-      # `az bicep install` puts the latest release in ~/.azure/bin, or keeps the one already there, and that one
-      # compiles. Its version is printed either way.
+      # prints nothing. The version is the job's BICEP_VERSION, installed in ~/.azure/bin by `az bicep install`, never the
+      # bicep on the runner's PATH: the image's moved from 0.49.2 to 0.50.24 between two runs of the same Bicep, and
+      # 0.50.24 crashes on network.bicep (#905). A newer Bicep is a change of the pin. Its version is printed.
       - name: Staging's Bicep compiles
         run: |
           inputs="$(find publish/staging/first -name '*.bicep' | wc -l)"
@@ -141,11 +143,8 @@ jobs:
             echo "::error::The publish wrote $inputs Bicep files; it writes main.bicep and a module for each resource."
             exit 1
           fi
-          bicep="$(command -v bicep || true)"
-          if [ -z "$bicep" ]; then
-            az bicep install
-            bicep="$HOME/.azure/bin/bicep"
-          fi
+          az bicep install --version "$BICEP_VERSION"
+          bicep="$HOME/.azure/bin/bicep"
           "$bicep" --version
           "$bicep" build --pattern 'publish/staging/first/**/*.bicep' --outdir "$RUNNER_TEMP/bicep/staging"
           outputs="$(find "$RUNNER_TEMP/bicep/staging" -name '*.json' | wc -l)"
@@ -194,11 +193,8 @@ jobs:
             echo "::error::The publish wrote $inputs Bicep files; it writes main.bicep and a module for each resource."
             exit 1
           fi
-          bicep="$(command -v bicep || true)"
-          if [ -z "$bicep" ]; then
-            az bicep install
-            bicep="$HOME/.azure/bin/bicep"
-          fi
+          az bicep install --version "$BICEP_VERSION"
+          bicep="$HOME/.azure/bin/bicep"
           "$bicep" --version
           "$bicep" build --pattern 'publish/production/first/**/*.bicep' --outdir "$RUNNER_TEMP/bicep/production"
           outputs="$(find "$RUNNER_TEMP/bicep/production" -name '*.json' | wc -l)"
