@@ -12,6 +12,9 @@ test(
   'the developer asks the assistant on the start page and reads its answer as text, in the pharmacy they work in',
   { tag: ['@assistant', '@compliance', '@editorial', '@organisation'] },
   async ({ page }) => {
+    // Without motion Senden is at full opacity the moment it is enabled again, and axe never reads it halfway through
+    // its fade from disabled (#909).
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     const name = pharmacyName('Startseite Assistent');
     const pharmacy = await registerPharmacy(page.request, name);
     await signInTo(page, name);
