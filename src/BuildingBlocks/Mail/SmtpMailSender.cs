@@ -222,11 +222,13 @@ public sealed partial class SmtpMailSender : IMailSender
             to,
             StringComparison.Ordinal);
 
+    /// <summary>MailKit parses <c>Name &lt;noreply&gt;</c>, without a domain, so the domain is asked for too.</summary>
     internal static MailboxAddress From(IConfiguration configuration)
     {
-        if (!MailboxAddress.TryParse(configuration[FromKey], out var address))
+        if (!MailboxAddress.TryParse(configuration[FromKey], out var address) || address.Domain.Length == 0)
         {
-            throw new InvalidOperationException($"The sender address is missing or unusable: set {FromKey} to an e-mail address.");
+            throw new InvalidOperationException(
+                $"The sender address is missing or unusable: set {FromKey} to an e-mail address with a domain.");
         }
 
         return address;

@@ -243,7 +243,7 @@ Do this once per environment, `staging` and `production`, with `az` signed in as
 5. **The environment's variables** (`gh variable set <NAME> --env <environment> --body <value>`):
    - `AZURE_CLIENT_ID` (the app registration's), `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP`;
    - `POSTGRES_USERNAME`: the server's administrator login (not `admin`, `postgres`, `azure_superuser` or another name Flexible Server reserves);
-   - `SMTP_FROM`: the sender of every mail Keycloak and the services send ([ADR 0004](docs/adr/0004-invitation-mail-over-smtp-and-hashed-tokens.md));
+   - `SMTP_FROM`: the sender of every mail Keycloak and the services send, an address with its domain ([ADR 0004](docs/adr/0004-invitation-mail-over-smtp-and-hashed-tokens.md));
    - `OWNER_ADDRESS`: the owner's address for operational alerts, mailed when one support account requests more erasures within the hour than the threshold (#514, [ADR 0036](docs/adr/0036-erasure-is-requested-in-organisation-and-announced-to-every-service.md)); it has no default, and the deploy stops naming it while it is missing;
    - `SMTP_HOST`, **production only**: the relay (Azure Communication Services) they send through, on port 587 with STARTTLS. Staging sends to a Mailpit of its own instead (#130), whose inbox the staging end-to-end run reads;
    - `X1_KEYCLOAK_URL` and `X1_MAILPIT_URL`, **staging only**, set after the first deploy (below): `https://auth.<domain>` and `https://mailpit.<domain>`, where the staging end-to-end run signs in and reads mail;
