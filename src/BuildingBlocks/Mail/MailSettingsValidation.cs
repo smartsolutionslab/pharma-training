@@ -27,7 +27,7 @@ internal sealed class MailSettingsValidation(
             failures);
         Check(
             () => SmtpMailSender.From(configuration),
-            "Mail:From (mail-from) is missing or no e-mail address.",
+            "Mail:From (mail-from) is missing or no e-mail address with a domain.",
             failures);
         Check(
             () => FrontendLinks.BaseUrl(configuration),
