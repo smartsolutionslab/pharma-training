@@ -31,6 +31,8 @@ public class OrganisationLimitsStartTests
     [InlineData(AlertWindowKey, "1:00")]
     [InlineData(AlertWindowKey, "1.00:00:01")]
     [InlineData(OwnerAddressKey, "not an address")]
+    [InlineData(OwnerAddressKey, "alerts")]
+    [InlineData(OwnerAddressKey, "Owner <alerts>")]
     public async Task A_value_out_of_range_stops_the_host_as_it_starts_naming_the_key(
         string key,
         string value)
