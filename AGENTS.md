@@ -568,6 +568,11 @@ Agents coordinate through GitHub only: issues, labels, branches and the board. T
 
 - The primary colour, the sidebar's active item and the focus rings are the project's own softer blue, `#0074bf` (docs/adr/0063), not the colour scheme's; the rest of the palettes, the charts included, stay the scheme's. A primary button whose background changes (on hover in the app; hover, focus and press in the Keycloak login theme) takes the darker `--primary-hover` (`hover:bg-primary-hover`), never the primary made translucent (`bg-primary/90`), which falls below AA. A link on the sidebar's glass takes `text-sidebar-link`, never `text-primary`. `src/theme/primary.test.ts` holds the values: a `fabric change` or `fabric upgrade` merge keeps them, here and in the Keycloak login theme. Another primary colour is a change of that decision, never a hand edit.
 
+## Web tests (project)
+
+- The web tests run on Vitest's `vmForks` pool, as a trial ([ADR 0069](docs/adr/0069-the-web-tests-run-on-vmforks.md)): a worker process runs one test file after another. Restore in `afterEach` what a test changes on the process, which jsdom does not reset between files: `process.env`, `vi.stubEnv` (`vi.unstubAllEnvs()`), `process` listeners, properties set on `process` or on a Node module.
+- A test that fails only in CI or only in the whole run: run it with `pnpm exec vitest run --pool=forks` too. If it fails on `vmForks` alone, never loosen the test for it; ADR 0069 says how to go back to `forks`.
+
 ## Font: Inter
 
 - The app's typeface is Inter, `fabric.yaml`'s font (`frontend.font`): the npm package `@fontsource-variable/inter`, imported in `src/index.css` and bundled with the app, never from a font host. Never add a `<link>` or an `@import` of Google Fonts or another CDN: `src/theme/font.test.ts` fails on anything `index.html` or `src/index.css` loads from another host.
