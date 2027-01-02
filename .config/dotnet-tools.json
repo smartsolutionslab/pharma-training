@@ -4,15 +4,11 @@
   "tools": {
     "dotnet-ef": {
       "version": "11.0.1",
-      "commands": [
-        "dotnet-ef"
-      ]
+      "commands": ["dotnet-ef"]
     },
     "microsoft.extensions.ai.evaluation.console": {
       "version": "11.1.0",
-      "commands": [
-        "aieval"
-      ]
+      "commands": ["aieval"]
     }
   }
 }

@@ -36,8 +36,8 @@ const { defineField, errors, handleSubmit, isSubmitting, setFieldError } = useFo
   validationSchema: toTypedSchema(exportSchema()),
   initialValues: defaultPeriod(clock),
 });
-const [from, fromAttributes] = defineField('from');
-const [to, toAttributes] = defineField('to');
+const [from, fromAttributes] = defineField<'from', string | number>('from');
+const [to, toAttributes] = defineField<'to', string | number>('to');
 
 /** Why the last export failed, under the form; the form stays, so submitting again retries. */
 const failure = ref<ErrorMessage>();

@@ -44,8 +44,8 @@ const { defineField, errors, handleSubmit, isSubmitting } = useForm({
   validationSchema: toTypedSchema(registrationSchema),
   initialValues: { name: '', jobFunction: '' },
 });
-const [name, nameAttributes] = defineField('name');
-const [jobFunction, jobFunctionAttributes] = defineField('jobFunction');
+const [name, nameAttributes] = defineField<'name', string | number>('name');
+const [jobFunction, jobFunctionAttributes] = defineField<'jobFunction', string | undefined>('jobFunction');
 
 // The form is submitting until register has settled, the memberships read again and the page moved on included: a
 // submit meanwhile is ignored, or a second click would register a second pharmacy. The button is disabled from the

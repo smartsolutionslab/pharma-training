@@ -48,7 +48,7 @@ const { defineField, errors, handleSubmit, isSubmitting, resetForm, submitCount 
   validationSchema: toTypedSchema(retentionSchema),
   initialValues: { years: shown.value?.years ?? Number.NaN },
 });
-const [years, yearsAttributes] = defineField('years');
+const [years, yearsAttributes] = defineField<'years', string | number>('years');
 
 /** The host's refusal of the period last sent, shown at the field until the period changes or is sent again. */
 const hostRefusal = ref<ErrorMessage>();

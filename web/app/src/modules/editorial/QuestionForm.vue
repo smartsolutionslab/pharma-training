@@ -54,7 +54,7 @@ const { defineField, errors, errorBag, handleSubmit } = useForm({
     ],
   },
 });
-const [chapterId, chapterAttributes] = defineField('chapterId');
+const [chapterId, chapterAttributes] = defineField<'chapterId', string | undefined>('chapterId');
 const [text, textAttributes] = defineField('text');
 const [type, typeAttributes] = defineField('type');
 const { fields: options, push, remove, update } = useFieldArray<{ text: string; correct: boolean }>('options');
