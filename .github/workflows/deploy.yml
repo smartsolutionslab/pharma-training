@@ -22,6 +22,11 @@ concurrency:
   group: deploy
   cancel-in-progress: false
 
+# The Bicep `aspire deploy` compiles the published model with (#916), the same as publish.yml's: pinned, never the
+# runner image's, whose 0.50.24 crashes on network.bicep (#905). A newer Bicep is a change of both pins.
+env:
+  BICEP_VERSION: v0.49.2
+
 # id-token: azure/login exchanges the run's OIDC token for the federated credential's; there is no client secret.
 permissions:
   id-token: write
@@ -45,6 +50,18 @@ jobs:
         run: |
           dotnet tool install aspire.cli --version 17.0.2 --tool-path "$HOME/.aspire/bin"
           "$HOME/.aspire/bin/aspire" setup --install-path "$HOME/.aspire"
+      # Aspire compiles each Bicep file with the bicep on the PATH, or through az, which in CI takes that one too: the
+      # pinned one goes first on the PATH for every step after this, and the step fails unless it is the one found.
+      - name: The pinned Bicep
+        run: |
+          az bicep install --version "$BICEP_VERSION"
+          echo "$HOME/.azure/bin" >> "$GITHUB_PATH"
+          found="$(PATH="$HOME/.azure/bin:$PATH" bicep --version)"
+          echo "$found"
+          case "$found" in
+            *" ${BICEP_VERSION#v} "*) ;;
+            *) echo "::error::The bicep on the PATH is not $BICEP_VERSION: $found"; exit 1 ;;
+          esac
       - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
@@ -132,6 +149,18 @@ jobs:
         run: |
           dotnet tool install aspire.cli --version 17.0.2 --tool-path "$HOME/.aspire/bin"
           "$HOME/.aspire/bin/aspire" setup --install-path "$HOME/.aspire"
+      # Aspire compiles each Bicep file with the bicep on the PATH, or through az, which in CI takes that one too: the
+      # pinned one goes first on the PATH for every step after this, and the step fails unless it is the one found.
+      - name: The pinned Bicep
+        run: |
+          az bicep install --version "$BICEP_VERSION"
+          echo "$HOME/.azure/bin" >> "$GITHUB_PATH"
+          found="$(PATH="$HOME/.azure/bin:$PATH" bicep --version)"
+          echo "$found"
+          case "$found" in
+            *" ${BICEP_VERSION#v} "*) ;;
+            *) echo "::error::The bicep on the PATH is not $BICEP_VERSION: $found"; exit 1 ;;
+          esac
       - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
