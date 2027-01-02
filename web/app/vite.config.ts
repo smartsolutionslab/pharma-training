@@ -80,5 +80,13 @@ export default defineConfig({
   server: host
     ? { proxy: { '/api': { target: host, changeOrigin: true, rewrite: (path) => path.replace(/^\/api/, '') } } }
     : {},
-  test: { environment: 'jsdom', include: ['src/**/*.test.ts'], setupFiles: ['./src/test-setup.ts'] },
+  test: {
+    environment: 'jsdom',
+    // A trial (docs/adr/0069): workers are kept between test files, each file in a context of its own. Back: 'forks'.
+    pool: 'vmForks',
+    // A kept worker grows with every file it runs; past this size it is replaced.
+    vmMemoryLimit: '512MB',
+    include: ['src/**/*.test.ts'],
+    setupFiles: ['./src/test-setup.ts'],
+  },
 });
