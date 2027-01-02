@@ -91,7 +91,7 @@ public class MailAddressDomainTests
         var builder = Host.CreateApplicationBuilder(settings);
         Dictionary<string, string?> values = new()
         {
-            [ServerKey] = "smtp://user:secret@mail.example:587",
+            [ServerKey] = "smtp://mail.example:587",
             [FromKey] = from,
             ["Frontend:BaseUrl"] = "https://app.example",
         };
