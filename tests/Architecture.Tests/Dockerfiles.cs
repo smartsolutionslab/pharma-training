@@ -10,6 +10,19 @@ public static partial class Dockerfiles
 {
     private static readonly string[] Skipped = ["bin", "obj", "node_modules", ".git", ".claude"];
 
+    // Quoted patterns, not a regex: affected.sh reads them, and runs this project's tests when such a file changes.
+    private static readonly string[] Names =
+    [
+        "Dockerfile",
+        "Dockerfile.*",
+        "*.Dockerfile",
+        "*.Dockerfile.*",
+        "Containerfile",
+        "Containerfile.*",
+        "*.Containerfile",
+        "*.Containerfile.*",
+    ];
+
     /// <summary>Every Dockerfile, Dockerfile.web, Web.Dockerfile and Containerfile under the folder.</summary>
     public static IEnumerable<string> Under(string root) =>
         new FileSystemEnumerable<string>(
@@ -18,7 +31,7 @@ public static partial class Dockerfiles
             new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
         {
             ShouldIncludePredicate = (ref FileSystemEntry entry) =>
-                !entry.IsDirectory && FileName().IsMatch(entry.FileName),
+                !entry.IsDirectory && IsDockerfile(entry.FileName),
             ShouldRecursePredicate = (ref FileSystemEntry entry) => !Skipped.Contains(entry.FileName.ToString()),
         }.Order(StringComparer.Ordinal);
 
@@ -73,8 +86,15 @@ public static partial class Dockerfiles
         }
     }
 
-    [GeneratedRegex(@"^(.+\.)?(Dockerfile|Containerfile)(\..+)?$", RegexOptions.IgnoreCase)]
-    private static partial Regex FileName();
+    private static bool IsDockerfile(ReadOnlySpan<char> name)
+    {
+        foreach (var pattern in Names)
+        {
+            if (FileSystemName.MatchesSimpleExpression(pattern, name)) return true;
+        }
+
+        return false;
+    }
 
     [GeneratedRegex(@"^\s*#\s*\w+\s*=")]
     private static partial Regex Directive();
